@@ -1,0 +1,53 @@
+{
+  "agent-runners-darwin-arm64.json": {
+    "sha256": "fea1a778b42c1d6e95ad639723b6508d245330329e3db323f68b0da48fd33b17"
+  },
+  "balanced-pilot-darwin-arm64.jsonl.gz": {
+    "blocks": 480,
+    "report_sha256": "fd9938494a592a52caadd79d6b66e67660d54760b1575a4d76483f772d3680d4",
+    "schema": "compare-v1",
+    "sha256": "38472047c70819c19ff84f6dad2e39f48b1e6c10184ef6f16c257fc2739986c3"
+  },
+  "fanout-agentkernel-darwin-arm64.jsonl.gz": {
+    "blocks": 30,
+    "report_sha256": "2dab82ccee4ae6936ede0083e7c6a9cdb307cf42862478272ddcb0f24364314d",
+    "schema": 1,
+    "sha256": "ccd248855c407f848c66f1a667854bbd294f57dcf1c4f28375a51340973adb8a"
+  },
+  "fanout-ripsaw-darwin-arm64.jsonl.gz": {
+    "blocks": 30,
+    "report_sha256": "2011b4907bc48e4cd4962e102685df5b2b4366cf26ef319b8d19775cd51aab61",
+    "schema": 1,
+    "sha256": "8da450637236249d32d45281fce730109aa4022bcd6b142607c67dad02dd044a"
+  },
+  "fanout-sync-darwin-arm64.jsonl.gz": {
+    "blocks": 30,
+    "report_sha256": "b7a0abf3819ef500be38550cef97a517f35dd3b2374aa3cc4ef15c5fc4be677c",
+    "schema": 1,
+    "sha256": "f48de3721593110171ff8082871268ca3cf0f6702d2adf66a4a95167ba925894"
+  },
+  "pilot-darwin-arm64.jsonl.gz": {
+    "blocks": 30,
+    "report_sha256": "838d7230a9f6839ba3a46b58507b8f09f893ab22456ac7fbcfc72b21e4dd14dd",
+    "schema": 1,
+    "sha256": "e067a3d839e640ffe04322551536e6e4bf11a262b6987be4c6e4cb1e6bf7d1aa"
+  },
+  "rc1-darwin-arm64.json": {
+    "sha256": "85c9c430e4dddc52b96f88d71430b1fb0c6c3d5001b0a983b0917ab01485ca38"
+  },
+  "stock-sweep-darwin-arm64.jsonl.gz": {
+    "blocks": 20,
+    "report_sha256": "9ba7fd6bd1d1a2a9450511e4944f994038855dcbacef792576a83d711803be7e",
+    "schema": "compare-v1",
+    "sha256": "6b93ff03ebe833a0d6f57b5d86fb5d98f018b7c4059bcf87fa5a57ce667e0a17"
+  },
+  "tools-darwin-arm64.json": {
+    "sha256": "fe421aafac3afde75e401c74fb839031004a923b800aaf4147cbae59540b6c5b"
+  },
+  "validation-darwin-arm64.jsonl.gz": {
+    "blocks": 30,
+    "report_sha256": "da794a686c507224728a87154e9f8c4f1d8e91bc5cb7f04fd11ae8a6e3fd63ec",
+    "schema": 1,
+    "sha256": "89fcfb3f53621139d590526b15aca9fe0d7921a64bfcf570751d11ced9973ae7"
+  }
+}

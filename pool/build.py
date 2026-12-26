@@ -5,11 +5,11 @@ import base64
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import zipfile
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 MODULE = "github.com/shreeve/ripsaw@v0.5.7"
@@ -32,8 +32,9 @@ def unpack(archive, dest):
     return dest / MODULE
 
 
-def build(out, test):
-    info = json.loads(subprocess.check_output([GO, "mod", "download", "-json", MODULE]))
+def build(out, test, race):
+    env = dict(os.environ, GOWORK="off")
+    info = json.loads(subprocess.check_output([GO, "mod", "download", "-json", MODULE], env=env))
     if info["Sum"] != SUM:
         raise ValueError("wrong Ripsaw module version or digest")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -41,8 +42,7 @@ def build(out, test):
         src = unpack(info["Zip"], Path(directory))
 
         def run(*command):
-            subprocess.run(command, cwd=src, check=True,
-                           env=dict(os.environ, GOWORK="off", GOPROXY="off"))
+            subprocess.run(command, cwd=src, check=True, env=dict(env, GOPROXY="off"))
 
         run("git", "apply", "--no-index", "--unidiff-zero", str(HERE / "ripsaw.patch"))
         for subdir, target in [("_server", "cmd/ripsaw"), ("_policy", "internal/pool")]:
@@ -51,9 +51,12 @@ def build(out, test):
         (src / "internal/identity").mkdir()
         shutil.copyfile(HERE.parent / "internal/identity/identity.go", src / "internal/identity/identity.go")
         if test:
-            run(GO, "vet", "./internal/pool", "./cmd/ripsaw")
-            run(GO, "test", "-count=1", "./internal/pool")
-            run(GO, "test", "-count=1", "-run", "^TestAK", "./cmd/ripsaw")
+            run(GO, "vet", "-tags=akpool", "./internal/pool", "./cmd/ripsaw")
+            run(GO, "test", "-tags=akpool", "-count=1", "./internal/pool")
+            run(GO, "test", "-tags=akpool", "-count=1", "-run", "^TestAK", "./cmd/ripsaw")
+        if race:
+            run(GO, "test", "-tags=akpool", "-count=1", "-race", "-run", "^TestAK",
+                "./internal/pool", "./cmd/ripsaw")
         run(GO, "build", "-trimpath", "-buildvcs=false", "-tags=akpool",
             "-ldflags=-X main.releaseTag=akpool-v1", "-o", str(out), "./cmd/ripsaw")
 
@@ -62,5 +65,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("bin/ak-pool"))
     parser.add_argument("--test", action="store_true")
+    parser.add_argument("--race", action="store_true", help="race-check both patched packages")
     args = parser.parse_args()
-    build(args.out.absolute(), args.test)
+    build(args.out.absolute(), args.test, args.race)

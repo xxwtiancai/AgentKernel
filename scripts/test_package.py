@@ -1,17 +1,80 @@
 """Offline checks for local release artifacts."""
 
 import hashlib
+import io
 import posixpath
 import re
 import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import package
+import smoke
 
 
 class PackageTests(unittest.TestCase):
+    def test_rebuild_mismatch_cannot_replace_verified_outputs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp) / "dist"
+            dest.mkdir()
+            old = dest / "SHA256SUMS"
+            old.write_text("previous")
+            with (patch.object(package, "ROOT", Path(tmp)),
+                  patch.object(package, "build", side_effect=["first", "second"]),
+                  self.assertRaisesRegex(ValueError, "differ")):
+                package.main("v1.2.3", repeat=True)
+            self.assertEqual(list(dest.iterdir()), [old])
+            self.assertEqual(old.read_text(), "previous")
+
+    def test_archive_set_requires_every_platform_and_matching_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp)
+            version = "v1.2.3-test"
+            names = [f"ak_{version}_{os}_{arch}.tar.gz"
+                     for os in ("darwin", "linux") for arch in ("amd64", "arm64")]
+            for name in names:
+                (dest / name).write_bytes(name.encode())
+            sums = dest / "SHA256SUMS"
+            sums.write_text(package.checksums(dest, version))
+            smoke.verify_manifest(dest, version)
+            # A maintainer can attach a source bundle to the release set.
+            source = dest / f"AgentKernel-{version}-source.tar.gz"
+            source.write_bytes(b"source")
+            digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            sums.write_text(f"{digest}  {source.name}\n" + sums.read_text())
+            smoke.verify_manifest(dest, version)
+            source.write_bytes(b"changed source")
+            with self.assertRaises(ValueError):
+                smoke.verify_manifest(dest, version)
+            sums.write_text(package.checksums(dest, version))
+            (dest / names[0]).write_bytes(b"changed")
+            with self.assertRaises(ValueError):
+                smoke.verify_manifest(dest, version)
+            (dest / names[0]).unlink()
+            sums.write_text("\n".join(sums.read_text().splitlines()[1:]) + "\n")
+            with self.assertRaises((ValueError, FileNotFoundError)):
+                smoke.verify_manifest(dest, version)
+
+    def test_smoke_accepts_only_one_regular_executable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "test.tar.gz"
+            for names, mode, kind, expected in [
+                (["test/ak"], 0o644, tarfile.REGTYPE, "mode"),
+                (["test/ak"], 0o755, tarfile.SYMTYPE, "unsafe"),
+                (["test/ak", "test/ak"], 0o755, tarfile.REGTYPE, "unsafe"),
+                (["../ak"], 0o755, tarfile.REGTYPE, "unsafe"),
+            ]:
+                with self.subTest(names=names, mode=mode, kind=kind):
+                    with tarfile.open(archive, "w:gz") as tar:
+                        for name in names:
+                            info = tarfile.TarInfo(name)
+                            info.mode, info.type = mode, kind
+                            tar.addfile(info, io.BytesIO())
+                    with self.assertRaisesRegex(ValueError, expected):
+                        smoke.contents(archive)
+
     def test_rejects_non_release_input(self):
         for version in ("dev", "../dest", "v2", "v1.0.0 --bad-flag", "v1.0.0/arch"):
             with self.subTest(version=version), self.assertRaises(ValueError):
@@ -24,6 +87,14 @@ class PackageTests(unittest.TestCase):
             binary.write_bytes(b"fixture")
             archive = path / "ak.tar.gz"
             package.archive(archive, binary)
+            files = smoke.contents(archive)
+            self.assertEqual(files["ak"], b"fixture")
+            self.assertIn("pool/build.py", files)
+            self.assertIn("pool/ripsaw.patch", files)
+            self.assertIn("internal/identity/identity.go", files)
+            self.assertNotIn("ak-pool", files)
+            for subdir in ("_server", "_policy"):
+                self.assertTrue(any(n.startswith(f"pool/{subdir}/") and n.endswith(".go") for n in files))
             first = hashlib.sha256(archive.read_bytes()).digest()
             binary.touch()
             package.archive(archive, binary)

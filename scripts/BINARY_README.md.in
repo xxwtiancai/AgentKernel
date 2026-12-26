@@ -1,6 +1,6 @@
 # AgentKernel command-line archive
 
-This local preview contains `ak`, offline example traces and operating
+This preview contains `ak`, the optimized pool build recipe, replay traces and operating
 instructions. Extract into a trusted directory and verify the archive
 against the accompanying SHA256SUMS from a trusted source.
 
@@ -22,6 +22,23 @@ GOBIN="$PWD" go install -trimpath github.com/shreeve/ripsaw/cmd/ripsaw@v0.5.7
 
 Review [security](SECURITY.md) first. Only within the same permission
 boundary as the pool, try `./ak run --trust-pool -- echo ready`.
+
+### Optional optimized server
+
+The archive includes the patch and Go sources. Build the server locally
+with Git, Python 3.9+, Go 1.24+ and a working native toolchain. The first
+build needs access to the pinned upstream sources.
+
+```sh
+python3 pool/build.py --out "$PWD/ak-pool" --test
+```
+
+After draining the stock pool, use `./ak serve` to start the optimized
+server in the foreground. All cooperating terminals must use the same
+private pool directory and permissions. Verify the active backend with
+`./ak status --json` before adopting it. Read [operations](docs/operations.md)
+for startup, policy and rollback instructions.
+
 These archives are local builds with no Apple Developer ID signing or
 notarization. Use a trusted source build where required by local policy.
 
@@ -33,6 +50,8 @@ See [operations](docs/operations.md), [adapters](docs/adapters.md),
 
 解压后运行 `./ak version` 和 `./ak replay examples/replay/mixed.json`
 即可查看版本并回放离线样例。运行实际命令还需要单独安装 Ripsaw v0.5.7。
-可用上面的 Go 安装命令把它放入当前目录，再运行 `./ak doctor`。只有确认
-调用方和池的执行权限一致时才使用 `--trust-pool`。这些本地构建没有使用
+可用上面的 Go 安装命令把它放入当前目录，再运行 `./ak doctor`。若要使用
+优化池，请用包内的 `pool/build.py` 在目标机器上构建。先排空原版池，
+再运行 `./ak serve`，让其他终端连接同一个池。只有确认调用方和池的
+执行权限一致时才使用 `--trust-pool`。这些构建没有使用
 Apple Developer ID 签名或公证，请遵守本机信任策略。

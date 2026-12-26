@@ -2,6 +2,7 @@
 /.omx/
 /bin/
 /dist/
+/measurements/
 /coverage.out
 /coverage.html
 *.test

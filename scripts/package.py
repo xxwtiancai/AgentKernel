@@ -1,12 +1,12 @@
 """Create reproducible, local-only archives. The execution backend is separate."""
 
+import argparse
 import gzip
 import hashlib
 import io
 import os
 import re
 import subprocess
-import sys
 import tarfile
 import tempfile
 from pathlib import Path
@@ -21,14 +21,30 @@ def validate(version):
         raise ValueError("use VERSION=vX.Y.Z or a prerelease such as v0.1.0-rc.1")
 
 
-def archive(path, binary):
-    files = {"ak": binary, "README.md": ROOT / "scripts/BINARY_README.md.in"}
+def sources():
+    """List all non-executable assets, including the portable pool build recipe."""
+    files = {"README.md": ROOT / "scripts/BINARY_README.md.in"}
     for name in ("LICENSE", "SECURITY.md", "THIRD_PARTY_NOTICES.md",
-                 "docs/operations.md", "docs/replay.md", "docs/adapters.md"):
+                 "docs/operations.md", "docs/replay.md", "docs/adapters.md",
+                 "pool/build.py", "pool/ripsaw.patch", "internal/identity/identity.go"):
         files[name] = ROOT / name
+    for folder in ("pool/_server", "pool/_policy"):
+        paths = list((ROOT / folder).glob("*.go"))
+        if not paths:
+            raise ValueError(f"missing pool sources in {folder}")
+        for path in paths:
+            files[str(path.relative_to(ROOT))] = path
     for name in ("mixed", "fanout", "lookahead", "low-pressure"):
         trace = f"examples/replay/{name}.json"
         files[trace] = ROOT / trace
+    for path in files.values():
+        if path.is_symlink() or not path.is_file() or ROOT not in path.resolve().parents:
+            raise ValueError(f"expected a regular file inside the checkout: {path}")
+    return files
+
+
+def archive(path, binary):
+    files = dict(sources(), ak=binary)
     prefix = path.name.removesuffix(".tar.gz")
     with (path.open("wb") as raw,
           gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as gz,
@@ -41,36 +57,56 @@ def archive(path, binary):
             tar.addfile(entry, io.BytesIO(data))
 
 
-def main(version):
+def targets(version):
+    for system in PLATFORMS:
+        for arch in ARCHITECTURES:
+            yield system, arch, f"ak_{version}_{system}_{arch}.tar.gz"
+
+
+def checksum(path):
+    return f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}"
+
+
+def checksums(directory, version):
+    return "".join(checksum(directory / name) + "\n" for _, _, name in targets(version))
+
+
+def build(directory, version):
+    binary = directory / "ak"
+    for system, arch, name in targets(version):
+        env = dict(os.environ, GOOS=system, GOARCH=arch, CGO_ENABLED="0")
+        subprocess.run(
+            [env.get("GO", "go"), "build", "-trimpath", "-buildvcs=false",
+             "-ldflags", f"-s -w -X main.version={version}", "-o", binary, "./cmd/ak"],
+            check=True, cwd=ROOT, env=env)
+        archive(directory / name, binary)
+    return checksums(directory, version)
+
+
+def main(version, repeat=False):
     validate(version)
     dest = ROOT / "dist"
     dest.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest) as tmp:
-        checksums = []
         work = Path(tmp)
-        binary = work / "ak"
-        for system in PLATFORMS:
-            for arch in ARCHITECTURES:
-                env = dict(os.environ, GOOS=system, GOARCH=arch, CGO_ENABLED="0")
-                subprocess.run(
-                    [env.get("GO", "go"), "build", "-trimpath", "-buildvcs=false",
-                     "-ldflags", f"-s -w -X main.version={version}", "-o", binary, "./cmd/ak"],
-                    check=True, cwd=ROOT, env=env)
-                name = f"ak_{version}_{system}_{arch}.tar.gz"
-                archive(work / name, binary)
-                digest = hashlib.sha256((work / name).read_bytes()).hexdigest()
-                checksums.append(f"{digest}  {name}\n")
-        (work / "SHA256SUMS").write_text("".join(checksums), encoding="utf-8")
-        for item in sorted(work.glob("*.tar.gz")):
-            item.replace(dest / item.name)
+        manifest = build(work, version)
+        if repeat:
+            with tempfile.TemporaryDirectory(dir=dest) as second:
+                if build(Path(second), version) != manifest:
+                    raise ValueError("release archives differ across two builds")
+        (work / "SHA256SUMS").write_text(manifest, encoding="utf-8")
+        for _, _, name in targets(version):
+            (work / name).replace(dest / name)
         (work / "SHA256SUMS").replace(dest / "SHA256SUMS")
-        print("".join(checksums), end="")
+        print(manifest, end="")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("usage: python3 scripts/package.py vX.Y.Z")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("version")
+    parser.add_argument("--repeat", action="store_true", help="compare two builds before writing dist")
+    args = parser.parse_args()
     try:
-        main(sys.argv[1])
+        main(args.version, args.repeat)
     except ValueError as error:
         raise SystemExit(str(error)) from error

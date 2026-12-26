@@ -7,11 +7,18 @@ from collections import Counter
 from pathlib import Path
 
 import compare
+import evidence
 
 RESULTS = Path(__file__).with_name("results")
 
 
 class RecordedEvidence(unittest.TestCase):
+    def test_archive_inventory_and_checksums(self):
+        manifest = json.loads(evidence.INDEX.read_text(encoding="utf-8"))
+        actual = {p.relative_to(RESULTS.resolve()).as_posix(): evidence.digest(p.read_bytes())
+                  for p in evidence.inventory(RESULTS.resolve())}
+        self.assertEqual(actual, {name: row["sha256"] for name, row in manifest.items()})
+
     def test_raw_trials_have_one_row_per_block_case_and_arm(self):
         traces = list(RESULTS.glob("*.jsonl.gz"))
         self.assertTrue(traces)

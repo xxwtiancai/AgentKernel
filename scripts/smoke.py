@@ -1,0 +1,134 @@
+"""Verify each archive digest and exercise the native CLI with both local pools."""
+
+import argparse
+import json
+import os
+import platform
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+from pathlib import Path
+
+import package
+
+
+def verify_manifest(directory, version):
+    actual = package.checksums(directory, version).splitlines()
+    expected = (directory / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+    source = directory / f"AgentKernel-{version}-source.tar.gz"
+    if any(line.endswith("  " + source.name) for line in expected):
+        actual.append(package.checksum(source))
+    if sorted(actual) != sorted(expected):
+        raise ValueError("release manifest differs from the expected archives")
+
+
+def contents(archive):
+    # Materialize only known paths, never arbitrary links or member names. Check
+    # every source byte against this checkout before running the packaged recipe.
+    prefix = archive.name.removesuffix(".tar.gz") + "/"
+    sources = package.sources()
+    files = {}
+    with tarfile.open(archive, "r:gz") as tar:
+        for member in tar:
+            name = member.name.removeprefix(prefix)
+            if (name == member.name or not member.isfile() or name in files
+                    or (name != "ak" and name not in sources)):
+                raise ValueError(f"unsafe or unexpected member {member.name!r}")
+            if member.mode != (0o755 if name == "ak" else 0o644):
+                raise ValueError(f"invalid mode for {name}")
+            files[name] = tar.extractfile(member).read()
+    if "ak" not in files or any(files.get(n) != src.read_bytes() for n, src in sources.items()):
+        raise ValueError("missing executable or changed archive sources")
+    return files
+
+
+def exercise(ak, backend, home, optimized):
+    home.mkdir(mode=0o700)
+    env = {"HOME": str(home), "TMPDIR": str(home), "PATH": os.defpath,
+           "RIPSAW_HOME": str(home), "AK_RIPSAW": str(backend)}
+
+    def invoke(*args, code=0):
+        result = subprocess.run([ak, *args], cwd=home, env=env, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, check=False, timeout=20)
+        if result.returncode != code:
+            raise RuntimeError(f"ak {args[0]} returned {result.returncode}, expected {code}")
+        return result.stdout
+
+    doctor = json.loads(invoke("doctor", "--json"))
+    if (not doctor["ready"] or doctor["pool"]["running"]
+            or doctor["optimized_server_installed"] != optimized):
+        raise ValueError("expected a compatible, idle private pool")
+    cmd = [ak if optimized else backend, "serve", "--cpus=2", "--max=2", "--sample=50ms",
+           "--disk=observe", "--host-idle=true", "--cgroup=off", "--idle=30s"]
+    server = subprocess.Popen(cmd, cwd=home, env=env, stdin=subprocess.DEVNULL)
+    try:
+        deadline = time.monotonic() + 10
+        while not json.loads(invoke("status", "--json"))["running"]:
+            if server.poll() is not None or time.monotonic() >= deadline:
+                raise RuntimeError("private server failed to start")
+            time.sleep(0.05)
+        invoke("run", "--trust-pool", "--session", "root", "--group-by", "session",
+               "--", "/usr/bin/true")
+        output = invoke("run", "--trust-pool", "--lock", "test", "--timeout", "5s",
+                        "--", "/bin/sh", "-c", 'printf "%s" "$1"; exit 37',
+                        "smoke", "two words", code=37)
+        status = json.loads(invoke("status", "--json"))
+        if (output != b"two words" or status["runs"] or status["pid"] != server.pid
+                or status["pool_id"] != doctor["pool"]["pool_id"]):
+            raise ValueError("unexpected foreground streams or pool lifecycle")
+        if optimized:
+            if (status["pool_version"] != "akpool-v1" or status["ak_profile"] != "balanced"
+                    or status["ak_inline_starts"] < 1):
+                raise ValueError("optimized execution was not exercised")
+        elif status["pool_version"] != doctor["pool"]["client_version"]:
+            raise ValueError("unexpected stock backend")
+    finally:
+        if server.poll() is None:
+            try:
+                subprocess.run([backend, "stop"], env=env, cwd=home, check=True, timeout=5)
+                if server.wait(timeout=5):
+                    raise RuntimeError("private server failed to drain")
+            finally:
+                if server.poll() is None:
+                    server.kill()
+                    server.wait()
+
+
+def smoke(directory, version, backend):
+    package.validate(version)
+    verify_manifest(directory, version)
+    os_name = platform.system().lower()
+    arch = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine(), platform.machine())
+    files = contents(directory / f"ak_{version}_{os_name}_{arch}.tar.gz")
+    with tempfile.TemporaryDirectory(prefix="ak-smoke-", dir="/tmp") as tmp:
+        root = Path(tmp)
+        for name, data in files.items():
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        ak = root / "ak"
+        ak.chmod(0o755)
+        banner = subprocess.check_output([ak, "version"], cwd=root, timeout=5)
+        if not banner.startswith(f"ak {version} ({os_name}/{arch})".encode()):
+            raise ValueError("wrong binary version or target")
+        report = json.loads(subprocess.check_output(
+            [ak, "replay", "examples/replay/mixed.json"], cwd=root, timeout=5))
+        if ([s["id"] for s in report["starts"]] != ["a", "b", "d", "c"]
+                or report["starts"][1]["option"]["workers"] != 3
+                or report["remaining"] != {"cpu": 3, "mem_gib": 2}):
+            raise ValueError("archive replay produced an unexpected admission decision")
+        exercise(ak, backend, root / "stock", False)
+        subprocess.run([sys.executable, "pool/build.py", "--out", root / "ak-pool"],
+                       cwd=root, check=True, timeout=300)
+        exercise(ak, backend, root / "optimized", True)
+    print(f"Verified all hashes and native {os_name}/{arch} smoke for {version}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("version")
+    parser.add_argument("--backend", type=Path, default=package.ROOT / "bin/ripsaw")
+    args = parser.parse_args()
+    smoke(package.ROOT / "dist", args.version, args.backend.resolve(strict=True))
