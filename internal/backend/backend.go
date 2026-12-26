@@ -23,8 +23,9 @@ import (
 )
 
 const (
-	Release  = "v0.5.7"
-	Revision = "c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6"
+	Release     = "v0.5.7"
+	Revision    = "c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6"
+	PoolVersion = "akpool-v1"
 )
 
 type Client struct {
@@ -182,6 +183,17 @@ func (c Client) dial(ctx context.Context) (net.Conn, error) {
 // Status issues a single read-only, descriptor-free v0.5.7 request. It never
 // starts a pool or a subprocess. Only an absent or refused socket means idle.
 func (c Client) Status(ctx context.Context) (Status, error) {
+	return c.readStatus(ctx, false)
+}
+
+// Preflight retains the same version and pool checks as Status. Stock servers
+// ignore AKProbe and return their usual snapshot. The optimized backend avoids
+// copying every live command and resource reading for each new submission.
+func (c Client) Preflight(ctx context.Context) (Status, error) {
+	return c.readStatus(ctx, true)
+}
+
+func (c Client) readStatus(ctx context.Context, compact bool) (Status, error) {
 	version, err := c.clientVersion()
 	if err != nil {
 		return Status{}, err
@@ -201,7 +213,11 @@ func (c Client) Status(ctx context.Context) (Status, error) {
 	if err := conn.SetDeadline(deadline); err != nil {
 		return Status{}, err
 	}
-	if _, err := io.WriteString(conn, "\x01"+`{"Op":"status"}`+"\n"); err != nil {
+	body := `{"Op":"status"}`
+	if compact {
+		body = `{"Op":"status","AKProbe":true}`
+	}
+	if _, err := io.WriteString(conn, "\x01"+body+"\n"); err != nil {
 		return Status{}, err
 	}
 	var reply struct{ Status *snapshot }
@@ -213,6 +229,9 @@ func (c Client) Status(ctx context.Context) (Status, error) {
 		return Status{}, errors.New("incomplete Ripsaw status, cannot identify the pool")
 	}
 	s.ClientVersion = version
+	if compact {
+		return s.preflight(), nil
+	}
 	return s.public(c.PoolID()), nil
 }
 

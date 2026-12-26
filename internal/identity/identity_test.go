@@ -70,3 +70,14 @@ func TestOptionalSessionProjects(t *testing.T) {
 		t.Fatal("missing root accepted")
 	}
 }
+
+func TestRequestClassRoundTrip(t *testing.T) {
+	tag := New("project", "root", "playwright", "workers", 65535, "session")
+	legacy := tag.Name()
+	if decoded, ok := Parse(legacy + ".i"); !ok || decoded.Name() == legacy || len(decoded.Name()) > 120 {
+		t.Error("bounded interactive preference missing from receipt")
+	}
+	if decoded, ok := Parse(legacy); !ok || decoded != tag {
+		t.Error("previous requests must remain readable")
+	}
+}

@@ -21,6 +21,7 @@ import (
 const usage = `AgentKernel • one local pool for foreground development commands
 
   ak doctor [--json]                    inspect the client, endpoint and safety boundary
+  ak serve [options]                   start the optimized foreground pool on this endpoint
   ak run [options] -- command [args]    submit once and wait for the original exit code
   ak status [--json]                    list live AgentKernel requests in this pool
   ak why [--json] ID                    explain a live request or look up its receipt
@@ -51,6 +52,8 @@ func Main(args []string, version string) int {
 		return 0
 	case "_exec":
 		return stage(args[1:])
+	case "serve":
+		return serve(args[1:])
 	case "run":
 		return run(args[1:])
 	case "replay":
@@ -220,6 +223,9 @@ func printStatus(s backend.Status) {
 		return
 	}
 	fmt.Printf("Pool %s   pid %d   CPU %.2f/%d available   memory %s   disk %s   %d other runs\n", s.ID, s.PID, s.Available, s.Budget, s.MemoryState, s.DiskMode, s.Other)
+	if s.Profile != "" {
+		fmt.Printf("Policy %s   overlaps %d   guarded %t   attached starts %d   interactive %t\n", s.Profile, s.Overlaps, s.Protecting, s.InlineStarts, s.AllowInteractive)
+	}
 	if len(s.Runs) == 0 {
 		fmt.Println("No live AgentKernel requests.")
 		return
@@ -236,6 +242,9 @@ func printRun(r backend.Run) {
 	fmt.Printf("%s   %s   %s   %s", r.ID, r.State, r.Tool, r.Mode)
 	if r.Limit > 0 {
 		fmt.Printf(" %d", r.Limit)
+	}
+	if r.Interactive {
+		fmt.Print("   interactive")
 	}
 	fmt.Printf("   queued %s\n", time.Duration(r.QueueMS)*time.Millisecond)
 	if r.BlockedBy != "" {

@@ -21,11 +21,11 @@ import (
 )
 
 type options struct {
-	project, session, lock, idFile, version, groupBy string
-	memory, disk                                     uint64
-	timeout                                          time.Duration
-	jobs, workers                                    int
-	trust, direct, dryRun                            bool
+	project, session, lock, idFile, version, groupBy, transport string
+	memory, disk                                                uint64
+	timeout                                                     time.Duration
+	jobs, workers                                               int
+	trust, direct, dryRun, interactive                          bool
 }
 
 func (o *options) parse(args []string) ([]string, error) {
@@ -34,6 +34,8 @@ func (o *options) parse(args []string) ([]string, error) {
 		fmt.Fprintln(f.Output(), "Usage: ak run [options] -- command [args...]")
 		f.PrintDefaults()
 	}
+	f.BoolVar(&o.interactive, "interactive", false, "request bounded priority on an operator-enabled AgentKernel pool")
+	f.StringVar(&o.transport, "transport", "auto", "auto, attached (requires ak serve), or cli (compatibility path)")
 	f.BoolVar(&o.trust, "trust-pool", os.Getenv("AK_TRUST_POOL") == "1", "assert caller and pool share permissions (or AK_TRUST_POOL=1)")
 	f.BoolVar(&o.direct, "direct", false, "explicitly bypass scheduling and all adaptation")
 	f.BoolVar(&o.dryRun, "dry-run", false, "show a sanitized JSON plan without invoking the backend or command")
@@ -82,6 +84,12 @@ func (o *options) parse(args []string) ([]string, error) {
 	default:
 		return nil, failUsage("--group-by must be project or session")
 	}
+	if o.transport != "auto" && o.transport != "cli" && o.transport != "attached" {
+		return nil, failUsage("invalid --transport")
+	}
+	if o.interactive && (o.lock != "" || o.transport == "cli") || o.transport == "attached" && o.lock != "" {
+		return nil, failUsage("interactive and attached requests require an unlocked attached command")
+	}
 	if o.timeout < 0 || o.jobs != 0 && o.workers != 0 {
 		return nil, failUsage("invalid timeout or conflicting concurrency options")
 	}
@@ -103,7 +111,7 @@ func failUsage(msg string) error {
 }
 
 func (o options) needsPool() bool {
-	return o.groupBy == "session" || o.lock != "" || o.memory > 0 || o.disk > 0 ||
+	return o.interactive || (o.transport != "" && o.transport != "auto") || o.groupBy == "session" || o.lock != "" || o.memory > 0 || o.disk > 0 ||
 		o.timeout != 0 || o.idFile != "" || o.jobs > 0 || o.workers > 0
 }
 
@@ -150,6 +158,9 @@ func (o options) plan(argv []string, dir string) (adapter.Decision, error) {
 	if err == nil && d.Mode == "inherit" && o.needsPool() {
 		return d, errors.New("a parent already holds the grant, place resource options on the outermost run")
 	}
+	if err == nil && d.Mode == "jobserver" && (o.interactive || o.transport == "attached") {
+		return d, errors.New("a Cargo jobserver requires the stock client transport")
+	}
 	return d, err
 }
 
@@ -180,12 +191,14 @@ func run(args []string) int {
 	if opt.dryRun {
 		return emit(struct {
 			adapter.Decision
-			Managed bool   `json:"managed"`
-			Memory  uint64 `json:"memory_need_bytes,omitempty"`
-			Disk    uint64 `json:"disk_need_bytes,omitempty"`
-			GroupBy string `json:"group_by"`
-			Timeout string `json:"timeout,omitempty"`
-		}{d, !opt.direct && d.Mode != "inherit", opt.memory, opt.disk, opt.groupBy, opt.timeout.String()})
+			Managed     bool   `json:"managed"`
+			Memory      uint64 `json:"memory_need_bytes,omitempty"`
+			Disk        uint64 `json:"disk_need_bytes,omitempty"`
+			GroupBy     string `json:"group_by"`
+			Timeout     string `json:"timeout,omitempty"`
+			Transport   string `json:"transport"`
+			Interactive bool   `json:"interactive,omitempty"`
+		}{d, !opt.direct && d.Mode != "inherit", opt.memory, opt.disk, opt.groupBy, opt.timeout.String(), opt.transport, opt.interactive})
 	}
 	if opt.direct || d.Mode == "inherit" {
 		return execute(argv)
@@ -200,7 +213,7 @@ func run(args []string) int {
 	if err != nil {
 		return fail(1, err)
 	}
-	status, err := client.Status(context.Background())
+	status, err := client.Preflight(context.Background())
 	if err != nil {
 		return fail(1, err)
 	}
@@ -217,6 +230,30 @@ func run(args []string) int {
 		opt.project = identity.ProjectRoot(dir)
 	}
 	tag := identity.New(opt.project, opt.session, d.Tool, d.Mode, max(d.Workers, d.Jobs), opt.groupBy)
+	tag.Interactive = opt.interactive
+	path, err := resolve(d.Argv[0])
+	if err != nil {
+		return lookupError(err)
+	}
+	if opt.idFile != "" {
+		if err := writeID(opt.idFile, tag.ID); err != nil {
+			return fail(1, err)
+		}
+	}
+	if status.PoolVersion == backend.PoolVersion && opt.transport != "cli" && opt.lock == "" && d.Mode != "jobserver" {
+		env, err := managedEnvironment(opt, tag.ID)
+		if err != nil {
+			return fail(1, err)
+		}
+		code, err := client.Submit(context.Background(), status, backend.Submission{
+			Tag: tag, Label: tag.Label(d.Argv, ""), Dir: dir, Env: env, Payload: payload(path, d.Argv),
+			Memory: opt.memory, Disk: opt.disk, Timeout: opt.timeout, Interactive: opt.interactive,
+		})
+		if err != nil {
+			return fail(code, err)
+		}
+		return code
+	}
 	self, err := os.Executable()
 	if err != nil {
 		return fail(1, err)
@@ -224,18 +261,9 @@ func run(args []string) int {
 	if !utf8.ValidString(self) {
 		return fail(1, errors.New("the backend requires a UTF-8 helper path"))
 	}
-	path, err := resolve(d.Argv[0])
-	if err != nil {
-		return lookupError(err)
-	}
 	env, err := stageEnvironment(path, d.Argv, opt, tag.ID)
 	if err != nil {
 		return fail(1, err)
-	}
-	if opt.idFile != "" {
-		if err := writeID(opt.idFile, tag.ID); err != nil {
-			return fail(1, err)
-		}
 	}
 	// Replace the client instead of spawning a second process. Ripsaw now
 	// owns the original PID, signals, stdio and disconnect-on-death behavior.
@@ -243,6 +271,12 @@ func run(args []string) int {
 }
 
 func (o options) preflight(s backend.Status, dir string) error {
+	if o.interactive && (!s.Running || s.PoolVersion != backend.PoolVersion || !s.AllowInteractive) {
+		return errors.New("--interactive needs a live ak serve --ak-interactive=true pool")
+	}
+	if o.transport == "attached" && (!s.Running || s.PoolVersion != backend.PoolVersion) {
+		return errors.New("--transport=attached requires a live ak serve pool")
+	}
 	if !utf8.ValidString(dir) {
 		return errors.New("the backend requires a UTF-8 working directory")
 	}

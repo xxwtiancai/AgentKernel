@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-
 	"time"
 
 	"agentkernel/internal/identity"
@@ -27,13 +26,8 @@ func (c Client) Cancel(ctx context.Context, id string) (Run, error) {
 		return Run{}, errors.New("no reachable pool, no cancellation sent")
 	}
 	defer conn.Close()
-	raw, err := conn.(*net.UnixConn).SyscallConn()
+	pid, err := connectedPID(conn.(*net.UnixConn))
 	if err != nil {
-		return Run{}, err
-	}
-	var pid int
-	var peerErr error
-	if err = raw.Control(func(fd uintptr) { pid, peerErr = peerPID(int(fd)) }); err != nil || peerErr != nil || pid <= 0 {
 		return Run{}, errors.New("cannot establish server identity, no cancellation sent")
 	}
 	status, err := c.Status(ctx)
@@ -76,6 +70,24 @@ func (c Client) Cancel(ctx context.Context, id string) (Run, error) {
 			return receipt, nil
 		}
 	}
+}
+
+// The kernel identifies the process on the connected socket, even if the
+// filesystem endpoint is replaced between inspection and a state change.
+func connectedPID(conn *net.UnixConn) (int, error) {
+	raw, err := conn.SyscallConn()
+	if err != nil {
+		return 0, err
+	}
+	var pid int
+	var peerErr error
+	if err := raw.Control(func(fd uintptr) { pid, peerErr = peerPID(int(fd)) }); err != nil {
+		return 0, err
+	}
+	if peerErr != nil || pid <= 0 {
+		return 0, errors.New("cannot establish pool identity")
+	}
+	return pid, nil
 }
 
 func cancelTarget(status Status, peer int, id string) (Run, error) {

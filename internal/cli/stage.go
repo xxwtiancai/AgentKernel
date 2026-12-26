@@ -29,7 +29,7 @@ func chunkKey(i int) string {
 	return payloadKey + "_" + strconv.Itoa(i)
 }
 
-func stageEnvironment(path string, argv []string, opt options, id string) ([]string, error) {
+func managedEnvironment(opt options, id string) ([]string, error) {
 	env := os.Environ()
 	keep := env[:0]
 	for _, entry := range env {
@@ -46,11 +46,22 @@ func stageEnvironment(path string, argv []string, opt options, id string) ([]str
 		}
 		keep = append(keep, entry)
 	}
+	return append(keep, "AK_SESSION="+opt.session, "AK_PROJECT="+opt.project, "AK_REQUEST_ID="+id, "AK_ACTIVE=1"), nil
+}
+
+func payload(path string, argv []string) []byte {
+	return []byte(path + "\x00" + strings.Join(argv, "\x00"))
+}
+
+func stageEnvironment(path string, argv []string, opt options, id string) ([]string, error) {
+	keep, err := managedEnvironment(opt, id)
+	if err != nil {
+		return nil, err
+	}
 	if opt.lock != "" {
 		keep = append(keep, lockKey+"="+identity.Digest("lock", opt.lock))
 	}
-	frame := path + "\x00" + strings.Join(argv, "\x00")
-	data := base64.RawStdEncoding.EncodeToString([]byte(frame))
+	data := base64.RawStdEncoding.EncodeToString(payload(path, argv))
 	for i := 0; ; i++ {
 		keep = append(keep, chunkKey(i)+"="+data[:min(chunkSize, len(data))])
 		if len(data) < chunkSize {
@@ -58,7 +69,7 @@ func stageEnvironment(path string, argv []string, opt options, id string) ([]str
 		}
 		data = data[chunkSize:]
 	}
-	return append(keep, "AK_SESSION="+opt.session, "AK_PROJECT="+opt.project, "AK_REQUEST_ID="+id, "AK_ACTIVE=1"), nil
+	return keep, nil
 }
 
 func readEnvelope() (string, []string, error) {

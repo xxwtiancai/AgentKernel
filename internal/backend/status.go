@@ -12,22 +12,31 @@ import (
 
 // Pool contains only explicitly selected fields from the stock JSON interface.
 type Pool struct {
-	ID            string   `json:"pool_id"`
-	PID           int      `json:"pid,omitempty"`
-	PoolStartedMS int64    `json:"pool_started_ms,omitempty"`
-	ClientVersion string   `json:"client_version"`
-	PoolVersion   string   `json:"pool_version,omitempty"`
-	Draining      bool     `json:"update_draining,omitempty"`
-	Budget        int      `json:"budget"`
-	Available     float64  `json:"available"`
-	HostIdle      *float64 `json:"host_idle,omitempty"`
-	MaxLive       int      `json:"max_live,omitempty"`
-	SampleMS      int      `json:"sample_ms,omitempty"`
-	Accounting    string   `json:"accounting,omitempty"`
-	Pressure      bool     `json:"memory_pressure"`
-	Free          *uint64  `json:"memory_free_bytes,omitempty"`
-	Reserved      uint64   `json:"memory_reserved_bytes"`
-	DiskReserve   uint64   `json:"disk_reserve_bytes,omitempty"`
+	Reserve          bool     `json:"ak_reserve,omitempty"`
+	Native           bool     `json:"ak_native,omitempty"`
+	Nice             int      `json:"ak_nice,omitempty"`
+	NiceStarts       uint64   `json:"ak_nice_starts,omitempty"`
+	Profile          string   `json:"ak_profile,omitempty"`
+	AllowInteractive bool     `json:"ak_interactive,omitempty"`
+	Overlaps         uint64   `json:"ak_overlaps,omitempty"`
+	Protecting       bool     `json:"ak_protecting,omitempty"`
+	InlineStarts     uint64   `json:"ak_inline_starts,omitempty"`
+	ID               string   `json:"pool_id"`
+	PID              int      `json:"pid,omitempty"`
+	PoolStartedMS    int64    `json:"pool_started_ms,omitempty"`
+	ClientVersion    string   `json:"client_version"`
+	PoolVersion      string   `json:"pool_version,omitempty"`
+	Draining         bool     `json:"update_draining,omitempty"`
+	Budget           int      `json:"budget"`
+	Available        float64  `json:"available"`
+	HostIdle         *float64 `json:"host_idle,omitempty"`
+	MaxLive          int      `json:"max_live,omitempty"`
+	SampleMS         int      `json:"sample_ms,omitempty"`
+	Accounting       string   `json:"accounting,omitempty"`
+	Pressure         bool     `json:"memory_pressure"`
+	Free             *uint64  `json:"memory_free_bytes,omitempty"`
+	Reserved         uint64   `json:"memory_reserved_bytes"`
+	DiskReserve      uint64   `json:"disk_reserve_bytes,omitempty"`
 }
 
 type snapshot struct {
@@ -100,10 +109,16 @@ type Run struct {
 	label      string
 }
 
-func (s snapshot) public(poolID string) Status {
-	out := Status{Pool: s.Pool, Running: *s.Running, Runs: []Run{}, DiskMode: s.Disk.Mode, DiskState: s.Disk.State, MemoryState: s.Memory.State}
-	out.ID = poolID
+func (s snapshot) preflight() Status {
+	out := Status{Pool: s.Pool, Running: *s.Running}
 	out.Draining = s.Draining || s.PendingRelease != ""
+	return out
+}
+
+func (s snapshot) public(poolID string) Status {
+	out := s.preflight()
+	out.ID, out.Runs = poolID, []Run{}
+	out.DiskMode, out.DiskState, out.MemoryState = s.Disk.Mode, s.Disk.State, s.Memory.State
 	usage := make(map[int]*Usage, len(s.Tasks))
 	for i := range s.Tasks {
 		usage[s.Tasks[i].ID] = &s.Tasks[i].Usage
@@ -134,8 +149,8 @@ func (s snapshot) public(poolID string) Status {
 func supported(v string) bool { return v == Revision || v == Release }
 
 func (s Status) checkBuilds() error {
-	if !supported(s.ClientVersion) || s.Running && !supported(s.PoolVersion) {
-		return fmt.Errorf("unsupported Ripsaw build, require %s (%s) for both client and pool", Release, Revision[:12])
+	if !supported(s.ClientVersion) || s.Running && !supported(s.PoolVersion) && s.PoolVersion != PoolVersion {
+		return fmt.Errorf("unsupported backend, need Ripsaw %s (%s) and a matching stock or %s pool", Release, Revision[:12], PoolVersion)
 	}
 	return nil
 }

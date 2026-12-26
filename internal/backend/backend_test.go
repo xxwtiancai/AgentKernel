@@ -235,3 +235,14 @@ func TestRefusesMisdirectedEndpoint(t *testing.T) {
 		t.Error("redirected pool uses unrelated crash guard")
 	}
 }
+
+func TestLaunchPreflightHonorsPendingRelease(t *testing.T) {
+	var s snapshot
+	if err := json.Unmarshal([]byte(`{"pid":11,"pool_started_ms":5,"running":true,"budget":2,"pool_version":"v0.5.7","pending_release":"next"}`), &s); err != nil {
+		t.Fatal(err)
+	}
+	s.ClientVersion = Release
+	if !s.preflight().Draining || s.preflight().Compatible() == nil {
+		t.Fatal("lightweight launch missed the stock update marker")
+	}
+}

@@ -1,6 +1,7 @@
 //go:build integration
 
-// These black-box tests exercise two real clients and the pinned stock server.
+// Run against stock Ripsaw, or supply AK_TEST_POOL to exercise ak serve.
+// The no-server cases deliberately keep the normal stock cold start.
 // Every test has its own home and bounded commands, including the server.
 package integration
 
@@ -22,28 +23,39 @@ import (
 )
 
 type run struct {
-	ID      string
-	State   string
-	Job     int    `json:"job_id"`
-	Root    string `json:"root_session"`
-	Held    string `json:"blocked_by"`
-	Started int64  `json:"started_ms"`
-	Exit    *int   `json:"exit_code"`
-	Need    uint64 `json:"memory_need_bytes"`
-	Source  string `json:"memory_need_source"`
-	Disk    uint64 `json:"disk_need_bytes"`
+	Interactive bool `json:"interactive"`
+	ID          string
+	State       string
+	Job         int    `json:"job_id"`
+	Root        string `json:"root_session"`
+	Mode        string `json:"mode"`
+	Limit       int    `json:"limit"`
+	Held        string `json:"blocked_by"`
+	Started     int64  `json:"started_ms"`
+	Exit        *int   `json:"exit_code"`
+	Need        uint64 `json:"memory_need_bytes"`
+	Source      string `json:"memory_need_source"`
+	Disk        uint64 `json:"disk_need_bytes"`
 }
 
 type status struct {
-	PID  int
-	Pool string `json:"pool_id"`
-	Runs []run
+	Nice        int  `json:"ak_nice"`
+	Adjusted    int  `json:"ak_nice_starts"`
+	Reserve     bool `json:"ak_reserve"`
+	Native      bool `json:"ak_native"`
+	PID         int
+	Pool        string `json:"pool_id"`
+	Version     string `json:"pool_version"`
+	Profile     string `json:"ak_profile"`
+	Inline      int    `json:"ak_inline_starts"`
+	Interactive bool   `json:"ak_interactive"`
+	Runs        []run
 }
 
 type pool struct {
-	t                *testing.T
-	home, ak, ripsaw string
-	server           *exec.Cmd
+	t                           *testing.T
+	home, ak, ripsaw, optimized string
+	server                      *exec.Cmd
 }
 
 func TestForeground(t *testing.T) {
@@ -65,11 +77,16 @@ func TestForeground(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tc := range []struct {
+	optimized := os.Getenv("AK_TEST_POOL")
+	if optimized != "" && !filepath.IsAbs(optimized) {
+		t.Fatal("AK_TEST_POOL must be an absolute path")
+	}
+	type testCase struct {
 		name  string
 		slots int
 		test  func(*pool)
-	}{
+	}
+	cases := []testCase{
 		{"first-use", 0, firstUse},
 		{"sibling-install", 0, siblingInstall},
 		{"session-labels", 2, sessionLabels},
@@ -84,7 +101,19 @@ func TestForeground(t *testing.T) {
 		{"reused-job-number", 2, restart},
 		{"nested-max-one", 1, nested},
 		{"execution-timeout", 2, timeout},
-	} {
+	}
+	if optimized != "" {
+		cases = append(cases,
+			testCase{"single-pool", 2, singlePool},
+			testCase{"managed-priority", 0, managedPriority},
+			testCase{"required-attachment", 0, requireAttachment},
+			testCase{"attached-waiter", 1, attachedWaiter},
+			testCase{"session-order", 1, sessionOrder},
+			testCase{"bounded-interactive", 1, interactiveOrder},
+			testCase{"transport-fallbacks", 2, transportFallbacks},
+		)
+	}
+	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			// macOS socket paths are too short for the default Go test directory.
 			dir, err := os.MkdirTemp("/tmp", "ak-e2e-")
@@ -96,7 +125,7 @@ func TestForeground(t *testing.T) {
 					t.Error(err)
 				}
 			})
-			p := &pool{t: t, home: dir, ak: ak, ripsaw: bin}
+			p := &pool{t: t, home: dir, ak: ak, ripsaw: bin, optimized: optimized}
 			if tc.slots > 0 {
 				p.start(tc.slots)
 			}
@@ -113,19 +142,32 @@ func (p *pool) command(name string, args ...string) *exec.Cmd {
 	cmd.Dir = p.home
 	cmd.Env = []string{"HOME=" + p.home, "TMPDIR=" + p.home, "PATH=/usr/bin:/bin",
 		"RIPSAW_HOME=" + p.home, "AK_RIPSAW=" + p.ripsaw, "SAMPLE=private-env"}
+	if p.optimized != "" {
+		cmd.Env = append(cmd.Env, "AK_POOL="+p.optimized)
+	}
 	return cmd
 }
 
-func (p *pool) start(maxLive int) {
+func (p *pool) start(maxLive int, extra ...string) {
 	p.t.Helper()
-	p.server = p.command(p.ripsaw, "serve", "--cpus=2", "--max="+strconv.Itoa(maxLive),
-		"--sample=50ms", "--disk=observe", "--host-idle=false", "--cgroup=off", "--idle=0")
+	bin := p.ripsaw
+	args := []string{"serve", "--cpus=2", "--max=" + strconv.Itoa(maxLive),
+		"--sample=50ms", "--disk=observe", "--cgroup=off", "--idle=0"}
+	if p.optimized != "" {
+		bin = p.ak
+	} else {
+		args = append(args, "--host-idle=false")
+	}
+	p.server = p.command(bin, append(args, extra...)...)
 	p.server.Stderr = os.Stderr
 	if err := p.server.Start(); err != nil {
 		p.t.Fatal(err)
 	}
 	p.t.Cleanup(p.stop)
 	p.until("private server ready", func() bool { return p.status().PID == p.server.Process.Pid })
+	if s := p.status(); p.optimized != "" && (s.Version != "akpool-v1" || s.Profile != "balanced") {
+		p.t.Fatalf("expected a balanced AgentKernel pool, got %+v", s)
+	}
 }
 
 func (p *pool) stop() {
@@ -254,6 +296,10 @@ func firstUse(p *pool) {
 	if !doctor.Ready || doctor.Pool.Pool == "" || doctor.Pool.PID != 0 || p.status().PID != 0 {
 		p.t.Fatalf("inspection must leave the pool idle: %+v", doctor)
 	}
+	strict := p.command(p.ak, "run", "--trust-pool", "--transport=attached", "--", "/usr/bin/true")
+	if err := strict.Run(); err == nil || strict.ProcessState == nil || strict.ProcessState.ExitCode() != 1 || p.status().PID != 0 {
+		p.t.Fatal("an explicit attached request must not autostart a fallback pool")
+	}
 	p.t.Cleanup(func() {
 		if err := p.command(p.ripsaw, "stop").Run(); err != nil {
 			p.t.Errorf("stop autostarted private pool: %v", err)
@@ -268,7 +314,7 @@ func firstUse(p *pool) {
 	})
 	client, id := p.launch("first", "--", "/usr/bin/true")
 	p.wait(client, 0)
-	if s := p.status(); s.PID == 0 || s.Pool != doctor.Pool.Pool || len(s.Runs) != 0 {
+	if s := p.status(); s.PID == 0 || s.Pool != doctor.Pool.Pool || len(s.Runs) != 0 || s.Version == "akpool-v1" {
 		p.t.Fatalf("first request did not use the expected pool: %+v", s)
 	}
 	if r := p.receipt(id); r.State != "succeeded" || *r.Exit != 0 {
@@ -290,6 +336,9 @@ func streams(p *pool) {
 	want := "hello\\world\n" + dir + "\n4\n" + secret + "\n\ntwo\nlines\n--\nprivate-env\n\n"
 	if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != 37 || string(out) != want || stderr.String() != "error" {
 		p.t.Fatalf("output %q, stderr %q: %v, want stdout %q", out, stderr.String(), err, want)
+	}
+	if p.optimized != "" && p.status().Inline != 1 {
+		p.t.Fatal("ordinary foreground invocation did not use the attached path")
 	}
 	r := p.receipt(p.read("stdio.id"))
 	if r.State != "failed" || *r.Exit != 37 {

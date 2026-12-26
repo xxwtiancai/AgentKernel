@@ -15,13 +15,14 @@ import (
 )
 
 type Tag struct {
-	ID      string `json:"id"`
-	Project string `json:"project"`
-	Session string `json:"root_session,omitempty"`
-	Tool    string `json:"tool"`
-	Mode    string `json:"mode"`
-	Limit   int    `json:"limit,omitempty"`
-	GroupBy string `json:"group_by"`
+	ID          string `json:"id"`
+	Project     string `json:"project"`
+	Session     string `json:"root_session,omitempty"`
+	Tool        string `json:"tool"`
+	Mode        string `json:"mode"`
+	Limit       int    `json:"limit,omitempty"`
+	GroupBy     string `json:"group_by"`
+	Interactive bool   `json:"interactive,omitempty"`
 }
 
 func Digest(kind, value string) string {
@@ -62,10 +63,14 @@ func ValidID(s string) bool { return idPattern.MatchString(s) }
 // Name fits Ripsaw's 120-byte limit. This is correlation data, not a
 // capability or a backend idempotency key.
 func (t Tag) Name() string {
-	return fmt.Sprintf("v1.%s.%s.%s.%s.%s.%d.%s", t.ID, t.Project, t.Session, t.Tool, t.Mode, t.Limit, t.GroupBy)
+	name := fmt.Sprintf("v1.%s.%s.%s.%s.%s.%d.%s", t.ID, t.Project, t.Session, t.Tool, t.Mode, t.Limit, t.GroupBy)
+	if t.Interactive {
+		name += ".i"
+	}
+	return name
 }
 
-var namePattern = regexp.MustCompile(`^v1\.(ak_[0-9a-f]{32})\.([0-9a-f]{16})\.([0-9a-f]{16}|)\.(cargo|playwright|unknown)\.(jobserver|preserve|workers)\.([0-9]{1,6})\.(project|session|lock)$`)
+var namePattern = regexp.MustCompile(`^v1\.(ak_[0-9a-f]{32})\.([0-9a-f]{16})\.([0-9a-f]{16}|)\.(cargo|playwright|unknown)\.(jobserver|preserve|workers)\.([0-9]{1,6})\.(project|session|lock)(\.i)?$`)
 
 func Parse(s string) (Tag, bool) {
 	m := namePattern.FindStringSubmatch(s)
@@ -73,8 +78,8 @@ func Parse(s string) (Tag, bool) {
 		return Tag{}, false
 	}
 	n, _ := strconv.Atoi(m[6])
-	t := Tag{ID: m[1], Project: m[2], Session: m[3], Tool: m[4], Mode: m[5], Limit: n, GroupBy: m[7]}
-	return t, t.Name() == s && (t.GroupBy != "session" || t.Session != "") && (t.Mode == "preserve" && n == 0 ||
+	t := Tag{ID: m[1], Project: m[2], Session: m[3], Tool: m[4], Mode: m[5], Limit: n, GroupBy: m[7], Interactive: m[8] != ""}
+	return t, (!t.Interactive || t.GroupBy != "lock" && t.Mode != "jobserver") && t.Name() == s && (t.GroupBy != "session" || t.Session != "") && (t.Mode == "preserve" && n == 0 ||
 		t.Mode == "workers" && n > 0 && t.Tool == "playwright" ||
 		t.Mode == "jobserver" && n > 0 && t.Tool == "cargo")
 }
