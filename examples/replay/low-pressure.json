@@ -1,0 +1,11 @@
+{
+  "capacity": {"cpu": 4, "mem_gib": 8},
+  "events": [
+    {"event":"submit","id":"wait","root":"a","options":[{"cpu":4,"mem_gib":2}]},
+    {"event":"submit","id":"compile","root":"b","options":[{"cpu":3,"mem_gib":4}]},
+    {"event":"sample","seconds":0.25,"usage":{"wait":{"cpu":0.1,"mem_gib":1}}},
+    {"event":"sample","seconds":0.25,"usage":{"wait":{"cpu":0.1,"mem_gib":1}}},
+    {"event":"finish","id":"wait"},
+    {"event":"finish","id":"compile"}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "capacity": {"cpu": 8, "mem_gib": 24},
+  "events": [
+    {"event":"batch","requests":[
+      {"id":"a","root":"dev1","tool":"cargo","options":[{"cpu":8,"mem_gib":8,"jobs":8},{"cpu":4,"mem_gib":8,"jobs":4}]},
+      {"id":"b","root":"dev2","tool":"playwright","options":[{"cpu":4,"mem_gib":12,"workers":4},{"cpu":2,"mem_gib":12,"workers":2}]}
+    ]}
+  ]
+}

@@ -1,0 +1,13 @@
+/.local/
+/.omx/
+/bin/
+/dist/
+/coverage.out
+/coverage.html
+*.test
+.DS_Store
+
+__pycache__/
+*.pyc
+
+/.ruff_cache/

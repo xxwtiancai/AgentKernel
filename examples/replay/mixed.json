@@ -1,0 +1,11 @@
+{
+  "capacity": {"cpu": 10, "mem_gib": 24},
+  "events": [
+    {"event":"submit","id":"a","root":"dev1","tool":"cargo","options":[{"cpu":6,"mem_gib":8,"jobs":6}]},
+    {"event":"submit","id":"b","root":"dev2","tool":"playwright","options":[{"cpu":6,"mem_gib":12,"workers":6},{"cpu":3,"mem_gib":12,"workers":3}]},
+    {"event":"submit","id":"c","root":"dev3","tool":"build","options":[{"cpu":4,"mem_gib":10}]},
+    {"event":"submit","id":"d","root":"user","tool":"short-check","options":[{"cpu":1,"mem_gib":1}]},
+    {"event":"finish","id":"d"},
+    {"event":"finish","id":"a"}
+  ]
+}

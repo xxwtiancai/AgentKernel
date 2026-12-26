@@ -1,0 +1,21 @@
+{
+  "capacity": {"cpu": 2, "mem_gib": 4},
+  "events": [
+    {"event":"batch","requests":[
+      {"id":"build-01","project":"app","root":"bulk","options":[{"cpu":1,"mem_gib":1}]},
+      {"id":"build-02","project":"app","root":"bulk","options":[{"cpu":1,"mem_gib":1}]},
+      {"id":"build-03","project":"app","root":"bulk","options":[{"cpu":1,"mem_gib":1}]},
+      {"id":"build-04","project":"app","root":"bulk","options":[{"cpu":1,"mem_gib":1}]},
+      {"id":"build-05","project":"app","root":"bulk","options":[{"cpu":1,"mem_gib":1}]},
+      {"id":"build-06","project":"app","root":"bulk","options":[{"cpu":1,"mem_gib":1}]},
+      {"id":"build-07","project":"app","root":"bulk","options":[{"cpu":1,"mem_gib":1}]},
+      {"id":"build-08","project":"app","root":"bulk","options":[{"cpu":1,"mem_gib":1}]},
+      {"id":"build-09","project":"app","root":"bulk","options":[{"cpu":1,"mem_gib":1}]},
+      {"id":"build-10","project":"app","root":"bulk","options":[{"cpu":1,"mem_gib":1}]}
+    ]},
+    {"event":"submit","id":"check","project":"app","root":"small","options":[{"cpu":1,"mem_gib":1}]},
+    {"event":"sample","seconds":1,"usage":{"build-01":{"cpu":1,"mem_gib":1},"build-02":{"cpu":1,"mem_gib":1}}},
+    {"event":"finish","id":"build-01"},
+    {"event":"finish","id":"build-02"}
+  ]
+}
