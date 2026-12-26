@@ -53,3 +53,23 @@ Release archives built here have no Apple Developer ID signature or
 notarization. A public release needs a separately authorized repository,
 a name decision, configured maintainer and disclosure channels, and a
 review of distribution and signing requirements.
+
+## Local preview verification
+
+The local `v0.1.0-rc.1` archives were built twice with Go 1.26.12 on macOS
+arm64 and compared byte for byte. The extracted macOS arm64 executable
+was checked with both [agent command runners and the real tool fixtures](../bench/results/rc1-darwin-arm64.json).
+In that additional paired smoke check the command lifetimes overlapped for
+3,368 ms. Both tools reached two concurrent jobs. This separate release
+smoke check is not part of the timed benchmark blocks.
+
+| Target | Runtime verification |
+| --- | --- |
+| macOS arm64 | Local build, full suite and extracted CLI with real tools |
+| Linux arm64 | Full suite and extracted CLI in a network-disabled, non-root container |
+| Linux amd64 | Extracted CLI replay and foreground smoke under Docker's x86 translation, using the native arm64 server |
+| macOS amd64 | Cross-built and checked the Mach-O header and Go build metadata. The local machine rejected x86 execution with `Bad CPU type in executable`. No Intel runtime result. |
+
+These are local checks. The repository's hosted CI workflow has not run.
+A checksum manifest covers the compressed archives, while the JSON fixture
+records the digest of the extracted executable.
