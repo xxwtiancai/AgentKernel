@@ -160,7 +160,48 @@ They cannot be read as scheduler-only queueing times. The 2-CPU budget and
 host idle gate were deliberately restrictive. Do not apply these ratios to
 a differently sized default pool.
 
-### Decision
+## Three prebuilt Go test suites
+
+A separate fanout experiment repeated the seven arms across AgentKernel,
+Ripsaw and Go's x/sync. Each package used 30 randomized paired blocks,
+seed 2701. All **6,930 commands in 630 batches** completed with the
+predeclared test counts. Repeated test functions are workload, not
+independent samples. The CLI is the same build as the eight-arm validation.
+The [native runner](../bench/README.md) is frozen at `462cc76`.
+
+Wait columns show the small root's entry P95 in milliseconds. The final
+three columns compare session grouping **inside AgentKernel** against its
+default project grouping. Brackets give a 95% interval in percent. Batch
+and large-root times are paired median changes.
+
+| Package | Direct | Stock session | ak project | ak session | Wait change [95%] | Batch | Large root |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [AgentKernel](../bench/results/fanout-agentkernel-darwin-arm64.jsonl.gz) | 309.7 | 369.3 | 2,269.4 | 406.6 | -82.08% [-83.47, -81.24] | +0.75% | +4.37% |
+| [Ripsaw](../bench/results/fanout-ripsaw-darwin-arm64.jsonl.gz) | 258.9 | 363.0 | 2,095.5 | 380.4 | -81.85% [-83.15, -78.70] | +1.06% | +4.49% |
+| [x/sync](../bench/results/fanout-sync-darwin-arm64.jsonl.gz) | 244.2 | 356.1 | 2,418.6 | 372.1 | -84.61% [-85.83, -83.12] | +0.25% | +4.33% |
+
+The individual results link to the raw rows. No batch was filtered by
+arrival order. The small root actually received the last backend ID in
+13/30, 15/30 and 18/30 default trials and 18/30, 13/30 and 18/30
+session-grouped trials, respectively. With session grouping it entered
+before the last background client exited in all 90 trials. Its complete
+response P95 fell from 2,342 to 492 ms, 2,125 to 442 ms and 2,455 to 422 ms.
+
+Against **native session mapping**, the equivalent AgentKernel arm had a
+higher small-root wait P95 on all three packages (+10.10%, +4.79% and
++4.49%). Only the first comparison excluded zero. The paired batch overheads
+versus native session mapping were +6.60%, +7.72% and +4.35%. Direct execution
+was faster for these bounded tests. This experiment supports the grouping
+choice within a constrained pool, not a claim of faster execution than the
+underlying scheduler. It cannot establish cross-project fairness.
+
+The common Python wrapper records entry before invoking the native binary.
+The Ripsaw test exercises simulated memory claims, and x/sync includes an
+intentional short sleep. These are precompiled package tests on one busy
+machine. They do not measure real memory exhaustion, compile latency or a
+full developer workflow.
+
+## Decision
 
 Keep explicit named exclusivity and opt-in session mapping. Use native
 execution for trivial reads and compare fixed limits on controlled builds.
