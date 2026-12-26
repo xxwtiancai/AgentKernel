@@ -16,8 +16,7 @@ type rootAccount struct {
 
 type akPolicy struct {
 	AKReserve       bool
-	firstRoot       *rootAccount
-	initialStart    time.Time
+	busyStarts      uint8 // saturates at two, reset when the queue drains
 	AKBurst         bool
 	AKOverlaps      uint64
 	HostSample      time.Time
@@ -110,8 +109,9 @@ func (p *Pool) canOverlap(now time.Time) bool {
 
 // A long queue from one session must not consume a just-borrowed host
 // slot before another root can arrive. Only the first grant of a busy
-// interval can trigger grace. The next host reading ends it, even if no
-// competing root ever arrives. Native capacity is always usable.
+// interval can trigger grace. Wait for its first usable CPU measurement,
+// not a host tick that may arrive a millisecond after the start. A
+// different root and ordinary unborrowed capacity are always eligible.
 func (p *Pool) managedHold(j *Job) string {
 	if !j.AKManaged {
 		return ""
@@ -125,19 +125,23 @@ func (p *Pool) managedHold(j *Job) string {
 	if j.StartCharge(p.Budget) > p.Free() {
 		return "measuring launch"
 	}
-	if p.AKReserve && !j.AKInteractive && j.AKRoot != "" && p.firstRoot == j.root &&
-		!p.HostSample.After(p.initialStart) {
-		return "session turn"
+	if p.AKReserve && p.busyStarts == 1 && !j.AKInteractive && j.AKRoot != "" {
+		for x := range p.Live {
+			if x.Pending && x.Job.root == j.root {
+				return "session turn"
+			}
+		}
 	}
 	return ""
 }
 
-func (p *Pool) noteManagedStart(j *Job, now time.Time) {
-	if p.initialStart.IsZero() {
-		p.initialStart = now
-		p.firstRoot = j.root
-	} else {
-		p.firstRoot = nil
+// ConfirmStart is called by the owning loop exactly once, immediately after
+// a successful process launch. Next already charged the regular reservation.
+// A failed exec must not spend grace, an interactive turn or an overlap.
+func (p *Pool) ConfirmStart(x *Task) {
+	if x.akBorrowed {
+		p.AKOverlaps++
 	}
-	p.lastInteractive = j.AKInteractive
+	p.busyStarts = min(p.busyStarts+1, 2)
+	p.lastInteractive = x.Job.AKInteractive
 }

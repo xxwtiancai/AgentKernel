@@ -18,10 +18,11 @@ func serve(args []string) int {
 	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
 		fmt.Print(`Usage: ak serve [Ripsaw serve options]
   --cpus N --max N --sample 100ms   CPU budget, process limit, sample interval
-  --ak-reserve=false               disable one-sample session grace
+  --ak-reserve=false               disable initial CPU measurement grace
   --ak-burst=false                 keep the strict stock host-idle gate
   --ak-nice N                       lower background child priority by N (0..19)
   --ak-interactive=true            authorize bounded interactive preference
+  --ak-spawn=false                 use the normal launcher on macOS
   --idle 0                         foreground, until stopped
 Defaults: up to 2 CPU units, 2 live slots, 100ms samples, adaptive second start.
 Requires the ak-pool and ripsaw executables. Stop an idle pool with ripsaw stop.
@@ -45,19 +46,27 @@ Requires the ak-pool and ripsaw executables. Stop an idle pool with ripsaw stop.
 	if s.Running {
 		return fail(1, errors.New("pool already running, drain and stop it before switching"))
 	}
+	path, err := poolExecutable()
+	if err != nil {
+		return fail(1, err)
+	}
+	command := []string{path, "serve", "--ak-api=1", "--max=2", "--sample=100ms", "--idle=0"}
+	return fail(126, syscall.Exec(path, append(command, args...), os.Environ()))
+}
+
+func poolExecutable() (string, error) {
 	path := os.Getenv("AK_POOL")
 	if path == "" {
 		self, err := os.Executable()
 		if err != nil {
-			return fail(1, err)
+			return "", err
 		}
 		path = filepath.Join(filepath.Dir(self), "ak-pool")
 	}
 	if !isPool(path) {
-		return fail(1, errors.New("install the pinned ak-pool beside ak with make pool or set AK_POOL to its absolute path"))
+		return "", errors.New("install the pinned ak-pool beside ak with make pool or set AK_POOL to its absolute path")
 	}
-	command := []string{path, "serve", "--ak-api=1", "--max=2", "--sample=100ms", "--idle=0"}
-	return fail(126, syscall.Exec(path, append(command, args...), os.Environ()))
+	return path, nil
 }
 
 func isPool(path string) bool {

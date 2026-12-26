@@ -110,6 +110,8 @@ func TestForeground(t *testing.T) {
 			testCase{"attached-waiter", 1, attachedWaiter},
 			testCase{"session-order", 1, sessionOrder},
 			testCase{"bounded-interactive", 1, interactiveOrder},
+			testCase{"failed-launch-turn", 0, failedLaunchTurn},
+			testCase{"passive-status", 0, passiveStatus},
 			testCase{"transport-fallbacks", 2, transportFallbacks},
 		)
 	}

@@ -4,13 +4,58 @@ package integration
 
 import (
 	"bytes"
+	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"syscall"
+	"time"
 )
+
+// An unobserved server can expire independently of the caller. Frequent
+// status and preflight reads must preserve that behavior.
+func passiveStatus(p *pool) {
+	p.start(2, "--idle=750ms")
+	cmd := p.server
+	p.server = nil // this test owns the wait, including on error
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	defer cmd.Process.Kill()
+	tick := time.NewTicker(25 * time.Millisecond)
+	defer tick.Stop()
+	deadline := time.After(5 * time.Second)
+	var replies int
+	for {
+		select {
+		case err := <-done:
+			if err != nil || replies < 2 {
+				p.t.Fatalf("idle shutdown after %d observations: %v", replies, err)
+			}
+			return
+		case <-deadline:
+			p.t.Fatal("read-only status traffic kept the pool alive")
+		case <-tick.C:
+			c, err := net.DialTimeout("unix", filepath.Join(p.home, "pool.sock"), time.Second)
+			if err != nil {
+				continue // the listener may have just closed
+			}
+			c.SetDeadline(time.Now().Add(time.Second))
+			req := "\x01{\"Op\":\"status\"}\n"
+			if replies%2 != 0 {
+				req = "\x01{\"Op\":\"status\",\"AKProbe\":true}\n"
+			}
+			io.WriteString(c, req)
+			b, _ := io.ReadAll(io.LimitReader(c, 1<<20))
+			c.Close()
+			if bytes.Contains(b, []byte(`"running":true`)) {
+				replies++
+			}
+		}
+	}
+}
 
 func singlePool(p *pool) {
 	before := p.status()
@@ -110,6 +155,31 @@ func interactiveOrder(p *pool) {
 	first, _ := p.enqueue("first", "sample", "a", "--interactive")
 	second, _ := p.enqueue("second", "sample", "a", "--interactive")
 	p.releaseAndCheck("first\nordinary\nsecond", holder, ordinary, first, second)
+}
+
+func failedLaunchTurn(p *pool) {
+	p.start(1, "--ak-interactive=true")
+	holder := p.holdSlot()
+	ordinary, _ := p.enqueue("ordinary", "sample", "a")
+	// LookPath succeeds. The kernel will reject this interpreter only after
+	// admission, when another real interactive request is also waiting.
+	path := filepath.Join(p.home, "broken")
+	if err := os.WriteFile(path, []byte("#!"+p.home+"/absent\n"), 0700); err != nil {
+		p.t.Fatal(err)
+	}
+	broken, id := p.launch("bad", "--transport=attached", "--interactive", "--project=sample",
+		"--session=a", "--group-by=session", "--", path)
+	p.until("missing interpreter queued", func() bool {
+		for _, job := range p.status().Runs {
+			if job.ID == id && job.State == "waiting" {
+				return true
+			}
+		}
+		return false
+	})
+	interactive, _ := p.enqueue("check", "sample", "a", "--interactive")
+	p.releaseAndCheck("check\nordinary", holder, ordinary, interactive)
+	p.wait(broken, 126)
 }
 
 func transportFallbacks(p *pool) {

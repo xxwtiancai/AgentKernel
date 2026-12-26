@@ -11,7 +11,7 @@ index b3c7856..8ade93e 100644
 +	os.Exit(cli(os.Args[1:]))
 +}
 diff --git a/cmd/ripsaw/server.go b/cmd/ripsaw/server.go
-index 5aaf9a2..629bc6c 100644
+index 5aaf9a2..f484bf1 100644
 --- a/cmd/ripsaw/server.go
 +++ b/cmd/ripsaw/server.go
 @@ -27,0 +28,6 @@ type config struct {
@@ -24,37 +24,58 @@ index 5aaf9a2..629bc6c 100644
 @@ -40,0 +47,2 @@ type server struct {
 +	inlineStarts  uint64
 +	niceStarts    uint64
-@@ -233 +241 @@ func (s *server) reply(c *client, enc *json.Encoder) {
+@@ -226,6 +234,8 @@ func (s *server) reply(c *client, enc *json.Encoder) {
+-	go func() {
+-		// A JSON request's trailing newline may arrive after Decode returns.
+-		// Wait for EOF or a read error before treating the client as gone.
+-		io.Copy(io.Discard, conn)
+-		s.post(gone{c})
+-	}()
++	if c.Op == "run" {
++		go func() {
++			// A JSON request's trailing newline may arrive after Decode returns.
++			// Wait for EOF or a read error before treating the client as gone.
++			io.Copy(io.Discard, conn)
++			s.post(gone{c})
++		}()
++	}
+@@ -233 +243 @@ func (s *server) reply(c *client, enc *json.Encoder) {
 -		if msg.Status != nil {
 +		if msg.Status != nil && !c.AKProbe {
-@@ -283,0 +292,2 @@ func serveState(l *net.UnixListener, lock *os.File, cfg config, st *handoverStat
+@@ -283,0 +294,2 @@ func serveState(l *net.UnixListener, lock *os.File, cfg config, st *handoverStat
 +	s.pool.AKBurst = cfg.akBurst
 +	s.pool.AKReserve = cfg.akReserve
-@@ -413 +423,3 @@ func (s *server) loop(readPressure func() pressure.Reading) error {
+@@ -413 +425,3 @@ func (s *server) loop(readPressure func() pressure.Reading) error {
 -		case <-ticker.C:
 +		case tick := <-ticker.C:
 +			s.pool.RecordLatency(time.Since(tick))
 +			s.pool.HostSample = tick
-@@ -543,0 +556,4 @@ func (s *server) request(c *client) (stop bool) {
+@@ -443,0 +458,5 @@ func (s *server) loop(readPressure func() pressure.Reading) error {
++			case *client:
++				if !stopping && v.Op == "status" {
++					s.request(v)
++					continue
++				}
+@@ -543,0 +563,4 @@ func (s *server) request(c *client) (stop bool) {
 +		if err := s.prepareAK(c); err != nil {
 +			c.finish(reply{Code: 2, Error: err.Error()})
 +			return false
 +		}
-@@ -596 +612,5 @@ func (s *server) request(c *client) (stop bool) {
+@@ -596 +619,5 @@ func (s *server) request(c *client) (stop bool) {
 -		c.finish(reply{Status: s.status()})
 +		if c.AKProbe {
 +			c.finish(reply{Status: s.preflight()})
 +		} else {
 +			c.finish(reply{Status: s.status()})
 +		}
-@@ -740 +760,5 @@ func (s *server) start(t *pool.Task) {
+@@ -740 +767,5 @@ func (s *server) start(t *pool.Task) {
 -	cmd.Path, cmd.Args = s.awayArgs(t, c.Path, c.Args)
 +	if c.argv != nil {
 +		cmd.Path, cmd.Args = s.awayArgs(t, c.executable, c.argv)
 +	} else {
 +		cmd.Path, cmd.Args = s.awayArgs(t, c.Path, c.Args)
 +	}
-@@ -759 +783,8 @@ func (s *server) start(t *pool.Task) {
+@@ -759 +790,8 @@ func (s *server) start(t *pool.Task) {
 -	group, err := s.groups.Start(cmd, t.Job.Project, t.Job.Weight, hardMax)
 +	if launchCritical(c) {
 +		b.result = reply{Error: "critical pressure at launch", Code: 125}
@@ -64,14 +85,15 @@ index 5aaf9a2..629bc6c 100644
 +		return
 +	}
 +	group, pid, err := s.launch(c, cmd, t, hardMax)
-@@ -760,0 +792,3 @@ func (s *server) start(t *pool.Task) {
+@@ -760,0 +799,3 @@ func (s *server) start(t *pool.Task) {
 +		if c.argv != nil {
 +			err = errors.New("command could not be started")
 +		}
-@@ -767,3 +801,6 @@ func (s *server) start(t *pool.Task) {
+@@ -767,3 +808,7 @@ func (s *server) start(t *pool.Task) {
 -	pid := cmd.Process.Pid
 -	// The loop reaps with wait4. Drop the os package's handle without waiting.
 -	cmd.Process.Release()
++	s.pool.ConfirmStart(t)
 +	if c.argv != nil {
 +		s.inlineStarts++
 +	}
@@ -79,7 +101,7 @@ index 5aaf9a2..629bc6c 100644
 +		s.niceStarts++
 +	}
 diff --git a/cmd/ripsaw/settings.go b/cmd/ripsaw/settings.go
-index 056b962..0e8dbd0 100644
+index 056b962..fed147d 100644
 --- a/cmd/ripsaw/settings.go
 +++ b/cmd/ripsaw/settings.go
 @@ -93,2 +93,6 @@ func (s *server) applyCapacity(next cgroup.Capacity) {
@@ -104,7 +126,7 @@ index 056b962..0e8dbd0 100644
 +			}
 +			return nil
 +		})
-+		f.BoolVar(&cfg.akReserve, "ak-reserve", true, "give another root one host sample to claim the borrowed slot")
++		f.BoolVar(&cfg.akReserve, "ak-reserve", true, "reserve the borrowed slot for a different root until the first CPU reading")
 +		f.IntVar(&cfg.akNice, "ak-nice", 0, "lower new managed background tasks by this nice increment, best effort (0 to 19)")
 +		f.BoolVar(&cfg.akSpawn, "ak-spawn", true, "use native attached launch where available")
 +		f.BoolVar(&cfg.akBurst, "ak-burst", true, "allow two managed tasks within the CPU and pressure gates")
@@ -162,7 +184,7 @@ index bcd996a..7def3de 100644
 +		return errors.New("unsupported AgentKernel request")
 +	}
 diff --git a/internal/pool/pool.go b/internal/pool/pool.go
-index 91c6524..719ddf6 100644
+index 91c6524..ecbffee 100644
 --- a/internal/pool/pool.go
 +++ b/internal/pool/pool.go
 @@ -19,0 +20,4 @@ type Spec struct {
@@ -172,21 +194,27 @@ index 91c6524..719ddf6 100644
 +
 @@ -53,0 +58 @@ type Job struct {
 +	root *rootAccount
-@@ -127,0 +133 @@ type Pool struct {
+@@ -86,2 +91,3 @@ type Task struct {
+-	ioLast string
+-	paced  bool
++	akBorrowed bool
++	ioLast     string
++	paced      bool
+@@ -127,0 +134 @@ type Pool struct {
 +	akPolicy
-@@ -211,0 +218 @@ func (p *Pool) Add(s Spec) *Job {
+@@ -211,0 +219 @@ func (p *Pool) Add(s Spec) *Job {
 +	p.attachRoot(j)
-@@ -539 +546 @@ func (p *Pool) JobBlocked(j *Job) string {
+@@ -539 +547 @@ func (p *Pool) JobBlocked(j *Job) string {
 -	if g := p.paced[j.Label]; g != nil && !g.next.IsZero() && !j.Solo && j.Waiting() > 0 && p.Blocked() == "" {
 +	if g := p.paced[j.Label]; g != nil && !g.next.IsZero() && !j.Solo && j.Waiting() > 0 && (p.Blocked() == "" || (j.AKManaged && p.AKBurst && p.CPULimit() == "host idle")) {
-@@ -545,0 +553,3 @@ func (p *Pool) ordinaryBlock(j *Job) string {
+@@ -545,0 +554,3 @@ func (p *Pool) ordinaryBlock(j *Job) string {
 +	if why := p.managedHold(j); why != "" {
 +		return why
 +	}
-@@ -657 +667 @@ func (p *Pool) pick() *Job {
+@@ -657 +668 @@ func (p *Pool) pick() *Job {
 -	var best *Job
 +	var best, interactive, ordinary *Job
-@@ -664,0 +675,7 @@ func (p *Pool) pick() *Job {
+@@ -664,0 +676,7 @@ func (p *Pool) pick() *Job {
 +		if j.AKInteractive {
 +			if interactive == nil || j.less(interactive) {
 +				interactive = j
@@ -194,39 +222,38 @@ index 91c6524..719ddf6 100644
 +		} else if ordinary == nil || j.less(ordinary) {
 +			ordinary = j
 +		}
-@@ -666 +683 @@ func (p *Pool) pick() *Job {
+@@ -666 +684 @@ func (p *Pool) pick() *Job {
 -	return best
 +	return p.preferred(best, interactive, ordinary)
-@@ -696 +713,4 @@ func (j *Job) less(k *Job) bool {
+@@ -696 +714,4 @@ func (j *Job) less(k *Job) bool {
 -	return j.service < k.service
 +	if j.root == k.root {
 +		return j.service < k.service
 +	}
 +	return j.fairService() < k.fairService()
-@@ -701,0 +722,3 @@ func (j *Job) account(seconds float64) {
+@@ -701,0 +723,3 @@ func (j *Job) account(seconds float64) {
 +	if j.root != nil {
 +		j.root.service += seconds
 +	}
-@@ -707 +730,2 @@ func (p *Pool) Next(now time.Time) *Task {
+@@ -707 +731,2 @@ func (p *Pool) Next(now time.Time) *Task {
 -	if p.Blocked() != "" {
 +	blocked := p.Blocked()
 +	if blocked != "" && (blocked != "cpu" || !p.canOverlap(now)) {
-@@ -712 +736 @@ func (p *Pool) Next(now time.Time) *Task {
+@@ -712 +737 @@ func (p *Pool) Next(now time.Time) *Task {
 -	if j == nil {
 +	if j == nil || (blocked != "" && !j.AKManaged) {
-@@ -714,0 +739,4 @@ func (p *Pool) Next(now time.Time) *Task {
-+	if blocked != "" {
-+		p.AKOverlaps++
-+	}
-+	p.noteManagedStart(j, now)
-@@ -773,0 +802 @@ func (p *Pool) Sample(now time.Time, totals map[*Task]time.Duration) {
+@@ -714,0 +740 @@ func (p *Pool) Next(now time.Time) *Task {
++
+@@ -726 +752 @@ func (p *Pool) Next(now time.Time) *Task {
+-	x := &Task{attempt: a, Job: j, Started: now, lastRead: now, Pending: true, previousPending: true, previous: charge, Rate: charge}
++	x := &Task{akBorrowed: blocked != "", attempt: a, Job: j, Started: now, lastRead: now, Pending: true, previousPending: true, previous: charge, Rate: charge}
+@@ -773,0 +800 @@ func (p *Pool) Sample(now time.Time, totals map[*Task]time.Duration) {
 +		p.decayRoots(factor)
-@@ -994,0 +1024,3 @@ func (p *Pool) remove(j *Job) {
+@@ -994,0 +1022,3 @@ func (p *Pool) remove(j *Job) {
 +	if j.root != nil {
 +		j.root.refs--
 +	}
-@@ -997,0 +1030,4 @@ func (p *Pool) remove(j *Job) {
+@@ -997,0 +1028,3 @@ func (p *Pool) remove(j *Job) {
 +		clear(p.roots)
-+		p.initialStart = time.Time{}
-+		p.firstRoot = nil
++		p.busyStarts = 0
 +		p.lastInteractive = false

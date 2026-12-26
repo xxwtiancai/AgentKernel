@@ -40,13 +40,13 @@ func TestAKPairOnlyRelaxesHostIdle(t *testing.T) {
 			p.AKBurst = true
 			p.HostSample = at
 			p.Add(akSpec("app", "a"))
-			x := p.Next(at)
+			x := nextAK(p, at)
 			if x == nil {
 				t.Fatal("initial grant denied")
 			}
 			j := p.Add(akSpec("app", "b"))
 			tc.change(p, j, x)
-			if p.Next(at) != nil || p.AKOverlaps != 0 {
+			if nextAK(p, at) != nil || p.AKOverlaps != 0 {
 				t.Fatal("safety constraint overridden")
 			}
 		})
@@ -63,16 +63,16 @@ func TestAKBoundedOverlapAndRecovery(t *testing.T) {
 	for _, s := range []string{"a", "b", "c"} {
 		p.Add(akSpec("app", s))
 	}
-	a := p.Next(at)
+	a := nextAK(p, at)
 	p.RecordLatency(60 * time.Millisecond)
 	p.RecordLatency(60 * time.Millisecond)
-	if p.Next(at) != nil {
+	if nextAK(p, at) != nil {
 		t.Fatal("stalled loop should suppress extra grants")
 	}
 	for i := 0; i < 3; i++ {
 		p.RecordLatency(time.Millisecond)
 	}
-	if p.Next(at) != nil {
+	if nextAK(p, at) != nil {
 		t.Fatal("restored on a short recovery")
 	}
 	p.RecordLatency(time.Millisecond)
@@ -82,12 +82,12 @@ func TestAKBoundedOverlapAndRecovery(t *testing.T) {
 	if p.AKOverlaps != 0 {
 		t.Fatal("observer charged a start")
 	}
-	b := p.Next(at)
-	if a == nil || b == nil || p.AKOverlaps != 1 || p.Next(at) != nil || p.Free() != 2 {
+	b := nextAK(p, at)
+	if a == nil || b == nil || p.AKOverlaps != 1 || nextAK(p, at) != nil || p.Free() != 2 {
 		t.Fatal("overlap was not bounded by two live grants")
 	}
 	p.Finish(a, 0, time.Millisecond)
-	if p.Next(at) == nil || p.AKOverlaps != 2 {
+	if nextAK(p, at) == nil || p.AKOverlaps != 2 {
 		t.Fatal("no progress after release")
 	}
 }
@@ -100,11 +100,11 @@ func TestAKFairnessGroupsSiblingsWithinEachProject(t *testing.T) {
 	}
 	b := p.Add(akSpec("app", "b"))
 	other := p.Add(akSpec("other", "a"))
-	first := p.Next(at)
+	first := nextAK(p, at)
 	if first == nil || p.NextUp() != other {
 		t.Fatal("root share escaped project")
 	}
-	second := p.Next(at)
+	second := nextAK(p, at)
 	if second == nil || second.Job != other {
 		t.Fatal("wrong second grant")
 	}
@@ -113,7 +113,7 @@ func TestAKFairnessGroupsSiblingsWithinEachProject(t *testing.T) {
 	if p.NextUp() != b {
 		t.Fatal("split jobs erased their root's charge")
 	}
-	if p.Next(at).Job != b {
+	if nextAK(p, at).Job != b {
 		t.Fatal("preview differs from launch")
 	}
 }
@@ -131,7 +131,7 @@ func TestAKInteractivePreferenceIsBounded(t *testing.T) {
 			t.Fatal("no foreground preference")
 		}
 	}
-	if p.Next(at).Job != fg || p.NextUp() != plain || p.Next(at).Job != plain {
+	if nextAK(p, at).Job != fg || p.NextUp() != plain || nextAK(p, at).Job != plain {
 		t.Fatal("foreground preference starved ordinary work")
 	}
 }
@@ -144,16 +144,16 @@ func TestAKHostOverlapNeverPassesDiskPacing(t *testing.T) {
 	at := time.Unix(200, 0)
 	p.HostSample = at
 	p.Add(akSpec("app", "a"))
-	owner := p.Next(at)
+	owner := nextAK(p, at)
 	next := p.Add(akSpec("app", "b"))
 	writing := map[*Task]string{owner: "write"}
 	p.ObserveIO(at, writing)
 	p.ObserveIO(at.Add(time.Millisecond), writing)
-	if p.Next(at.Add(time.Millisecond)) != nil {
+	if nextAK(p, at.Add(time.Millisecond)) != nil {
 		t.Fatal("host idle override skipped disk I/O gate")
 	}
 	p.HostSample = at.Add(DiskTrial + time.Millisecond)
-	if x := p.Next(p.HostSample); x == nil || x.Job != next {
+	if x := nextAK(p, p.HostSample); x == nil || x.Job != next {
 		t.Fatal("job did not recover at disk trial time")
 	}
 }
@@ -167,13 +167,13 @@ func TestAKLearnedChargeFitsBeforeOverlap(t *testing.T) {
 	p.AKBurst = true
 	p.HostSample = start
 	p.Add(akSpec("other", "one"))
-	owner := p.Next(start)
+	owner := nextAK(p, start)
 	j := p.Add(akSpec("app", "two"))
-	if j.StartCharge(2) != 2 || p.Next(start) != nil || p.Free() != 1 {
+	if j.StartCharge(2) != 2 || nextAK(p, start) != nil || p.Free() != 1 {
 		t.Fatal("overdraft during overlap")
 	}
 	p.Finish(owner, 0, time.Millisecond)
-	if x := p.Next(start); x == nil || x.Job != j || p.Free() != 0 {
+	if x := nextAK(p, start); x == nil || x.Job != j || p.Free() != 0 {
 		t.Fatal("learned request did not recover")
 	}
 }
@@ -181,11 +181,11 @@ func TestAKLearnedChargeFitsBeforeOverlap(t *testing.T) {
 func TestAKAnonymousCommandsShareOneRoot(t *testing.T) {
 	p := New(1, 1, tick)
 	p.Add(akSpec("app", ""))
-	x := p.Next(start)
+	x := nextAK(p, start)
 	authenticated := p.Add(akSpec("app", "b"))
 	anonymous := p.Add(akSpec("app", ""))
 	p.Finish(x, 0, time.Second)
-	y := p.Next(start)
+	y := nextAK(p, start)
 	if y.Job != authenticated {
 		t.Fatal("new anonymous request reset its own share")
 	}
@@ -205,17 +205,17 @@ func TestAKReserveOneSampleForAnotherSession(t *testing.T) {
 	p.AKReserve = true
 	p.HostSample = start
 	p.Add(akSpec("app", "a"))
-	x := p.Next(start)
+	x := nextAK(p, start)
 	sibling := p.Add(akSpec("app", "a"))
-	if p.Next(start.Add(time.Millisecond)) != nil {
+	if nextAK(p, start.Add(time.Millisecond)) != nil {
 		t.Fatal("spent the second slot before a different root could arrive")
 	}
 	peer := p.Add(akSpec("app", "b"))
-	if y := p.Next(start.Add(2 * time.Millisecond)); y == nil || y.Job != peer {
+	if y := nextAK(p, start.Add(2*time.Millisecond)); y == nil || y.Job != peer {
 		t.Fatal("peer not scheduled during grace")
 	}
 	p.Finish(x, 0, time.Millisecond)
-	if next := p.Next(start.Add(3 * time.Millisecond)); next == nil || next.Job != sibling {
+	if next := nextAK(p, start.Add(3*time.Millisecond)); next == nil || next.Job != sibling {
 		t.Fatal("grace interfered after second launch")
 	}
 }
@@ -230,16 +230,83 @@ func TestAKGraceDoesNotRepeatForABusyRoot(t *testing.T) {
 	for range 4 {
 		p.Add(akSpec("app", "a"))
 	}
-	x := p.Next(start)
-	if p.Next(start) != nil {
+	x := nextAK(p, start)
+	if nextAK(p, start) != nil {
 		t.Fatal("no initial grace")
 	}
+	// A ticker already in flight can arrive immediately after launch.
+	// Upstream won't take a CPU reading across such a short interval.
+	p.HostSample = start.Add(2 * time.Millisecond)
+	p.Sample(p.HostSample, map[*Task]time.Duration{x: time.Millisecond})
+	if !x.Pending || nextAK(p, p.HostSample) != nil {
+		t.Fatal("an early timer event spent the unmeasured root's grace")
+	}
 	p.HostSample = start.Add(p.Period)
-	if p.Next(p.HostSample) == nil {
+	p.Sample(p.HostSample, map[*Task]time.Duration{x: 25 * time.Millisecond})
+	if nextAK(p, p.HostSample) == nil {
 		t.Fatal("waiting for a nonexistent peer")
 	}
 	p.Finish(x, 0, time.Millisecond)
-	if p.Next(p.HostSample) == nil {
+	if nextAK(p, p.HostSample) == nil {
 		t.Fatal("repeated grace on an active queue")
+	}
+}
+
+func TestAKReservationNeverTakesNativeCapacity(t *testing.T) {
+	for _, tc := range []struct {
+		idle    float64
+		reserve bool
+		root    string
+	}{
+		{4, true, "a"},
+		{0, false, "a"},
+		{0, true, ""},
+	} {
+		p := New(2, 2, 100*time.Millisecond)
+		p.SetPressure(pressure.Normal)
+		p.SetHostIdle(tc.idle, true)
+		p.AKBurst, p.AKReserve, p.HostSample = true, tc.reserve, start
+		for range 2 {
+			p.Add(akSpec("app", tc.root))
+			if nextAK(p, start) == nil {
+				t.Fatalf("unexpected hold for %+v", tc)
+			}
+		}
+	}
+}
+
+func nextAK(p *Pool, at time.Time) *Task {
+	x := p.Next(at)
+	if x != nil {
+		p.ConfirmStart(x)
+	}
+	return x
+}
+
+func TestAKFailedAttemptCannotConsumePreferenceOrGrace(t *testing.T) {
+	p := New(2, 2, tick)
+	p.SetPressure(pressure.Normal)
+	p.SetHostIdle(0, true)
+	p.AKBurst, p.AKReserve = true, true
+	p.HostSample = start
+	p.Add(akSpec("app", "a"))
+	nextAK(p, start)
+	p.Add(akSpec("app", "a"))
+	b := akSpec("app", "b")
+	b.AKInteractive = true
+	failed := p.Add(b)
+	x := p.Next(start)
+	if x == nil || x.Job != failed {
+		t.Fatal("expected to try the interactive launch")
+	}
+	// No ConfirmStart. The server's launch path failed before a child ran.
+	p.Cancel(failed)
+	p.Finish(x, 126, 0)
+	if p.AKOverlaps != 0 || p.lastInteractive || p.Next(start) != nil {
+		t.Fatal("failed launch altered the successful-start policy")
+	}
+	p.Add(b)
+	if nextAK(p, start) == nil || p.AKOverlaps != 1 || !p.lastInteractive {
+		t.Fatal("successful second start was not counted")
 	}
 }

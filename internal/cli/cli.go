@@ -21,7 +21,7 @@ import (
 const usage = `AgentKernel • one local pool for foreground development commands
 
   ak doctor [--json]                    inspect the client, endpoint and safety boundary
-  ak serve [options]                   start the optimized foreground pool on this endpoint
+  ak serve [options]                    start the optimized foreground pool on this endpoint
   ak run [options] -- command [args]    submit once and wait for the original exit code
   ak status [--json]                    list live AgentKernel requests in this pool
   ak why [--json] ID                    explain a live request or look up its receipt
@@ -166,22 +166,25 @@ func doctor(s backend.Status, err error, version string, asJSON bool) int {
 	if err == nil {
 		err = boundary()
 	}
+	_, poolErr := poolExecutable()
 	report := struct {
-		Version      string         `json:"version"`
-		Platform     string         `json:"platform"`
-		Host         string         `json:"host_id"`
-		CPUs         int            `json:"logical_cpus"`
-		RAM          uint64         `json:"physical_memory_bytes,omitempty"`
-		Backend      string         `json:"required_backend"`
-		Ready        bool           `json:"ready"`
-		Trusted      bool           `json:"trust_env"`
-		Problem      string         `json:"problem,omitempty"`
-		MemoryPolicy string         `json:"memory_policy"`
-		History      string         `json:"history"`
-		Pool         backend.Status `json:"pool"`
+		OptimizedInstalled bool           `json:"optimized_server_installed"`
+		Version            string         `json:"version"`
+		Platform           string         `json:"platform"`
+		Host               string         `json:"host_id"`
+		CPUs               int            `json:"logical_cpus"`
+		RAM                uint64         `json:"physical_memory_bytes,omitempty"`
+		Backend            string         `json:"required_backend"`
+		Ready              bool           `json:"ready"`
+		Trusted            bool           `json:"trust_env"`
+		Problem            string         `json:"problem,omitempty"`
+		MemoryPolicy       string         `json:"memory_policy"`
+		History            string         `json:"history"`
+		Pool               backend.Status `json:"pool"`
 	}{
 		Version: version, Platform: runtime.GOOS + "/" + runtime.GOARCH, Host: "local",
-		CPUs: runtime.NumCPU(), RAM: physicalMemory(), Backend: backend.Release,
+		OptimizedInstalled: poolErr == nil,
+		CPUs:               runtime.NumCPU(), RAM: physicalMemory(), Backend: backend.Release,
 		Ready: err == nil, Trusted: os.Getenv("AK_TRUST_POOL") == "1",
 		MemoryPolicy: "admission estimate only, no ak hard limit",
 		History:      "Ripsaw retains helper path, working directory and group fingerprints, learning is backend-managed",
@@ -207,6 +210,9 @@ func doctor(s backend.Status, err error, version string, asJSON bool) int {
 	} else {
 		fmt.Printf("Client   %s\n", s.ClientVersion)
 		printStatus(s)
+		if !s.Running && report.OptimizedInstalled {
+			fmt.Println("Optional start   ak serve   (optimized foreground server)")
+		}
 	}
 	fmt.Printf("Memory   %s\nHistory  %s\n", report.MemoryPolicy, report.History)
 	if report.Trusted {
@@ -219,7 +225,7 @@ func doctor(s backend.Status, err error, version string, asJSON bool) int {
 
 func printStatus(s backend.Status) {
 	if !s.Running {
-		fmt.Printf("Pool %s   idle   next managed run starts it\n", s.ID)
+		fmt.Printf("Pool %s   idle   ordinary managed runs auto-start stock Ripsaw\n", s.ID)
 		return
 	}
 	fmt.Printf("Pool %s   pid %d   CPU %.2f/%d available   memory %s   disk %s   %d other runs\n", s.ID, s.PID, s.Available, s.Budget, s.MemoryState, s.DiskMode, s.Other)

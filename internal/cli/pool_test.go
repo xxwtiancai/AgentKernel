@@ -13,6 +13,9 @@ func TestServeRequiresDedicatedHelper(t *testing.T) {
 	cleanEnv(t)
 	for _, wrong := range []string{"ak-pool", "/bin/sh", filepath.Join(t.TempDir(), "missing")} {
 		t.Setenv("AK_POOL", wrong)
+		if _, err := poolExecutable(); err == nil {
+			t.Fatalf("accepted incompatible helper %q", wrong)
+		}
 		if code := Main([]string{"serve"}, "test"); code != 1 {
 			t.Errorf("untrusted helper %q, code %d", wrong, code)
 		}
