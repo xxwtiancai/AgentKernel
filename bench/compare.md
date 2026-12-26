@@ -5,18 +5,21 @@ client and the optimized pool. The driver starts a disposable foreground
 pool for every managed trial and does not touch the user's normal pool.
 It launches only the fixed local [workloads](work.py). A trial includes a
 separate [probe process](probe.py), two or more simultaneous jobs in some
-cases, and no network work. Start with a single block.
+cases, and no network work. Start with a single block. For the exact CI command suite, use `make perf BLOCKS=3`
+after `make setup`. This also runs the [two-session Git and gofmt fixture](tools/README.md).
+Set `MEASUREMENTS` to a new directory for each repeat.
 
 ```sh
 make setup
 python3 bench/compare.py --ak bin/ak --ripsaw bin/ripsaw \
   --pool-binary bin/ak-pool --cases mixed,fanout,wait,locks,stream,interact \
-  --interactive --candidate-serve-flag=--ak-interactive=true \
+  --stock-sample-ms 50 --candidate-sample-ms 100 --tuned-sample-ms 200 \
+  --interactive --candidate-serve-flag=--ak-interactive=true --candidate-serve-flag=--ak-nice=8 \
   --blocks 1 --output /tmp/ak-smoke.jsonl > /tmp/ak-smoke.json
 python3 bench/compare.py --report /tmp/ak-smoke.jsonl
 ```
 
-The raw output must be a new file. Standard output contains a JSON summary.
+Select 1 to 600 whole blocks. The raw output must be a new file. Standard output contains a JSON summary.
 `--report` accepts JSONL and gzip-compressed JSONL, including the original
 [schema 1 measurements](README.md). The new schema is `compare-v1`. The
 manifest records the seed, machine class, process niceness, workload
@@ -39,15 +42,17 @@ command.
 | `fixed1`, `fixed2`, `fixed4` | Local FIFO with a fixed number of active commands | No pool |
 | `stock` | Ripsaw, a project per root | Enabled |
 | `tuned` | Same Ripsaw, same mapping and hard live count | Disabled to isolate the admission cost of the host idle gate |
+| `tune50`, `tune100`, `tune200`, `tune500` | Stock with the named sampling interval in ms | Disabled |
+| `tuned_fg` | Give the final interactive command a separate stock project while keeping every other label the same | Disabled |
 | `candidate` | Current `ak`, session grouping, supplied `--pool-binary` or stock Ripsaw | Enabled with custom pool, otherwise disabled |
 | `alternate` | Same candidate server and client, optionally use `--alternate-ak` | Same as candidate |
 | `previous` | Prior `ak` from `--previous`, stock pool, session grouping by default | Enabled |
 
 Set `--candidate-host-idle=true` or `false` explicitly when comparing
 feedback policies. The default candidate without `--pool-binary` is a
-stock-backend compatibility control. Only the server executable changes
-with `--pool-binary`. Every managed arm uses the original `--ripsaw`
-client for stock operations. The driver checks the actual private pool
+stock-backend compatibility control. With an optimized server the candidate
+normally uses the attached protocol. Every managed arm uses the original
+`--ripsaw` client for stock operations. The driver checks the actual private pool
 identity, version, limits, disk mode, accounting and host idle field after
 at least one host reading, then starts timing. It records the final counters
 after the clients return. These snapshots stay outside the hot path. A
@@ -62,7 +67,10 @@ always use the same per-resource labels and equivalent native caps.
 Use `--alternate-flag=--transport=cli` to isolate the older submission path
 when supported. The repeatable `--candidate-flag` and `--alternate-flag` take
 one long argument each. `--candidate-serve-flag` accepts an `--ak-*` setting
-for both candidate server instances. Only supply non-sensitive options.
+for both candidate server instances. To isolate a policy, give `alternate`
+a complete replacement set with `--alternate-serve-flag`. For instance,
+repeat the interactive permission but set `--ak-nice=0` on that server.
+Only supply non-sensitive options.
 Their exact values are stored in the manifest.
 
 Select settings on separate exploratory runs. To screen the stock sample
@@ -121,7 +129,8 @@ duplicate, missing and truncated trial matrices. A setup failure writes a
 tombstone and stops the run. A managed job failure is recorded, disqualifies
 the whole arm for that case and produces a nonzero driver exit after the
 summary. A failed direct or fixed-width control is also excluded from
-timing comparisons. Never combine partial campaigns.
+timing comparisons. Any such failure other than the expected lock
+conflict makes the driver exit nonzero. Never combine partial campaigns.
 
 Report successful original commands per minute of total batch time.
 `candidate_minus_baseline` and `alternate_minus_baseline` are paired changes
@@ -137,7 +146,8 @@ block has no confidence interval.
 adverse end of the measured 95% interval to meet the same limit. Reject
 loss of useful throughput above 5%, batch slowdown above 5%, background
 completion slowdown above 10%, or a rise above 5% in full and busy P95
-or small-job wait and response P95. For near-zero times, use an absolute
+or small-job wait and response P95. Decisions precede display rounding.
+For near-zero times, use an absolute
 0.05 ms tolerance instead. The probe threshold is a baseline median below
 1 ms or a zero denominator. Other duration comparisons use the legacy rule
 when any baseline is below 1 ms. Check units on each reported delta.

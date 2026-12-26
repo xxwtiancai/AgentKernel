@@ -15,7 +15,9 @@ class RealPairTests(unittest.TestCase):
         for tool, cap in (("cargo", "-j2"), ("playwright", "--workers=2")):
             direct = pair.command("direct", tool, tools)
             self.assertIn(cap, direct)
-            for arm in ("stock", "tuned", "candidate"):
+            for arm in pair.ARM_NAMES:
+                if arm == "direct":
+                    continue
                 invocation = pair.command(arm, tool, tools)
                 self.assertEqual(direct, invocation[invocation.index("--") + 1:])
 
@@ -88,7 +90,7 @@ class RealPairTests(unittest.TestCase):
                                  "exited_ms": 500, "error": None, "exit": 0, "run": 0}
                                 for name, count in (("cargo", pair.CRATES), ("playwright", pair.TESTS))]}
                 if arm == "candidate":
-                    row.update(pool={"version": "akpool-v1", "starts": 2}, overlap_ms=250)
+                    row.update(pool={"version": "akpool-v1", "starts": 2, "inline": 2}, overlap_ms=250)
                     for i, job in enumerate(row["jobs"]):
                         job.update(run=i + 1, start_ms=25, queue_ms=20, end_ms=275)
                 rows.append(row)
@@ -103,6 +105,10 @@ class RealPairTests(unittest.TestCase):
         wrong_count[0]["jobs"][0]["completed"] -= 1
         with self.assertRaises(ValueError):
             pair.summarize(meta, wrong_count)
+        wrong_route = copy.deepcopy(rows)
+        wrong_route[1]["pool"]["inline"] = 1
+        with self.assertRaises(ValueError):
+            pair.summarize(meta, wrong_route)
         rows[1]["jobs"][0].update(error="exit", exit=1, exited_ms=1)
         failure = pair.summarize(meta, rows)
         self.assertNotIn("candidate_minus_baseline", failure)

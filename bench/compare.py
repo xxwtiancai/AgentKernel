@@ -81,34 +81,20 @@ def scheduled_job(case, profile, job, last):
     return job
 
 
-def run_trace(case, profile, tools, env):
-    period, jobs = CASES[case]
-    client = profile["client"]
-    width = int(client[-1]) if client.startswith("fixed") else len(jobs)
+def with_probe(period, env, launch, *, lead_ms=10, timeout=5):
+    """Keep independent foreground arrivals running through the very last exit."""
     with subprocess.Popen([sys.executable, "-I", "-S", str(PROBE), str(period)], env=env,
                           cwd=env["HOME"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL) as proc:
         try:
             if not select.select([proc.stdout], [], [], 5)[0] or proc.stdout.readline() != b"ready\n":
                 raise RuntimeError("probe startup failed")
-            with ThreadPoolExecutor(width) as pool:
-                start = b.now() + 10_000_000
-                proc.stdin.write(f"{start}\n".encode())
-                proc.stdin.flush()
-                futures = []
-                for i, job in enumerate(jobs):
-                    job = scheduled_job(case, profile, job, i == len(jobs) - 1)
-                    delay = (start - b.now()) / 1e9 + job.offset_ms / 1000
-                    if delay > 0:
-                        time.sleep(delay)
-                    flags = profile.get("run_flags", [])
-                    if profile.get("interactive") and case == "interact" and i == len(jobs) - 1:
-                        flags = flags + ["--interactive"]
-                    futures.append(pool.submit(b.execute, client, job, tools, start, env,
-                                               ak_options=flags))
-                rows = [future.result() for future in futures]
+            start = b.now() + lead_ms * 1_000_000
+            proc.stdin.write(f"{start}\n".encode())
+            proc.stdin.flush()
+            rows = launch(start)
             count = max(100, sample_count(rows, period))
-            output, _ = proc.communicate(f"{count}\n".encode(), timeout=5)
+            output, _ = proc.communicate(f"{count}\n".encode(), timeout=timeout)
             if proc.returncode:
                 raise RuntimeError("foreground probe failed")
             samples = json.loads(output)
@@ -117,6 +103,29 @@ def run_trace(case, profile, tools, env):
         finally:
             if proc.poll() is None:
                 proc.kill()
+
+
+def run_trace(case, profile, tools, env):
+    period, jobs = CASES[case]
+    client = profile["client"]
+    width = int(client[-1]) if client.startswith("fixed") else len(jobs)
+
+    def launch(start):
+        with ThreadPoolExecutor(width) as pool:
+            futures = []
+            for i, job in enumerate(jobs):
+                job = scheduled_job(case, profile, job, i == len(jobs) - 1)
+                delay = (start - b.now()) / 1e9 + job.offset_ms / 1000
+                if delay > 0:
+                    time.sleep(delay)
+                flags = profile.get("run_flags", [])
+                if profile.get("interactive") and case == "interact" and i == len(jobs) - 1:
+                    flags = flags + ["--interactive"]
+                futures.append(pool.submit(b.execute, client, job, tools, start, env,
+                                           ak_options=flags))
+            return [future.result() for future in futures]
+
+    return with_probe(period, env, launch)
 
 
 def snapshot(home):
@@ -231,7 +240,8 @@ def profile_for(arm, args):
              "--disk=observe", "--host-idle=" + str(idle).lower(),
              "--cgroup=off", "--idle=30s", "--trace"]
     if candidate:
-        flags.extend(args.candidate_serve_flag)
+        flags.extend(args.alternate_serve_flag if arm == "alternate" and args.alternate_serve_flag
+                     else args.candidate_serve_flag)
     profile = {"client": cli, "server": "pool" if candidate and args.pool_binary else "ripsaw",
                "serve_flags": flags, "cpus": args.cpus, "max_live": args.max_live,
                "sample_ms": ms, "host_idle": idle}
@@ -286,17 +296,19 @@ def paired(a, b_rows, seed):
         metric = "probe_p95_ms" if probe and median(control) < 1 else name
         if probe and metric == name and min(control) > 0:
             metric = name.removesuffix("_ms")
-        key, delta = report.paired_metric(metric, values, control, rng)
+        key, delta = report.paired_metric(metric, values, control, rng, rounded=False)
         if metric == "probe_p95_ms":
             key = name[:-3] + "_delta_ms"
-        result[key] = delta
+        result[key] = report.display(delta)
         if name != "opening_p95_ms":
             limit = 0.05 if key.endswith("_delta_ms") else 10 if name == "large_elapsed_ms" else 5
-            guard[name] = (delta["estimate"] >= -5 if name == "units_min"
-                           else delta["estimate"] <= limit)
+            # Decide from raw estimates. Allow only floating-point noise
+            # at the threshold, before rounding values for publication.
+            limit += 1e-12
+            higher = name == "units_min"
+            guard[name] = (-delta["estimate"] if higher else delta["estimate"]) <= limit
             confident[name] = ("ci95" in delta and
-                               (delta["ci95"][0] >= -5 if name == "units_min"
-                                else delta["ci95"][1] <= limit))
+                               (-delta["ci95"][0] if higher else delta["ci95"][1]) <= limit)
     result["guardrails"] = guard
     result["guardrails_ci95"] = confident
     return result
@@ -440,7 +452,7 @@ def main():
     p.add_argument("--previous-group-by", choices=["project", "session"], default="session")
     p.add_argument("--interactive", action="store_true",
                    help="request --interactive for the single candidate interact short job")
-    for option in ("candidate-flag", "alternate-flag", "candidate-serve-flag"):
+    for option in ("candidate-flag", "alternate-flag", "candidate-serve-flag", "alternate-serve-flag"):
         p.add_argument("--" + option, action="append", type=flag, default=[])
     p.add_argument("--cpus", type=int, default=2)
     p.add_argument("--max-live", type=int, default=2)
@@ -456,7 +468,7 @@ def main():
     arms = args.strategies.split(",") if args.strategies else list(DEFAULT)
     if not args.strategies and args.previous:
         arms.append("previous")
-    if not args.strategies and (args.alternate_ak or args.alternate_flag):
+    if not args.strategies and (args.alternate_ak or args.alternate_flag or args.alternate_serve_flag):
         arms.append("alternate")
     for chosen, allowed in ((cases, set(CASES)), (arms, set(ARMS))):
         if len(set(chosen)) != len(chosen) or not set(chosen) <= allowed:
@@ -468,9 +480,9 @@ def main():
         p.error("sample periods must be 10..1000 ms")
     if "previous" in arms and not args.previous:
         p.error("--previous is required for the previous arm")
-    if any(not f.startswith("--ak-") for f in args.candidate_serve_flag):
+    if any(not f.startswith("--ak-") for f in args.candidate_serve_flag + args.alternate_serve_flag):
         p.error("only --ak-* additional server flags are permitted")
-    for flags in (args.candidate_flag, args.alternate_flag, args.candidate_serve_flag):
+    for flags in (args.candidate_flag, args.alternate_flag, args.candidate_serve_flag, args.alternate_serve_flag):
         if len({f.partition("=")[0] for f in flags}) != len(flags):
             p.error("do not specify a candidate option twice")
     if args.interactive and "--ak-interactive=true" not in args.candidate_serve_flag:
@@ -510,9 +522,11 @@ def main():
             trials.append(row)
     summary = summarize(meta, trials)
     print(json.dumps(summary, indent=2))
-    if any(not value["eligible"] for result in summary["cases"].values()
-           for arm, value in result["by_arm"].items() if "server" in profiles[arm]):
-        raise SystemExit("A managed arm failed. Raw data and successful controls were retained.")
+    if any(not value["eligible"] for case, result in summary["cases"].items()
+           for arm, value in result["by_arm"].items()
+           if not (case == "locks" and "server" not in profiles[arm]
+                   and set(value["failures"]) == {"conflict"})):
+        raise SystemExit("A required arm failed. Raw data and successful controls were retained.")
 
 
 if __name__ == "__main__":

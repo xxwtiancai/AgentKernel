@@ -1,14 +1,12 @@
 """Pair independent Cargo checks and headless Playwright tests in fresh local workspaces."""
 
 import argparse
-import gzip
 import hashlib
 import json
 import math
 import os
 import platform
 import re
-import select
 import shutil
 import subprocess
 import sys
@@ -18,14 +16,14 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
-from statistics import median
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import benchmark as b
 import compare
-from tools import verify
 
-ARM_NAMES = ("direct", "stock", "tuned", "candidate")
+from tools import campaign, verify
+
+ARM_NAMES = (*compare.DEFAULT, *compare.TUNING)
 PERIOD = 5
 CRATES, TYPES, TESTS = 8, 96, 6
 FIXTURE = Path(__file__).with_name("table.spec.cjs")
@@ -118,7 +116,7 @@ def receipts(jobs, records):
 
 
 def run(arm, tools, env, home):
-    def launch(tool):
+    def launch(tool, start):
         delay = (start - b.now()) / 1e9
         if delay > 0:
             time.sleep(delay)
@@ -128,23 +126,17 @@ def run(arm, tools, env, home):
         return {"tool": tool, "dispatch_ms": launched, "exited_ms": b.ms(b.now() - start),
                 "exit": proc.returncode, "error": "exit" if proc.returncode else None}, proc.stdout
 
-    with subprocess.Popen([sys.executable, "-I", "-S", str(compare.PROBE), str(PERIOD)],
-                          env=env, cwd=home, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as probe:
-        try:
-            if not select.select([probe.stdout], [], [], 5)[0] or probe.stdout.readline() != b"ready\n":
-                raise RuntimeError("probe not ready")
-            with ThreadPoolExecutor(2) as workers:
-                start = b.now() + 20_000_000
-                probe.stdin.write(f"{start}\n".encode())
-                probe.stdin.flush()
-                jobs, outputs = zip(*workers.map(launch, ("cargo", "playwright")))
-            count = max(100, compare.sample_count(jobs, PERIOD))
-            samples, _ = probe.communicate(f"{count}\n".encode(), timeout=10)
-            samples = json.loads(samples)
-            compare.probe_stats(jobs, samples, PERIOD)
-        finally:
-            if probe.poll() is None:
-                probe.kill()
+    outputs = []
+
+    def both(start):
+        with ThreadPoolExecutor(2) as workers:
+            results = [workers.submit(launch, tool, start) for tool in ("cargo", "playwright")]
+            jobs, bodies = zip(*(f.result() for f in results))
+            outputs.extend(bodies)
+            return jobs
+
+    row = compare.with_probe(PERIOD, env, both, lead_ms=20, timeout=10)
+    jobs = row["jobs"]
     for job, body, inspect, expected in zip(jobs, outputs, (cargo_run, playwright_run), (CRATES, TESTS)):
         if not job["error"]:
             try:
@@ -154,7 +146,7 @@ def run(arm, tools, env, home):
                     job["error"] = "pool_identity"
             except (OSError, KeyError, ValueError, IndexError):
                 job["error"] = "work_check"
-    return {"jobs": jobs, "probe_ms": samples}
+    return row
 
 
 def trial(arm, tools, profile, base):
@@ -182,7 +174,8 @@ def trial(arm, tools, profile, base):
                 records = [json.loads(line) for line in (home / "jobs.jsonl").read_text().splitlines()]
                 row["overlap_ms"] = receipts(row["jobs"], records)
                 if status["starts"] != 2 or (arm == "candidate" and
-                        any(r["argv"] != ["ak", "_exec"] for r in records)):
+                        (status["ak_inline_starts"] != 2 or
+                         any(r["argv"] != ["ak", "_exec"] for r in records))):
                     raise ValueError("unexpected history")
             except (ValueError, OSError, KeyError):
                 row["error"] = "receipt"
@@ -194,55 +187,36 @@ def summarize(meta, rows):
     if (meta["schema"] != "tools-pair-v1" or not 1 <= n <= 100 or not arms or not set(arms) <= set(ARM_NAMES)
             or meta["work"] != workload()):
         raise ValueError("invalid manifest")
-    matrix = {}
-    for row in rows:
-        key = row["arm"], row["block"]
-        if key in matrix or row.get("error") not in (None, "receipt"):
-            raise ValueError("duplicate or incomplete trial")
-        matrix[key] = row
-    if set(matrix) != {(a, i) for a in arms for i in range(n)}:
-        raise ValueError("incomplete blocks")
-    stats, complete = {}, {}
-    for arm in arms:
-        data = []
-        for i in range(n):
-            row = matrix[arm, i]
-            jobs = row["jobs"]
-            if [j["tool"] for j in jobs] != ["cargo", "playwright"]:
-                raise ValueError("invalid job list")
-            probe = compare.probe_stats(jobs, row["probe_ms"], PERIOD)
-            if row.get("error") or any(j["error"] for j in jobs):
-                continue
-            if ([j["completed"] for j in jobs] != [CRATES, TESTS] or any(j["exit"] for j in jobs)
-                    or any(not 0 <= j["dispatch_ms"] <= j["exited_ms"]
-                           or not math.isfinite(j["exited_ms"]) for j in jobs)
-                    or {j["run"] for j in jobs} != ({0} if arm == "direct" else {1, 2})):
-                raise ValueError("incomplete work")
-            elapsed = max(j["exited_ms"] for j in jobs)
-            values = {"elapsed_ms": elapsed, "units_min": 120000 / elapsed,
-                      "full_p95_ms": probe["full_p95_ms"], "full_n": probe["full_n"],
-                      "cargo_ms": jobs[0]["exited_ms"], "playwright_ms": jobs[1]["exited_ms"]}
-            if arm != "direct":
-                overlap = max(0, min(j["end_ms"] for j in jobs) - max(j["start_ms"] for j in jobs))
-                servers = {"akpool-v1"} if arm == "candidate" else compare.PIN
-                if (overlap != row["overlap_ms"] or row["pool"]["starts"] != 2
-                        or row["pool"]["version"] not in servers
-                        or any(not 0 <= j["queue_ms"] <= j["start_ms"] <= j["end_ms"] for j in jobs)):
-                    raise ValueError("invalid receipt evidence")
-                values.update(overlap_ms=overlap, max_queue_ms=max(j["queue_ms"] for j in jobs))
-            data.append(values)
-        stats[arm] = {"complete_blocks": len(data), "failed_blocks": n - len(data)}
-        if len(data) == n:
-            complete[arm] = data
-            stats[arm].update({"median_" + k: round(median(t[k] for t in data), 3) for k in data[0]})
-            if arm != "direct":
-                stats[arm]["overlapping_blocks"] = sum(t["overlap_ms"] > 0 for t in data)
-    out = {"blocks": n, "by_arm": stats}
-    if "candidate" in complete:
-        out["candidate_minus_baseline"] = {
-            arm: compare.paired(complete["candidate"], d, meta["seed"])
-            for arm, d in complete.items() if arm != "candidate"}
-    return out
+    return campaign.summarize(meta, rows, measure)
+
+
+def measure(row):
+    arm = row["arm"]
+    jobs = row["jobs"]
+    if [j["tool"] for j in jobs] != ["cargo", "playwright"]:
+        raise ValueError("invalid job list")
+    probe = compare.probe_stats(jobs, row["probe_ms"], PERIOD)
+    if any(j["error"] for j in jobs):
+        return None
+    if ([j["completed"] for j in jobs] != [CRATES, TESTS] or any(j["exit"] for j in jobs)
+            or any(not 0 <= j["dispatch_ms"] <= j["exited_ms"]
+                   or not math.isfinite(j["exited_ms"]) for j in jobs)
+            or {j["run"] for j in jobs} != ({0} if arm == "direct" else {1, 2})):
+        raise ValueError("incomplete work")
+    elapsed = max(j["exited_ms"] for j in jobs)
+    values = {"elapsed_ms": elapsed, "units_min": 120000 / elapsed,
+              "full_p95_ms": probe["full_p95_ms"], "full_n": probe["full_n"],
+              "cargo_ms": jobs[0]["exited_ms"], "playwright_ms": jobs[1]["exited_ms"]}
+    if arm != "direct":
+        overlap = max(0, min(j["end_ms"] for j in jobs) - max(j["start_ms"] for j in jobs))
+        servers = {"akpool-v1"} if arm == "candidate" else compare.PIN
+        if (overlap != row["overlap_ms"] or row["pool"]["starts"] != 2
+                or row["pool"]["version"] not in servers
+                or (arm == "candidate" and row["pool"]["inline"] != 2)
+                or any(not 0 <= j["queue_ms"] <= j["start_ms"] <= j["end_ms"] for j in jobs)):
+            raise ValueError("invalid receipt evidence")
+        values.update(overlap_ms=overlap, max_queue_ms=max(j["queue_ms"] for j in jobs))
+    return values
 
 
 def workload():
@@ -259,7 +233,7 @@ def main():
     p.add_argument("--pool-binary", default="bin/ak-pool")
     p.add_argument("--blocks", type=int, default=1)
     p.add_argument("--seed", type=int, default=777)
-    p.add_argument("--strategies", default=",".join(ARM_NAMES))
+    p.add_argument("--strategies", default=",".join(compare.DEFAULT))
     p.add_argument("--cpus", type=int, default=2)
     p.add_argument("--max-live", type=int, default=2)
     p.add_argument("--sample-ms", type=int, default=100)
@@ -270,9 +244,7 @@ def main():
     p.set_defaults(candidate_flag=[], interactive=False, candidate_group_by="session", candidate_host_idle="true")
     args = p.parse_args()
     if args.report:
-        reader = gzip.open if args.report.suffix == ".gz" else open
-        with reader(args.report, "rt", encoding="utf-8") as f:
-            print(json.dumps(summarize(json.loads(next(f)), map(json.loads, f)), indent=2))
+        campaign.report(args.report, summarize)
         return
     arms = args.strategies.split(",")
     if not args.output or not 1 <= args.blocks <= 100 or len(set(arms)) != len(arms) or not set(arms) <= set(ARM_NAMES):
@@ -295,29 +267,14 @@ def main():
         versions = {k: verify.output([exe, "--version"], version_env, d)
                     for k, exe in {**tools, "node": "node"}.items() if k in ("cargo", "playwright", "browser", "node")}
     sources = {**tools, "driver": __file__, "fixture": FIXTURE, "probe": compare.PROBE,
-               "compare": compare.__file__, "benchmark": b.__file__, "report": compare.report.__file__}
+               "compare": compare.__file__, "campaign": campaign.__file__, "benchmark": b.__file__, "report": compare.report.__file__}
     meta = {"schema": "tools-pair-v1", "blocks": args.blocks, "seed": args.seed, "versions": versions,
             "profiles": {arm: compare.profile_for(arm, args) for arm in arms},
             "host": {"os": platform.system(), "release": platform.release(), "arch": platform.machine(),
                      "cpus": os.cpu_count(), "nice": os.getpriority(os.PRIO_PROCESS, 0)},
             "work": workload(),
             "sha256": {k: hashlib.sha256(Path(path).read_bytes()).hexdigest() for k, path in sources.items()}}
-    rows = []
-    with args.output.open("x") as out:
-        print(json.dumps(meta), file=out, flush=True)
-        for block, _, arm in b.schedule(["tools"], arms, args.blocks, args.seed):
-            try:
-                row = trial(arm, tools, meta["profiles"][arm], env)
-            except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
-                print(json.dumps({"arm": arm, "block": block, "error": type(exc).__name__}), file=out)
-                raise SystemExit(f"trial {block} {arm}: {type(exc).__name__}") from None
-            row.update(block=block, arm=arm)
-            print(json.dumps(row), file=out, flush=True)
-            rows.append(row)
-    result = summarize(meta, rows)
-    print(json.dumps(result, indent=2))
-    if any(v["failed_blocks"] for v in result["by_arm"].values()):
-        raise SystemExit("tool validation failed, timings withheld for incomplete arms")
+    campaign.run(args.output, meta, lambda arm, profile: trial(arm, tools, profile, env), summarize)
 
 
 if __name__ == "__main__":

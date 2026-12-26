@@ -132,6 +132,7 @@ def main():
     for name in ("ak", "ripsaw", "cargo", "playwright"):
         parser.add_argument("--" + name, default=name)
     parser.add_argument("--browser", help="optional trusted local Chromium executable")
+    parser.add_argument("--pool-binary", help="test this optimized server using the pinned stock client for compatibility")
     args = parser.parse_args()
     tools = {k: resolve(getattr(args, k)) for k in ("ak", "ripsaw", "cargo", "playwright")}
     module = Path(tools["playwright"]).resolve().parent
@@ -145,7 +146,8 @@ def main():
                "RIPSAW_HOME": tmp, "AK_RIPSAW": tools["ripsaw"], "AK_PW_MODULE": str(module)}
         if args.browser:
             env["AK_BROWSER"] = resolve(args.browser)
-        server = subprocess.Popen([tools["ripsaw"], *SERVE], env=env, cwd=tmp,
+        server_bin = resolve(args.pool_binary) if args.pool_binary else tools["ripsaw"]
+        server = subprocess.Popen([server_bin, *SERVE], env=env, cwd=tmp,
                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
         try:
             deadline = time.monotonic() + 5
@@ -171,6 +173,15 @@ def main():
                 checks, receipts = zip(*(job.result() for job in pair))
             if server.poll() is not None:
                 raise RuntimeError("private pool changed during verification")
+            final = json.loads(output([tools["ak"], "status", "--json"], env, tmp))
+            if final["pid"] != server.pid or final["pool_started_ms"] != pool["pool_started_ms"]:
+                raise RuntimeError("verification changed pools")
+            if args.pool_binary:
+                # The two adaptive Cargo builds and the mixed Cargo build
+                # need jobserver descriptors. The other five use attachment.
+                if final["pool_version"] != "akpool-v1" or final.get("ak_inline_starts") != 5:
+                    raise RuntimeError("wrong backend or unexpected launch routes")
+                report["attached_starts"] = final["ak_inline_starts"]
             report["checks"].extend(checks)
             report["mixed"] = pair_window(receipts)
             print(json.dumps(report, indent=2))

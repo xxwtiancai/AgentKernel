@@ -11,6 +11,10 @@ python3 bench/tools/verify.py --ak bin/ak --ripsaw bin/ripsaw \
   --playwright /path/to/node_modules/.bin/playwright --cargo /path/to/cargo
 ```
 
+By default this checks the stock server. Add `--pool-binary bin/ak-pool`
+to use the optimized server. That report also checks the split between the
+three Cargo jobserver launches and the five direct attachments.
+
 Pass `--browser /path/to/chromium` to run against a compatible local headless
 Chromium executable. With that option, each test loads an in-memory document
 and verifies its content. Without it, each test runs in a genuine Playwright
@@ -41,6 +45,33 @@ receipts. `mixed.overlap_ms` measures the overlap between the two supervised
 command lifetimes. The per-tool `intervals_ms` have different time origins and
 must not be subtracted from each other.
 
+## Two native development sessions
+
+Use the [short command driver](checks.py) with Git and gofmt from PATH.
+The two roots start together. One issues ten successive fixed-string Git
+searches. The other formats ten Go files, one per call. The next operation
+from a root waits for its previous result. Each trial receives a fresh
+private copy of the same ten source files. The checks compare every search
+result with an independently computed file list and every formatted byte
+with the original formatted source. The recorded output includes byte
+counts and verification results. It omits bodies, arguments and paths
+outside the source fixture.
+
+```sh
+make setup
+nice -n 8 python3 bench/tools/checks.py --blocks 1 --output /tmp/ak-checks.jsonl
+python3 bench/tools/checks.py --report /tmp/ak-checks.jsonl
+```
+
+The benchmark checks all 20 terminal receipts on a managed path. Each
+candidate start must use the attached protocol. A failed comparison or
+command disqualifies the entire arm. An independent 1 ms probe runs until
+the last return. No in-command markers are available. These results apply
+to short, repeatedly launched tools with warm caches. They cannot establish
+a build or browser speedup. Use `--strategies tune50,tune100,tune200,tune500`
+with fresh blocks to calibrate stock scheduling and set `--tuned-sample-ms`
+explicitly on a separate held-out run.
+
 ## Paired Cargo and Chromium workload
 
 [The paired driver](pair.py) measures real tool processes with no inserted
@@ -55,7 +86,7 @@ python3 bench/tools/pair.py --ak bin/ak --pool-binary bin/ak-pool \
   --ripsaw bin/ripsaw --cargo /path/to/cargo \
   --playwright /path/to/node_modules/.bin/playwright --browser /path/to/chromium \
   --candidate-serve-flag=--ak-nice=8 --candidate-serve-flag=--ak-interactive=true \
-  --seed 777 --blocks 1 --output /tmp/ak-real.jsonl > /tmp/ak-real.json
+  --tuned-sample-ms 200 --seed 777 --blocks 1 --output /tmp/ak-real.jsonl > /tmp/ak-real.json
 python3 bench/tools/pair.py --report /tmp/ak-real.jsonl
 ```
 

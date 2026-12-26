@@ -70,7 +70,7 @@ class ComparisonTests(unittest.TestCase):
                                   candidate_host_idle=None, candidate_group_by="session",
                                   previous_group_by="project", interactive=True,
                                   pool_binary="ak-pool", alternate_ak=None, candidate_flag=[],
-                                  alternate_flag=["--transport=cli"],
+                                  alternate_flag=["--transport=cli"], alternate_serve_flag=[],
                                   candidate_serve_flag=["--ak-interactive=true"])
         profiles = {arm: c.profile_for(arm, args) for arm in c.ARMS}
         self.assertEqual(profiles["previous"]["client"], "ak")
@@ -80,6 +80,9 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(profiles["tuned"]["sample_ms"], 100)
         self.assertEqual(c.policy(profiles["candidate"]), "balanced")
         self.assertEqual(profiles["candidate"]["serve_flags"], profiles["alternate"]["serve_flags"])
+        args.alternate_serve_flag = ["--ak-nice=0"]
+        self.assertIn("--ak-nice=0", c.profile_for("alternate", args)["serve_flags"])
+        self.assertNotIn("--ak-nice=0", c.profile_for("candidate", args)["serve_flags"])
         for sample in (50,100,200,500):
             arm = profiles[f"tune{sample}"]
             self.assertEqual(arm["sample_ms"],sample)
@@ -135,6 +138,14 @@ class EvidenceTests(unittest.TestCase):
     def test_missing_busy_observations_are_ineligible(self):
         comp = c.paired([{"busy_p95_ms": None}], [{"busy_p95_ms": 0.1}], 1)
         self.assertFalse(comp["guardrails"]["busy_p95_ms"])
+
+    def test_guardrail_decisions_precede_publication_rounding(self):
+        for a, control, passed in ((105, 100, True), (105.0003, 100, False),
+                             (0.25, 0.2, True), (0.2503, 0.2, False)):
+            with self.subTest(a=a, control=control):
+                comp = c.paired([{"full_p95_ms": a}] * 2, [{"full_p95_ms": control}] * 2, 7)
+                self.assertEqual(comp["guardrails"]["full_p95_ms"], passed)
+                self.assertEqual(comp["guardrails_ci95"]["full_p95_ms"], passed)
 
     def test_absolute_floor_for_tiny_probe_baseline(self):
         for row in self.rows:

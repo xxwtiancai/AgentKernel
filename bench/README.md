@@ -1,5 +1,11 @@
 # Local comparison harness
 
+For the optimized pool, use the [paired comparison](compare.md) and
+the [native developer and browser workloads](tools/README.md). The
+original driver below reproduces the first stock-pool experiments.
+A new trial's `stock` label in `compare.py` uses per-session projects,
+corresponding to the original `session` arm below.
+
 This diagnostic sends the same scheduled work through several launch paths. It
 measures real subprocesses and a separate foreground probe. The payloads are
 synthetic. They cannot establish IDE responsiveness, performance on a project,

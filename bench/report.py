@@ -32,7 +32,7 @@ def measurements(case, trial):
     return stats
 
 
-def paired_metric(metric, a, b, rng):
+def paired_metric(metric, a, b, rng, *, rounded=True):
     n = len(a)
     absolute = metric == "probe_p95_ms" or (metric.endswith("_ms") and min(b) < 1)
     unit = "_delta_ms" if absolute else "_delta_pct"
@@ -49,11 +49,18 @@ def paired_metric(metric, a, b, rng):
     key = metric.removesuffix("_ms")
     if key in ("small_wait", "small_response"):
         key += "_p95"
-    record = {"estimate": round(estimate(range(n)), 3)}
+    record = {"estimate": estimate(range(n))}
     if n >= 2:
         values = [estimate(rng.choices(range(n), k=n)) for _ in range(2000)]
-        record["ci95"] = [round(quantile(values, q), 3) for q in (0.025, 0.975)]
-    return key + unit, record
+        record["ci95"] = [quantile(values, q) for q in (0.025, 0.975)]
+    return key + unit, display(record) if rounded else record
+
+
+def display(record):
+    values = {"estimate": round(record["estimate"], 3)}
+    if "ci95" in record:
+        values["ci95"] = [round(v, 3) for v in record["ci95"]]
+    return values
 
 
 def compare(candidate, baseline, seed):
