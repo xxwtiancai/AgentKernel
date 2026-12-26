@@ -1,0 +1,25 @@
+name: Propose a change
+description: Describe an unmet local scheduling or usability need
+title: "[Proposal] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Workload and problem
+      description: What command or resource is blocked, and what would a user notice?
+    validations:
+      required: true
+  - type: textarea
+    id: existing
+    attributes:
+      label: Existing controls
+      description: What happened with native tool flags, a static limit or stock Ripsaw?
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: Evaluation and fallback
+      description: What observable result would justify the change? What must remain unchanged?
+    validations:
+      required: true

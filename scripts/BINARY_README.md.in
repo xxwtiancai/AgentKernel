@@ -1,0 +1,38 @@
+# AgentKernel command-line archive
+
+This local preview contains `ak`, offline example traces and operating
+instructions. Extract into a trusted directory and verify the archive
+against the accompanying SHA256SUMS from a trusted source.
+
+```sh
+./ak version
+./ak replay examples/replay/mixed.json
+./ak run --dry-run --workers 2 --tool-version 1.62.1 -- playwright test
+```
+
+For managed commands, install the separate
+[Ripsaw v0.5.7](https://github.com/shreeve/ripsaw/tree/v0.5.7) executable
+next to `ak`, on PATH or at the absolute path in `AK_RIPSAW`. With Go 1.24+
+and a working platform toolchain you can use
+
+```sh
+GOBIN="$PWD" go install -trimpath github.com/shreeve/ripsaw/cmd/ripsaw@v0.5.7
+./ak doctor
+```
+
+Review [security](SECURITY.md) first. Only within the same permission
+boundary as the pool, try `./ak run --trust-pool -- echo ready`.
+These archives are local builds with no Apple Developer ID signing or
+notarization. Use a trusted source build where required by local policy.
+
+See [operations](docs/operations.md), [adapters](docs/adapters.md),
+[offline replay](docs/replay.md), [license](LICENSE) and
+[attribution](THIRD_PARTY_NOTICES.md).
+
+## 简体中文
+
+解压后运行 `./ak version` 和 `./ak replay examples/replay/mixed.json`
+即可查看版本并回放离线样例。运行实际命令还需要单独安装 Ripsaw v0.5.7。
+可用上面的 Go 安装命令把它放入当前目录，再运行 `./ak doctor`。只有确认
+调用方和池的执行权限一致时才使用 `--trust-pool`。这些本地构建没有使用
+Apple Developer ID 签名或公证，请遵守本机信任策略。

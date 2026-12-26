@@ -1,0 +1,37 @@
+name: Report a bug
+description: Reproduce a scheduling, integration or CLI problem
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Report security issues privately per SECURITY.md. Remove secrets, argv,
+        environment variables, home paths and repository names from examples.
+        Avoid posting raw Ripsaw history or private work traces.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include ak version, OS, Ripsaw client and pool builds, and disk mode.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Use disposable commands or a sanitized ak replay input. State whether clients share a pool.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed behavior
+      description: Include exit status, wait reason, any missing receipt and whether user work started.
+    validations:
+      required: true

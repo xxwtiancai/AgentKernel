@@ -60,11 +60,11 @@ class HarnessTests(unittest.TestCase):
             self.assertEqual(argv[-3:], expected)
 
     def test_native_timeout_stops_the_campaign(self):
-        with patch("subprocess.run", side_effect=subprocess.TimeoutExpired("worker", 30)):
-            with self.assertRaisesRegex(RuntimeError, "campaign stopped"):
-                benchmark.execute("direct", benchmark.Job("a", units=1),
-                                  {"binary": "/not-run", "tests": {"a": "TestHeavy"}},
-                                  benchmark.now(), {"HOME": "/tmp"})
+        with (patch("subprocess.run", side_effect=subprocess.TimeoutExpired("worker", 30)),
+              self.assertRaisesRegex(RuntimeError, "campaign stopped")):
+            benchmark.execute("direct", benchmark.Job("a", units=1),
+                              {"binary": "/not-run", "tests": {"a": "TestHeavy"}},
+                              benchmark.now(), {"HOME": "/tmp"})
 
     def test_missing_and_duplicate_admissions(self):
         lines = ["1 recv job=2", "5 start job=2", "7 sample balance=-1", "8 start job=3"]
