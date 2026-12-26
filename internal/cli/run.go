@@ -90,7 +90,7 @@ func (o *options) parse(args []string) ([]string, error) {
 			return nil, failUsage("group keys must be UTF-8, up to 4096 bytes")
 		}
 	}
-	if o.direct && (o.needsPool() || o.jobs > 0 || o.workers > 0 || o.version != "") {
+	if o.direct && (o.needsPool() || o.version != "") {
 		return nil, failUsage("--direct cannot apply scheduling options")
 	}
 	return argv, nil
@@ -103,7 +103,8 @@ func failUsage(msg string) error {
 }
 
 func (o options) needsPool() bool {
-	return o.groupBy == "session" || o.lock != "" || o.memory > 0 || o.disk > 0 || o.timeout != 0 || o.idFile != ""
+	return o.groupBy == "session" || o.lock != "" || o.memory > 0 || o.disk > 0 ||
+		o.timeout != 0 || o.idFile != "" || o.jobs > 0 || o.workers > 0
 }
 
 func countFlag(dest *int) func(string) error {

@@ -69,7 +69,10 @@ func TestResourceUnits(t *testing.T) {
 func TestNestedCannotPartiallyAcquire(t *testing.T) {
 	cleanEnv(t)
 	t.Setenv("RIPSAW_ACTIVE", "1")
-	for _, o := range []options{{idFile: "receipt"}, {lock: "shared"}, {memory: 1}, {disk: 2}, {timeout: time.Second}} {
+	for _, o := range []options{
+		{idFile: "receipt"}, {lock: "shared"}, {memory: 1}, {disk: 2},
+		{timeout: time.Second}, {jobs: 4}, {workers: 2}, {groupBy: "session"},
+	} {
 		if _, err := o.plan([]string{"echo"}, "/"); err == nil {
 			t.Errorf("silently dropped %+v", o)
 		}
