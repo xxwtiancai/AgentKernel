@@ -1,0 +1,146 @@
+# Paired foreground and throughput comparison
+
+Run from a checkout with Python 3.9+, the trusted CLI, the pinned Ripsaw
+client and the optimized pool. The driver starts a disposable foreground
+pool for every managed trial and does not touch the user's normal pool.
+It launches only the fixed local [workloads](work.py). A trial includes a
+separate [probe process](probe.py), two or more simultaneous jobs in some
+cases, and no network work. Start with a single block.
+
+```sh
+make setup
+python3 bench/compare.py --ak bin/ak --ripsaw bin/ripsaw \
+  --pool-binary bin/ak-pool --cases mixed,fanout,wait,locks,stream,interact \
+  --interactive --candidate-serve-flag=--ak-interactive=true \
+  --blocks 1 --output /tmp/ak-smoke.jsonl > /tmp/ak-smoke.json
+python3 bench/compare.py --report /tmp/ak-smoke.jsonl
+```
+
+The raw output must be a new file. Standard output contains a JSON summary.
+`--report` accepts JSONL and gzip-compressed JSONL, including the original
+[schema 1 measurements](README.md). The new schema is `compare-v1`. The
+manifest records the seed, machine class, process niceness, workload
+definitions, binary and script digests, and all selected profile settings.
+Keep the entire trace and record any other workload, thermal or power
+conditions externally. A smoke test checks instrumentation only.
+
+## Controls
+
+The default arms are `direct,stock,tuned,candidate`. Each arm receives the
+same scheduled inputs. Pool settings default to 2 CPU units, 2 live tasks,
+50 ms samples, disk observation, session accounting and no cgroup controller.
+Change the common budget with `--cpus`, `--max-live` and `--sample-ms`.
+Neither a CPU estimate nor the live count caps the worker threads inside a
+command.
+
+| Arm | Client and server | Host idle feedback |
+| --- | --- | --- |
+| `direct` | Original unwrapped command | No pool |
+| `fixed1`, `fixed2`, `fixed4` | Local FIFO with a fixed number of active commands | No pool |
+| `stock` | Ripsaw, a project per root | Enabled |
+| `tuned` | Same Ripsaw, same mapping and hard live count | Disabled to isolate the admission cost of the host idle gate |
+| `candidate` | Current `ak`, session grouping, supplied `--pool-binary` or stock Ripsaw | Enabled with custom pool, otherwise disabled |
+| `alternate` | Same candidate server and client, optionally use `--alternate-ak` | Same as candidate |
+| `previous` | Prior `ak` from `--previous`, stock pool, session grouping by default | Enabled |
+
+Set `--candidate-host-idle=true` or `false` explicitly when comparing
+feedback policies. The default candidate without `--pool-binary` is a
+stock-backend compatibility control. Only the server executable changes
+with `--pool-binary`. Every managed arm uses the original `--ripsaw`
+client for stock operations. The driver checks the actual private pool
+identity, version, limits, disk mode, accounting and host idle field after
+at least one host reading, then starts timing. It records the final counters
+after the clients return. These snapshots stay outside the hot path. A
+fresh pool clears retained scheduler history, while OS caches and learning
+within that trial remain.
+
+Use `--strategies` for a subset of arms. Supplying `--previous` or
+`--alternate-ak` automatically adds that arm unless `--strategies` is set.
+Use `--previous-group-by=project` to reproduce the prior project-level
+choice. `--candidate-group-by` applies to both new client arms. Lock tests
+always use the same per-resource labels and equivalent native caps.
+Use `--alternate-flag=--transport=cli` to isolate the older submission path
+when supported. The repeatable `--candidate-flag` and `--alternate-flag` take
+one long argument each. `--candidate-serve-flag` accepts an `--ak-*` setting
+for both candidate server instances. Only supply non-sensitive options.
+Their exact values are stored in the manifest.
+
+Select settings on separate exploratory runs. To screen the stock sample
+interval, use `--tuned-sample-ms`. The corresponding `--stock-sample-ms`
+also applies to the previous arm, and `--candidate-sample-ms` applies to
+both new client arms. Freeze all choices and a new seed before running
+the final blocks. “Tuned” names a configuration. It does not establish
+that a particular host has no faster configuration.
+
+## Arrivals and observations
+
+- `mixed`, `fanout`, `wait` and `locks` reuse the exact original schedules
+  and payloads. They form the default case set.
+- `stream` repeats the two mixed arrivals at 0, 200, 400 and 600 ms.
+  Arrivals continue even when an earlier pair is still queued.
+- `interact` sends four 2-lane, 90-round requests from A, B, A and B at
+  time zero. At 100 ms, B sends one short single-lane request. The
+  `--interactive` experiment marks only the last **candidate** request
+  and requires `--candidate-serve-flag=--ak-interactive=true`. The alternate
+  arm remains unmarked even when the same server permits a preference.
+
+All jobs retain their original work checks. Each managed payload must map
+to a distinct observed pool start. `wait_ms` spans scheduled readiness to
+entry into the payload after process and interpreter startup.
+`pool_queue_launch_ms` is a distinct backend wall-clock interval. The two
+clock domains are never subtracted from one another. A short request's
+response time includes its execution and client exit. Report the fraction
+of trials where the short request was actually received last. Never filter
+by arrival order. `overlap_ms` is the union of periods when at least two
+payloads are live, including declared waits. It does not imply CPU usage.
+
+The independent probe repeatedly round-trips 32 KiB through zlib on a fixed
+schedule. Late arrivals accumulate delay against their original deadlines.
+All latency samples are retained in `probe_ms`. At least the original first
+100 scheduled events are measured, then as many as required through the
+last observed client exit. Different durations can have different counts.
+
+| Window | Included scheduled events |
+| --- | --- |
+| `opening` | First 100 events, even if the batch returns sooner |
+| `full` | All scheduled from readiness until the last return, end exclusive |
+| `busy` | Scheduled inside at least one observed payload interval, end exclusive |
+| `late` | Full window after the first 100 events, when available |
+
+Check the counts in `median_full_n`, `median_busy_n`, `median_opening_busy_n`,
+`busy_blocks` and `opening_busy_blocks`. The late percentile is reported
+only if every block has late samples. Comparisons with missing busy coverage
+fail the corresponding guardrail. The opening statistic provides continuity,
+but may reflect startup alone. Full and busy measurements are primary.
+These probes approximate local responsiveness. They do not measure an IDE.
+
+## Decisions
+
+The driver randomizes the workload and arm order in every block. It rejects
+duplicate, missing and truncated trial matrices. A setup failure writes a
+tombstone and stops the run. A managed job failure is recorded, disqualifies
+the whole arm for that case and produces a nonzero driver exit after the
+summary. A failed direct or fixed-width control is also excluded from
+timing comparisons. Never combine partial campaigns.
+
+Report successful original commands per minute of total batch time.
+`candidate_minus_baseline` and `alternate_minus_baseline` are paired changes
+from each complete control. Higher throughput and lower durations are
+better. Per-block foreground P95s use the nearest-rank definition. The
+comparison uses the median paired change for these values and other batch
+metrics. The one short job in fanout or interact yields one observation per
+block, so compare the two P95s **across** blocks for its entry and response.
+Intervals use 2,000 bootstrap resamples of whole paired blocks. A single
+block has no confidence interval.
+
+`guardrails` is a point-estimate screen. `guardrails_ci95` requires the
+adverse end of the measured 95% interval to meet the same limit. Reject
+loss of useful throughput above 5%, batch slowdown above 5%, background
+completion slowdown above 10%, or a rise above 5% in full and busy P95
+or small-job wait and response P95. For near-zero times, use an absolute
+0.05 ms tolerance instead. The probe threshold is a baseline median below
+1 ms or a zero denominator. Other duration comparisons use the legacy rule
+when any baseline is below 1 ms. Check units on each reported delta.
+Do not claim a win over tuned stock unless the throughput interval excludes
+zero in the favorable direction and the relevant service and foreground
+constraints hold. Also report direct and original-profile outcomes.

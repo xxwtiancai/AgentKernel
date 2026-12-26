@@ -64,13 +64,14 @@ def ms(ns):
     return round(ns / 1e6, 3)
 
 
-def command(arm, job, tools):
+def command(arm, job, tools, *, ak_options=()):
     if "binary" in tools:
         args = WORK + ["go-test", tools["binary"], tools["tests"][job.root], str(job.units)]
     else:
         args = WORK + [str(job.lanes), str(job.units), str(job.wait_ms), job.lock]
     if arm in ("ak", "ak_session"):
-        prefix = [tools["ak"], "run", "--trust-pool", "--project", "suite", "--session", job.root]
+        prefix = [tools["ak"], "run", "--trust-pool", "--project", "suite", "--session", job.root,
+                  *ak_options]
         if job.lock:
             prefix += ["--lock", job.lock]
         elif arm == "ak_session":
@@ -84,14 +85,15 @@ def command(arm, job, tools):
     return prefix + ["--"] + args
 
 
-def execute(arm, job, tools, start, env):
+def execute(arm, job, tools, start, env, *, ak_options=()):
     dispatched = now()
     row = {"dispatched_ms": ms(dispatched - start), "exit": None, "error": None}
     remaining = deadline(tools) - (dispatched - start) / 1e9
     if remaining <= 0:
         return dict(row, error="not_started", exited_ms=ms(now() - start))
     try:
-        result = subprocess.run(command(arm, job, tools), check=False, env=env, cwd=env["HOME"],
+        result = subprocess.run(command(arm, job, tools, ak_options=ak_options),
+                                check=False, env=env, cwd=env["HOME"],
                                 stdin=subprocess.DEVNULL, capture_output=True, timeout=remaining)
     except subprocess.TimeoutExpired:
         if "binary" in tools:

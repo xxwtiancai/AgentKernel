@@ -40,3 +40,67 @@ run IDs, a surviving server and overlapping intervals in the two terminal
 receipts. `mixed.overlap_ms` measures the overlap between the two supervised
 command lifetimes. The per-tool `intervals_ms` have different time origins and
 must not be subtracted from each other.
+
+## Paired Cargo and Chromium workload
+
+[The paired driver](pair.py) measures real tool processes with no inserted
+workload delays. It is independent of the adapter correctness checks above.
+Use an existing trusted Rust toolchain, a direct Playwright Test executable
+and a compatible Chromium or headless-shell binary. The driver does not
+install any of these tools. Build the local clients and optimized pool
+first. Use a new raw filename on every run.
+
+```sh
+python3 bench/tools/pair.py --ak bin/ak --pool-binary bin/ak-pool \
+  --ripsaw bin/ripsaw --cargo /path/to/cargo \
+  --playwright /path/to/node_modules/.bin/playwright --browser /path/to/chromium \
+  --candidate-serve-flag=--ak-nice=8 --candidate-serve-flag=--ak-interactive=true \
+  --seed 777 --blocks 1 --output /tmp/ak-real.jsonl > /tmp/ak-real.json
+python3 bench/tools/pair.py --report /tmp/ak-real.jsonl
+```
+
+One block is a smoke check. For comparisons, freeze the configuration before
+running multiple blocks, keep CPU priority and external load comparable,
+and retain the whole raw file. `--report` also accepts gzip-compressed files.
+The real-workload schema is `tools-pair-v1`. Keep these files in a distinct
+location such as `bench/results/tools/`. The main synthetic report reader
+expects different data.
+
+Each arm begins with a new temporary home, Cargo target, workspace and
+browser profile. The worker clients are released together. Every arm uses
+the same native `cargo check --workspace --offline -j2` and Playwright
+`--workers=2` controls. Cargo checks eight local crates, each declaring
+96 record types and parsers. The driver verifies fresh, nonempty compiler
+metadata artifacts for all eight. Six [browser tests](table.spec.cjs)
+filter an in-memory list, select a result, and restore the full list. The
+driver requires six passes with no retries, skips, unexpected or flaky
+outcomes, and observations from both workers.
+
+The default arms are direct, stock Ripsaw, tuned Ripsaw and the candidate.
+Each managed arm uses a separate server in the same permission domain,
+2 CPU units, 2 live slots, disk observation and session accounting.
+Stock has host idle feedback and 50 ms samples. Tuned uses 100 ms with the
+idle gate off. The candidate retains host idle feedback and 100 ms samples.
+Use `--stock-sample-ms`, `--tuned-sample-ms`, `--candidate-sample-ms`,
+`--cpus` and `--max-live` to reproduce a different fixed design. Both
+managed tools receive separate session identities. Enabling support for
+interactive requests does not tag either payload as interactive.
+
+The two run IDs come from the compiler's `option_env!` dependency records
+and the Playwright worker observations. Both must match successful terminal
+receipts from the same stable pool. Candidate history must contain only
+the masked launch arguments. The report retains relative timings and
+counters without task argv, directories, transcripts or request IDs.
+Receipt overlap uses the server's wall clock, allowing a measured value of
+zero. Client durations and complete batch time use an independent monotonic
+clock. No time interval subtracts points in different clock domains.
+
+The separate [probe](../probe.py) runs open-loop every 5 ms until the
+last client returns. Full-window P95 includes launcher, queue, tool and
+client-exit costs. It is a latency proxy. The driver does not estimate a
+payload-only probe window without comparable entry markers for all arms.
+Useful throughput counts two original commands per completed batch.
+A failed arm retains its failures and receives no comparative ranking.
+The [paired estimator and guardrails](../compare.md) use whole blocks, with
+2,000 bootstrap resamples for intervals. Interpret a win over tuned stock
+separately from any improvement over the strict stock setting.

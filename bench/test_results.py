@@ -6,6 +6,8 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
+import compare
+
 RESULTS = Path(__file__).with_name("results")
 
 
@@ -16,8 +18,10 @@ class RecordedEvidence(unittest.TestCase):
         for trace in traces:
             with self.subTest(trace=trace.name), gzip.open(trace, "rt", encoding="utf-8") as f:
                 meta = json.loads(next(f))
+                live_probes = meta["schema"] == "compare-v1"
+                arms = meta["profiles"] if live_probes else meta["arms"]
                 expected = {(b, c, a) for b in range(meta["blocks"])
-                            for c in meta["cases"] for a in meta["arms"]}
+                            for c in meta["cases"] for a in arms}
                 seen = Counter()
                 for line in f:
                     self.assertNotIn("/Users/", line)
@@ -26,7 +30,11 @@ class RecordedEvidence(unittest.TestCase):
                     row = json.loads(line)
                     key = row["block"], row["case"], row["arm"]
                     seen[key] += 1
-                    self.assertEqual(len(row["probe_ms"]), 100)
+                    if live_probes:
+                        period = meta["cases"][row["case"]]["probe_ms"]
+                        compare.probe_stats(row["jobs"], row["probe_ms"], period)
+                    else:
+                        self.assertEqual(len(row["probe_ms"]), 100)
                     self.assertEqual(len(row["jobs"]), len(meta["cases"][row["case"]]["jobs"]))
                     for i, job in enumerate(row["jobs"]):
                         if job["error"] is None:
