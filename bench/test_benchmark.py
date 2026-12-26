@@ -1,6 +1,7 @@
 """Fast, offline checks for the benchmark and statistics."""
 
 import json
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -46,6 +47,25 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(result["error"], "not_started")
         self.assertIsNone(result["exit"])
 
+    def test_workload_deadlines_are_not_per_arm(self):
+        self.assertEqual(benchmark.deadline({}), 12)
+        self.assertEqual(benchmark.deadline({"binary": "/path/binary"}), 30)
+
+    def test_prebuilt_test_arguments_reach_all_arms(self):
+        tools = {"ak": "ak", "ripsaw": "ripsaw", "binary": "/path with spaces/suite.test",
+                 "tests": {"a": "TestExpensive", "b": "TestSmall"}}
+        expected = [tools["binary"], "TestExpensive", "3"]
+        for arm in benchmark.ARMS:
+            argv = benchmark.command(arm, benchmark.Job("a", units=3), tools)
+            self.assertEqual(argv[-3:], expected)
+
+    def test_native_timeout_stops_the_campaign(self):
+        with patch("subprocess.run", side_effect=subprocess.TimeoutExpired("worker", 30)):
+            with self.assertRaisesRegex(RuntimeError, "campaign stopped"):
+                benchmark.execute("direct", benchmark.Job("a", units=1),
+                                  {"binary": "/not-run", "tests": {"a": "TestHeavy"}},
+                                  benchmark.now(), {"HOME": "/tmp"})
+
     def test_missing_and_duplicate_admissions(self):
         lines = ["1 recv job=2", "5 start job=2", "7 sample balance=-1", "8 start job=3"]
         rows = [{"error": None, "run": n} for n in (2, 2, 3)]
@@ -87,6 +107,25 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(result["by_arm"]["direct"], {
             "jobs": 22, "completed": 21, "failures": {"timeout": 1}, "complete_blocks": 1,
         })
+
+    def test_fanout_arrival_order_and_go_counts(self):
+        self.manifest["suite"] = "sync"
+        self.manifest["cases"]["fanout"]["jobs"] = [{"units": 1}] * 11
+        for trial in self.trials:
+            for index, job in enumerate(trial["jobs"]):
+                job.update(entered_ms=job["wait_ms"] + (40 if index == 10 else 0),
+                           finished_ms=99, run=index+1 if trial["arm"] == "ak" else 0,
+                           tests_passed=1)
+        self.trials[3]["jobs"][10]["run"] = 2
+        self.trials[3]["jobs"][1]["run"] = 11
+        data = report.summarize(self.manifest, self.trials)["cases"]["fanout"]["by_arm"]["ak"]
+        self.assertEqual(data["tests_passed"], 22)
+        self.assertEqual(data["small_received_last"], 1)
+        self.assertEqual(data["small_response_p95_ms"], 80)
+        self.assertEqual(data["small_entered_before_last_background_exit"], 2)
+        self.trials[0]["jobs"][3]["tests_passed"] = 0
+        with self.assertRaises(ValueError):
+            report.summarize(self.manifest, self.trials)
 
     def test_reject_incomplete_or_inconsistent_data(self):
         for trials in (self.trials[:-1], self.trials * 2,

@@ -1,0 +1,44 @@
+{
+  "versions": {
+    "pi": "1.4.0",
+    "qwen": "0.30.9"
+  },
+  "sha256": {
+    "ak": "dde759e46d1f9e51186fcca998d840fdd1f0f44b4c0d71302429be20592ed3c8",
+    "ripsaw": "e02b9adc2e53e4815dc296d38680f3ab75182bf7beb556c1c998809903f20098",
+    "pi": "de2b54d4f4bfbb844ce6d8077f63d715f7d8e80079dd9689b561e45b6679c81b",
+    "qwen": "16e11eeee8bd9cb7c6ad1e55c24e9df6df4edd2ecefe6af37287392f71c05645"
+  },
+  "checks": [
+    {
+      "same_pool": true,
+      "blocked_by": "label limit",
+      "holder": {
+        "name": "pi",
+        "role": "holder",
+        "code": 0
+      },
+      "waiter": {
+        "name": "qwen",
+        "role": "waiter",
+        "code": 130
+      },
+      "remaining": 0
+    },
+    {
+      "same_pool": true,
+      "blocked_by": "label limit",
+      "holder": {
+        "name": "qwen",
+        "role": "holder",
+        "code": 0
+      },
+      "waiter": {
+        "name": "pi",
+        "role": "waiter",
+        "code": 130
+      },
+      "remaining": 0
+    }
+  ]
+}

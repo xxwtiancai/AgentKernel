@@ -1,0 +1,77 @@
+"""Check that every archived local run remains inspectable and complete."""
+
+import gzip
+import json
+import unittest
+from collections import Counter
+from pathlib import Path
+
+RESULTS = Path(__file__).with_name("results")
+
+
+class RecordedEvidence(unittest.TestCase):
+    def test_raw_trials_have_one_row_per_block_case_and_arm(self):
+        traces = list(RESULTS.glob("*.jsonl.gz"))
+        self.assertTrue(traces)
+        for trace in traces:
+            with self.subTest(trace=trace.name), gzip.open(trace, "rt", encoding="utf-8") as f:
+                meta = json.loads(next(f))
+                expected = {(b, c, a) for b in range(meta["blocks"])
+                            for c in meta["cases"] for a in meta["arms"]}
+                seen = Counter()
+                for line in f:
+                    self.assertNotIn("/Users/", line)
+                    self.assertNotIn("/home/", line)
+                    self.assertNotIn('"argv"', line)
+                    row = json.loads(line)
+                    key = row["block"], row["case"], row["arm"]
+                    seen[key] += 1
+                    self.assertEqual(len(row["probe_ms"]), 100)
+                    self.assertEqual(len(row["jobs"]), len(meta["cases"][row["case"]]["jobs"]))
+                    for i, job in enumerate(row["jobs"]):
+                        if job["error"] is None:
+                            self.assertEqual(job["exit"], 0)
+                            self.assertLessEqual(job["entered_ms"], job["finished_ms"])
+                            self.assertLessEqual(job["finished_ms"], job["exited_ms"])
+                            if "pool" in row:
+                                self.assertIn("pool_queue_launch_ms", job)
+                            if "suite" in meta:
+                                count = meta["cases"][row["case"]]["jobs"][i]["units"]
+                                self.assertEqual(job["tests_passed"], count)
+                self.assertEqual(set(seen), expected)
+                self.assertTrue(all(n == 1 for n in seen.values()))
+
+    def test_original_failure_is_retained(self):
+        with gzip.open(RESULTS / "pilot-darwin-arm64.jsonl.gz", "rt") as stream:
+            next(stream)
+            pilot = [r for r in map(json.loads, stream) if r["arm"] == "ak" and r["case"] == "locks"]
+        exits = Counter(j["exit"] for row in pilot for j in row["jobs"])
+        self.assertEqual(exits, {0: 119, -4: 1})
+
+    def test_runner_overlap_is_recomputable(self):
+        data = json.loads((RESULTS / "tools-darwin-arm64.json").read_text())
+        self.assertGreater(data["mixed"]["overlap_ms"], 0)
+        self.assertEqual(len(data["checks"]), 8)
+        for row in data["checks"]:
+            with self.subTest(name=row["scenario"]):
+                self.assertEqual(row["exit"], 0)
+                windows = row["intervals_ms"]
+                self.assertEqual(len(windows), 6)
+                peak = max(sum(a <= start < b for a, b in windows) for start, _ in windows)
+                self.assertEqual(row["peak_overlap"], peak)
+                self.assertLessEqual(peak, int(row["scenario"].split("-")[-1]))
+
+    def test_each_agent_held_and_waited(self):
+        data = json.loads((RESULTS / "agent-runners-darwin-arm64.json").read_text())
+        checks = data["checks"]
+        for role, expected in (("holder", 0), ("waiter", 130)):
+            self.assertCountEqual([c[role]["name"] for c in checks], ["pi", "qwen"])
+            for check in checks:
+                self.assertTrue(check["same_pool"])
+                self.assertEqual(check["blocked_by"], "label limit")
+                self.assertEqual(check[role]["code"], expected)
+                self.assertEqual(check["remaining"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -38,12 +38,22 @@ TRACES = {
     "locks": (1, [Job(root, wait_ms=100, lock=key)
                   for root in ("a", "b") for key in ("red", "blue")]),
 }
+# An additional fanout experiment runs prebuilt Go tests from independent
+# repositories. Only these names and counts are selected by the driver.
+SUITES = {
+    "agentkernel": ("TestFiniteQueuesDrain", 3, "TestWindowAccounting"),
+    "ripsaw": ("TestMemorySimultaneousSubmissions", 500, "TestMemoryNeedOptional"),
+    "sync": ("TestDoDupSuppress", 5, "TestDo"),
+}
 POOLED = ("stock", "session", "ak", "ak_session")
 ARMS = ("direct", "fixed1", "fixed2", "fixed4") + POOLED
 SERVE = ["--cpus=2", "--max=2", "--sample=50ms", "--disk=observe", "--host-idle=true",
          "--cgroup=off", "--idle=30s", "--trace"]
 WORK = [sys.executable, "-I", "-S", str(Path(__file__).resolve().with_name("work.py"))]
-DEADLINE = 12
+
+
+def deadline(tools):
+    return 30 if "binary" in tools else 12
 
 
 def now():
@@ -55,7 +65,10 @@ def ms(ns):
 
 
 def command(arm, job, tools):
-    args = WORK + [str(job.lanes), str(job.units), str(job.wait_ms), job.lock]
+    if "binary" in tools:
+        args = WORK + ["go-test", tools["binary"], tools["tests"][job.root], str(job.units)]
+    else:
+        args = WORK + [str(job.lanes), str(job.units), str(job.wait_ms), job.lock]
     if arm in ("ak", "ak_session"):
         prefix = [tools["ak"], "run", "--trust-pool", "--project", "suite", "--session", job.root]
         if job.lock:
@@ -74,13 +87,17 @@ def command(arm, job, tools):
 def execute(arm, job, tools, start, env):
     dispatched = now()
     row = {"dispatched_ms": ms(dispatched - start), "exit": None, "error": None}
-    remaining = DEADLINE - (dispatched - start) / 1e9
+    remaining = deadline(tools) - (dispatched - start) / 1e9
     if remaining <= 0:
         return dict(row, error="not_started", exited_ms=ms(now() - start))
     try:
         result = subprocess.run(command(arm, job, tools), check=False, env=env, cwd=env["HOME"],
                                 stdin=subprocess.DEVNULL, capture_output=True, timeout=remaining)
     except subprocess.TimeoutExpired:
+        if "binary" in tools:
+            # A test process may outlive the timed-out measurement wrapper.
+            # Preserve a tombstone and never start another arm in that case.
+            raise RuntimeError("native trial timed out, campaign stopped") from None
         return dict(row, error="timeout", exited_ms=ms(now() - start))
     except OSError:
         return dict(row, error="spawn", exited_ms=ms(now() - start))
@@ -97,6 +114,8 @@ def execute(arm, job, tools, start, env):
                    wait_ms=ms(entered - start - job.offset_ms * 1_000_000),
                    run=int(reply["run"]), cpu_ms=float(reply["cpu_ms"]),
                    rss_bytes=int(reply["rss_bytes"]))
+        if "binary" in tools:
+            row["tests_passed"] = int(reply["done"])
         if reply["done"] == "busy" and result.returncode == 75:
             row["error"] = "conflict"
         elif (row["run"] > 0) != (arm in POOLED):
@@ -256,6 +275,8 @@ def main():
     parser.add_argument("--seed", type=int, default=421)
     parser.add_argument("--ripsaw", default="ripsaw")
     parser.add_argument("--ak", default="ak")
+    parser.add_argument("--suite", choices=SUITES, help="prebuilt test workload for --cases fanout")
+    parser.add_argument("--binary", help="trusted Go test executable matching --suite")
     args = parser.parse_args()
     cases, arms = args.cases.split(","), args.strategies.split(",")
     for configured, allowed in ((cases, TRACES), (arms, ARMS)):
@@ -265,6 +286,15 @@ def main():
         parser.error("--blocks must be between 1 and 100")
 
     tools = {}
+    if args.suite or args.binary:
+        if not args.suite or not args.binary or cases != ["fanout"]:
+            parser.error("--suite and --binary require each other and --cases fanout")
+        heavy, count, small = SUITES[args.suite]
+        binary = shutil.which(args.binary)
+        if not binary:
+            parser.error("prebuilt test executable unavailable")
+        tools.update(binary=str(Path(binary).resolve()), tests={"a": heavy, "b": small})
+        TRACES["fanout"] = (2, [Job("a", units=count)] * 10 + [Job("b", offset_ms=40, units=1)])
     for name, needed in (("ak", set(arms).intersection(("ak", "ak_session"))), ("ripsaw", set(POOLED).intersection(arms))):
         if needed:
             binary = shutil.which(getattr(args, name))
@@ -277,11 +307,14 @@ def main():
         "host": {"os": platform.system(), "release": platform.release(), "arch": platform.machine(),
                  "cpus": os.cpu_count(), "python": platform.python_version(),
                  "memory_bytes": os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")},
-        "binaries_sha256": {n: hashlib.sha256(Path(p).read_bytes()).hexdigest() for n, p in tools.items()},
-        "serve": SERVE, "deadline_s": DEADLINE,
+        "binaries_sha256": {n: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+                            for n, p in tools.items() if n != "tests"},
+        "serve": SERVE, "deadline_s": deadline(tools),
         "cases": {c: {"probe_ms": TRACES[c][0], "jobs": list(map(asdict, TRACES[c][1]))}
                   for c in cases},
     }
+    if args.suite:
+        manifest.update(suite=args.suite, tests=tools["tests"])
     trials = []
     with args.output.open("x", encoding="utf-8") as out:
         print(json.dumps(manifest), file=out, flush=True)

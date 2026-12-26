@@ -1,6 +1,7 @@
 """Validate and summarize benchmark JSONL, keeping blocks as sampling units."""
 
 import argparse
+import gzip
 import json
 import math
 import random
@@ -25,6 +26,9 @@ def measurements(case, trial):
     if case == "fanout":
         stats.update(small_wait_ms=jobs[-1]["wait_ms"],
                      large_elapsed_ms=max(job["exited_ms"] for job in jobs[:-1]))
+        if "tests_passed" in jobs[-1]:
+            small = jobs[-1]
+            stats["small_response_ms"] = small["wait_ms"] + small["exited_ms"] - small["entered_ms"]
     return stats
 
 
@@ -37,12 +41,14 @@ def paired_metric(metric, a, b, rng):
         return x - y if absolute else 100 * (x / y - 1)
 
     def estimate(indices):
-        if metric == "small_wait_ms":
+        if metric in ("small_wait_ms", "small_response_ms"):
             return change(quantile([a[i] for i in indices], 0.95),
                           quantile([b[i] for i in indices], 0.95))
         return median(change(a[i], b[i]) for i in indices)
 
-    key = "small_wait_p95" if metric == "small_wait_ms" else metric.removesuffix("_ms")
+    key = metric.removesuffix("_ms")
+    if key in ("small_wait", "small_response"):
+        key += "_p95"
     record = {"estimate": round(estimate(range(n)), 3)}
     if n >= 2:
         values = [estimate(rng.choices(range(n), k=n)) for _ in range(2000)]
@@ -92,7 +98,11 @@ def summarize(manifest, trials):
             raise ValueError("truncated trial")
         if not all(math.isfinite(v) and v >= 0 for v in trial["probe_ms"]):
             raise ValueError("invalid probe latency")
-        for job in trial["jobs"]:
+        for i, job in enumerate(trial["jobs"]):
+            if "suite" in manifest and job["error"] is None:
+                expected_count = cases[trial["case"]]["jobs"][i]["units"]
+                if job.get("tests_passed") != expected_count:
+                    raise ValueError("incomplete native test count")
             if job["error"] is None and (
                     job["exit"] != 0 or not 0 <= job["wait_ms"] <= job["exited_ms"]
                     or not math.isfinite(job["exited_ms"]) or job["exited_ms"] <= 0):
@@ -113,13 +123,22 @@ def summarize(manifest, trials):
                 "failures": {e: errors.count(e) for e in sorted(set(errors))},
                 "complete_blocks": sum(all(not j["error"] for j in r["jobs"]) for r in rows),
             }
+            if "suite" in manifest:
+                stats[arm]["tests_passed"] = sum(job.get("tests_passed", 0) for job in jobs)
+                if any(job.get("run", 0) for job in jobs):
+                    stats[arm]["small_received_last"] = sum(
+                        row["jobs"][-1].get("run") == len(row["jobs"]) for row in rows)
             if errors:  # Never reward incomplete work or select only successful pairs.
                 continue
+            if "suite" in manifest:
+                stats[arm]["small_entered_before_last_background_exit"] = sum(
+                    row["jobs"][-1]["entered_ms"] < max(j["exited_ms"] for j in row["jobs"][:-1])
+                    for row in rows)
             measures = complete[arm] = [measurements(case, t) for t in rows]
             for metric in measures[0]:
                 values = [m[metric] for m in measures]
-                if metric == "small_wait_ms":
-                    stats[arm]["small_wait_p95_ms"] = quantile(values, 0.95)
+                if metric in ("small_wait_ms", "small_response_ms"):
+                    stats[arm][metric.removesuffix("_ms") + "_p95_ms"] = round(quantile(values, 0.95), 3)
                 else:
                     stats[arm]["median_" + metric] = round(median(values), 3)
         result = out["cases"][case] = {"by_arm": stats}
@@ -135,5 +154,7 @@ def summarize(manifest, trials):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data", type=Path)
-    with parser.parse_args().data.open(encoding="utf-8") as stream:
+    path = parser.parse_args().data
+    reader = gzip.open if path.suffix == ".gz" else open
+    with reader(path, "rt", encoding="utf-8") as stream:
         print(json.dumps(summarize(json.loads(next(stream)), map(json.loads, stream)), indent=2))

@@ -104,3 +104,91 @@ whole paired blocks. Small pilots have little precision. Point guardrails flag
 throughput losses over 5%, fanout batch regressions over 5% and large-root
 regressions over 10%. They do not certify a policy. Check failures and compare
 against every applicable strong baseline before drawing conclusions.
+
+## Native package workloads
+
+For an independent fanout workload, the optional `--suite` and `--binary`
+flags replace the compression payload with an existing **trusted** Go test
+binary. This uses the same 10-to-1 schedule. Each heavy request runs one
+predeclared test multiple times. The small root executes a short test once.
+The harness verifies the expected count of passing tests in addition to the
+exit status. It sets `GOMAXPROCS=1` for each test binary. A 30-second deadline
+applies to the batch and 5 seconds to an individual Go test process.
+
+| Suite | Package and source | Background test × repeats | Small test |
+| --- | --- | --- | --- |
+| `agentkernel` | This repository, `./internal/replay` | `TestFiniteQueuesDrain` × 3 | `TestWindowAccounting` |
+| `ripsaw` | [Ripsaw v0.5.7](https://github.com/shreeve/ripsaw/tree/c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6/internal/pool) | `TestMemorySimultaneousSubmissions` × 500 | `TestMemoryNeedOptional` |
+| `sync` | [x/sync v0.25.0](https://github.com/golang/sync/tree/1f920df1e8fcf601d1aaf0f2ea500e1d2ccce105/singleflight) | `TestDoDupSuppress` × 5 | `TestDo` |
+
+Use Go 1.26+ for the three-package comparison. The recorded trials use a
+niceness increment of 8 for the driver and all descendants. Run these from the source
+checkout with `RIPSAW_SRC` and `SYNC_SRC` pointing to the pinned separate
+trees. No source checkout is modified. The main Go module stays unchanged.
+
+```sh
+out="$(mktemp -d)"
+go test -c -trimpath -buildvcs=false -o "$out/agentkernel.test" ./internal/replay
+(cd "$RIPSAW_SRC" && go test -c -trimpath -buildvcs=false -o "$out/ripsaw.test" ./internal/pool)
+(cd "$SYNC_SRC" && go test -c -trimpath -buildvcs=false -o "$out/sync.test" ./singleflight)
+for suite in agentkernel ripsaw sync
+do
+  nice -n 8 python3 bench/benchmark.py --cases fanout --suite "$suite" \
+    --binary "$out/$suite.test" --ripsaw bin/ripsaw --ak bin/ak \
+    --strategies direct,fixed2,fixed4,stock,session,ak,ak_session \
+    --output "$out/$suite.jsonl" --blocks 30 --seed 2701
+done
+```
+
+Here `wait_ms` is readiness to **entry into the common measurement wrapper**.
+It excludes native binary initialization. Completion time includes that
+initialization and all test repetitions. CPU time includes the measured child
+and the wrapper. RSS is the larger of the two peak readings. Work within one
+command counts as one original workload unit for throughput. Compare arms
+within a package only. Prebuilt tests do not measure compilation speed.
+
+The raw `tests_passed` field counts the matched PASS lines. Summaries
+reject incorrect counts in successful commands. A native batch timeout
+stops the campaign before another arm starts. `small_received_last` counts
+trials where the small request received the eleventh backend ID in its
+private pool. A planned offset does not fix the actual arrival rank.
+`small_entered_before_last_background_exit` counts cases where at least one
+background client had not yet returned when the small wrapper began.
+`small_response_p95_ms` includes the small test and the client's exit.
+No trial is selected on its observed order.
+
+## Recompute recorded results
+
+`report.py` accepts plain JSONL or a gzip-compressed file ending in `.gz`.
+For example, `python3 bench/report.py bench/results/pilot-darwin-arm64.jsonl.gz`
+reconstructs the development pilot. Consult [measured outcomes](../docs/evaluation.md)
+for the client revision, failed launches, host conditions and comparison limits.
+
+## Agent shell runners
+
+[agents.py](agents.py) starts two independent Node processes using the actual
+local command-execution functions from Pi and Qwen Code. It uses prepared,
+trusted source trees and performs no package installation. Set `PI_SRC` to
+a Pi tree with its workspace dependencies already present and `QWEN_SRC` to
+a Qwen Code tree with the core package built. The recorded run used Node
+24.7.0, native TypeScript support and these entrypoints.
+
+- Pi 1.4.0, [createLocalBashOperations](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/tools/bash.ts)
+  through the checkout's source resolver.
+- Qwen Code core 0.30.9, [ShellExecutionService.execute](https://github.com/QwenLM/qwen-code/blob/main/packages/core/src/services/shellExecutionService.ts)
+  through the locally built JS module, with the ordinary child-process path.
+
+```sh
+python3 bench/agents.py --pi "$PI_SRC" --qwen "$QWEN_SRC" \
+  --ak bin/ak --ripsaw bin/ripsaw
+```
+
+The participants have temporary homes, a small explicit environment and
+a fresh private server. Each runner inspects the same pool, one takes a
+named resource, and the other waits. The driver cancels only the waiter,
+checks the holder remains active, then releases it. A second run swaps the
+roles. The command strings in [agent-client.mjs](agent-client.mjs) are fixed
+test input. This check does not load an agent conversation, call a model,
+modify launcher permissions or test the clients' full interactive UIs. The
+[recorded run](results/agent-runners-darwin-arm64.json) includes the exact
+entry-file digests. The links above identify the upstream APIs and may move.
