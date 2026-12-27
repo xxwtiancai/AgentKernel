@@ -58,12 +58,19 @@ func editBashConfig(before []byte, install bool) ([]byte, error) {
 	clean := text
 	if left, right, ok := strings.Cut(text, table); ok {
 		// Keep the table if the user added settings under it after install.
-		if right != "" {
-			left += "\n" + bashTable + "\n"
+		for line := range strings.SplitSeq(right, "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" || strings.HasPrefix(line, "#") {
+				continue
+			}
+			if !strings.HasPrefix(line, "[") {
+				left += "\n" + bashTable + "\n"
+			}
+			break
 		}
-		clean = left + right
-	} else {
-		clean = strings.Replace(text, key, "", 1)
+		clean = joinLines(left, right)
+	} else if left, right, ok := strings.Cut(text, key); ok {
+		clean = joinLines(left, right)
 	}
 	if strings.Contains(clean, bashStart) || strings.Contains(clean, bashEnd) {
 		return nil, errors.New("edited or duplicate AgentKernel Bash block in Codex config.toml, leaving it intact")

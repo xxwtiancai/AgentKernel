@@ -32,6 +32,7 @@ class AutoTests(unittest.TestCase):
         self.env = {"HOME": str(self.home), "PATH": f"{tools}:/usr/bin:/bin",
                     "CODEX_HOME": str(self.home / ".codex"),
                     "CLAUDE_CONFIG_DIR": str(self.home / "claude config")}
+        self.root = self.home / ".local/share/agentkernel/auto"
         self.profile = self.home / ".zprofile"
         self.profile.write_text("# existing profile\n")
         self.settings = Path(self.env["CLAUDE_CONFIG_DIR"]) / "settings.json"
@@ -117,5 +118,129 @@ class AutoTests(unittest.TestCase):
         self.assertEqual(self.profile.read_text(), "# existing profile\n# later edit\n")
         self.assertEqual(json.loads(self.settings.read_text()), self.original)
         self.assertIn("not installed", self.auto("status"))
-        self.assertEqual(subprocess.check_output(["go", "test"], env=self.codex,
-                                                 cwd=self.home, text=True, timeout=5), "0\ntest\0")
+        self.assertFalse(self.root.exists())
+        self.assertFalse((self.home / ".zshenv").exists())
+        self.auto("uninstall")
+        fresh = self.activate(self.profile, CODEX_THREAD_ID="codex-test")
+        self.assertEqual(fresh["PATH"], self.env["PATH"])
+        for env in (fresh, self.codex):
+            self.assertEqual(subprocess.check_output(["go", "test"], env=env,
+                                                     cwd=self.home, text=True, timeout=5), "0\ntest\0")
+
+    def test_busy_uninstall_does_not_disrupt_a_build(self):
+        before = self.settings.read_bytes()
+        with subprocess.Popen(["make", "test"], cwd=self.home, env=dict(self.claude, HOLD="1"),
+                              text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as build:
+            try:
+                self.assertTrue(select.select([build.stdout], [], [], 5)[0])
+                self.assertEqual(build.stdout.readline(), "1\n")
+                result = subprocess.run([AK, "auto", "uninstall"], env=self.env, cwd=self.home,
+                                        capture_output=True, text=True, timeout=5, check=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("busy", result.stderr)
+                self.assertEqual(self.settings.read_bytes(), before)
+                self.assertIn("1/1 busy", self.auto("status"))
+            finally:
+                build.communicate("release\n", timeout=5)
+            self.assertEqual(build.returncode, 0)
+        self.auto("uninstall")
+        self.assertFalse(self.root.exists())
+
+    def test_clean_home_round_trip_including_reinstall(self):
+        for shell in ("bash", "zsh"):
+            with self.subTest(shell=shell), tempfile.TemporaryDirectory() as directory:
+                home = Path(directory)
+                env = {"HOME": directory, "PATH": self.env["PATH"]}
+                for limit in ("4", "1"):
+                    subprocess.run([AK, "auto", "install", "--shell", shell, "--slots", limit],
+                                   cwd=home, env=env, capture_output=True, check=True, timeout=10)
+                for _ in range(2):
+                    subprocess.run([AK, "auto", "uninstall"], cwd=home, env=env,
+                                   capture_output=True, check=True, timeout=10)
+                self.assertEqual(list(home.iterdir()), [])
+
+    def test_uninstall_retains_later_settings_and_foreign_files(self):
+        current = json.loads(self.settings.read_text())
+        current["hooks"]["SessionStart"].append({"hooks": [{"type": "command", "command": "echo new"}]})
+        current["permissions"] = {"deny": ["Bash(example)"]}
+        current["sandbox"] = {"enabled": True}
+        self.settings.write_text(json.dumps(current, indent=2))
+        current["hooks"]["SessionStart"].pop(1)
+        spare = self.root / "shims" / "user-file"
+        spare.write_text("keep")
+        self.auto("uninstall")
+        self.assertEqual(json.loads(self.settings.read_text()), current)
+        self.assertEqual(spare.read_text(), "keep")
+        self.assertEqual(set(self.root.rglob("*")), {spare.parent, spare})
+        self.auto("uninstall")
+        self.assertEqual(spare.read_text(), "keep")
+
+    def test_refuse_ambiguous_cleanup_before_any_edits(self):
+        for target in (self.root / "ak", self.root / "shims" / "go", self.root / "slot-0",
+                       self.profile, self.settings):
+            with self.subTest(target=target.name):
+                saved = target.with_name(target.name + ".original")
+                target.rename(saved)
+                target.symlink_to(saved)
+                try:
+                    result = subprocess.run([AK, "auto", "uninstall"], env=self.env,
+                                            cwd=self.home, capture_output=True, check=False, timeout=5)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertTrue(target.is_symlink())
+                    self.assertIn("AgentKernel auto", (self.home / ".zshenv").read_text())
+                    self.assertTrue((self.root / "enabled.json").exists())
+                    self.assertIn("agentkernel/auto/shims", self.settings.read_text())
+                finally:
+                    target.unlink()
+                    saved.rename(target)
+        shim = self.root / "shims" / "go"
+        original = shim.read_bytes()
+        shim.write_text("# replaced by user\n")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.auto("uninstall")
+        self.assertEqual(shim.read_text(), "# replaced by user\n")
+        shim.write_bytes(original)
+        self.auto("uninstall")
+        self.assertFalse(self.root.exists())
+
+    def test_previous_installation_without_receipt(self):
+        manifest = self.root / "enabled.json"
+        legacy = json.loads(manifest.read_text())
+        del legacy["receipt"]
+        manifest.write_text(json.dumps(legacy))
+        self.auto("uninstall")
+        self.assertFalse(self.root.exists())
+        self.assertEqual(self.profile.read_text(), "# existing profile\n")
+        self.assertEqual(json.loads(self.settings.read_text()), self.original)
+
+    def test_previous_uninstaller_left_private_files(self):
+        # Reproduce the old layout after its uninstall removed the manifest
+        # and startup edits, but left the copied client and all shims in place.
+        (self.root / "enabled.json").unlink()
+        self.profile.write_text("# current user settings\n")
+        (self.home / ".zshenv").write_text("")
+        self.settings.write_text(json.dumps(self.original))
+        self.auto("uninstall")
+        self.assertFalse(self.root.exists())
+        self.assertEqual(self.profile.read_text(), "# current user settings\n")
+        self.assertEqual((self.home / ".zshenv").read_text(), "")
+        self.assertEqual(self.settings.read_text(), json.dumps(self.original))
+
+    def test_missing_manifest_recovers_only_exact_markers(self):
+        (self.root / "enabled.json").unlink()
+        self.auto("uninstall")
+        self.assertFalse(self.root.exists())
+        self.assertEqual(self.profile.read_text(), "# existing profile\n")
+        self.assertEqual(json.loads(self.settings.read_text()), self.original)
+
+    def test_truncated_receipt_aborts_before_any_write(self):
+        manifest = self.root / "enabled.json"
+        broken = json.loads(manifest.read_text())
+        broken["receipt"]["files"] = {}
+        manifest.write_text(json.dumps(broken))
+        before = {p: p.read_bytes() for p in (self.profile, self.settings, manifest, self.root / "ak")}
+        result = subprocess.run([AK, "auto", "uninstall"], env=self.env, cwd=self.home,
+                                capture_output=True, text=True, timeout=5, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        for path, content in before.items():
+            self.assertEqual(path.read_bytes(), content)

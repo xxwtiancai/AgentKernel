@@ -62,7 +62,7 @@ func auto(args []string) int {
 		if err := autorun.Uninstall(); err != nil {
 			return fail(1, err)
 		}
-		fmt.Println("AgentKernel auto disabled. Restart agent shells to clear cached command paths.")
+		fmt.Println("AgentKernel auto uninstalled. Restart agent shells to clear cached command paths.")
 		return 0
 	case "status":
 		root, err := autorun.Root()
@@ -159,6 +159,14 @@ func dispatch(args []string) int {
 		os.Getenv("RIPSAW_ACTIVE") == "1" || !autorun.Match(args[0], args[1:]) {
 		return execute(args)
 	}
+	lease, err := autorun.Hold(root)
+	if errors.Is(err, os.ErrNotExist) {
+		return execute(args)
+	}
+	if err != nil {
+		return fail(1, err)
+	}
+	defer lease.Close()
 	cfg, err := autorun.Load(root)
 	if errors.Is(err, os.ErrNotExist) {
 		return execute(args)

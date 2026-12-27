@@ -81,18 +81,31 @@ Nested commands inside a scheduled build don't take another slot.
   to `~/.claude/settings.json` or the settings under `CLAUDE_CONFIG_DIR`.
   No approval or sandbox settings change. Sessions with hooks disabled skip it.
 
-Bypass one command or remove the setup from the checkout.
+Prefix a command with `AK_AUTO=0` to bypass routing once. To uninstall,
+let queued and running commands finish. Use a regular terminal in the checkout.
 
 ```sh
-AK_AUTO=0 make test
 ./bin/ak auto uninstall
 ```
 
-Use the same configuration directories for uninstall. It removes the
-managed startup entries and disables admission. Restart the clients to
-clear stale shell paths. The private client copy, entry points and lock
-files remain in `~/.local/share/agentkernel/auto` so existing shells can
-still reach the original tools.
+Use the same `HOME`, `CODEX_HOME` and `CLAUDE_CONFIG_DIR` as at installation.
+A busy installation can be retried after the last job exits. Restart both
+clients after uninstall so open shells forget cached command paths.
+
+- **User settings.** Uninstall removes the Zsh blocks, Codex Bash settings
+  and Claude Code startup entry it added. Existing empty files, other
+  hooks, approval and sandbox settings, and subsequent user edits stay.
+- **Private files.** Uninstall removes the copied client, command shims,
+  Bash startup script, slots and activation manifest. Installer-created
+  profiles and directories are removed only when empty. The original
+  checkout and separately installed Ripsaw are outside this operation.
+- **Conflicts.** If a managed file was replaced, linked or edited, inspect
+  the reported path and retry after reconciling the change. Avoid deleting
+  a whole configuration directory.
+
+If an older uninstaller left private files behind, run the new uninstall
+command again. Older installations did not record the origin of empty user
+profiles or JSON containers, so ambiguous empty settings are preserved.
 
 ## Optional Ripsaw pool
 

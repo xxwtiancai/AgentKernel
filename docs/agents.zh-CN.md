@@ -48,14 +48,19 @@ AK_AUTO_TRACE=1 make test
 - Codex 使用 Bash 时，用 `./bin/ak auto install --shell bash`。安装器在 [Codex 配置](https://developers.openai.com/codex/config-advanced/)的 `shell_environment_policy.set` 下设置 `BASH_ENV`。遇到已有的冲突设置或无法可靠编辑的 TOML 时会停止。默认读取 `~/.codex/config.toml`，也支持 `CODEX_HOME`。
 - Claude Code 通过 [SessionStart](https://code.claude.com/docs/en/hooks#persist-environment-variables) 和 `CLAUDE_ENV_FILE` 给后续 shell 命令设定路径。安装器向 `~/.claude/settings.json` 或 `CLAUDE_CONFIG_DIR` 下的配置添加一条钩子，不修改审批和沙箱。禁用钩子的会话不会加载它。
 
-临时绕过一次，或在源码目录撤销配置。
+临时跳过一次调度时，在命令前加 `AK_AUTO=0`。要卸载，请先等排队和运行中的任务结束，再从普通终端进入源码目录。
 
 ```sh
-AK_AUTO=0 make test
 ./bin/ak auto uninstall
 ```
 
-卸载时保持原来的配置目录。卸载会移除已管理的启动配置并禁用自动调度。重启客户端可清除旧的路径缓存。私有目录 `~/.local/share/agentkernel/auto` 保留客户端副本、命令入口和锁文件，让旧会话仍可执行原工具。
+卸载时保持安装时的 `HOME`、`CODEX_HOME` 和 `CLAUDE_CONFIG_DIR`。如果有任务正在等待或运行，命令会报忙，等任务结束后可安全重试。卸载后重启两个客户端，让已经打开的会话清除旧的路径缓存。
+
+- **保留用户配置。** 只移除本次安装添加的 Zsh 配置块、Codex Bash 设置和 Claude Code 启动钩子。用户原有的空文件、其他钩子、审批和沙箱规则，以及安装后新增的设置都会保留。
+- **清理本次安装。** 删除私有客户端、命令入口、Bash 启动脚本、槽位文件和启用清单。只在确认是安装器创建且已经空置时，才清理配置文件和目录。源码目录和独立安装的 Ripsaw 不受影响。
+- **处理冲突。** 如果受管文件被替换、链接到其他文件或被手工改写，先检查报错指出的路径。解决冲突后重新卸载，避免直接删除整个配置目录。
+
+旧版卸载后如果只剩私有程序和入口，可用新版再次卸载。旧版没有记录哪些空配置文件或 JSON 容器在安装前就存在，所以会保留归属不明的空项。
 
 ## 可选的 Ripsaw 共享池
 

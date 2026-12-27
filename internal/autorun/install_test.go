@@ -130,3 +130,137 @@ func TestChangedInputRollsBackEarlierEdit(t *testing.T) {
 		t.Fatal("lost existing file")
 	}
 }
+
+func TestPreservePreexistingFilesAndClaudeContainers(t *testing.T) {
+	for _, initial := range []string{
+		"{}\n", "{   }\n", "{\"theme\": \"dark\" }\n",
+		"{ \"hooks\": {} }", "{\"hooks\":{\"Stop\":[]}}",
+		"{\"hooks\":{\"SessionStart\":[]},\"big\":12345678901234567890}",
+	} {
+		t.Run(initial, func(t *testing.T) {
+			home := testHome(t)
+			claudeDir := filepath.Join(home, ".claude")
+			if err := os.Mkdir(claudeDir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			settings := filepath.Join(claudeDir, "settings.json")
+			empty := filepath.Join(home, ".zshenv")
+			for file, content := range map[string]string{empty: "", settings: initial} {
+				if err := os.WriteFile(file, []byte(content), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, n := range []int{3, 1} {
+				if _, err := Install("zsh", n); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := Uninstall(); err != nil {
+				t.Fatal(err)
+			}
+			for file, want := range map[string]string{empty: "", settings: initial} {
+				if got, err := os.ReadFile(file); err != nil || string(got) != want {
+					t.Fatalf("did not restore original %s: %q %v", file, got, err)
+				}
+			}
+			for _, name := range []string{".zprofile", ".local"} {
+				if _, err := os.Lstat(filepath.Join(home, name)); !os.IsNotExist(err) {
+					t.Fatalf("unexpected leftover %s: %v", name, err)
+				}
+			}
+		})
+	}
+}
+
+func TestLegacySlotBlocksCleanup(t *testing.T) {
+	testHome(t)
+	if _, err := Install("bash", 2); err != nil {
+		t.Fatal(err)
+	}
+	root, _ := Root()
+	slot, err := Acquire(root, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = Uninstall()
+	slot.Close()
+	if err == nil {
+		t.Fatal("removed a legacy holder's slot")
+	}
+	if err := Uninstall(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUninstallDoesNotOverwriteConcurrentEdits(t *testing.T) {
+	home := testHome(t)
+	first, second := filepath.Join(home, "first"), filepath.Join(home, "second")
+	if err := os.WriteFile(first, []byte("owned"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(second, []byte("later user edit"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	err := apply([]edit{
+		{first, []byte("owned"), nil, 0600},
+		{second, []byte("old content"), nil, 0600},
+	})
+	if err == nil {
+		t.Fatal("accepted changed file")
+	}
+	for path, want := range map[string]string{first: "owned", second: "later user edit"} {
+		if got, err := os.ReadFile(path); err != nil || string(got) != want {
+			t.Fatalf("rollback changed %s: %q %v", path, got, err)
+		}
+	}
+}
+
+func TestNestedConfigRootsAndSubsequentUserEdits(t *testing.T) {
+	home := testHome(t)
+	base := filepath.Join(home, "my agents")
+	t.Setenv("CODEX_HOME", filepath.Join(base, "codex"))
+	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(base, "claude"))
+	cfg, err := Install("bash", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content, err := os.ReadFile(cfg.ClaudeSettings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content = bytes.Replace(content, []byte("{"), []byte(`{"theme":"light",`), 1)
+	if err := os.WriteFile(cfg.ClaudeSettings, content, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Uninstall(); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(cfg.ClaudeSettings); err != nil || string(got) != "{\"theme\":\"light\"}\n" {
+		t.Fatalf("lost Claude edit: %s, %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Dir(cfg.CodexConfig)); !os.IsNotExist(err) {
+		t.Fatalf("left generated Codex directory: %v", err)
+	}
+}
+
+func TestUnterminatedOriginalLineAndLaterEdit(t *testing.T) {
+	testHome(t)
+	cases := []struct {
+		patch  func([]byte, bool) ([]byte, error)
+		before string
+		later  string
+	}{
+		{editZshProfile, "export EXISTING=1", "export LATER=1\n"},
+		{editBashConfig, "model = \"example\"", "[features]\nhooks = true\n"},
+	}
+	for _, tc := range cases {
+		added, err := tc.patch([]byte(tc.before), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := tc.patch(append(added, tc.later...), false)
+		if err != nil || string(got) != tc.before+"\n"+tc.later {
+			t.Fatalf("merged or lost settings: %q, %v", got, err)
+		}
+	}
+}

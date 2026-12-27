@@ -106,3 +106,29 @@ func TestClaudeSessionStart(t *testing.T) {
 		}
 	}
 }
+
+func TestPruneOnlyCreatedEmptyClaudeContainers(t *testing.T) {
+	for _, tc := range []struct{ initial, changed, want string }{
+		{`{}`, `{"hooks":{"Stop":[],"SessionStart":[ENTRY]}}`, `{"hooks":{"Stop":[]}}`},
+		{`{}`, `{"hooks":{"SessionStart":[ENTRY]},"theme":"light"}`, `{"theme":"light"}`},
+		{`{"hooks":{}}`, `{"hooks":{"SessionStart":[ENTRY],"Stop":[]}}`, `{"hooks":{"Stop":[]}}`},
+		{`{"hooks":{"SessionStart":[]}}`, `{"hooks":{"SessionStart":[ENTRY]}}`, `{"hooks":{"SessionStart":[]}}`},
+	} {
+		var origin profileOrigin
+		installed, err := patchClaude([]byte(tc.initial), true, &origin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cfg struct {
+			Hooks map[string][]json.RawMessage `json:"hooks"`
+		}
+		if err := json.Unmarshal(installed, &cfg); err != nil {
+			t.Fatal(err)
+		}
+		modified := bytes.Replace([]byte(tc.changed), []byte("ENTRY"), cfg.Hooks["SessionStart"][0], 1)
+		got, err := patchClaude(modified, false, &origin)
+		if err != nil || string(got) != tc.want {
+			t.Fatalf("after user edits got %s, want %s: %v", got, tc.want, err)
+		}
+	}
+}
