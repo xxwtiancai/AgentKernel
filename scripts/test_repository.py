@@ -17,7 +17,7 @@ class InlineLinks(HTMLParser):
         self.targets = []
 
     def handle_starttag(self, tag, attrs):
-        key = {"a": "href", "img": "src"}.get(tag)
+        key = {"a": "href", "img": "src", "source": "srcset"}.get(tag)
         if key:
             self.targets.append(dict(attrs).get(key))
 
@@ -48,20 +48,25 @@ class RepositoryTests(unittest.TestCase):
         self.assertTrue(blocks.findall(english))
         self.assertEqual(blocks.findall(english), blocks.findall(chinese))
 
-    def test_banner_is_local_and_self_contained(self):
-        name = "docs/assets/agentkernel.svg"
+    def test_readme_art_is_self_contained(self):
+        assets = ["agentkernel.svg", "agentkernel-dark.svg", "lock-demo.svg"]
         for doc in ("README.md", "README.zh-CN.md"):
-            self.assertIn(name, (ROOT / doc).read_text(encoding="utf-8"))
-        root = ET.parse(ROOT / name).getroot()
-        self.assertTrue(root.findtext("{*}title"))
-        self.assertTrue(root.findtext("{*}desc"))
-        ids = {e.get("id") for e in root.iter() if e.get("id")}
-        for node in root.iter():
-            self.assertNotIn(node.tag.split("}")[-1], {"script", "foreignObject", "image"})
-            for key, value in node.attrib.items():
-                if key.split("}")[-1] == "href":
-                    self.assertTrue(value.startswith("#"))
-                    self.assertIn(value[1:], ids)
+            html = InlineLinks()
+            html.feed((ROOT / doc).read_text(encoding="utf-8"))
+            for name in assets:
+                self.assertTrue(any(link.endswith("/" + name) for link in html.targets), name)
+        for name in assets:
+            with self.subTest(asset=name):
+                root = ET.parse(ROOT / "docs/assets" / name).getroot()
+                self.assertTrue(root.findtext("{*}title"))
+                self.assertTrue(root.findtext("{*}desc"))
+                ids = {e.get("id") for e in root.iter() if e.get("id")}
+                for node in root.iter():
+                    self.assertNotIn(node.tag.split("}")[-1], {"script", "foreignObject", "image"})
+                    for key, value in node.attrib.items():
+                        if key.split("}")[-1] == "href":
+                            self.assertTrue(value.startswith("#"))
+                            self.assertIn(value[1:], ids)
 
     def test_action_references_are_immutable(self):
         for path in (ROOT / ".github/workflows").glob("*.yml"):
