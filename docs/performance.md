@@ -2,12 +2,14 @@
 
 [简体中文](performance.zh-CN.md) · [Reproduce](../bench/compare.md) · [Raw observations](../bench/results) · [Original evaluation](evaluation.md)
 
-## Release package check
+## RC2 package check
 
 `v0.2.0-rc.2` corrects an early disk-space notice that could precede the
 acceptance receipt. The client stays connected and still requires a real
 receipt. Tests cover queued cancellation and a single start after release.
 The three measured executables match the [native package digests](../bench/results/runtime-v0.2.0-rc.2-darwin-arm64.json).
+For the corresponding public source see the [revision map](provenance.md).
+The [current source](progress.md) includes later changes.
 
 This run holds the candidate at **200 ms with no additional niceness**.
 Stock retains its independently selected period, 200 ms for the two-job
@@ -423,11 +425,13 @@ The older and newer percentages must not be subtracted as a paired result.
   A separate 20-block sweep of 50, 100, 200 and 500 ms chose 200 ms for
   the initial mixed burst and 500 ms for the longer stream by median
   useful throughput. The two controls use the same unmodified v0.5.7
-  binary. The new pool keeps host feedback, uses 100 ms readings and
-  grants one conditional overlap. See [policy and limits](design.md).
-- The launcher and probe run at nice +8. The evaluated profile requests
-  an additional nice increment of 8 for new managed background commands.
-  Only the final interactive request is marked. Priority adjustment is
+  binary. The optimized pool keeps host feedback and conditionally
+  admits a second job. See [policy and limits](design.md).
+- The launcher and probe ran at nice +8. The fixed RC2 profile used 200 ms
+  sampling and no additional increment. The initial RC1 profile used 100 ms
+  and an extra +8 on background children. The shipped server defaults to
+  100 ms and no increment. See each trace header for overrides.
+  Only the final interactive request was marked. Priority adjustment is
   best effort. The profile combines policy, transport and launch changes.
   An experimental Darwin background scheduling class timed out during
   development and was discarded.

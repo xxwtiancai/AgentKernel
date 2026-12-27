@@ -186,7 +186,7 @@ Use `bench/tools/checks.py` for the latter. Keep the original client in
 project grouping on mixed and session grouping on fanout.
 
 To reconstruct the previous CLI from source, build the earlier checkout
-at `ec604e7` using the following command from its root. The previous
+at [`f2f5bd813`](https://github.com/xxwtiancai/AgentKernel/commit/f2f5bd81329d1af18464a9eaa71c77983d877ccf) using the following command from its root. The previous
 release binary hash starts with `bb66a964805d` on this toolchain. The
 initial pilot used the earlier development build instead.
 
@@ -195,8 +195,9 @@ CGO_ENABLED=0 go build -trimpath -buildvcs=false \
   -ldflags="-s -w -X main.version=v0.1.0-rc.1" -o bin/ak ./cmd/ak
 ```
 
-Set `PREVIOUS` to that earlier CLI's absolute path. In the current checkout
-a full mixed run uses the following arguments. Start an experiment only
+Set `PREVIOUS` to that earlier CLI's absolute path. For the historical RC1
+comparison, use a disposable checkout of `116baf148` and the command
+below. Running it on main measures newer code. Start an experiment only
 on a machine you can load for the duration.
 
 ```sh
@@ -212,7 +213,7 @@ nice -n 8 python3 bench/compare.py --ak bin/ak --pool-binary bin/ak-pool \
   --output /tmp/ak-mixed.jsonl > /tmp/ak-mixed.json
 ```
 
-The 480-block pilot used the implementation from `08e584f`. It measured
+The 480-block pilot used the implementation from [`b934b2bce`](https://github.com/xxwtiancai/AgentKernel/commit/b934b2bced4a4ef9acfaa6616a187679848ae7ab). It measured
 +2.73% throughput over tuned stock [+1.80%, +3.89%], and −3.35%
 [−4.29%, −2.08%] against direct. Regression tests then exposed two
 control-plane issues. Status reads could extend server life, and failed
@@ -220,8 +221,8 @@ execs could spend the interactive turn. The final build fixes both and
 holds initial same-root borrowing until an actual CPU reading. The two
 studies have distinct client and server hashes. They are kept separate.
 
-The final runtime sources are present at `4f7b4d6`, with the verification
-recipe and timed drivers at `e073765`. Trace headers identify the actual
+The RC1 runtime sources are present at [`ef5d919f2`](https://github.com/xxwtiancai/AgentKernel/commit/ef5d919f2c09c8db0947250ed1d06999f753e221), with the verification
+recipe and timed drivers at [`116baf148`](https://github.com/xxwtiancai/AgentKernel/commit/116baf1485a8618a368221956dc05313b8d07768). Trace headers identify the actual
 artifacts. Analysis is deterministic on the recorded data. The exact
 timing of a new run is not reproducible on demand.
 
@@ -235,8 +236,8 @@ configuration within the same blocks. The four arms in order were
 same nice increment of 8 on both. No extra priority was requested for
 any job in this scenario.
 
-The receipt correction in `a0959a1` handles a disk warning before the
-acceptance frame. The next comparison uses the three binaries from the
+The receipt correction in [`dc891ccce`](https://github.com/xxwtiancai/AgentKernel/commit/dc891ccce3a81e4c04639460d123aea373208f0f) handles a disk warning before the
+acceptance frame. To build the recorded revision, use a disposable checkout of `dc891ccce`. The next comparison uses the three binaries from the
 v0.2.0-rc.2 macOS runtime. Keep the candidate at 200 ms and no additional
 niceness for every workload. Use the following fixed input orders,
 with 200 ms stock except for the 500 ms stream control.

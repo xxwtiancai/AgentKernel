@@ -171,7 +171,7 @@ Ripsaw and Go's x/sync. Each package used 30 randomized paired blocks,
 seed 2701. All **6,930 commands in 630 batches** completed with the
 predeclared test counts. Repeated test functions are workload, not
 independent samples. The CLI is the same build as the eight-arm validation.
-The [native runner](../bench/README.md) is frozen at `462cc76`.
+The [native runner](../bench/README.md) is frozen at [`504de466a`](https://github.com/xxwtiancai/AgentKernel/commit/504de466aa81a69436db1eb06a9e3bcf44e8acf3).
 
 Wait columns show the small root's entry P95 in milliseconds. The final
 three columns compare session grouping **inside AgentKernel** against its
@@ -217,9 +217,9 @@ promoting automatic cross-tool launch plans out of replay.
 
 Use `python3 bench/report.py bench/results/pilot-darwin-arm64.jsonl.gz` to
 recompute the pilot. Substitute `validation-darwin-arm64.jsonl.gz` for the
-eight-arm results. The validation used the CLI at `736eaae` built with
+eight-arm results. The validation used the CLI at [`3bd1e2f7d`](https://github.com/xxwtiancai/AgentKernel/commit/3bd1e2f7d6becdfe3385cca2a76cc7e1e4c7542c) built with
 Go 1.26.12, `-trimpath -buildvcs=false -ldflags "-X main.version=dev"`.
-The exact driver revision is `6a31ba0`. The subsequent CLI hardening
+The exact driver revision is [`ab8e7e99f`](https://github.com/xxwtiancai/AgentKernel/commit/ab8e7e99facc8d3febc5b70a51993cd715be36c1). The subsequent CLI hardening
 rejects a new tool limit inside an inherited grant. None of the measured
 arms used that invocation form. With the pinned backend installed,
 the command from that revision is

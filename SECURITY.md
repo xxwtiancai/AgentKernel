@@ -2,8 +2,8 @@
 
 ## Reporting a vulnerability
 
-Use the repository's private **Security → Report a vulnerability** form when
-available. If private reporting is not enabled, ask the maintainer for a
+Use the [private vulnerability form](https://github.com/xxwtiancai/AgentKernel/security/advisories/new).
+If the form is unavailable, ask the maintainer for a
 private channel without posting exploit details. Do not attach raw commands,
 environment dumps, home paths, source, or the Ripsaw journal. A synthetic
 reproduction, affected versions and impact are usually sufficient.

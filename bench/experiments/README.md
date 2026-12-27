@@ -15,7 +15,7 @@ the [80 paired blocks](../results/spacing-study-darwin-arm64.jsonl.gz).
 The existing report reader can inspect the trace without any patch.
 
 To inspect or rerun the implementation, use a clean disposable worktree
-based on commit `a0959a1`. Set `PATCH` to the absolute path of this
+based on commit [`dc891ccce`](https://github.com/xxwtiancai/AgentKernel/commit/dc891ccce3a81e4c04639460d123aea373208f0f). Set `PATCH` to the absolute path of this
 directory's `spacing.patch` in the current checkout. It is a zero-context
 diff for the pinned recipe and the measurement script. Use only that
 revision. Nothing installs a global service.

@@ -25,7 +25,7 @@ exact version. Run the independent-client checks on both target systems.
 ## 2. Build locally
 
 ```sh
-make release-check VERSION=v0.2.0-rc.2
+make release-check VERSION=v0.0.0-local.1
 (cd dist && shasum -a 256 -c SHA256SUMS)
 ```
 
@@ -49,8 +49,8 @@ that produced the file.
 After `make backend`, run the smoke check against the candidate files.
 
 ```sh
-make smoke VERSION=v0.2.0-rc.2
-make bundle VERSION=v0.2.0-rc.2
+make smoke VERSION=v0.0.0-local.1
+make bundle VERSION=v0.0.0-local.1
 ```
 
 It verifies the manifest and native target, checks all packaged source
@@ -80,9 +80,9 @@ tree in the checksum manifest. Use the
 artifact only if the entire workflow, including `CI gate`, succeeded.
 
 Release archives built here have no Apple Developer ID signature or
-notarization. A public release needs a separately authorized repository,
-a name decision, configured maintainer and disclosure channels, and a
-review of distribution and signing requirements.
+notarization. Use [CI artifacts](https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml)
+for the matching commit or build from source. A tagged release requires
+a separate publication decision and a review of signing requirements.
 
 ## Local verification of v0.2.0-rc.2
 
@@ -128,6 +128,6 @@ smoke check is not part of the timed benchmark blocks.
 | Linux amd64 | Extracted CLI replay and foreground smoke under Docker's x86 translation, using the native arm64 server |
 | macOS amd64 | Cross-built and checked the Mach-O header and Go build metadata. The local machine rejected x86 execution with `Bad CPU type in executable`. No Intel runtime result. |
 
-These are local checks. The repository's hosted CI workflow has not run.
+These historical results are local checks. See the [workflow history](https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml) for hosted results by revision.
 A checksum manifest covers the compressed archives, while the JSON fixture
 records the digest of the extracted executable.
