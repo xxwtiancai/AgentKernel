@@ -24,7 +24,7 @@ make setup         # build ak, pinned ripsaw and tested ak-pool under bin/
 make integration   # exercise disposable stock pools and real clients
 AK_TEST_POOL="$PWD/bin/ak-pool" make integration
 make verify        # check, rebuild both backends, race and both integration modes
-make check-tools   # compare real Git and gofmt output after setup
+make check-tools   # check the README demo, Git and gofmt after setup
 make fuzz          # three bounded Go fuzz targets
 make evidence      # recompute the recorded benchmark summaries offline
 make pool POOL_TEST_FLAGS=--race  # race-check the pinned overlay packages
