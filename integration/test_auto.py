@@ -32,6 +32,7 @@ class AutoTests(unittest.TestCase):
         self.env = {"HOME": str(self.home), "PATH": f"{tools}:/usr/bin:/bin",
                     "CODEX_HOME": str(self.home / ".codex"),
                     "CLAUDE_CONFIG_DIR": str(self.home / "claude config")}
+        self.root = self.home / ".local/share/agentkernel/auto"
         self.profile = self.home / ".zprofile"
         self.profile.write_text("# existing profile\n")
         self.settings = Path(self.env["CLAUDE_CONFIG_DIR"]) / "settings.json"
@@ -117,5 +118,41 @@ class AutoTests(unittest.TestCase):
         self.assertEqual(self.profile.read_text(), "# existing profile\n# later edit\n")
         self.assertEqual(json.loads(self.settings.read_text()), self.original)
         self.assertIn("not installed", self.auto("status"))
+        self.assertFalse(self.root.exists())
+        self.assertFalse((self.home / ".zshenv").exists())
+        self.auto("uninstall")
         self.assertEqual(subprocess.check_output(["go", "test"], env=self.codex,
                                                  cwd=self.home, text=True, timeout=5), "0\ntest\0")
+
+
+    def test_busy_uninstall_does_not_disrupt_a_build(self):
+        before = self.settings.read_bytes()
+        with subprocess.Popen(["make", "test"], cwd=self.home, env=dict(self.claude, HOLD="1"),
+                              text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as build:
+            try:
+                self.assertTrue(select.select([build.stdout], [], [], 5)[0])
+                self.assertEqual(build.stdout.readline(), "1\n")
+                result = subprocess.run([AK, "auto", "uninstall"], env=self.env, cwd=self.home,
+                                        capture_output=True, text=True, timeout=5, check=False)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("busy", result.stderr)
+                self.assertEqual(self.settings.read_bytes(), before)
+                self.assertIn("1/1 busy", self.auto("status"))
+            finally:
+                build.communicate("release\n", timeout=5)
+            self.assertEqual(build.returncode, 0)
+        self.auto("uninstall")
+        self.assertFalse(self.root.exists())
+
+    def test_clean_home_round_trip_including_reinstall(self):
+        for shell in ("bash", "zsh"):
+            with self.subTest(shell=shell), tempfile.TemporaryDirectory() as directory:
+                home = Path(directory)
+                env = {"HOME": directory, "PATH": self.env["PATH"]}
+                for limit in ("4", "1"):
+                    subprocess.run([AK, "auto", "install", "--shell", shell, "--slots", limit],
+                                   cwd=home, env=env, capture_output=True, check=True, timeout=10)
+                for _ in range(2):
+                    subprocess.run([AK, "auto", "uninstall"], cwd=home, env=env,
+                                   capture_output=True, check=True, timeout=10)
+                self.assertEqual(list(home.iterdir()), [])
