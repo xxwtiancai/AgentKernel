@@ -1,11 +1,38 @@
 # What owns a launch decision?
 
 AgentKernel runs one foreground command at a time per invocation. An arbitrary
-number of cooperating invocations can share a local Ripsaw pool. The central
-design choice is that **only the pool can admit a live command**. A snapshot
-taken by one CLI is already stale when a second CLI arrives.
+number of cooperating invocations can share a local Ripsaw pool. For commands
+submitted to that pool, **only its event loop can grant admission**. The
+automatic local path has a separate, process-local execution boundary.
 
-## Live path
+## Automatic local admission
+
+The [local wrapper](../internal/autorun/slots.go) holds the shared installation
+lease while waiting and running. This keeps the files used for locking stable
+and prevents reconfiguration or uninstall from splitting a live queue.
+
+Every contender takes the independent exclusive lock on the read-only
+`enabled.json` before trying a slot. When there is one slot the current
+waiter blocks in the kernel. With several slots, it retains the validated
+file descriptors and checks all slots after 1, 2 and then 4 ms between scans.
+On macOS a [vnode unlock event](https://developer.apple.com/documentation/dispatch/dispatchsource/filesystemevent/funlock)
+can wake it sooner. After registering it scans again to catch a release
+during setup. Events only trigger a fresh lock attempt. Missing events
+or a denied subscription leave the bounded timer in effect.
+
+Only one waiter scans. The others sleep on the admission lock. A newly
+arriving command cannot take a slot from the current waiter. A paused
+gate holder can delay other contenders until it resumes or exits. Kernel
+lock ordering among the remaining contenders is unspecified.
+
+The wrapper releases the admission lock before starting work and holds
+just the granted slot and installation lease until the child exits. This
+keeps free slots usable concurrently. Closing a queued process releases
+its locks without persisting a ticket. Status reads bypass admission.
+The slot limit applies across agent sessions sharing this installation.
+See the [handoff measurement](../bench/README.md#local-agent-handoff).
+
+## Live pool path
 
 ```text
   ak run       ┌─ attached request + stdio ───────┐

@@ -11,6 +11,43 @@ measures real subprocesses and a separate foreground probe. The payloads are
 synthetic. They cannot establish IDE responsiveness, performance on a project,
 or the value of the offline scheduling policies.
 
+## Local agent handoff
+
+The [handoff workflow](../.github/workflows/local-handoff.yml) compares the
+PR base and candidate on the **same** Linux or macOS runner. Both clients
+install into separate disposable homes. The driver resolves their real
+Make shims using the agent session environment variables. It does not call
+a model, an editor, or Ripsaw.
+
+- **Handoff P95** starts when the driver releases a waiting Make recipe
+  through stdin and ends when the next recipe signals entry. This includes
+  teardown, admission and process startup. In two-slot mode the other slot
+  stays occupied. The released slot alternates between blocks.
+- **Overtaking** is measured separately. One contender has a 60–110 ms
+  head start before a holder is released and a newcomer is submitted.
+  Count which recipe enters first. The [integration tests](../integration/test_auto.py)
+  also check admission ownership explicitly and terminate a waiting process.
+- **Elapsed time** includes the whole launch and exit of one check and a
+  separate burst of twelve. Each `make check` runs `git diff --cached --check`
+  against the same 4,096 staged lines. The driver checks the routing marker,
+  child exit and completion ID. An error aborts the run and leaves partial
+  evidence. Timing is diagnostic, with no speed threshold in the CI gate.
+
+The two arms have the same release delays and balanced, shuffled ordering.
+Each worker reports the ratio of candidate to baseline P95 or median,
+minus one. The 95% intervals use 2,000 bootstrap samples of whole paired
+blocks. Absolute times should only be compared within a run.
+
+To repeat with two trusted binaries, choose a fresh output path. Use
+`--slots 1` for the serialized control. The report command only reads the
+JSONL file and needs no executable.
+
+```sh
+python3 bench/handoff.py --base /path/to/old/ak --candidate bin/ak \
+  --slots 2 --blocks 60 --seed 619403 --output /tmp/ak-handoff.jsonl
+python3 bench/handoff.py --report /tmp/ak-handoff.jsonl
+```
+
 ## Run
 
 Use Python 3.9+ on macOS or Linux. Only the Python standard library is needed.
