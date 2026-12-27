@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-<p align="center"><strong>让多个编程 Agent 在一台机器上有序运行。</strong></p>
+<p align="center"><strong>让多个编程 Agent 的构建和测试共用一个本地队列。</strong></p>
 
 <p align="center">
   <a href="https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml"><img src="https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
@@ -16,7 +16,7 @@
 
 <p align="center">
   <a href="#快速开始"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" width="20" height="16" align="absmiddle" alt="">开始</a> &nbsp;
-  <a href="docs/operations.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" width="16" height="16" align="absmiddle" alt=""> 文档</a> &nbsp;
+  <a href="docs/usage.zh-CN.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" width="16" height="16" align="absmiddle" alt=""> 使用指南</a> &nbsp;
   <a href="#性能实测"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" width="20" height="16" align="absmiddle" alt="">实测</a> &nbsp;
   <a href="README.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/globe.svg" width="16" height="16" align="absmiddle" alt=""> English</a>
 </p>
@@ -30,7 +30,15 @@
   </a>
 </p>
 
-**AgentKernel** 让构建、测试和临时检查共用一个队列。用具名锁避免读到写了一半的文件，用会话分组让短任务在长队列里也能获得执行机会。
+## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" width="26" height="26" align="absmiddle" alt=""> 什么时候用
+
+如果多个编程 Agent 或终端在同一台机器上抢 CPU，或者同时读写同一份构建产物，可以把这些命令交给 **AgentKernel** 的本地队列。
+
+- **一个 Agent 连发十个测试，另一个一直在等。** 用 `--group-by session` 合并计算同一会话的 CPU 用量，给其他会话执行的机会。
+- **你只想查一下 Git 状态，前面却排着一串构建。** 给短检查加 `--interactive`，让它有机会先跑一次，不打断已经运行的任务。
+- **检查读到了只写了一半的文件。** 给写入和读取命令加同一把 `--lock`，让它们错开执行。
+
+只有通过 `ak run` 提交的命令才会排队。安装后不会自动接管终端或 Agent。如果只跑一个构建，通常用工具自带的并发选项就够了。
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" width="35" height="28" align="absmiddle" alt="">快速开始
 
@@ -43,31 +51,41 @@ make setup
 ./examples/lock-demo
 ```
 
-[演示脚本](examples/lock-demo)会启动一个独立的临时池，运行两条命令，结束后自动清理。上图复现了脚本的输出。`check` 等到 `build` 释放 `target` 锁，才读出 `ready`。
+[演示脚本](examples/lock-demo)会创建独立的临时池。看到 `check   waiting   target`，再看到 `check   output    ready`，说明读取方等到写入方释放锁后才读到文件。演示结束会自动清理，不会留下后台服务。
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" width="35" height="28" align="absmiddle" alt="">运行自己的命令
 
-在终端 A 确认共享端点空闲后，启动优化池。
+**终端 A**　进入 AgentKernel 仓库，先查看有没有正在运行的池。
+
+```sh
+./bin/ak status --json
+```
+
+如果 `running` 为 `false`，启动优化池并保持终端打开。如果已经有池在运行，先[检查现有服务](docs/operations.md#select-the-server)，避免打断别人的任务。
 
 ```sh
 ./bin/ak serve --ak-interactive=true
 ```
 
-在终端 B 提交已获授权的命令。为每个根会话分配一个稳定名称，子任务沿用该名称。只有客户端和服务端的[权限与沙箱规则一致](SECURITY.md)时，才使用 `--trust-pool`。
+**终端 B**　也进入 AgentKernel 仓库。确认池和所有调用方的[权限与沙箱规则一致](SECURITY.md#trust-boundary)后，给平时的 `go test` 命令加上前缀。`--` 后面的命令会在调用方的当前目录执行。
+
+```sh
+./bin/ak run --trust-pool --session tests --group-by session \
+  -- go test -count=1 ./...
+```
+
+**另一个 Agent 或终端**　趁测试还在跑，在同一仓库用另一个会话名提交短检查。Git 会输出当前分支。以后同一会话的任务继续沿用这个名字。
 
 ```sh
 ./bin/ak run --trust-pool --session review --group-by session \
-  --interactive -- git diff --check
+  --interactive -- git status --short --branch
 ```
 
-- **分配 CPU 时间**　用 `--group-by session` 在同一项目内合并计算兄弟任务的 CPU 用量。
-- **让短检查先跑**　指定 `--interactive` 后，符合条件的检查可以优先一次。两类任务都在等待时，下一次轮到普通任务。
-- **保护输出目录**　各写入方使用相同的 `--lock target`，替代会话分组。不同项目也能共用这个键。
-- **查找等待原因**　运行 `./bin/ak status`，复制完整请求号，再用 `./bin/ak why ID` 查询或用 `./bin/ak cancel ID` 取消。
+**换成你的项目**　在每个终端先进入可信的 AgentKernel 仓库，运行 `export PATH="$PWD/bin:$PATH"`，再切到你的项目。把 `./bin/ak` 换成 `ak`，把 `--` 后面的内容换成原来的命令。接入 Agent 时，在启动已获批准的工具命令那一步加上这个前缀。
 
-所有客户端完成后，运行 `./bin/ripsaw stop`。如果没有启动 `ak serve`，普通托管命令在冷启动时会使用原版 [Ripsaw v0.5.7](https://github.com/shreeve/ripsaw/tree/v0.5.7)。
+用 `ak status` 看当前队列，用 `ak why ID` 查看等待原因。所有调用方都结束后，通过 `ak status --json` 确认 `runs` 为空且 `other_runs` 为零，再用 `ripsaw stop` 停掉自己启动的池。没有启动优化池时，普通托管命令可能自动启动[原版 Ripsaw](https://github.com/shreeve/ripsaw/tree/v0.5.7)。
 
-[服务配置](docs/operations.md) · [Shell 和 Python 接入](examples/launchers.md) · [调度原理](docs/design.md)
+[**双终端实操指南**](docs/usage.zh-CN.md) · [Shell 和 Python 接入](examples/launchers.md) · [服务配置](docs/operations.md) · [调度原理](docs/design.md)
 
 <details>
 <summary><strong>Cargo 和 Playwright</strong> · 预览并发限制</summary>

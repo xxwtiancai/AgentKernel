@@ -1,5 +1,10 @@
 # AgentKernel
 
+Use one local queue when agents compete for CPU time or touch the same
+build output. Wrap each participating command with `./ak run`. Your other
+shell commands keep running normally. The [walkthrough](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/usage.md)
+shows how to connect a launcher and diagnose a wait.
+
 Verify the archive against the accompanying SHA256SUMS from a trusted
 source and extract into a trusted directory. The `AgentKernel_` runtime
 includes all three programs. The smaller `ak_` package contains just the
@@ -28,6 +33,13 @@ From a second terminal within the same permission boundary, verify
 ```sh
 ./ak run --trust-pool --session review --group-by session --interactive -- echo ready
 ```
+
+Replace `echo ready` with your own check. Use a stable name per session
+and drop `--interactive` for long builds. If two commands must never
+overlap, replace `--group-by session --interactive` with the same
+`--lock web-dist` on both. Run `./ak status` to see queued work.
+After all callers finish, check that `runs` is empty and `other_runs`
+is zero in `./ak status --json` before stopping your pool with `./ripsaw stop`.
 
 ## CLI-only installation
 
@@ -68,6 +80,10 @@ See [operations](docs/operations.md), [adapters](docs/adapters.md),
 [attribution](THIRD_PARTY_NOTICES.md).
 
 ## 简体中文
+
+多个 Agent 争用 CPU 或读写同一份构建产物时，用 `./ak run` 把相关命令交给同一个本地队列。
+安装后不会自动接管其他命令。[双终端实操指南](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/usage.zh-CN.md)
+演示了按会话调度、读写互斥、接入启动器和排查等待的方法。
 
 解压后运行 `./ak version` 和 `./ak replay examples/replay/mixed.json`
 即可查看版本并回放离线样例。`AgentKernel_` 开头的原生包已包含三个可执行程序，

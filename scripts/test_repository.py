@@ -45,12 +45,19 @@ class RepositoryTests(unittest.TestCase):
                     self.assertIn(ROOT, path.parents)
                     self.assertTrue(path.exists())
 
-    def test_readmes_share_runnable_examples(self):
-        english, chinese = [(ROOT / name).read_text(encoding="utf-8")
-                            for name in ("README.md", "README.zh-CN.md")]
-        blocks = re.compile(r"```sh\n(.*?)\n```", re.DOTALL)
-        self.assertTrue(blocks.findall(english))
-        self.assertEqual(blocks.findall(english), blocks.findall(chinese))
+    def test_translations_share_runnable_examples(self):
+        blocks = re.compile(r"```(sh|python)\n(.*?)\n```", re.DOTALL)
+        for doc in ("README", "docs/usage"):
+            with self.subTest(doc=doc):
+                english, chinese = [
+                    blocks.findall((ROOT / f"{doc}{suffix}.md").read_text(encoding="utf-8"))
+                    for suffix in ("", ".zh-CN")
+                ]
+                self.assertTrue(english)
+                self.assertEqual(english, chinese)
+                for language, source in english:
+                    if language == "python":
+                        compile(source, doc, "exec")
 
     def test_readmes_link_to_localized_charts_and_icons(self):
         shared = ["agentkernel.svg", "agentkernel-dark.svg", "lock-demo.svg"]

@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-<p align="center"><strong>A local job scheduler for coding agents.</strong></p>
+<p align="center"><strong>One local queue for your agents’ builds and tests.</strong></p>
 
 <p align="center">
   <a href="https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml"><img src="https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
@@ -16,7 +16,7 @@
 
 <p align="center">
   <a href="#quick-start"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" width="20" height="16" align="absmiddle" alt="">Start</a> &nbsp;
-  <a href="docs/operations.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" width="16" height="16" align="absmiddle" alt=""> Docs</a> &nbsp;
+  <a href="docs/usage.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" width="16" height="16" align="absmiddle" alt=""> Guide</a> &nbsp;
   <a href="#benchmarks"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" width="20" height="16" align="absmiddle" alt="">Results</a> &nbsp;
   <a href="README.zh-CN.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/globe.svg" width="16" height="16" align="absmiddle" alt=""> 中文</a>
 </p>
@@ -30,7 +30,19 @@
   </a>
 </p>
 
-**AgentKernel** gives your agents one queue for builds and tests. Use a named lock to keep a check from reading a half-written file, or group jobs by session so a short check gets a turn.
+## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" width="26" height="26" align="absmiddle" alt=""> When to use it
+
+Use **AgentKernel** when several agents or terminals share a machine and
+compete for CPU time or the same files. Give them one queue by wrapping
+the commands you want to coordinate.
+
+- **One agent queues ten tests.** With `--group-by session`, its jobs share one CPU account, giving other sessions a turn.
+- **You're waiting for a quick check.** Mark it `--interactive` to request the next eligible turn without interrupting a running build.
+- **Two jobs touch the same output.** Use the same `--lock` on readers and writers so only one runs at a time.
+
+Only commands submitted through `ak run` participate. Installing the CLI
+doesn't change your shell or agent settings. If you run one build at a time,
+the tool's own concurrency controls are usually enough.
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" width="35" height="28" align="absmiddle" alt="">Quick start
 
@@ -44,35 +56,57 @@ make setup
 ./examples/lock-demo
 ```
 
-The [demo](examples/lock-demo) starts a private pool, runs two commands and
-removes its temporary workspace. Watch `check` wait for `build` to release
-`target` before reading `ready`. The illustration above replays that output.
+The [demo](examples/lock-demo) starts a private pool and cleans up after
+itself. Look for `check   waiting   target`, then `check   output    ready`.
+The reader waited for the writer to release the lock. No service stays running.
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" width="35" height="28" align="absmiddle" alt="">Run your own commands
 
-Start the optimized pool in one terminal on an idle endpoint.
+**Terminal A** · From the AgentKernel checkout, check for a running pool.
+
+```sh
+./bin/ak status --json
+```
+
+If `running` is false, start the optimized pool and leave this terminal
+open. If a pool is already running, [check the active server](docs/operations.md#select-the-server)
+before changing anything.
 
 ```sh
 ./bin/ak serve --ak-interactive=true
 ```
 
-In another terminal, submit an approved command. Give each root session a
-stable name and reuse it for its children. Only use `--trust-pool` when the
-caller and server have [equivalent permissions and sandbox rules](SECURITY.md).
+**Terminal B** · In the same checkout, wrap your usual `go test -count=1 ./...` command.
+Run managed commands only when the pool and all callers have
+[equivalent permissions and sandbox rules](SECURITY.md#trust-boundary).
+The command after `--` runs in the caller’s working directory.
+
+```sh
+./bin/ak run --trust-pool --session tests --group-by session \
+  -- go test -count=1 ./...
+```
+
+**Another agent or terminal** · While the suite runs, submit a short
+check under a different session name. Git prints the current branch.
+Use the same name for later commands from that session.
 
 ```sh
 ./bin/ak run --trust-pool --session review --group-by session \
-  --interactive -- git diff --check
+  --interactive -- git status --short --branch
 ```
 
-- **Share CPU time.** Use `--group-by session` to account for sibling jobs together within their project.
-- **Prioritize a quick check.** With `--interactive`, one eligible check can go first. If both classes are waiting, ordinary work gets the next turn.
-- **Protect an output directory.** Use `--lock target` on each writer in place of session grouping. Other projects can use the same key.
-- **Find a blocked job.** Run `./bin/ak status`, then `./bin/ak why ID` or `./bin/ak cancel ID` with its full request ID.
+**Use your own repo.** In each terminal, run `export PATH="$PWD/bin:$PATH"`
+from the trusted AgentKernel checkout, then change to your project. Use
+`ak` instead of `./bin/ak` and put your normal command after `--`. In an agent
+launcher, wrap the approved tool call at the point where it starts the process.
 
-When all clients finish, run `./bin/ripsaw stop`. Without `ak serve`, an
-ordinary managed command can start stock [Ripsaw v0.5.7](https://github.com/shreeve/ripsaw/tree/v0.5.7).
-[Pool settings](docs/operations.md) · [Shell and Python launchers](examples/launchers.md) · [How scheduling works](docs/design.md)
+Check `ak status` for live work and `ak why ID` for a wait reason. Once all
+callers are done, verify `runs` is empty and `other_runs` is zero with
+`ak status --json`. Stop the pool you started with `ripsaw stop`.
+An ordinary managed command can start [stock Ripsaw](https://github.com/shreeve/ripsaw/tree/v0.5.7)
+if the optimized server is absent.
+
+[**Walkthrough with two terminals**](docs/usage.md) · [Shell and Python launchers](examples/launchers.md) · [Server settings](docs/operations.md) · [Scheduling](docs/design.md)
 
 <details>
 <summary><strong>Cargo and Playwright</strong> · Preview worker limits</summary>

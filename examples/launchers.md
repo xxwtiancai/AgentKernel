@@ -1,5 +1,8 @@
 # Connecting a coding agent
 
+New to the queue? Follow the [two-terminal walkthrough](../docs/usage.md)
+or [中文实操指南](../docs/usage.zh-CN.md) before changing a launcher.
+
 Start with an ordinary foreground tool call that has already been approved.
 Keep approval, sandbox selection, cwd and command construction in the
 original launcher. AgentKernel only needs an argument vector, stable group
