@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Shorten local build handoff when all automatic slots are busy. One
+  waiter gets the next free slot while the others block. No new service,
+  writable queue or extra sandbox permission is required.
+
 - Remove installed auto-routing files and restore user settings on uninstall.
   Preserve later edits, refuse cleanup during active work, and recognize
   private client files left by the previous uninstaller.

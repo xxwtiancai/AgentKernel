@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 import platform
 import random
@@ -139,23 +140,66 @@ def trial(env, slots, index, delays):
         return {"handoff_ms": handoff, "bypass": bypass, "solo_ms": solo, "batch_ms": elapsed(start)}
 
 
-def summarize(pairs):
-    for metric, statistic in (("handoff_ms", lambda v: quantile(v, .95)), ("batch_ms", median),
-                              ("solo_ms", median), ("bypass", sum)):
-        old, new = (statistic([row[arm][metric] for row in pairs]) for arm in ARMS)
-        change = f" ({100 * (new / old - 1):+.2f}%)" if metric != "bypass" and old else ""
-        print(f"{metric} {old} -> {new}{change}")
+def describe(rows, metric, stat, rng):
+    """Estimate the ratio of arm summaries, resampling whole matched blocks."""
+    values = [(row["base"][metric], row["candidate"][metric]) for row in rows]
+
+    def ratio(blocks):
+        base, new = zip(*blocks)
+        return (stat(new) / stat(base) - 1) * 100
+
+    old, new = (stat(v) for v in zip(*values))
+    change = f"{ratio(values):+.2f}%"
+    if len(rows) > 1:
+        draws = [ratio(rng.choices(values, k=len(values))) for _ in range(2000)]
+        change += f" [{quantile(draws, .025):+.2f}%, {quantile(draws, .975):+.2f}%]"
+    return f"{old:.3f} | {new:.3f} | {change}"
+
+
+def summary(meta, pairs):
+    n, slots = meta["blocks"], meta["slots"]
+    if not 1 <= n <= 600 or len(pairs) != n or slots not in (1, 2) or meta["batch"] != BATCH:
+        raise ValueError("incomplete or unsupported handoff run")
+    for i, row in enumerate(pairs):
+        if (row["block"] != i or row["index"] != i % slots
+                or tuple(row["order"]) not in (ARMS, ARMS[::-1])):
+            raise ValueError("invalid paired block")
+        for arm in ARMS:
+            trial_row = row[arm]
+            if trial_row["bypass"] not in (0, 1) or not all(
+                    math.isfinite(trial_row[k]) and trial_row[k] > 0
+                    for k in ("handoff_ms", "solo_ms", "batch_ms")):
+                raise ValueError("invalid handoff observation")
+
+    rng = random.Random(meta["seed"])
+    lines = [f"### Local admission · {slots} slot(s) · {n} paired blocks", "",
+             "| Metric | Base | Candidate | Change [95% paired interval] |",
+             "| --- | ---: | ---: | ---: |"]
+    for label, key, stat in (("Handoff P95 (ms)", "handoff_ms", lambda x: quantile(x, .95)),
+                             (f"{BATCH} checks, median (ms)", "batch_ms", median),
+                             ("One check, median (ms)", "solo_ms", median)):
+        lines.append(f"| {label} | {describe(pairs, key, stat, rng)} |")
+    old, new = (sum(row[arm]["bypass"] for row in pairs) for arm in ARMS)
+    lines.append(f"| Newcomer started first | {old}/{n} | {new}/{n} | — |")
+    return "\n".join(lines) + "\n"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", type=Path, required=True)
-    parser.add_argument("--candidate", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--report", type=Path, help="summarize one completed JSONL file offline")
+    parser.add_argument("--base", type=Path)
+    parser.add_argument("--candidate", type=Path)
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--slots", type=int, choices=(1, 2), default=2)
     parser.add_argument("--blocks", type=int, default=60)
     parser.add_argument("--seed", type=int, default=27316)
     args = parser.parse_args()
+    if args.report:
+        with args.report.open(encoding="utf-8") as stream:
+            print(summary(json.loads(next(stream)), [json.loads(line) for line in stream]))
+        return
+    if not (args.base and args.candidate and args.output):
+        parser.error("specify --base, --candidate and --output, or --report")
     if not 1 <= args.blocks <= 600:
         parser.error("expected 1 to 600 paired blocks")
     paths = {arm: getattr(args, arm).resolve(strict=True) for arm in ARMS}
@@ -181,7 +225,7 @@ def main():
             print(json.dumps(pair), file=out, flush=True)
             print("handoff-block", json.dumps(pair, separators=(",", ":")), flush=True)
     print("handoff-summary", json.dumps(meta))
-    summarize(pairs)
+    print(summary(meta, pairs))
 
 
 if __name__ == "__main__":

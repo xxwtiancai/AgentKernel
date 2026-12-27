@@ -27,6 +27,10 @@ Installation sets up only tools found on the installer's `PATH`. Check the
 `Tools` line and rerun installation after adding tools or updating AgentKernel.
 Ordinary terminals keep their tools. No background server is needed.
 
+When the limit is reached, only one waiter looks for the next free slot.
+A later arrival cannot jump ahead of that waiter. Other waiters have no
+strict FIFO guarantee. See the [measurement and limits](../bench/README.md#local-agent-handoff).
+
 ## Verify the route
 
 In a project with a `test` target, ask each agent to run the following

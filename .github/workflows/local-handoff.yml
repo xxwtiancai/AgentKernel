@@ -54,7 +54,8 @@ jobs:
           git -C candidate rev-parse HEAD >> results/commits.txt
           for slots in 2 1; do
             python3 candidate/bench/handoff.py --base base/bin/ak --candidate candidate/bin/ak \
-              --slots "$slots" --blocks 60 --output "results/slots-$slots.jsonl"
+              --slots "$slots" --blocks 60 --seed 619403 --output "results/slots-$slots.jsonl"
+            python3 candidate/bench/handoff.py --report "results/slots-$slots.jsonl" >> "$GITHUB_STEP_SUMMARY"
           done
       - name: Retain paired observations including partial trials
         if: ${{ !cancelled() }}
