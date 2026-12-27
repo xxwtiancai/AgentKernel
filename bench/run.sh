@@ -1,6 +1,7 @@
 #!/bin/sh
 # Run policies serially. A fresh directory prevents merging failed runs.
 set -eu
+export AK_BENCH_PROGRESS=1
 blocks=${1:?expected block count}
 out=${2:?expected new output directory}
 python=${PYTHON:-python3}
@@ -15,6 +16,7 @@ mkdir "$out"
 
 measure() {
     name=$1 cases=$2 arms=$3 tuned=$4 seed=$5
+    echo "Running $name ($cases), $blocks paired blocks" >&2
     raw="$out/$name.jsonl"
     report="$out/$name.json"
     nice -n 8 "$python" bench/compare.py --ak bin/ak --ripsaw bin/ripsaw \
@@ -31,6 +33,7 @@ measure() {
 measure core mixed,fanout,wait,locks direct,stock,tuned,tune100,candidate 200 27021
 measure stream stream direct,stock,tuned,tune100,candidate 500 27022
 measure interact interact direct,stock,tuned,tuned_fg,candidate 200 27023
+echo "Running Git and gofmt, $blocks paired blocks" >&2
 nice -n 8 "$python" bench/tools/checks.py --tuned-sample-ms 500 --blocks "$blocks" --output "$out/checks.jsonl" > "$out/checks.json"
 "$python" bench/tools/checks.py --report "$out/checks.jsonl" > "$out/recomputed"
 cmp "$out/recomputed" "$out/checks.json"

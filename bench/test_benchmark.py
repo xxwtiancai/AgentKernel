@@ -1,8 +1,11 @@
 """Fast, offline checks for the benchmark and statistics."""
 
+import io
 import json
+import random
 import subprocess
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
 import benchmark
@@ -10,6 +13,18 @@ import report
 
 
 class HarnessTests(unittest.TestCase):
+    def test_progress_never_interleaves_with_report_json(self):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with (patch.dict("os.environ", AK_BENCH_PROGRESS="1"),
+              redirect_stdout(stdout), redirect_stderr(stderr)):
+            rows = benchmark.schedule(["mixed"], ["candidate", "stock"], 2, 42)
+            next(rows)
+            self.assertEqual(stderr.getvalue(), "")  # one arm is still outstanding
+            list(rows)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertIn("1/2 blocks", stderr.getvalue())
+        self.assertIn("2/2 blocks", stderr.getvalue())
+
     def test_complete_randomized_blocks(self):
         def schedule():
             return list(benchmark.schedule(["mixed", "wait"], benchmark.ARMS, 4, 42))
@@ -78,6 +93,24 @@ class HarnessTests(unittest.TestCase):
 
 
 class ReportTests(unittest.TestCase):
+    def test_partial_pairs_are_rejected_before_resampling(self):
+        for a, b in (([], []), ([2, 3], [1]), ([2], [1, 2])):
+            with self.assertRaisesRegex(ValueError, "equal nonempty"):
+                report.paired_metric("units_min", a, b, random.Random(1))
+
+    def test_seeded_paired_intervals_are_stable(self):
+        left = [64, 8, 2, 7, 2, 10, 90, 11, 39, 42, 54, 18, 9, 2, 13, 3, 17, 3, 19, 21, 9, 10]
+        right = [3, 2, 4, 1, 12, 2, 6, 8, 54, 87, 13, 14, 39, 28, 11, 12, 9, 77, 62, 41, 12, 6]
+        rng = random.Random(936)
+        for name, expected, bounds in (
+            ("units_min", -3.409, [-50.862, 88.889]),
+            ("small_wait_ms", -16.883, [-51.724, 66.667]),
+            ("probe_p95_ms", 0, [-15, 5]),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(report.paired_metric(name, left, right, rng)[1],
+                                 {"estimate": expected, "ci95": bounds})
+
     def setUp(self):
         self.manifest = {"schema": 1, "blocks": 2, "seed": 7, "arms": ["direct", "ak"],
                          "cases": {"fanout": {"jobs": [{}] * 11}}}

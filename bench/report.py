@@ -34,24 +34,33 @@ def measurements(case, trial):
 
 def paired_metric(metric, a, b, rng, *, rounded=True):
     n = len(a)
+    if not n or len(b) != n:
+        raise ValueError("paired estimates require two equal nonempty samples")
     absolute = metric == "probe_p95_ms" or (metric.endswith("_ms") and min(b) < 1)
     unit = "_delta_ms" if absolute else "_delta_pct"
 
     def change(x, y):
         return x - y if absolute else 100 * (x / y - 1)
 
-    def estimate(indices):
-        if metric in ("small_wait_ms", "small_response_ms"):
+    if metric in ("small_wait_ms", "small_response_ms"):
+        # Both percentiles need the same sampled block indices.
+        population = range(n)
+
+        def estimate(indices):
             return change(quantile([a[i] for i in indices], 0.95),
                           quantile([b[i] for i in indices], 0.95))
-        return median(change(a[i], b[i]) for i in indices)
+    else:
+        # The other estimators take a median of paired changes. Compute
+        # each change once, before the 2,000 draws from this population.
+        population = [change(x, y) for x, y in zip(a, b)]
+        estimate = median
 
     key = metric.removesuffix("_ms")
     if key in ("small_wait", "small_response"):
         key += "_p95"
-    record = {"estimate": estimate(range(n))}
+    record = {"estimate": estimate(population)}
     if n >= 2:
-        values = [estimate(rng.choices(range(n), k=n)) for _ in range(2000)]
+        values = [estimate(rng.choices(population, k=n)) for _ in range(2000)]
         record["ci95"] = [quantile(values, q) for q in (0.025, 0.975)]
     return key + unit, display(record) if rounded else record
 

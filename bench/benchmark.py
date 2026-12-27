@@ -262,10 +262,21 @@ def trial(case, arm, tools):
 
 def schedule(cases, arms, blocks, seed):
     rng = random.Random(seed)
+    progress = os.environ.get("AK_BENCH_PROGRESS") == "1" or sys.stderr.isatty()
+    start = last = time.monotonic()
     for block in range(blocks):
         for case in rng.sample(cases, len(cases)):
             for arm in rng.sample(arms, len(arms)):
                 yield block, case, arm
+        # The driver has flushed an entire paired block. Avoid logging in
+        # a timed window or revealing paths, request IDs or command details.
+        done = block + 1
+        current = time.monotonic()
+        if progress and (done in (1, blocks) or current - last >= 60):
+            count = done * len(cases) * len(arms)
+            print(f"{done}/{blocks} blocks recorded, {count} trials, {current - start:.1f}s elapsed",
+                  file=sys.stderr, flush=True)
+            last = current
 
 
 def main():
