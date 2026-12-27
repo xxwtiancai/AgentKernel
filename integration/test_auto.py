@@ -1,10 +1,13 @@
 """Exercise the installed agent shell integration in a disposable home."""
 
+import fcntl
 import json
 import select
 import subprocess
 import tempfile
+import time
 import unittest
+from contextlib import ExitStack
 from pathlib import Path
 
 AK = Path(__file__).resolve().parents[1] / "bin" / "ak"
@@ -110,6 +113,69 @@ class AutoTests(unittest.TestCase):
                 self.assertEqual(second.returncode, 0)
             self.assertEqual(first.returncode, 0)
         self.assertIn("Local slots: 0/1 busy", self.auto("status"))
+
+    def wait_for_leader(self, proc):
+        # Wait for actual admission ownership, not a guess based on startup time.
+        with (self.root / "enabled.json").open("rb") as gate:
+            deadline = time.monotonic() + 4
+            while time.monotonic() < deadline:
+                self.assertIsNone(proc.poll())
+                try:
+                    fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    return
+                fcntl.flock(gate, fcntl.LOCK_UN)
+                time.sleep(0.01)
+        self.fail("no waiting command owns the next local admission")
+
+    def test_waiter_has_first_use_of_any_released_slot(self):
+        self.auto("install", "--shell", "zsh", "--slots", "2")
+        with ExitStack() as stack:
+            occupied = [stack.enter_context((self.root / f"slot-{i}").open("rb")) for i in range(2)]
+            for slot in occupied:
+                fcntl.flock(slot, fcntl.LOCK_EX)
+            first = stack.enter_context(subprocess.Popen(
+                ["go", "test"], cwd=self.home, env=dict(self.codex, HOLD="1"),
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True))
+            try:
+                self.wait_for_leader(first)
+                self.assertIn("2/2 busy", self.auto("status"))
+                later = stack.enter_context(subprocess.Popen(
+                    ["npm", "test"], cwd=self.home, env=self.claude,
+                    stdout=subprocess.PIPE, text=True))
+                occupied[1].close()
+                ready = select.select([first.stdout, later.stdout], [], [], 5)[0]
+                self.assertEqual(ready, [first.stdout])
+                self.assertEqual(first.stdout.readline(), "1\n")
+                self.assertIn("2/2 busy", self.auto("status"))
+                # The first child is still running. Releasing slot 0 must
+                # admit another command without waiting for that child.
+                occupied[0].close()
+                self.assertEqual(later.communicate(timeout=5)[0], "1\ntest\0")
+                self.assertEqual(later.returncode, 0)
+            finally:
+                for slot in occupied:
+                    slot.close()
+                first.communicate("release\n", timeout=5)
+        self.assertIn("0/2 busy", self.auto("status"))
+
+    def test_terminated_waiter_leaves_no_reservation(self):
+        with (self.root / "slot-0").open("rb") as slot:
+            fcntl.flock(slot, fcntl.LOCK_EX)
+            with subprocess.Popen(["go", "test"], cwd=self.home, env=self.codex,
+                                  stdout=subprocess.PIPE) as first:
+                try:
+                    self.wait_for_leader(first)
+                finally:
+                    first.terminate()
+                    self.assertEqual(first.communicate(timeout=5)[0], b"")
+                self.assertNotEqual(first.returncode, 0)
+            with (self.root / "enabled.json").open("rb") as gate:
+                fcntl.flock(gate, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        result = subprocess.check_output(["npm", "test"], cwd=self.home, env=self.claude, timeout=5)
+        self.assertEqual(result, b"1\ntest\0")
+        self.auto("uninstall")
+        self.assertFalse(self.root.exists())
 
     def test_uninstall_preserves_other_settings(self):
         with self.profile.open("a") as stream:
