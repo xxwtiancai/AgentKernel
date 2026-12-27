@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add [one-time agent setup](docs/agents.md) for Codex and Claude Code.
+  Matching builds and tests keep their sandbox and share local slots.
+  Trusted callers can explicitly select the existing pool instead.
+
 - Reject invalid cancellation acknowledgements and contradictory interim
   acceptance frames. Seven malformed-response cases now have regression tests.
 - Add bilingual entry points, a [development status page](docs/progress.md)

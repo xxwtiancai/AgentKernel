@@ -47,7 +47,7 @@ class RepositoryTests(unittest.TestCase):
 
     def test_translations_share_runnable_examples(self):
         blocks = re.compile(r"```(sh|python)\n(.*?)\n```", re.DOTALL)
-        for doc in ("README", "docs/usage"):
+        for doc in ("README", "docs/usage", "docs/agents"):
             with self.subTest(doc=doc):
                 english, chinese = [
                     blocks.findall((ROOT / f"{doc}{suffix}.md").read_text(encoding="utf-8"))

@@ -22,6 +22,7 @@ the corresponding source revision.
 
 | Area | Implementation | What was checked |
 | --- | --- | --- |
+| Codex and Claude Code | Opt-in [build and test routing](agents.md) with two local slots by default | [Isolated shell tests](../integration/test_auto.py) cover configuration, contention, skipped commands, original arguments and exit codes. |
 | One foreground command per request | Stable IDs, attached standard streams, status, cancellation and terminal receipts | [Real client tests](../integration/foreground_test.go) cover exits, timeouts, disconnection, restart and nested calls. |
 | One optional server | Project and root CPU accounting, bounded overlap and one interactive turn when authorized | [Policy tests](../pool/_policy/agentkernel_test.go) keep three roots backlogged for 200 turns and check 100 alternating interactive and background grants. |
 | Shared output | A common lock label plus an inherited advisory lock | [Restart tests](../integration/foreground_test.go) cover a surviving writer. Tools that discard descriptors still need native locking. |
@@ -32,8 +33,7 @@ the corresponding source revision.
 **Default behavior.** A cold managed command starts stock Ripsaw. The
 optimized server requires an explicit `ak serve` on the same idle endpoint.
 Its defaults are 100 ms sampling, no added niceness and interactive
-preference disabled. The 200 ms README example enables permission for
-explicit interactive checks. Only participating commands share the budget.
+preference disabled. The README enables explicit interactive checks. The RC2 charts use 200 ms. Only participating commands share the budget.
 
 ## How the implementation evolved
 

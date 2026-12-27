@@ -40,9 +40,9 @@ the commands you want to coordinate.
 - **You're waiting for a quick check.** Mark it `--interactive` to request the next eligible turn without interrupting a running build.
 - **Two jobs touch the same output.** Use the same `--lock` on readers and writers so only one runs at a time.
 
-Only commands submitted through `ak run` participate. Installing the CLI
-doesn't change your shell or agent settings. If you run one build at a time,
-the tool's own concurrency controls are usually enough.
+Use [automatic setup](#codex-and-claude-code) for everyday builds, or
+`ak run` for explicit scheduling. If you run one build at a time, the tool's
+own concurrency controls are usually enough.
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" width="35" height="28" align="absmiddle" alt="">Quick start
 
@@ -60,7 +60,24 @@ The [demo](examples/lock-demo) starts a private pool and cleans up after
 itself. Look for `check   waiting   target`, then `check   output    ready`.
 The reader waited for the writer to release the lock. No service stays running.
 
+### Codex and Claude Code
+
+After building, run this **once** from the checkout in your usual terminal.
+
+```sh
+./bin/ak auto install
+```
+
+Restart both clients. Ask either agent to run `make test`, `npm run build`
+or `pytest` as usual. Matching commands share two local slots and keep
+their original sandbox. No server or `--trust-pool` is needed.
+
+Run `./bin/ak auto status` to see detected tools and occupied slots.
+Undo with `./bin/ak auto uninstall`. [Coverage, verification and pool mode](docs/agents.md)
+
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" width="35" height="28" align="absmiddle" alt="">Run your own commands
+
+Use this optional pool for session accounting, interactive turns or named locks.
 
 **Terminal A** · From the AgentKernel checkout, check for a running pool.
 

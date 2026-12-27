@@ -2,6 +2,8 @@
 
 [English](usage.md) · [中文首页](../README.zh-CN.md) · [命令参考](operations.md)
 
+**平时用 Codex 或 Claude Code？** 完成 `make setup` 后，按[自动接入指南](agents.zh-CN.md)配置一次，支持的构建和测试就会自动排队。下文演示可选的共享池和手动提交方式。
+
 假设你有两个编程 Agent。一个在跑测试，另一个在做代码审查。每个工具只知道自己的并发数，两个会话可能同时把机器占满。AgentKernel 让它们先向同一个本地进程申请运行机会。命令启动后，输出和退出码仍回到发起命令的终端。
 
 **从一条命令开始。** 例如原来运行 `go test ./...`，接入后运行 `ak run --trust-pool --session tests --group-by session -- go test ./...`。前半段选择调度方式，`--` 后面仍是原命令。下面会先在临时池里试，再换到你自己的仓库。
@@ -102,7 +104,7 @@ def run_approved(ak, argv, cwd, session_id):
     ).returncode
 ```
 
-如果你只能给 Agent 写项目指令，可以要求它对指定测试显式使用完整的 `ak run` 命令，并核对实际执行记录。普通的 `npm test` 仍会绕过队列。不要把需要终端交互的程序、长期运行的开发服务器或已经受管的子进程再包装一遍。[更多接入示例](../examples/launchers.md)
+如果你只能给 Agent 写项目指令，可以要求它对指定测试显式使用完整的 `ak run` 命令，并核对实际执行记录。未启用自动接入时，普通的 `npm test` 会绕过队列。不要把需要终端交互的程序、长期运行的开发服务器或已经受管的子进程再包装一遍。[更多接入示例](../examples/launchers.md)
 
 ## 5. 保护同一份构建产物
 

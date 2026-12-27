@@ -1,5 +1,9 @@
 # Operating one local pool
 
+For the automatic local limit in Codex and Claude Code, run `ak auto install`
+once after building. See [agent setup](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/agents.md).
+The instructions below cover the optional Ripsaw pool.
+
 ## Install and verify
 
 Use Go 1.24+ on macOS or Linux. A macOS backend build needs the Command

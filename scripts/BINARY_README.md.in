@@ -5,6 +5,12 @@ build output. Wrap each participating command with `./ak run`. Your other
 shell commands keep running normally. The [walkthrough](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/usage.md)
 shows how to connect a launcher and diagnose a wait.
 
+For Codex and Claude Code, run `./ak auto install` once from the verified
+archive and restart both clients. The default local limit uses two slots and
+requires no backend. See [agent setup](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/agents.md)
+or [中文指南](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/agents.zh-CN.md).
+Use `./ak auto uninstall` to undo the setup.
+
 Verify the archive against the accompanying SHA256SUMS from a trusted
 source and extract into a trusted directory. The `AgentKernel_` runtime
 includes all three programs. The smaller `ak_` package contains just the

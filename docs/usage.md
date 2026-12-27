@@ -2,6 +2,10 @@
 
 [简体中文](usage.zh-CN.md) · [Project home](../README.md) · [Command reference](operations.md)
 
+**Using Codex or Claude Code?** After `make setup`, follow the
+[one-time setup](agents.md) to queue supported builds and tests automatically.
+This walkthrough covers the optional shared pool and explicit requests.
+
 One agent runs the tests while another reviews your changes. Each tool picks
 its own level of parallelism. Together they can saturate a laptop. AgentKernel
 gives both sessions a shared place to queue work. Each command sends its
@@ -147,7 +151,7 @@ def run_approved(ak, argv, cwd, session_id):
 
 If you only control the agent's project instructions, ask it to run specific
 tests through the full `ak run` command and verify the command it actually
-ran. A plain `npm test` still bypasses the queue. Leave terminal job control,
+ran. With auto mode off, a plain `npm test` bypasses the queue. Leave terminal job control,
 long-running development servers and already managed child processes alone.
 [More launcher examples](../examples/launchers.md)
 

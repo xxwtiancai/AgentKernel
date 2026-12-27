@@ -36,6 +36,20 @@ the executable itself. Keep local interactive preference disabled unless
 all clients can be trusted to request it only for short foreground work.
 Changing priority or relaxing the host-idle gate cannot create CPU isolation.
 
+## Automatic command routing
+
+`ak auto install` is an opt-in change to the current user's agent settings.
+Review the checkout before installing. The default mode uses local advisory
+locks. It starts the original executable inside its existing caller boundary.
+It never grants a command permission, evaluates the command as shell text,
+or sends it to another process for execution. A script name like `test`
+does not say what the script will do. Keep normal approval rules in place.
+
+Keep the private installation directory and shell startup files under
+your control. Absolute paths, a replaced PATH or an uncooperative program
+can bypass the limit. Only opt into `AK_AUTO=pool` and `AK_TRUST_POOL=1`
+when the trust requirements above are met. Do not set them globally.
+
 ## Data and recovery
 
 The service receives environment variables, working directory, file descriptors

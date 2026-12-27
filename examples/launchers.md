@@ -1,5 +1,8 @@
 # Connecting a coding agent
 
+For Codex or Claude Code, try [automatic build and test routing](../docs/agents.md)
+before writing a custom launcher.
+
 New to the queue? Follow the [two-terminal walkthrough](../docs/usage.md)
 or [中文实操指南](../docs/usage.zh-CN.md) before changing a launcher.
 

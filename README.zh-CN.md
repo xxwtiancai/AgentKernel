@@ -38,7 +38,7 @@
 - **你只想查一下 Git 状态，前面却排着一串构建。** 给短检查加 `--interactive`，让它有机会先跑一次，不打断已经运行的任务。
 - **检查读到了只写了一半的文件。** 给写入和读取命令加同一把 `--lock`，让它们错开执行。
 
-只有通过 `ak run` 提交的命令才会排队。安装后不会自动接管终端或 Agent。如果只跑一个构建，通常用工具自带的并发选项就够了。
+日常构建可以[一次配置，自动排队](#codex-和-claude-code)，需要指定会话、优先级或锁时用 `ak run`。如果只跑一个构建，通常用工具自带的并发选项就够了。
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" width="35" height="28" align="absmiddle" alt="">快速开始
 
@@ -53,7 +53,21 @@ make setup
 
 [演示脚本](examples/lock-demo)会创建独立的临时池。看到 `check   waiting   target`，再看到 `check   output    ready`，说明读取方等到写入方释放锁后才读到文件。演示结束会自动清理，不会留下后台服务。
 
+### Codex 和 Claude Code
+
+构建完成后，在平时使用的终端进入仓库，**只需配置一次**。
+
+```sh
+./bin/ak auto install
+```
+
+重启两个客户端。以后直接让 Agent 跑 `make test`、`npm run build` 或 `pytest`。匹配的命令默认共用两个执行槽，保留原来的沙箱，无需启动服务或设置 `--trust-pool`。
+
+用 `./bin/ak auto status` 查看已识别工具和占用情况，`./bin/ak auto uninstall` 撤销配置。[支持范围、验证方法和共享池模式](docs/agents.zh-CN.md)
+
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" width="35" height="28" align="absmiddle" alt="">运行自己的命令
+
+如果需要按会话调度、交互优先或具名锁，可以选择下面的共享池。
 
 **终端 A**　进入 AgentKernel 仓库，先查看有没有正在运行的池。
 
