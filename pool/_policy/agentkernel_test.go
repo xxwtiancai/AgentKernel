@@ -118,6 +118,61 @@ func TestAKFairnessGroupsSiblingsWithinEachProject(t *testing.T) {
 	}
 }
 
+func TestAKBackloggedRootsShareMeasuredServiceAcrossManyTurns(t *testing.T) {
+	// All three roots remain runnable for the full experiment. Keep ten
+	// submissions queued for one of them and only one for each competitor.
+	const interval = 50 * time.Millisecond
+	p := New(1, 1, interval)
+	for range 10 {
+		p.Add(akSpec("app", "flood"))
+	}
+	p.Add(akSpec("app", "peer"))
+	p.Add(akSpec("other", "solo-root"))
+
+	counts := make(map[string]int)
+	now := time.Unix(1000, 0)
+	for i := range 200 {
+		preview := p.NextUp()
+		x := nextAK(p, now)
+		if x == nil || x.Job != preview {
+			t.Fatalf("preview and actual start differ on turn %d", i)
+		}
+		counts[x.Job.AKRoot]++
+		// Resubmitting a fresh job must keep both service histories.
+		p.Add(akSpec(x.Job.Project, x.Job.AKRoot))
+		now = now.Add(interval)
+		p.Sample(now, map[*Task]time.Duration{x: interval})
+		p.Finish(x, 0, interval)
+	}
+	// Equal project weights give each project 100 turns. The ten-way
+	// fanout cannot manufacture more than half of its own project's share.
+	if counts["solo-root"] != 100 || counts["flood"] != 50 || counts["peer"] != 50 {
+		t.Fatalf("unequal CPU service over 200 turns: %v", counts)
+	}
+}
+
+func TestAKInteractiveQueueCannotStarveBackgroundWork(t *testing.T) {
+	p := New(1, 1, tick)
+	for _, urgent := range []bool{false, true} {
+		spec := akSpec("app", "background")
+		if urgent {
+			spec.AKRoot = "foreground"
+			spec.AKInteractive = true
+		}
+		p.Add(spec)
+	}
+	for i := range 100 {
+		x := nextAK(p, start.Add(time.Duration(i)*tick))
+		if x == nil || x.Job.AKInteractive != (i%2 == 0) {
+			t.Fatalf("interactive and background grants stopped alternating at %d", i)
+		}
+		spec := akSpec("app", x.Job.AKRoot)
+		spec.AKInteractive = x.Job.AKInteractive
+		p.Add(spec)
+		p.Finish(x, 0, tick)
+	}
+}
+
 func TestAKInteractivePreferenceIsBounded(t *testing.T) {
 	at := time.Unix(500, 0)
 	p := New(2, 2, 50*time.Millisecond)

@@ -215,6 +215,28 @@ func requireAttachment(p *pool) {
 	}
 }
 
+func operatorProfiles(p *pool) {
+	for _, tc := range []struct{ name, flag string }{
+		{"strict", "--ak-burst=false"},
+		{"budget", "--host-idle=false"},
+	} {
+		p.startProfile(tc.name, 2, tc.flag, "--ak-reserve=false", "--ak-spawn=false")
+		cmd, id := p.launch(tc.name, "--transport=attached", "--", "/bin/sh", "-c",
+			`printf '%s\n' "$AK_SESSION" > "$AK_SESSION.out"; exit 37`)
+		p.wait(cmd, 37)
+		if s := p.status(); s.Native || s.Reserve || s.Overlaps != 0 || s.Inline != 1 {
+			p.t.Fatalf("fallback route or accounting mismatch: %+v", s)
+		}
+		if got := p.read(tc.name + ".out"); got != tc.name {
+			p.t.Fatalf("lost session using regular launcher: %q", got)
+		}
+		if r := p.receipt(id); r.Exit == nil || *r.Exit != 37 {
+			p.t.Fatalf("fallback lost exit code: %+v", r)
+		}
+		p.stop()
+	}
+}
+
 func managedPriority(p *pool) {
 	p.start(2, "--ak-nice=3", "--ak-interactive=true")
 	priority := func(pid int) int {

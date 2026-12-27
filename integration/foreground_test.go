@@ -47,6 +47,7 @@ type status struct {
 	Pool        string `json:"pool_id"`
 	Version     string `json:"pool_version"`
 	Profile     string `json:"ak_profile"`
+	Overlaps    int    `json:"ak_overlaps"`
 	Inline      int    `json:"ak_inline_starts"`
 	Interactive bool   `json:"ak_interactive"`
 	Runs        []run
@@ -112,6 +113,7 @@ func TestForeground(t *testing.T) {
 			testCase{"bounded-interactive", 1, interactiveOrder},
 			testCase{"failed-launch-turn", 0, failedLaunchTurn},
 			testCase{"passive-status", 0, passiveStatus},
+			testCase{"policy-and-launch-fallback", 0, operatorProfiles},
 			testCase{"transport-fallbacks", 2, transportFallbacks},
 		)
 	}
@@ -152,6 +154,11 @@ func (p *pool) command(name string, args ...string) *exec.Cmd {
 
 func (p *pool) start(maxLive int, extra ...string) {
 	p.t.Helper()
+	p.startProfile("balanced", maxLive, extra...)
+}
+
+func (p *pool) startProfile(profile string, maxLive int, extra ...string) {
+	p.t.Helper()
 	bin := p.ripsaw
 	args := []string{"serve", "--cpus=2", "--max=" + strconv.Itoa(maxLive),
 		"--sample=50ms", "--disk=observe", "--cgroup=off", "--idle=0"}
@@ -167,8 +174,8 @@ func (p *pool) start(maxLive int, extra ...string) {
 	}
 	p.t.Cleanup(p.stop)
 	p.until("private server ready", func() bool { return p.status().PID == p.server.Process.Pid })
-	if s := p.status(); p.optimized != "" && (s.Version != "akpool-v1" || s.Profile != "balanced") {
-		p.t.Fatalf("expected a balanced AgentKernel pool, got %+v", s)
+	if s := p.status(); p.optimized != "" && (s.Version != "akpool-v1" || s.Profile != profile) {
+		p.t.Fatalf("expected an AgentKernel pool with profile %q, got %+v", profile, s)
 	}
 }
 
