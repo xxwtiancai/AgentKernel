@@ -121,9 +121,11 @@ class AutoTests(unittest.TestCase):
         self.assertFalse(self.root.exists())
         self.assertFalse((self.home / ".zshenv").exists())
         self.auto("uninstall")
-        self.assertEqual(subprocess.check_output(["go", "test"], env=self.codex,
-                                                 cwd=self.home, text=True, timeout=5), "0\ntest\0")
-
+        fresh = self.activate(self.profile, CODEX_THREAD_ID="codex-test")
+        self.assertEqual(fresh["PATH"], self.env["PATH"])
+        for env in (fresh, self.codex):
+            self.assertEqual(subprocess.check_output(["go", "test"], env=env,
+                                                     cwd=self.home, text=True, timeout=5), "0\ntest\0")
 
     def test_busy_uninstall_does_not_disrupt_a_build(self):
         before = self.settings.read_bytes()
@@ -223,3 +225,22 @@ class AutoTests(unittest.TestCase):
         self.assertEqual(self.profile.read_text(), "# current user settings\n")
         self.assertEqual((self.home / ".zshenv").read_text(), "")
         self.assertEqual(self.settings.read_text(), json.dumps(self.original))
+
+    def test_missing_manifest_recovers_only_exact_markers(self):
+        (self.root / "enabled.json").unlink()
+        self.auto("uninstall")
+        self.assertFalse(self.root.exists())
+        self.assertEqual(self.profile.read_text(), "# existing profile\n")
+        self.assertEqual(json.loads(self.settings.read_text()), self.original)
+
+    def test_truncated_receipt_aborts_before_any_write(self):
+        manifest = self.root / "enabled.json"
+        broken = json.loads(manifest.read_text())
+        broken["receipt"]["files"] = {}
+        manifest.write_text(json.dumps(broken))
+        before = {p: p.read_bytes() for p in (self.profile, self.settings, manifest, self.root / "ak")}
+        result = subprocess.run([AK, "auto", "uninstall"], env=self.env, cwd=self.home,
+                                capture_output=True, text=True, timeout=5, check=False)
+        self.assertNotEqual(result.returncode, 0)
+        for path, content in before.items():
+            self.assertEqual(path.read_bytes(), content)

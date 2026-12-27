@@ -62,8 +62,20 @@ func decodeConfig(b []byte) (Config, error) {
 	return cfg, nil
 }
 
+// Managed blocks own the separator before them. Keep one newline if
+// removing it would join an unterminated original line to a later edit.
+func joinLines(left, right string) string {
+	if left != "" && right != "" && !strings.HasSuffix(left, "\n") && !strings.HasPrefix(right, "\n") {
+		return left + "\n" + right
+	}
+	return left + right
+}
+
 func editZshProfile(before []byte, install bool) ([]byte, error) {
-	clean := bytes.Replace(before, []byte(activation), nil, 1)
+	clean := before
+	if left, right, found := strings.Cut(string(before), activation); found {
+		clean = []byte(joinLines(left, right))
+	}
 	if bytes.Contains(clean, []byte(marker)) || bytes.Contains(clean, []byte("# <<< AgentKernel auto <<<")) {
 		return nil, errors.New("edited or duplicate AgentKernel block, leaving it intact")
 	}

@@ -35,17 +35,6 @@ func assetNames() map[string][]byte {
 // created. Only splice its exact entries, never delete those user files.
 func recoverLegacy(root string, cfg *Config) error {
 	r := cfg.Receipt
-	if cfg.Shell != "" {
-		r.Profiles[cfg.ClaudeSettings] = profileOrigin{}
-		if cfg.Shell == "bash" {
-			r.Profiles[cfg.CodexConfig] = profileOrigin{}
-		} else {
-			home, _ := os.UserHomeDir()
-			for _, name := range []string{".zshenv", ".zprofile"} {
-				r.Profiles[filepath.Join(home, name)] = profileOrigin{}
-			}
-		}
-	}
 	for name, expected := range assetNames() {
 		e, err := snapshot(filepath.Join(root, name))
 		if err != nil {
@@ -69,6 +58,26 @@ func recoverLegacy(root string, cfg *Config) error {
 			return errors.New("cannot identify legacy installation without its manifest or client")
 		}
 		return nil
+	}
+	// An interrupted teardown may have lost the manifest before the
+	// managed entries were removed. Only recover after identifying ak.
+	if cfg.Shell == "" {
+		cfg.Shell = "zsh"
+		if r.Files["bash-env.sh"] != "" {
+			cfg.Shell = "bash"
+		}
+		if err := cfg.locations(); err != nil {
+			return err
+		}
+	}
+	r.Profiles[cfg.ClaudeSettings] = profileOrigin{}
+	if cfg.Shell == "bash" {
+		r.Profiles[cfg.CodexConfig] = profileOrigin{}
+	} else {
+		home, _ := os.UserHomeDir()
+		for _, name := range []string{".zshenv", ".zprofile"} {
+			r.Profiles[filepath.Join(home, name)] = profileOrigin{}
+		}
 	}
 	for _, path := range []string{filepath.Dir(root), root, filepath.Join(root, "shims")} {
 		r.Dirs[path] = true

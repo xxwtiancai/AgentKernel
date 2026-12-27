@@ -29,6 +29,31 @@ func newReceipt() *receipt {
 	}
 }
 
+// Refuse partial ownership records instead of reporting success and
+// discarding the last information needed for a subsequent cleanup.
+func (c Config) validateReceipt() error {
+	if c.Receipt == nil {
+		return nil
+	}
+	files := c.Receipt.Files
+	expected := []string{"ak"}
+	if c.Shell == "bash" {
+		expected = append(expected, "bash-env.sh")
+	}
+	for i := range c.Slots {
+		expected = append(expected, fmt.Sprintf("slot-%d", i))
+	}
+	for _, tool := range c.Tools {
+		expected = append(expected, filepath.Join("shims", tool))
+	}
+	for _, name := range expected {
+		if files[name] == "" {
+			return fmt.Errorf("incomplete AgentKernel receipt for %s, leaving settings intact", name)
+		}
+	}
+	return nil
+}
+
 // Walk only paths independently derived from HOME and validated settings.
 // No path from the receipt is ever passed directly to a filesystem operation.
 func directories(root string, cfg Config) []string {
@@ -132,6 +157,9 @@ func update(cfg Config, install bool) (Config, error) {
 		if err != nil {
 			return cfg, err
 		}
+		if err := old.validateReceipt(); err != nil {
+			return cfg, err
+		}
 		if err := old.locations(); err != nil {
 			return cfg, err
 		}
@@ -141,12 +169,6 @@ func update(cfg Config, install bool) (Config, error) {
 	}
 	if !install {
 		cfg = old
-		paths = directories(root, cfg)
-		for _, path := range paths {
-			if err := prepare(path, false, false, nil); err != nil {
-				return cfg, err
-			}
-		}
 	}
 	cfg.Receipt = old.Receipt
 	if cfg.Receipt == nil {
@@ -167,8 +189,16 @@ func update(cfg Config, install bool) (Config, error) {
 			return cfg, err
 		}
 	}
+	if !install {
+		paths = directories(root, cfg)
+		for _, path := range paths {
+			if err := prepare(path, false, false, nil); err != nil {
+				return cfg, err
+			}
+		}
+	}
 	var edits []edit
-	if install || manifest.before != nil {
+	if cfg.Shell != "" {
 		edits, err = planProfiles(cfg, install)
 		if err != nil {
 			return cfg, err

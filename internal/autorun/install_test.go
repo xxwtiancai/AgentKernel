@@ -242,3 +242,25 @@ func TestNestedConfigRootsAndSubsequentUserEdits(t *testing.T) {
 		t.Fatalf("left generated Codex directory: %v", err)
 	}
 }
+
+func TestUnterminatedOriginalLineAndLaterEdit(t *testing.T) {
+	testHome(t)
+	cases := []struct {
+		patch  func([]byte, bool) ([]byte, error)
+		before string
+		later  string
+	}{
+		{editZshProfile, "export EXISTING=1", "export LATER=1\n"},
+		{editBashConfig, "model = \"example\"", "[features]\nhooks = true\n"},
+	}
+	for _, tc := range cases {
+		added, err := tc.patch([]byte(tc.before), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := tc.patch(append(added, tc.later...), false)
+		if err != nil || string(got) != tc.before+"\n"+tc.later {
+			t.Fatalf("merged or lost settings: %q, %v", got, err)
+		}
+	}
+}
