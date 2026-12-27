@@ -25,7 +25,7 @@ exact version. Run the independent-client checks on both target systems.
 ## 2. Build locally
 
 ```sh
-make release-check VERSION=v0.2.0-rc.1
+make release-check VERSION=v0.2.0-rc.2
 (cd dist && shasum -a 256 -c SHA256SUMS)
 ```
 
@@ -49,8 +49,8 @@ that produced the file.
 After `make backend`, run the smoke check against the candidate files.
 
 ```sh
-make smoke VERSION=v0.2.0-rc.1
-make bundle VERSION=v0.2.0-rc.1
+make smoke VERSION=v0.2.0-rc.2
+make bundle VERSION=v0.2.0-rc.2
 ```
 
 It verifies the manifest and native target, checks all packaged source
@@ -83,6 +83,34 @@ Release archives built here have no Apple Developer ID signature or
 notarization. A public release needs a separately authorized repository,
 a name decision, configured maintainer and disclosure channels, and a
 review of distribution and signing requirements.
+
+## Local verification of v0.2.0-rc.2
+
+The release corrects the order in which the attached client handles a
+disk-space notice and a submission receipt. The initial Linux run on a
+1,900 MiB temporary volume exposed the problem. On the corrected version
+a waiting writer stayed attached, then started once after the holder
+exited. A separate test cancels a blocked writer before it can start.
+Neither test fills a disk.
+
+The [record of packaged executables](../bench/results/runtime-v0.2.0-rc.2-darwin-arm64.json)
+includes SHA-256 digests, both agent shell runners and actual tool
+observations. On macOS the two backends each passed eight adapter
+checks, including native overrides. The optimized server used five
+direct attachments and three jobserver launches. The four portable
+archives and the macOS runtime matched across independent builds.
+
+| Target | Local check |
+| --- | --- |
+| macOS arm64 | Clean checkouts on Go 1.24.13 and 1.27.5, plus the release toolchain 1.26.12. Both server modes, actual tool execution and offline evidence |
+| Linux arm64 | Go 1.26.12 in a network-disabled, non-root Debian container. Tests, race detector, fuzzing, both integrations and native runtime smoke passed with a digest-verified local module mirror |
+| Linux amd64 | Statically linked CLI, stock server and optimized server exercised from the runtime archive under Docker's x86 translation |
+| macOS amd64 | Cross-build, Mach-O and embedded Go target verified. Local x86 execution returned `Bad CPU type in executable` |
+
+Native runtime checksums are per target in `dist/native/OS_ARCH/`.
+The Intel Mac runtime still requires the corresponding hosted job or
+an Intel host. Local verification does not establish a hosted workflow
+result.
 
 ## Historical local preview verification
 

@@ -86,8 +86,53 @@
   "rc1-darwin-arm64.json": {
     "sha256": "85c9c430e4dddc52b96f88d71430b1fb0c6c3d5001b0a983b0917ab01485ca38"
   },
+  "rc2-burst-500-darwin-arm64.jsonl.gz": {
+    "blocks": 160,
+    "report_sha256": "a4860d0a80ba5d0102fd9fd9c24d91794b9cd3035273639cb67ad6bc56e20100",
+    "schema": "compare-v1",
+    "sha256": "0b62962a2a551a5fcd294b74c4d017a37872f3c949bf7d7d12a049916f43f1cb"
+  },
+  "rc2-fanout-darwin-arm64.jsonl.gz": {
+    "blocks": 120,
+    "report_sha256": "9db161e37ad5a8dd93202a6523d342b048771338d1b1852037cc26d5cd43f915",
+    "schema": "compare-v1",
+    "sha256": "8aacb710baad6af37d0d6ea48087be1748385bd4045aab8888a780128fe90872"
+  },
+  "rc2-interactive-darwin-arm64.jsonl.gz": {
+    "blocks": 120,
+    "report_sha256": "4c8d435750d27e588e7e389ea80b884f2ea2064b7c459f906e1d24083b6445d4",
+    "schema": "compare-v1",
+    "sha256": "f8d04f09e0ce6037051f32eda28480392dd132c17633c4c4bb200efb7143bd46"
+  },
+  "rc2-limits-darwin-arm64.jsonl.gz": {
+    "blocks": 30,
+    "report_sha256": "f131a28afc10546fac76acff1f891500b2d48b548c1aade543d3fe969d107fa5",
+    "schema": "compare-v1",
+    "sha256": "17851a393a095945a65e93e4c3f29aea7f69cffb01e76ed1c5ddc6a672c084fe"
+  },
+  "rc2-mixed-darwin-arm64.jsonl.gz": {
+    "blocks": 600,
+    "report_sha256": "cd287e6249cdd5e5457f295944bbaa9e8e930bb3d55b26bc460c056349daba26",
+    "schema": "compare-v1",
+    "sha256": "8a370bf07193526ef6a95f39f1d9217307921e4f54e6510a2fabb0f5fafbfc74"
+  },
+  "rc2-stream-darwin-arm64.jsonl.gz": {
+    "blocks": 120,
+    "report_sha256": "f5f62b5d0bde0704161b3e894cc4306fc77691ab935245e5cb4bccc511e6b47b",
+    "schema": "compare-v1",
+    "sha256": "36f12f5cd048a9387499e731a6fcdbe01e0d93c5bb7082de1e08cf8134cc67da"
+  },
   "runtime-v0.2.0-rc.1-darwin-arm64.json": {
     "sha256": "0785c8c00292f20137b6cb7f0288b118caa58b73da659d31ad38803659f6e423"
+  },
+  "runtime-v0.2.0-rc.2-darwin-arm64.json": {
+    "sha256": "2b49149957663cbde9c7a4586056a4b67d1710ca0baa51d8d584270522ccedaf"
+  },
+  "spacing-study-darwin-arm64.jsonl.gz": {
+    "blocks": 80,
+    "report_sha256": "359262e8f55f652f14443e45465d6502cef5f8bc02e4ee76481fd98621b2b121",
+    "schema": "compare-v1",
+    "sha256": "772e85a08a5aabb06410e6f5d52122b1a3ad2c307f5986e277a702022ee8748e"
   },
   "stock-sweep-darwin-arm64.jsonl.gz": {
     "blocks": 20,

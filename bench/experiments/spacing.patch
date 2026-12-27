@@ -1,0 +1,219 @@
+diff --git a/pool/_policy/agentkernel.go b/pool/_policy/agentkernel.go
+--- a/pool/_policy/agentkernel.go
++++ b/pool/_policy/agentkernel.go
+@@ -17,0 +18,3 @@
++	AKGap           time.Duration
++	AKRetryAt       time.Time
++	AKSpaced        uint64
+@@ -147,0 +151,17 @@
++
++// deferFirstPair spaces only a borrowed second background launch. The
++// deadline is anchored to the first reservation, so extra arrivals and
++// repeat observations can never postpone it. No debit is held for it.
++func (p *Pool) deferFirstPair(now time.Time, j *Job) bool {
++	if p.AKGap == 0 || p.busyStarts != 1 || j.AKInteractive || p.firstHeld != nil || len(p.spaceFirst) > 0 {
++		return false
++	}
++	for x := range p.Live {
++		if until := x.Started.Add(p.AKGap); x.Pending && !x.Job.AKInteractive && now.Before(until) {
++			p.AKRetryAt = until
++			p.AKSpaced++
++			return true
++		}
++	}
++	return false
++}
+diff --git a/pool/_policy/agentkernel_test.go b/pool/_policy/agentkernel_test.go
+--- a/pool/_policy/agentkernel_test.go
++++ b/pool/_policy/agentkernel_test.go
+@@ -367,0 +368,66 @@
++
++func gapPair() (*Pool, *Job) {
++	p := New(2, 2, 100*time.Millisecond)
++	p.AKBurst, p.AKGap, p.HostSample = true, 8*time.Millisecond, start
++	p.SetHostIdle(0, true)
++	p.SetPressure(pressure.Normal)
++	p.Add(akSpec("repo", "a"))
++	nextAK(p, start)
++	return p, p.Add(akSpec("repo", "b"))
++}
++
++func TestAKGapPreservesGrantAndDeadline(t *testing.T) {
++	p, b := gapPair()
++	for _, ms := range []int{1, 2, 6, 7} {
++		if p.Next(start.Add(time.Duration(ms)*time.Millisecond)) != nil || !p.AKRetryAt.Equal(start.Add(8*time.Millisecond)) || p.Free() != 1 || b.Waiting() != 1 {
++			t.Fatalf("debit or deadline changed at %dms", ms)
++		}
++		if p.NextUp() != b {
++			t.Fatal("inspection changed grant")
++		}
++	}
++	x := nextAK(p, start.Add(8*time.Millisecond))
++	if x == nil || x.Job != b || p.AKOverlaps != 1 || !p.AKRetryAt.IsZero() {
++		t.Fatal("timer did not release sole grant")
++	}
++}
++
++func TestAKGapStillAcceptsEvents(t *testing.T) {
++	p, b := gapPair()
++	if p.Next(start) != nil || p.AKRetryAt.IsZero() {
++		t.Fatal("missing delay")
++	}
++	s := akSpec("repo", "c")
++	s.AKInteractive = true
++	c := p.Add(s)
++	if x := nextAK(p, start); x == nil || x.Job != c || !p.AKRetryAt.IsZero() {
++		t.Fatal("delayed interactive root")
++	}
++	p.Cancel(b)
++	p, b = gapPair()
++	if p.Next(start) != nil {
++		t.Fatal("missing wait")
++	}
++	p.Cancel(b)
++	if p.Next(start.Add(12*time.Millisecond)) != nil || !p.AKRetryAt.IsZero() {
++		t.Fatal("cancelled work launched")
++	}
++	p, b = gapPair()
++	// The stock gate uses the smaller of two idle readings.
++	p.SetHostIdle(4, true)
++	p.SetHostIdle(4, true)
++	if x := nextAK(p, start); x == nil || x.Job != b || p.AKSpaced != 0 {
++		t.Fatal("native capacity delayed")
++	}
++}
++
++func TestAKGapRechecksPressure(t *testing.T) {
++	p, _ := gapPair()
++	if p.Next(start) != nil {
++		t.Fatal("missing wait")
++	}
++	p.SetPressure(pressure.Critical)
++	if p.Next(start.Add(p.AKGap)) != nil || !p.AKRetryAt.IsZero() {
++		t.Fatal("timer bypassed pressure")
++	}
++}
+diff --git a/pool/ripsaw.patch b/pool/ripsaw.patch
+--- a/pool/ripsaw.patch
++++ b/pool/ripsaw.patch
+@@ -14 +14 @@
+-index 5aaf9a2..f484bf1 100644
++index 5aaf9a2..2fc9ebd 100644
+@@ -17 +17,2 @@
+-@@ -27,0 +28,6 @@ type config struct {
++@@ -27,0 +28,7 @@ type config struct {
+++	akGap         time.Duration
+@@ -24 +25 @@
+-@@ -40,0 +47,2 @@ type server struct {
++@@ -40,0 +48,2 @@ type server struct {
+@@ -27 +28 @@
+-@@ -226,6 +234,8 @@ func (s *server) reply(c *client, enc *json.Encoder) {
++@@ -226,6 +235,8 @@ func (s *server) reply(c *client, enc *json.Encoder) {
+@@ -42 +43 @@
+-@@ -233 +243 @@ func (s *server) reply(c *client, enc *json.Encoder) {
++@@ -233 +244 @@ func (s *server) reply(c *client, enc *json.Encoder) {
+@@ -45 +46,2 @@
+-@@ -283,0 +294,2 @@ func serveState(l *net.UnixListener, lock *os.File, cfg config, st *handoverStat
++@@ -283,0 +295,3 @@ func serveState(l *net.UnixListener, lock *os.File, cfg config, st *handoverStat
+++	s.pool.AKGap = cfg.akGap
+@@ -48 +50,6 @@
+-@@ -413 +425,3 @@ func (s *server) loop(readPressure func() pressure.Reading) error {
++@@ -402,0 +417 @@ func (s *server) loop(readPressure func() pressure.Reading) error {
+++	var deferred <-chan time.Time
++@@ -408,0 +424,2 @@ func (s *server) loop(readPressure func() pressure.Reading) error {
+++		case <-deferred:
+++			deferred = nil
++@@ -413 +430,3 @@ func (s *server) loop(readPressure func() pressure.Reading) error {
+@@ -53 +60 @@
+-@@ -443,0 +458,5 @@ func (s *server) loop(readPressure func() pressure.Reading) error {
++@@ -443,0 +463,5 @@ func (s *server) loop(readPressure func() pressure.Reading) error {
+@@ -59 +66,8 @@
+-@@ -543,0 +563,4 @@ func (s *server) request(c *client) (stop bool) {
++@@ -508,0 +533,6 @@ func (s *server) loop(readPressure func() pressure.Reading) error {
+++		deferred = nil
+++		if retry := s.pool.AKRetryAt; !retry.IsZero() {
+++			// No client or event handler waits on the timer. New input can
+++			// release a different eligible job, cancel the waiter, or stop us.
+++			deferred = time.After(time.Until(retry))
+++		}
++@@ -543,0 +574,4 @@ func (s *server) request(c *client) (stop bool) {
+@@ -64 +78 @@
+-@@ -596 +619,5 @@ func (s *server) request(c *client) (stop bool) {
++@@ -596 +630,5 @@ func (s *server) request(c *client) (stop bool) {
+@@ -71 +85 @@
+-@@ -740 +767,5 @@ func (s *server) start(t *pool.Task) {
++@@ -740 +778,5 @@ func (s *server) start(t *pool.Task) {
+@@ -78 +92 @@
+-@@ -759 +790,8 @@ func (s *server) start(t *pool.Task) {
++@@ -759 +801,8 @@ func (s *server) start(t *pool.Task) {
+@@ -88 +102 @@
+-@@ -760,0 +799,3 @@ func (s *server) start(t *pool.Task) {
++@@ -760,0 +810,3 @@ func (s *server) start(t *pool.Task) {
+@@ -92 +106 @@
+-@@ -767,3 +808,7 @@ func (s *server) start(t *pool.Task) {
++@@ -767,3 +819,7 @@ func (s *server) start(t *pool.Task) {
+@@ -104 +118 @@
+-index 056b962..fed147d 100644
++index 056b962..85c39a6 100644
+@@ -120 +134 @@
+-@@ -296 +303,12 @@ func settings(f *flag.FlagSet, args []string, r *request, asJSON *bool) (config,
++@@ -296 +303,13 @@ func settings(f *flag.FlagSet, args []string, r *request, asJSON *bool) (config,
+@@ -128,0 +143 @@
+++		f.DurationVar(&cfg.akGap, "ak-gap", 0, "minimum interval between initial borrowed background starts")
+@@ -134 +149,4 @@
+-@@ -309,0 +328,3 @@ func settings(f *flag.FlagSet, args []string, r *request, asJSON *bool) (config,
++@@ -309,0 +329,6 @@ func settings(f *flag.FlagSet, args []string, r *request, asJSON *bool) (config,
+++	if cfg.akGap < 0 || cfg.akGap > 20*time.Millisecond {
+++		return cfg, fail(2, "--ak-gap must be 0..20ms")
+++	}
+@@ -138 +156 @@
+-@@ -415,0 +437,4 @@ func settings(f *flag.FlagSet, args []string, r *request, asJSON *bool) (config,
++@@ -415,0 +441,4 @@ func settings(f *flag.FlagSet, args []string, r *request, asJSON *bool) (config,
+@@ -144 +162 @@
+-index 1461c77..618eb8c 100644
++index 1461c77..126c989 100644
+@@ -147 +165,3 @@
+-@@ -129,0 +130,9 @@ type snapshot struct {
++@@ -129,0 +130,11 @@ type snapshot struct {
+++	AKGapUS        int64  `json:"ak_gap_us"`
+++	AKSpaced       uint64 `json:"ak_spaced"`
+@@ -157 +177 @@
+-@@ -302 +311,4 @@ func (s *server) status() *snapshot {
++@@ -302 +313,4 @@ func (s *server) status() *snapshot {
+@@ -160 +180 @@
+-+		AKReserve: s.cfg.akReserve, AKNice: s.cfg.akNice, AKNiceStarts: s.niceStarts, AKNative: nativeSpawn != nil && s.cfg.akSpawn,
+++		AKGapUS: s.pool.AKGap.Microseconds(), AKSpaced: s.pool.AKSpaced, AKReserve: s.cfg.akReserve, AKNice: s.cfg.akNice, AKNiceStarts: s.niceStarts, AKNative: nativeSpawn != nil && s.cfg.akSpawn,
+@@ -187 +207 @@
+-index 91c6524..ecbffee 100644
++index 91c6524..cb1084c 100644
+@@ -238 +258,3 @@
+-@@ -707 +731,2 @@ func (p *Pool) Next(now time.Time) *Task {
++@@ -704,0 +729 @@ func (p *Pool) Next(now time.Time) *Task {
+++	p.AKRetryAt = time.Time{}
++@@ -707 +732,2 @@ func (p *Pool) Next(now time.Time) *Task {
+@@ -242 +264 @@
+-@@ -712 +737 @@ func (p *Pool) Next(now time.Time) *Task {
++@@ -712 +738,5 @@ func (p *Pool) Next(now time.Time) *Task {
+@@ -245 +267,2 @@
+-@@ -714,0 +740 @@ func (p *Pool) Next(now time.Time) *Task {
+++		return nil
+++	}
+@@ -247 +270,2 @@
+-@@ -726 +752 @@ func (p *Pool) Next(now time.Time) *Task {
+++	if blocked != "" && p.deferFirstPair(now, j) {
++@@ -726 +756 @@ func (p *Pool) Next(now time.Time) *Task {
+@@ -250 +274 @@
+-@@ -773,0 +800 @@ func (p *Pool) Sample(now time.Time, totals map[*Task]time.Duration) {
++@@ -773,0 +804 @@ func (p *Pool) Sample(now time.Time, totals map[*Task]time.Duration) {
+@@ -252 +276 @@
+-@@ -994,0 +1022,3 @@ func (p *Pool) remove(j *Job) {
++@@ -994,0 +1026,3 @@ func (p *Pool) remove(j *Job) {
+@@ -256 +280 @@
+-@@ -997,0 +1028,3 @@ func (p *Pool) remove(j *Job) {
++@@ -997,0 +1032,3 @@ func (p *Pool) remove(j *Job) {
+diff --git a/bench/compare.py b/bench/compare.py
+--- a/bench/compare.py
++++ b/bench/compare.py
+@@ -223 +223 @@
+-                    "ak_nice", "ak_nice_starts", "ak_native", "ak_reserve") if k in final})
++                    "ak_nice", "ak_nice_starts", "ak_native", "ak_reserve", "ak_gap_us", "ak_spaced") if k in final})

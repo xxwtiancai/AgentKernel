@@ -1,0 +1,755 @@
+{
+  "agents": {
+    "optimized": {
+      "checks": [
+        {
+          "attached_starts": 2,
+          "blocked_by": "label limit",
+          "holder": {
+            "code": 0,
+            "name": "pi",
+            "role": "holder"
+          },
+          "pool": "akpool-v1",
+          "remaining": 0,
+          "same_pool": true,
+          "waiter": {
+            "code": 130,
+            "name": "qwen",
+            "role": "waiter"
+          }
+        },
+        {
+          "attached_starts": 2,
+          "blocked_by": "label limit",
+          "holder": {
+            "code": 0,
+            "name": "qwen",
+            "role": "holder"
+          },
+          "pool": "akpool-v1",
+          "remaining": 0,
+          "same_pool": true,
+          "waiter": {
+            "code": 130,
+            "name": "pi",
+            "role": "waiter"
+          }
+        }
+      ],
+      "sha256": {
+        "ak": "084da9ce651b0e93e2d93af528001cda9a07050769b97ec2679aa5caa123ea62",
+        "pi": "de2b54d4f4bfbb844ce6d8077f63d715f7d8e80079dd9689b561e45b6679c81b",
+        "pool": "945e904001f3e63f001bc5e0ed8fd312c15fe9355e21d0f98e45ea8d381ad140",
+        "qwen": "16e11eeee8bd9cb7c6ad1e55c24e9df6df4edd2ecefe6af37287392f71c05645",
+        "ripsaw": "79d5f0da0a1647ba6dbc84ac8ac1d9e36995c0218039a92164c93f85c3e46d9d"
+      },
+      "versions": {
+        "pi": "1.4.0",
+        "qwen": "0.30.9"
+      }
+    },
+    "stock": {
+      "checks": [
+        {
+          "blocked_by": "label limit",
+          "holder": {
+            "code": 0,
+            "name": "pi",
+            "role": "holder"
+          },
+          "remaining": 0,
+          "same_pool": true,
+          "waiter": {
+            "code": 130,
+            "name": "qwen",
+            "role": "waiter"
+          }
+        },
+        {
+          "blocked_by": "label limit",
+          "holder": {
+            "code": 0,
+            "name": "qwen",
+            "role": "holder"
+          },
+          "remaining": 0,
+          "same_pool": true,
+          "waiter": {
+            "code": 130,
+            "name": "pi",
+            "role": "waiter"
+          }
+        }
+      ],
+      "sha256": {
+        "ak": "084da9ce651b0e93e2d93af528001cda9a07050769b97ec2679aa5caa123ea62",
+        "pi": "de2b54d4f4bfbb844ce6d8077f63d715f7d8e80079dd9689b561e45b6679c81b",
+        "qwen": "16e11eeee8bd9cb7c6ad1e55c24e9df6df4edd2ecefe6af37287392f71c05645",
+        "ripsaw": "79d5f0da0a1647ba6dbc84ac8ac1d9e36995c0218039a92164c93f85c3e46d9d"
+      },
+      "versions": {
+        "pi": "1.4.0",
+        "qwen": "0.30.9"
+      }
+    }
+  },
+  "cli_archive_sha256": {
+    "ak_v0.2.0-rc.2_darwin_amd64.tar.gz": "a5262987debc62d6981592d1add0ce17637706275708cc29593de56dcf05045f",
+    "ak_v0.2.0-rc.2_darwin_arm64.tar.gz": "cbf81715aa2edae7bc9982c85a4371d87b95a754457e590a93be34c09e6b6739",
+    "ak_v0.2.0-rc.2_linux_amd64.tar.gz": "1ca56e72fa6b76c6f09d727f8cbb249515ef0b3982d24735ad881871b7f0feb6",
+    "ak_v0.2.0-rc.2_linux_arm64.tar.gz": "7c8bfa8ec96348f149d12b884c927d099459658cf4428f08dbf6de94fc4f84b7"
+  },
+  "native_archive_sha256": {
+    "darwin_arm64": "0d6278418a66041ee861b1b4f04bb9c0b835944ae3e059d45b22e6b9057e5403",
+    "linux_amd64": "3a8fea398d49ef703dff3a6df820bf345eb11e7e21c91f6aa16892e338d5ec46",
+    "linux_arm64": "b9732aee030beab0dd9dd294d5c2fd2e5f73dbfbb2577d4591adaef417a0628c"
+  },
+  "optimized": {
+    "arch": "arm64",
+    "attached_starts": 5,
+    "browser": "Google Chrome for Testing 156.0.8078.4",
+    "checks": [
+      {
+        "distinct_processes": 6,
+        "elapsed_ms": 7985.882,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            510.042
+          ],
+          [
+            567.171,
+            1075.748
+          ],
+          [
+            1142.322,
+            1644.418
+          ],
+          [
+            1704.42,
+            2210.998
+          ],
+          [
+            2268.297,
+            2769.088
+          ],
+          [
+            2832.339,
+            3334.96
+          ]
+        ],
+        "memory_peak_bytes": 115343360,
+        "mode": "jobserver",
+        "peak_overlap": 1,
+        "queue_ms": 15,
+        "scenario": "cargo-adapter-1",
+        "tool_version": "cargo 1.101.0 (6b5fa4792 2026-12-16)"
+      },
+      {
+        "distinct_processes": 6,
+        "elapsed_ms": 3672.393,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            510.063
+          ],
+          [
+            229.795,
+            739.839
+          ],
+          [
+            650.446,
+            1160.524
+          ],
+          [
+            795.76,
+            1297.432
+          ],
+          [
+            1216.358,
+            1723.433
+          ],
+          [
+            1364.334,
+            1865.711
+          ]
+        ],
+        "memory_peak_bytes": 115343360,
+        "mode": "jobserver",
+        "peak_overlap": 2,
+        "queue_ms": 8,
+        "scenario": "cargo-adapter-2",
+        "tool_version": "cargo 1.101.0 (6b5fa4792 2026-12-16)"
+      },
+      {
+        "distinct_processes": 6,
+        "elapsed_ms": 7247.703,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            504.244
+          ],
+          [
+            611.299,
+            1112.348
+          ],
+          [
+            1175.054,
+            1684.52
+          ],
+          [
+            1734.085,
+            2244.749
+          ],
+          [
+            2348.494,
+            2848.907
+          ],
+          [
+            2930.222,
+            3436.365
+          ]
+        ],
+        "memory_peak_bytes": 115310592,
+        "mode": "preserve",
+        "peak_overlap": 1,
+        "queue_ms": 1,
+        "scenario": "cargo-explicit-1",
+        "tool_version": "cargo 1.101.0 (6b5fa4792 2026-12-16)"
+      },
+      {
+        "distinct_processes": 1,
+        "elapsed_ms": 14495.73,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            289.9
+          ],
+          [
+            364.835,
+            643.721
+          ],
+          [
+            724.127,
+            1000.067
+          ],
+          [
+            1066.757,
+            1366.241
+          ],
+          [
+            1430.484,
+            1709.095
+          ],
+          [
+            1779.247,
+            2056.394
+          ]
+        ],
+        "memory_peak_bytes": 351153136,
+        "mode": "workers",
+        "peak_overlap": 1,
+        "queue_ms": 2,
+        "scenario": "playwright-adapter-1",
+        "tool_version": "Version 1.62.1"
+      },
+      {
+        "distinct_processes": 2,
+        "elapsed_ms": 14241.948,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            294.646
+          ],
+          [
+            125.797,
+            407.81
+          ],
+          [
+            367.853,
+            643.461
+          ],
+          [
+            478.977,
+            766.058
+          ],
+          [
+            720.245,
+            999.598
+          ],
+          [
+            834.092,
+            1108.719
+          ]
+        ],
+        "memory_peak_bytes": 529610648,
+        "mode": "workers",
+        "peak_overlap": 2,
+        "queue_ms": 2,
+        "scenario": "playwright-adapter-2",
+        "tool_version": "Version 1.62.1"
+      },
+      {
+        "distinct_processes": 1,
+        "elapsed_ms": 14626.538,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            296.21
+          ],
+          [
+            396.944,
+            675.3
+          ],
+          [
+            741.44,
+            1016.399
+          ],
+          [
+            1088.609,
+            1376.865
+          ],
+          [
+            1437.63,
+            1717.679
+          ],
+          [
+            1776.904,
+            2055.576
+          ]
+        ],
+        "memory_peak_bytes": 356428472,
+        "mode": "preserve",
+        "peak_overlap": 1,
+        "queue_ms": 2,
+        "scenario": "playwright-explicit-1",
+        "tool_version": "Version 1.62.1"
+      },
+      {
+        "distinct_processes": 6,
+        "elapsed_ms": 3865.374,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            509.788
+          ],
+          [
+            158.908,
+            664.804
+          ],
+          [
+            559.83,
+            1061.704
+          ],
+          [
+            715.584,
+            1217.933
+          ],
+          [
+            1120.921,
+            1626.128
+          ],
+          [
+            1271.776,
+            1778.793
+          ]
+        ],
+        "memory_peak_bytes": 115277824,
+        "mode": "jobserver",
+        "peak_overlap": 2,
+        "queue_ms": 10,
+        "scenario": "cargo-mixed-2",
+        "tool_version": "cargo 1.101.0 (6b5fa4792 2026-12-16)"
+      },
+      {
+        "distinct_processes": 2,
+        "elapsed_ms": 14136.284,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            316.127
+          ],
+          [
+            3.707,
+            317.922
+          ],
+          [
+            389.247,
+            696.217
+          ],
+          [
+            389.365,
+            697.051
+          ],
+          [
+            769.482,
+            1065.207
+          ],
+          [
+            769.643,
+            1067.371
+          ]
+        ],
+        "memory_peak_bytes": 538278312,
+        "mode": "workers",
+        "peak_overlap": 2,
+        "queue_ms": 1,
+        "scenario": "playwright-mixed-2",
+        "tool_version": "Version 1.62.1"
+      }
+    ],
+    "mixed": {
+      "launch_skew_ms": 70,
+      "overlap_ms": 3760
+    },
+    "node": "v24.7.0",
+    "platform": "Darwin",
+    "pool": "akpool-v1",
+    "serve": [
+      "serve",
+      "--cpus=4",
+      "--max=2",
+      "--sample=50ms",
+      "--disk=observe",
+      "--host-idle=false",
+      "--idle=2m",
+      "--cgroup=off"
+    ]
+  },
+  "runtime_source": "a0959a183606a8f172ecd84ad146aced1b869dcd",
+  "sha256": {
+    "ak": "084da9ce651b0e93e2d93af528001cda9a07050769b97ec2679aa5caa123ea62",
+    "pool": "945e904001f3e63f001bc5e0ed8fd312c15fe9355e21d0f98e45ea8d381ad140",
+    "ripsaw": "79d5f0da0a1647ba6dbc84ac8ac1d9e36995c0218039a92164c93f85c3e46d9d"
+  },
+  "stock": {
+    "arch": "arm64",
+    "browser": "Google Chrome for Testing 156.0.8078.4",
+    "checks": [
+      {
+        "distinct_processes": 6,
+        "elapsed_ms": 10219.22,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            505.582
+          ],
+          [
+            815.176,
+            1318.061
+          ],
+          [
+            1594.956,
+            2097.762
+          ],
+          [
+            2391.512,
+            2897.142
+          ],
+          [
+            3202.684,
+            3707.89
+          ],
+          [
+            3991.341,
+            4497.963
+          ]
+        ],
+        "memory_peak_bytes": 115245056,
+        "mode": "jobserver",
+        "peak_overlap": 1,
+        "queue_ms": 47,
+        "scenario": "cargo-adapter-1",
+        "tool_version": "cargo 1.101.0 (6b5fa4792 2026-12-16)"
+      },
+      {
+        "distinct_processes": 6,
+        "elapsed_ms": 4978.528,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            510.934
+          ],
+          [
+            104.964,
+            611.038
+          ],
+          [
+            563.036,
+            1070.962
+          ],
+          [
+            700.771,
+            1211.268
+          ],
+          [
+            1161.107,
+            1662.951
+          ],
+          [
+            1279.736,
+            1786.089
+          ]
+        ],
+        "memory_peak_bytes": 138989528,
+        "mode": "jobserver",
+        "peak_overlap": 2,
+        "queue_ms": 36,
+        "scenario": "cargo-adapter-2",
+        "tool_version": "cargo 1.101.0 (6b5fa4792 2026-12-16)"
+      },
+      {
+        "distinct_processes": 6,
+        "elapsed_ms": 8729.4,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            510.093
+          ],
+          [
+            617.701,
+            1131.013
+          ],
+          [
+            1242.928,
+            1751.636
+          ],
+          [
+            1811.166,
+            2324.565
+          ],
+          [
+            2404.924,
+            2908.61
+          ],
+          [
+            3112.069,
+            3622.119
+          ]
+        ],
+        "memory_peak_bytes": 115441664,
+        "mode": "preserve",
+        "peak_overlap": 1,
+        "queue_ms": 58,
+        "scenario": "cargo-explicit-1",
+        "tool_version": "cargo 1.101.0 (6b5fa4792 2026-12-16)"
+      },
+      {
+        "distinct_processes": 1,
+        "elapsed_ms": 17209.577,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            345.116
+          ],
+          [
+            442.733,
+            723.344
+          ],
+          [
+            797.127,
+            1072.894
+          ],
+          [
+            1157.488,
+            1448.917
+          ],
+          [
+            1545.871,
+            1829.373
+          ],
+          [
+            1909.691,
+            2213.159
+          ]
+        ],
+        "memory_peak_bytes": 361605384,
+        "mode": "workers",
+        "peak_overlap": 1,
+        "queue_ms": 54,
+        "scenario": "playwright-adapter-1",
+        "tool_version": "Version 1.62.1"
+      },
+      {
+        "distinct_processes": 2,
+        "elapsed_ms": 15396.881,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            289.715
+          ],
+          [
+            405.515,
+            701.872
+          ],
+          [
+            420.441,
+            699.701
+          ],
+          [
+            819.531,
+            1137.626
+          ],
+          [
+            829.188,
+            1147.171
+          ],
+          [
+            1221.236,
+            1497.272
+          ]
+        ],
+        "memory_peak_bytes": 541260176,
+        "mode": "workers",
+        "peak_overlap": 2,
+        "queue_ms": 39,
+        "scenario": "playwright-adapter-2",
+        "tool_version": "Version 1.62.1"
+      },
+      {
+        "distinct_processes": 1,
+        "elapsed_ms": 16126.38,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            312.154
+          ],
+          [
+            412.505,
+            692.47
+          ],
+          [
+            959.217,
+            1256.45
+          ],
+          [
+            1336.202,
+            1626.822
+          ],
+          [
+            1713.305,
+            1994.839
+          ],
+          [
+            2080.926,
+            2366.771
+          ]
+        ],
+        "memory_peak_bytes": 359230208,
+        "mode": "preserve",
+        "peak_overlap": 1,
+        "queue_ms": 21,
+        "scenario": "playwright-explicit-1",
+        "tool_version": "Version 1.62.1"
+      },
+      {
+        "distinct_processes": 6,
+        "elapsed_ms": 5073.896,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            502.457
+          ],
+          [
+            151.132,
+            654.512
+          ],
+          [
+            641.31,
+            1152.839
+          ],
+          [
+            724.503,
+            1233.949
+          ],
+          [
+            1211.387,
+            1721.488
+          ],
+          [
+            1297.21,
+            1802.082
+          ]
+        ],
+        "memory_peak_bytes": 115441664,
+        "mode": "jobserver",
+        "peak_overlap": 2,
+        "queue_ms": 117,
+        "scenario": "cargo-mixed-2",
+        "tool_version": "cargo 1.101.0 (6b5fa4792 2026-12-16)"
+      },
+      {
+        "distinct_processes": 2,
+        "elapsed_ms": 15344.82,
+        "exit": 0,
+        "intervals_ms": [
+          [
+            0.0,
+            327.721
+          ],
+          [
+            14.512,
+            357.624
+          ],
+          [
+            415.202,
+            697.143
+          ],
+          [
+            450.453,
+            748.399
+          ],
+          [
+            832.356,
+            1153.788
+          ],
+          [
+            874.897,
+            1168.789
+          ]
+        ],
+        "memory_peak_bytes": 524744984,
+        "mode": "workers",
+        "peak_overlap": 2,
+        "queue_ms": 47,
+        "scenario": "playwright-mixed-2",
+        "tool_version": "Version 1.62.1"
+      }
+    ],
+    "mixed": {
+      "launch_skew_ms": 119,
+      "overlap_ms": 4880
+    },
+    "node": "v24.7.0",
+    "platform": "Darwin",
+    "pool": "v0.5.7",
+    "serve": [
+      "serve",
+      "--cpus=4",
+      "--max=2",
+      "--sample=50ms",
+      "--disk=observe",
+      "--host-idle=false",
+      "--idle=2m",
+      "--cgroup=off"
+    ]
+  },
+  "toolchain": "go1.26.12",
+  "version": "v0.2.0-rc.2"
+}

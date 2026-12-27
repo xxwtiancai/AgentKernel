@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Release candidate 2
+
+- Keep an attached writer queued if a low-space notice arrives before
+  the receipt. A notice without a receipt still cannot mean success.
+- Run both backend builds and both integration suites in `make verify`.
+  Add `make ci` for offline evidence checks, fuzzing and verified packages
+  in a separate output directory.
+- Check 200 turns with two projects and unequal fanout, and 100 turns
+  with competing foreground and background queues.
+
 ### Optional optimized server
 
 - Added `ak serve`, attached descriptor transfer, bounded background overlap,

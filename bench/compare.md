@@ -224,3 +224,51 @@ The final runtime sources are present at `4f7b4d6`, with the verification
 recipe and timed drivers at `e073765`. Trace headers identify the actual
 artifacts. Analysis is deterministic on the recorded data. The exact
 timing of a new run is not reproducible on demand.
+
+### Follow-up studies
+
+The first sustained run compared 100 ms sampling with 500 ms tuned
+stock. A follow-up fixed both servers at 500 ms and retained the 100 ms
+configuration within the same blocks. The four arms in order were
+`direct,tuned,candidate,alternate`, 300 blocks, seed 774031. Use
+`--candidate-sample-ms 500 --alternate-sample-ms 100` and keep the
+same nice increment of 8 on both. No extra priority was requested for
+any job in this scenario.
+
+The receipt correction in `a0959a1` handles a disk warning before the
+acceptance frame. The next comparison uses the three binaries from the
+v0.2.0-rc.2 macOS runtime. Keep the candidate at 200 ms and no additional
+niceness for every workload. Use the following fixed input orders,
+with 200 ms stock except for the 500 ms stream control.
+
+| Case | Blocks | Seed | Profiles |
+| --- | ---: | ---: | --- |
+| mixed | 600 | 839701 | direct, tuned, candidate, alternate |
+| fanout | 120 | 839702 | direct, tuned, candidate, alternate |
+| interact | 120 | 839703 | direct, tuned, candidate, tuned_fg |
+| stream | 120 | 839704 | direct, tuned, candidate, alternate |
+| wait,locks | 30 | 839705 | direct, tuned, candidate, alternate |
+
+```sh
+make setup VERSION=v0.2.0-rc.2
+AK_BENCH_PROGRESS=1 nice -n 8 python3 bench/compare.py \
+  --ak bin/ak --ripsaw bin/ripsaw --pool-binary bin/ak-pool \
+  --strategies direct,tuned,candidate,alternate --cases mixed --blocks 600 --seed 839701 \
+  --candidate-host-idle=true --interactive --tuned-sample-ms 200 \
+  --candidate-sample-ms 200 --alternate-sample-ms 100 \
+  --candidate-serve-flag=--ak-nice=0 --candidate-serve-flag=--ak-interactive=true \
+  --alternate-serve-flag=--ak-nice=8 --alternate-serve-flag=--ak-interactive=true \
+  --output /tmp/ak-rc2-mixed.jsonl > /tmp/ak-rc2-mixed.json
+```
+
+The longer Cargo/Chromium follow-up and the 300-block stream comparison
+used v0.2.0-rc.1. Compare the exact binary digests in the headers. The
+disk regression tests exercise the subsequently changed path directly.
+
+To check whether the 500 ms setting from the earlier stream test
+transferred to mixed, we used 160 blocks and seed 888417 with the
+v0.2.0-rc.2 binaries. Keep the arm order above, make the candidate
+500 ms / nice increment 8 and the alternate 200 ms / nice increment
+0. Tuned stock retains the original 200 ms choice. The [delay study](experiments/README.md)
+used a distinct experimental server. Its code is excluded from both
+released backend builds.

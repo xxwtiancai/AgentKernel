@@ -35,6 +35,8 @@ taken by one CLI is already stale when a second CLI arrives.
    executable and NUL-delimited argv. The server validates it, replaces the
    public representation with `ak _exec` and retains the actual vector on
    the client object. Acceptance and the terminal result use that socket.
+   The upstream free-space check can send a wait notice before acceptance.
+   It cannot extend the handshake deadline or substitute for a receipt.
 5. Stock servers, locks and Cargo jobservers use the original `ripsaw run`
    client and an exec helper. This preserves descriptor inheritance for
    jobserver tokens and advisory locks. The helper removes the encoded

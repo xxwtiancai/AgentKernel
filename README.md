@@ -21,25 +21,28 @@ check the next eligible turn. A normal `ak run` never replaces a live pool.
 
 ## Local measurements
 
-The first mixed burst lost 44.28% of direct throughput. In a new
-480-block comparison, the previous release overlapped the two payloads
-in zero blocks. The optimized server did so in all 480. It finished
-**4.08% below direct** and **84.27% above the previous release**.
+The original two-command burst finished 44.28% below direct throughput.
+In **600 new blocks** on the same busy Apple silicon Mac, `v0.2.0-rc.2`
+finished **1.73% below direct** and **7.65% above tuned Ripsaw**. These
+are separate campaigns. Each estimate below compares arms in the same blocks.
 
-| Compared with tuned stock Ripsaw | Paired change | 95% interval |
+| Relative to tuned stock Ripsaw | Release change | 95% interval |
 | --- | ---: | ---: |
-| Two simultaneous jobs, 480 blocks | +3.11% throughput | +2.13% to +4.41% |
-| Four successive pairs, both at 500 ms, 300 blocks | +5.22% throughput | +3.62% to +6.77% |
-| Git and gofmt sessions, 120 blocks | +26.54% throughput | +20.64% to +35.54% |
-| Small session in a 10-to-1 fanout, 100 blocks | −68.31% entry P95 | −76.16% to −30.78% |
+| Two simultaneous jobs, throughput | +7.65% | +6.26% to +8.72% |
+| Two simultaneous jobs, independent full-window P95 | +6.18% | +1.31% to +13.22% |
+| Small-session wait P95 in 10-to-1 contention | −59.28% | −62.56% to −53.19% |
+| Explicitly interactive return P95 | −51.43% | −59.46% to −36.08% |
 
-These are profile-specific results on one busy Apple silicon Mac. The
-two-command foreground latency estimates fit a 5% screen, but their
-confidence intervals allow larger regressions. The strict profile kept
-the probe faster. The first Cargo and Chromium comparison trailed tuned
-stock. At matching sampling periods the 100-block follow-up measured
-+0.99% [−0.44%, +2.79%], so the difference was inconclusive.
-See [all controls, failures and follow-ups](docs/performance.md).
+The optimized arm completed 4,230/4,230 commands with a 200 ms sample
+and no extra niceness. **Independent foreground latency missed its 5%
+limit** on the burst and the sustained stream. Faster managed checks do
+not establish a bound for unrelated applications. Keep the strict idle
+gate with `--ak-burst=false` if that latency takes priority over throughput.
+
+The [full evaluation](docs/performance.md) includes all configurations
+and failures. The earlier candidate delivered 26.54% higher throughput
+on Git and gofmt commands. A separate Cargo and Chromium comparison
+measured +0.99% [−0.44%, +2.79%], an inconclusive difference.
 
 ## Start in two terminals
 
@@ -66,7 +69,7 @@ Read the [security policy](SECURITY.md) before connecting an agent.
 When the shared endpoint is idle, start the foreground server in terminal A.
 
 ```sh
-./bin/ak serve --ak-nice=8 --ak-interactive=true
+./bin/ak serve --sample=200ms --ak-interactive=true
 ```
 
 Use terminal B for a short check. Give each independent session a stable
@@ -79,9 +82,9 @@ ordinary background work.
 ./bin/ak status --json
 ```
 
-Check for `pool_version` equal to `akpool-v1`. These settings lower new
-background children’s scheduling priority on a best-effort basis. They
-leave existing processes alone. Without a live optimized server, the
+Check for `pool_version` equal to `akpool-v1`. These settings use the 200 ms profile
+above. By default the server samples at 100 ms. Background priority
+changes require an explicit `--ak-nice` increment. Without a live optimized server, the
 ordinary auto-start path still starts stock Ripsaw. An explicit
 `--transport=attached` fails if the optimized path is unavailable.
 See [limits and rollback](docs/operations.md).

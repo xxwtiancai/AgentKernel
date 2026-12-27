@@ -74,6 +74,29 @@ class RecordedEvidence(unittest.TestCase):
         for name in ("ak", "ripsaw", "pool"):
             self.assertEqual(runtime["sha256"][name], measured[name])
 
+    def test_release_runtime_exercises_both_installed_routes(self):
+        data = json.loads((RESULTS / "runtime-v0.2.0-rc.2-darwin-arm64.json").read_text())
+        self.assertEqual(len(data["cli_archive_sha256"]), 4)
+        self.assertEqual(set(data["native_archive_sha256"]), {"darwin_arm64", "linux_arm64", "linux_amd64"})
+        self.assertEqual(data["optimized"]["attached_starts"], 5)
+        for name in ("mixed", "fanout", "interactive", "stream", "limits"):
+            with gzip.open(RESULTS / f"rc2-{name}-darwin-arm64.jsonl.gz", "rt") as raw:
+                meta = json.loads(next(raw))
+            with self.subTest(workload=name):
+                for key, digest in data["sha256"].items():
+                    self.assertEqual(meta["sha256"][key], digest)
+                self.assertEqual(meta["profiles"]["candidate"]["sample_ms"], 200)
+                self.assertIn("--ak-nice=0", meta["profiles"]["candidate"]["serve_flags"])
+        for mode in ("stock", "optimized"):
+            self.check_tools(data[mode])
+            agent = data["agents"][mode]
+            self.check_agents(agent["checks"])
+            for key in ("ak", "ripsaw"):
+                self.assertEqual(agent["sha256"][key], data["sha256"][key])
+            if mode == "optimized":
+                self.assertEqual(agent["sha256"]["pool"], data["sha256"]["pool"])
+                self.assertTrue(all(r["attached_starts"] == 2 for r in agent["checks"]))
+
     def check_tools(self, data):
         self.assertGreater(data["mixed"]["overlap_ms"], 0)
         self.assertEqual(len(data["checks"]), 8)
