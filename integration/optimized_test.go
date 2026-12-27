@@ -130,6 +130,38 @@ func attachedWaiter(p *pool) {
 	p.releaseAndCheck("other", holder, other)
 }
 
+// A declared need for the whole filesystem cannot fit alongside a live
+// holder and the upstream free-space margin. No file is allocated. The
+// initial space warning precedes the run receipt on the attached socket.
+func earlyDiskNotice(p *pool) {
+	var fs syscall.Statfs_t
+	if err := syscall.Statfs(p.home, &fs); err != nil {
+		p.t.Fatal(err)
+	}
+	need := uint64(fs.Blocks) * uint64(fs.Bsize)
+	if need == 0 || need > 1<<50 {
+		p.t.Skip("filesystem outside the representable disk estimate range")
+	}
+	holder := p.holdSlot()
+	waiter, id := p.enqueue("space", "sample", "b", "--disk="+strconv.FormatUint(need, 10))
+	var job run
+	p.query(&job, "why", id, "--json")
+	if job.Held != "disk space" || job.Started != 0 || job.Disk != need {
+		p.t.Fatalf("lost initial disk hold: %+v", job)
+	}
+	if r := p.cancel(id); r.Started != 0 {
+		p.t.Fatal("disk waiter unexpectedly ran")
+	}
+	p.wait(waiter, 130)
+	if err := os.WriteFile(filepath.Join(p.home, "release"), nil, 0600); err != nil {
+		p.t.Fatal(err)
+	}
+	p.wait(holder, 0)
+	if s := p.status(); len(s.Runs) != 0 || s.Inline != 1 {
+		p.t.Fatalf("extra command or leaked reservation: %+v", s)
+	}
+}
+
 func sessionOrder(p *pool) {
 	holder := p.holdSlot()
 	sibling, _ := p.enqueue("sibling", "sample", "a")

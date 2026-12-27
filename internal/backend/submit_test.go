@@ -223,12 +223,19 @@ func TestSubmitRejectsInvalidRoute(t *testing.T) {
 
 func TestSubmitReplies(t *testing.T) {
 	const ack = `{"accepted":7,"more":true}`
+	const disk = `{"more":true,"notice":"disk space at secret"}`
 	for _, tc := range []struct {
 		wire   string
 		code   int
 		failed bool
 	}{
 		{ack + `{}`, 0, false},
+		{disk + ack + `{}`, 0, false},
+		{disk + ack + disk + `{"code":37}`, 37, false},
+		{disk + `{}`, 1, true},
+		{disk, 1, true},
+		{`{"more":true,"notice":"secret","accepted":7}` + `{}`, 1, true},
+		{`{"more":true,"notice":"secret","cancelled":1}` + ack + `{}`, 1, true},
 		{ack + `{"code":143}`, 143, false},
 		{ack + `{"code":130,"error":"secret","job":7,"unstarted":1,"cancelled":1}`, 130, true},
 		{`{"code":2,"error":"secret"}`, 2, true},

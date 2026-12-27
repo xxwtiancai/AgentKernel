@@ -163,8 +163,11 @@ func readResult(ctx context.Context, conn net.Conn, id string) (int, error) {
 			if err := conn.SetDeadline(time.Time{}); err != nil {
 				return lostSubmission(ctx, id)
 			}
-		case r.More && accepted != 0 && r.Accepted == 0 && r.Notice != "" && r.Error == "" && r.Code == 0:
-			// No backend notices or request content on the target's streams.
+		case r.More && r.Accepted == 0 && r.Notice != "" && r.Error == "" && r.Code == 0 &&
+			r.Job == 0 && r.Unstarted == 0 && r.Cancelled == 0 && r.Max == 0 && r.MaxLabel == 0 && r.MemoryNeed == 0:
+			// A space measurement can emit a notice before the receipt.
+			// Consume it privately without accepting the job or extending
+			// the handshake deadline. Success still needs a real receipt.
 			continue
 		case r.More || r.Accepted != 0 || r.Notice != "":
 			return lostSubmission(ctx, id)

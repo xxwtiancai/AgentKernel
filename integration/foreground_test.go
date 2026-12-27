@@ -109,6 +109,7 @@ func TestForeground(t *testing.T) {
 			testCase{"managed-priority", 0, managedPriority},
 			testCase{"required-attachment", 0, requireAttachment},
 			testCase{"attached-waiter", 1, attachedWaiter},
+			testCase{"disk-notice-before-receipt", 2, earlyDiskNotice},
 			testCase{"session-order", 1, sessionOrder},
 			testCase{"bounded-interactive", 1, interactiveOrder},
 			testCase{"failed-launch-turn", 0, failedLaunchTurn},
