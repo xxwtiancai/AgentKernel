@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - internal/autorun/slots.go
+      - internal/autorun/wake_*.go
+      - integration/test_auto.py
       - internal/cli/auto.go
       - bench/handoff.py
       - .github/workflows/local-handoff.yml

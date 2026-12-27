@@ -15,9 +15,15 @@ Every contender takes the independent exclusive lock on the read-only
 `enabled.json` before trying a slot. When there is one slot the current
 waiter blocks in the kernel. With several slots, it retains the validated
 file descriptors and checks all slots after 1, 2 and then 4 ms between scans.
+On macOS a [vnode unlock event](https://developer.apple.com/documentation/dispatch/dispatchsource/filesystemevent/funlock)
+can wake it sooner. After registering it scans again to catch a release
+during setup. Events only trigger a fresh lock attempt. Missing events
+or a denied subscription leave the bounded timer in effect.
+
 Only one waiter scans. The others sleep on the admission lock. A newly
-arriving command cannot take a slot from the current waiter. Kernel lock
-ordering among the remaining contenders is unspecified.
+arriving command cannot take a slot from the current waiter. A paused
+gate holder can delay other contenders until it resumes or exits. Kernel
+lock ordering among the remaining contenders is unspecified.
 
 The wrapper releases the admission lock before starting work and holds
 just the granted slot and installation lease until the child exits. This

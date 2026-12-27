@@ -6,6 +6,49 @@
 current implementation. Version names in the evidence identify local
 builds. The project has not issued a stable release.
 
+## Local build handoff · 2026-12-27
+
+The default automatic mode used to let every waiter sleep for 25 ms
+between scans. A newcomer could run while the earlier request slept.
+[Two failing tests](https://github.com/xxwtiancai/AgentKernel/actions/runs/52127580709)
+established the missing reservation. One waiter now checks all slots.
+A single slot uses blocking admission. macOS can also wake the waiter on
+a file unlock. The change is in the development preview, after RC2.
+
+The target was to halve release-to-entry P95 and shorten a burst of
+twelve checks without exceeding capacity or letting late arrivals pass
+the current waiter. The [hosted comparison](https://github.com/xxwtiancai/AgentKernel/actions/runs/52129652384)
+paired [3778298](https://github.com/xxwtiancai/AgentKernel/commit/37782982d2eec5d5ba4d40447bfdf544111e04fd)
+with [b63d8b9](https://github.com/xxwtiancai/AgentKernel/commit/b63d8b9a46a16a5081970caba652495bfb536358).
+Each row used 60 paired blocks on one runner, seed 619403. Times are ms.
+
+| Host and slots | Handoff P95 | Median for 12 checks | Newcomer first |
+| --- | ---: | ---: | ---: |
+| Linux x86-64 · 2 | 26.514 → 6.459 | 68.447 → 46.543 | 59/60 → 0/60 |
+| macOS arm64 · 2 | 41.572 → 16.982 | 203.272 → 167.201 | 38/60 → 0/60 |
+| Linux x86-64 · 1 | 26.189 → 2.818 | 140.809 → 51.218 | 59/60 → 0/60 |
+| macOS arm64 · 1 | 40.503 → 15.117 | 333.163 → 266.626 | 43/60 → 0/60 |
+
+**The observed targets were met.** With two slots the 95% paired bootstrap
+interval for the P95 reduction was 71.18–77.28% on Linux and 44.33–68.61%
+on macOS. The latter includes smaller gains than 50%. Batch medians fell
+32.00% and 17.74%. A single unqueued check on macOS had no clear change.
+
+The [first screen](https://github.com/xxwtiancai/AgentKernel/actions/runs/52128087436)
+and [second run](https://github.com/xxwtiancai/AgentKernel/actions/runs/52128906772)
+used timed checks alone. Their two-slot macOS P95 reductions differed
+(66.25% and 49.00%). The second result motivated unlock notifications.
+Runs used different hosts, so they cannot isolate the notification's
+effect. See the [method and replay commands](../bench/README.md#local-agent-handoff).
+The driver used installed shims, session markers and actual Make and Git
+processes. These timings do not measure an editor or the RC2 pool.
+
+The [regressions](../integration/test_auto.py) cover releasing the second
+slot, maintaining parallelism and cancellation. Kernel lock order is not
+guaranteed. Revisit local admission if a stalled queue leader is observed
+or a paired repeat misses the screen. The separate foreground limit below
+remains open.
+
 ## Hosted verification
 
 [The first public build](https://github.com/xxwtiancai/AgentKernel/actions/runs/52074181051)
@@ -60,7 +103,7 @@ preference disabled. The README enables explicit interactive checks. The RC2 cha
   throughput screen against direct execution. The release excludes it.
 - **Limited evidence.** The Git/gofmt and Cargo/Chromium performance studies
   used RC1. The former demonstrated a gain. The latter was inconclusive.
-  All performance claims refer to a single busy Apple silicon Mac.
+  Those RC1 and RC2 pool measurements come from one busy Apple silicon Mac.
 - **Replay only.** Joint worker selection and lookahead run in the
   [simulator](replay.md). Live tools use explicitly authorized caps.
 - **Next validation priorities.** Keep the independent foreground limit
