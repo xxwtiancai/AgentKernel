@@ -17,6 +17,19 @@ burst and 500 ms for the sustained stream. Both managed arms have two
 estimated CPU units and two live slots. Results from other settings and
 earlier builds are kept separate.
 
+<p align="center">
+  <a href="assets/intervals.svg">
+    <picture>
+      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/intervals.svg">
+      <img src="assets/intervals.svg" width="100%" alt="Paired changes and 95% confidence intervals against tuned Ripsaw. Both foreground intervals span the 5% limit.">
+    </picture>
+  </a>
+</p>
+
+Dots show changes relative to tuned stock. Lines show 95% confidence
+intervals from 2,000 bootstrap resamples of paired blocks. Left of zero
+means a decrease and right means an increase.
+
 [600 paired blocks of two simultaneous commands](../bench/results/rc2-mixed-darwin-arm64.jsonl.gz)
 completed all 4,800 invocations. The optimized server overlapped both
 commands in 600/600 batches. The table shows medians across blocks.

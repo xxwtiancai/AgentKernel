@@ -15,7 +15,10 @@
 </p>
 
 <p align="center">
-  <a href="#快速开始">快速开始</a> · <a href="docs/operations.md">文档</a> · <a href="#性能实测">性能实测</a> · <a href="README.md">English</a>
+  <a href="#快速开始"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" width="20" height="16" align="absmiddle" alt="">开始</a> &nbsp;
+  <a href="docs/operations.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" width="16" height="16" align="absmiddle" alt=""> 文档</a> &nbsp;
+  <a href="#性能实测"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" width="20" height="16" align="absmiddle" alt="">实测</a> &nbsp;
+  <a href="README.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/globe.svg" width="16" height="16" align="absmiddle" alt=""> English</a>
 </p>
 
 <p align="center">
@@ -29,7 +32,7 @@
 
 **AgentKernel** 让构建、测试和临时检查共用一个队列。用具名锁避免读到写了一半的文件，用会话分组让短任务在长队列里也能获得执行机会。
 
-## 快速开始
+## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" width="35" height="28" align="absmiddle" alt="">快速开始
 
 支持 **macOS 和 Linux**。需要 Go 1.24+、Python 3.9+、Git 和 Make。macOS 还需要 Xcode 命令行工具。
 
@@ -42,7 +45,7 @@ make setup
 
 [演示脚本](examples/lock-demo)会启动一个独立的临时池，运行两条命令，结束后自动清理。上图复现了脚本的输出。`check` 等到 `build` 释放 `target` 锁，才读出 `ready`。
 
-## 运行自己的命令
+## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" width="35" height="28" align="absmiddle" alt="">运行自己的命令
 
 在终端 A 确认共享端点空闲后，启动优化池。
 
@@ -78,23 +81,42 @@ make setup
 
 </details>
 
-## 性能实测
+## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" width="35" height="28" align="absmiddle" alt="">性能实测
 
-RC2 在一台繁忙的 Apple 芯片 Mac 上完成了六种场景的 **4,230/4,230** 条受管命令。下表将采样周期为 200 ms 的优化池与调优后的原版 Ripsaw 配对比较。延迟 P95 越低越好。
+RC2 在一台繁忙的 Apple 芯片 Mac 上跑完了六种场景的 **4,230 / 4,230** 条受管命令。下图对比了 200 ms 配置与调优后的原版 Ripsaw。
 
-| 场景 | 结果 |
-| --- | ---: |
-| 两条命令同时到达 | **吞吐提高 7.65%** |
-| 小任务与另一个会话的十条命令竞争 | **等待 P95 降低 59.28%** |
-| 交互检查，对比按会话分组的原版 | **返回 P95 降低 51.43%** |
-| 双任务期间的独立前台探针 | P95 增加 6.18% |
-| 持续负载下的独立前台探针 | P95 增加 13.92% |
+<p align="center">
+  <a href="docs/assets/benchmarks.zh-CN.svg">
+    <picture>
+      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/benchmarks.zh-CN.svg">
+      <img src="docs/assets/benchmarks.zh-CN.svg" width="100%" alt="对比调优原版 Ripsaw，双任务和持续负载吞吐分别提高 7.65% 和 7.90%，短任务等待与交互返回 P95 分别降低 59.28% 和 51.43%，独立前台探针 P95 分别升高 6.18% 和 13.92%。">
+    </picture>
+  </a>
+</p>
 
-**需要权衡的地方**　两项独立前台探针的延迟增幅都超过了 5% 目标。如果更看重机器的响应速度，可以使用 `--ak-burst=false` 保留严格的宿主空闲检查，代价是后台任务可能串行。
+**吞吐提高了，前台延迟仍超标。** 两项独立前台探针的 P95 增幅都超过了 5% 目标。更看重前台响应时，可以用 `--ak-burst=false` 保留严格的空闲检查，后台任务可能因此串行。
+
+<details>
+<summary>查看配对变化和 95% 置信区间</summary>
+
+柱长表示各配置的实测值。吞吐和探针的百分比先在每组配对中计算，再取中位数，因此可能与两根柱子直接相除的结果不同。两项会话指标比较两边的 P95。第一项测一个短任务与另一会话的十个任务竞争时等了多久，第二项测交互检查从提交到返回的时间，原版按会话分组。
+
+<p align="center">
+  <a href="docs/assets/intervals.zh-CN.svg">
+    <picture>
+      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/intervals.zh-CN.svg">
+      <img src="docs/assets/intervals.zh-CN.svg" width="100%" alt="六项指标相对调优原版 Ripsaw 的配对变化及 95% 置信区间，前台探针的两项区间均跨过 5% 上限。">
+    </picture>
+  </a>
+</p>
+
+圆点表示相对调优原版的变化，横线表示对配对区组进行 2,000 次自助重采样得到的 95% 置信区间。零线左侧表示数值下降，右侧表示上升。
+
+</details>
 
 [完整结果与置信区间](docs/performance.zh-CN.md) · [原始数据](bench/results) · [复现步骤](bench/compare.md)
 
-## 项目进度
+## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/flag.svg" width="35" height="28" align="absmiddle" alt="">项目进度
 
 **开发预览阶段。** 上述实测对应 RC2。当前源码还包含后续的通信协议修复。跨工具自动选档目前仅用于[离线回放](docs/replay.md)。运行 `make ci` 验证当前代码，或用 `make evidence` 复算历史结果。
 

@@ -10,6 +10,17 @@
 
 下面的复测把优化池固定在 **200 ms、后台 nice 增量 0**。调优原版仍按独立校准结果，双任务用 200 ms，持续负载用 500 ms。两边都保留两个 CPU 预算单位和两个执行槽。其他配置和之前的试验单独列出，不能把不同配置的最佳数字视为一个配置的整体结果。
 
+<p align="center">
+  <a href="assets/intervals.zh-CN.svg">
+    <picture>
+      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/intervals.zh-CN.svg">
+      <img src="assets/intervals.zh-CN.svg" width="100%" alt="六项指标相对调优原版 Ripsaw 的配对变化及 95% 置信区间，前台探针的两项区间均跨过 5% 上限。">
+    </picture>
+  </a>
+</p>
+
+圆点表示相对调优原版的变化，横线表示对配对区组进行 2,000 次自助重采样得到的 95% 置信区间。零线左侧表示数值下降，右侧表示上升。
+
 [双命令复测](../bench/results/rc2-mixed-darwin-arm64.jsonl.gz)共 600 个配对区组、4,800 条命令，全部完成。优化池 600/600 批均允许两条命令重叠。表中是批次中位数，P95 先在批内计算，所有时间单位为毫秒。
 
 | 配置 | 每分钟完成数 | 整批用时 | 排队较长的一条 | 独立前台全程 P95 | 任务内 P95 |

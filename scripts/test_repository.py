@@ -15,11 +15,15 @@ class InlineLinks(HTMLParser):
     def __init__(self):
         super().__init__()
         self.targets = []
+        self.images = []
 
     def handle_starttag(self, tag, attrs):
         key = {"a": "href", "img": "src", "source": "srcset"}.get(tag)
         if key:
-            self.targets.append(dict(attrs).get(key))
+            target = dict(attrs).get(key)
+            self.targets.append(target)
+            if tag in ("img", "source"):
+                self.images.append(target)
 
 
 class RepositoryTests(unittest.TestCase):
@@ -48,18 +52,26 @@ class RepositoryTests(unittest.TestCase):
         self.assertTrue(blocks.findall(english))
         self.assertEqual(blocks.findall(english), blocks.findall(chinese))
 
-    def test_readme_art_is_self_contained(self):
-        assets = ["agentkernel.svg", "agentkernel-dark.svg", "lock-demo.svg"]
-        for doc in ("README.md", "README.zh-CN.md"):
+    def test_readmes_link_to_localized_charts_and_icons(self):
+        shared = ["agentkernel.svg", "agentkernel-dark.svg", "lock-demo.svg"]
+        shared += [f"icons/{name}.svg" for name in ("rocket", "book", "chart", "globe", "terminal", "flag")]
+        for suffix in ("", ".zh-CN"):
             html = InlineLinks()
-            html.feed((ROOT / doc).read_text(encoding="utf-8"))
-            for name in assets:
-                self.assertTrue(any(link.endswith("/" + name) for link in html.targets), name)
-        for name in assets:
-            with self.subTest(asset=name):
-                root = ET.parse(ROOT / "docs/assets" / name).getroot()
+            html.feed((ROOT / f"README{suffix}.md").read_text(encoding="utf-8"))
+            for name in shared + [f"benchmarks{suffix}.svg", f"intervals{suffix}.svg"]:
+                self.assertTrue(any(link.endswith("/" + name) for link in html.images), name)
+                self.assertTrue((ROOT / "docs/assets" / name).is_file())
+            report = InlineLinks()
+            report.feed((ROOT / f"docs/performance{suffix}.md").read_text(encoding="utf-8"))
+            self.assertIn(f"assets/intervals{suffix}.svg", report.images)
+
+    def test_readme_art_is_self_contained(self):
+        for asset in (ROOT / "docs/assets").rglob("*.svg"):
+            with self.subTest(asset=asset.name):
+                root = ET.parse(asset).getroot()
                 self.assertTrue(root.findtext("{*}title"))
-                self.assertTrue(root.findtext("{*}desc"))
+                if asset.parent.name != "icons":
+                    self.assertTrue(root.findtext("{*}desc"))
                 ids = {e.get("id") for e in root.iter() if e.get("id")}
                 for node in root.iter():
                     self.assertNotIn(node.tag.split("}")[-1], {"script", "foreignObject", "image"})

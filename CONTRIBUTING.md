@@ -80,6 +80,13 @@ and rerun the relevant report first. Regenerate the checked-in index with
 `python3 bench/evidence.py --write`. Inspect changes to both the raw and
 report digests. Do not refresh the index just to silence a failed check.
 
+Run `make charts` to rebuild the English and Chinese figures from the four
+indexed RC2 traces. The bars use each configuration's measurements, while
+the percentages and intervals come from the paired reports. `make evidence`
+checks the generated SVGs byte for byte in CI. When publishing new artwork,
+commit the assets first, then pin the affected jsDelivr links in both READMEs
+and performance reports to that commit. Keep the local image paths intact.
+
 ## Review expectations
 
 1. Write a regression case showing what currently fails. Test both the
