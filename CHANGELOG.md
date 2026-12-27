@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-### Release candidate 2
+- Reject invalid cancellation acknowledgements and contradictory interim
+  acceptance frames. Seven malformed-response cases now have regression tests.
+- Add bilingual entry points, a [development status page](docs/progress.md)
+  and a [revision map](docs/provenance.md) for the original measurements.
+
+## v0.2.0-rc.2 · Local candidate
 
 - Keep an attached writer queued if a low-space notice arrives before
   the receipt. A notice without a receipt still cannot mean success.
@@ -12,7 +17,7 @@
 - Check 200 turns with two projects and unequal fanout, and 100 turns
   with competing foreground and background queues.
 
-### Optional optimized server
+## v0.2.0-rc.1 · Local candidate
 
 - Added `ak serve`, attached descriptor transfer, bounded background overlap,
   root accounting within projects and operator-enabled interactive turns.
@@ -24,7 +29,7 @@
 - Added dual backend verification, race and fuzz tests, offline evidence
   checks, four reproducible packages and native package smoke jobs.
 
-### First preview
+## v0.1.0-rc.1 · First local preview
 
 - Added `ak doctor`, `run`, `status`, `why`, and `cancel` for an attached,
   version-checked local Ripsaw pool.
@@ -36,4 +41,4 @@
 - Added offline policy replay, real backend and tool checks, and a paired
   local comparison harness with retained failure data.
 
-This is a development preview. No public release or package has been issued.
+Version names above identify locally tested artifacts. See [build and release checks](docs/releasing.md).

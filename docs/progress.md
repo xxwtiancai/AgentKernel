@@ -1,0 +1,68 @@
+# Development status
+
+[简体中文](progress.zh-CN.md) · [Home](../README.md) · [Change log](../CHANGELOG.md) · [CI history](https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml)
+
+**Development preview · 2026-12-27.** Use the source checkout to try the
+current implementation. Version names in the evidence identify local
+builds. The project has not issued a stable release.
+
+## What works today
+
+| Area | Implementation | What was checked |
+| --- | --- | --- |
+| One foreground command per request | Stable IDs, attached standard streams, status, cancellation and terminal receipts | [Real client tests](../integration/foreground_test.go) cover exits, timeouts, disconnection, restart and nested calls. |
+| One optional server | Project and root CPU accounting, bounded overlap and one interactive turn when authorized | [Policy tests](../pool/_policy/agentkernel_test.go) keep three roots backlogged for 200 turns and check 100 alternating interactive and background grants. |
+| Shared output | A common lock label plus an inherited advisory lock | [Restart tests](../integration/foreground_test.go) cover a surviving writer. Tools that discard descriptors still need native locking. |
+| Tool limits | Cargo jobserver caps and Playwright workers for recognized direct calls | [Real fixtures](../bench/tools/README.md) check new artifacts and actual workers. Explicit native limits win. |
+| Operator controls | Inspect waits or cancel one attempt by its full ID | [Current code](../internal/backend/submit.go) rejects inconsistent acceptance frames and [cancellation](../internal/backend/cancel.go) rejects null or unrelated replies. |
+| Packaging | Repeated four-target CLI builds and a separate three-program runtime for each native job | [Release checks](releasing.md) distinguish local verification, emulation and hosted runners. See each workflow's result for that exact revision. |
+
+**Default behavior.** A cold managed command starts stock Ripsaw. The
+optimized server requires an explicit `ak serve` on the same idle endpoint.
+Its defaults are 100 ms sampling, no added niceness and interactive
+preference disabled. The 200 ms README example enables permission for
+explicit interactive checks. Only participating commands share the budget.
+
+## How the implementation evolved
+
+| Stage | Evidence and decision |
+| --- | --- |
+| Stock integration | [The first study](evaluation.md) found that bursts serialized on a busy host. Its opening probe missed the active payload in 16 of 30 project-grouped trials. |
+| RC1 | [The optional pool](../pool/README.md) keeps admission inside the existing event loop. The benchmark added full-window measurements, tuned controls and real tools. Two early browser failures remain in [the original calibration](../bench/results/tools/study-initial-darwin-arm64.jsonl.gz). Later trials separated test discovery from temporary compiler files. |
+| RC2 | A disk-space notice could arrive before the acknowledgment. [The fix](https://github.com/xxwtiancai/AgentKernel/commit/dc891ccce3a81e4c04639460d123aea373208f0f) kept the job attached. [The package record](../bench/results/runtime-v0.2.0-rc.2-darwin-arm64.json) includes local Pi and Qwen Code shell checks without model calls. |
+| Current source | [Protocol hardening](https://github.com/xxwtiancai/AgentKernel/commit/f27a48068d15247b7b16bc5551a58070312ae493) added seven regression cases for malformed replies. No new performance estimate is attributed to that change. |
+
+## Results and remaining work
+
+- **Passed in the RC2 test.** The 200 ms profile completed 4,230/4,230
+  commands across six scenarios. Against tuned Ripsaw, burst throughput
+  rose 7.65%, small-session entry P95 fell 59.28% and the ordinary
+  per-root interactive comparison improved 51.43%.
+- **Open.** The independent foreground probe exceeded its 5% limit on
+  both the burst (+6.18%) and the stream (+13.92%). A separate project
+  for native interactive work narrowed the return-time advantage to
+  24.17%, with a confidence interval crossing zero. Named locks cost
+  9.69% throughput against tuned native limits. Keep both costs visible
+  in future comparisons.
+- **Rejected.** An [8 ms delay](../bench/experiments/README.md) failed the
+  throughput screen against direct execution. The release excludes it.
+- **Limited evidence.** The Git/gofmt and Cargo/Chromium performance studies
+  used RC1. The former demonstrated a gain. The latter was inconclusive.
+  All performance claims refer to a single busy Apple silicon Mac.
+- **Replay only.** Joint worker selection and lookahead run in the
+  [simulator](replay.md). Live tools use explicitly authorized caps.
+- **Next validation priorities.** Keep the independent foreground limit
+  while retaining the throughput gain. Repeat on more hosts and measure
+  an actual editor interaction. No cross-machine scheduler or general
+  process isolation is claimed.
+
+[Paired results and confidence intervals](performance.md) · [Reproduce the studies](../bench/compare.md) · [Source revision map](provenance.md)
+
+## Verify locally
+
+`make ci` rebuilds both backends and runs tests, fuzzing, evidence checks
+and packaging. `make evidence` verifies the [recorded inventory](../bench/results/index.json)
+and regenerates the benchmark reports without rerunning the workloads.
+Use `make perf` after setup for fresh, isolated measurements. A successful
+CI run checks implementation and evidence integrity. It cannot guarantee
+a speedup on another machine.

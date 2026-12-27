@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 336" width="1280" height="336" role="img" aria-labelledby="title desc">
+  <title id="title">AgentKernel</title>
+  <desc id="desc">Three streams of commands enter one local scheduler. Two tasks leave through the available slots.</desc>
+  <defs>
+    <linearGradient id="surface" x2="1" y2=".55">
+      <stop stop-color="#081424"/><stop offset="1" stop-color="#0d2136"/>
+    </linearGradient>
+    <radialGradient id="ambient">
+      <stop stop-color="#125d70" stop-opacity=".68"/><stop offset="1" stop-color="#11354b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cap" x1="0" y1=".65" x2="1" y2=".3">
+      <stop stop-color="#84f9da"/><stop offset=".5" stop-color="#51ebca"/><stop offset="1" stop-color="#30b5b9"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#116374"/><stop offset=".49" stop-color="#1b93a0"/><stop offset=".51" stop-color="#147b8b"/><stop offset="1" stop-color="#0d465e"/>
+    </linearGradient>
+    <pattern id="grid" width="84" height="42" patternUnits="userSpaceOnUse">
+      <path d="M0 0L84 42M84 0L0 42" stroke="#387792" stroke-width="1" opacity=".24"/>
+      <circle cx="42" cy="21" r="1.3" fill="#6296af" opacity=".45"/>
+    </pattern>
+    <linearGradient id="fade">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".38" stop-color="white"/><stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <mask id="right"><path d="M515 0h765v336H515z" fill="url(#fade)"/></mask>
+    <clipPath id="frame"><rect width="1280" height="336" rx="22"/></clipPath>
+    <path id="tile" d="M-125 -7L-14 -63Q0 -70 14 -63L125 -7Q139 0 125 7L14 63Q0 70 -14 63L-125 7Q-139 0 -125 -7Z"/>
+    <path id="wall" d="M-132 0v21q0 4 7 7L-14 84Q0 91 14 84L125 28q7 -3 7 -7V0"/>
+    <g id="plinth" stroke="#4e809e" stroke-width="1.7">
+      <use xlink:href="#wall" fill="#102b42"/>
+      <use xlink:href="#tile" fill="#193d55"/>
+      <path d="M-101 27l23 11m7 4 5 2" stroke="#74ffe1" stroke-linecap="round" stroke-width="4"/>
+      <path d="M51 51l43 -21" stroke="#518097" stroke-dasharray="3 6" stroke-width="7"/>
+    </g>
+    <g id="terminal">
+      <rect x="-30" y="-23" width="60" height="46" rx="11" stroke="currentColor" stroke-width="2.5" fill="#102237"/>
+      <path d="M-14 -8l9 8-9 8M2 8h12" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <g id="slot" stroke="#84f9dc" fill="#113e46">
+      <rect x="-23" y="-23" width="46" height="46" rx="12" stroke-width="2.5"/>
+      <path d="M-5 -10L11 0-5 10Z" fill="#84f9dc" stroke-width="3" stroke-linejoin="round"/>
+    </g>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1280" height="336" fill="url(#surface)"/>
+    <ellipse cx="937" cy="160" rx="444" ry="321" fill="url(#ambient)"/>
+    <rect width="1280" height="336" fill="url(#grid)" mask="url(#right)"/>
+    <g font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif">
+      <text x="65" y="176" font-size="87" font-weight="750" letter-spacing="-4" fill="#f1f7ff">Agent<tspan fill="#65f4d4">Kernel</tspan></text>
+      <text x="71" y="230" fill="#c5d6e8" font-size="31" font-weight="450">One local queue for coding agents</text>
+    </g>
+    <g fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M72 75h58" stroke="#6debd1"/><path d="M142 75h17" stroke="#81afff"/><path d="M171 75h5" stroke="#f6b55d"/>
+    </g>
+    <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M685 77h53q10 0 19 9l75 74h58" stroke="#f9b76d"/>
+      <path d="M646 168H847" stroke="#8dbeff"/>
+      <path d="M685 259h53q10 0 19 -9l75 -74h58" stroke="#ad9bff"/>
+      <path d="M1018 168h56q11 0 20 -10l34 -34q10 -10 20 -10h54M1074 168q11 0 20 10l34 34q10 10 20 10h54" stroke="#64edd0"/>
+    </g>
+    <g fill="#081929" stroke-width="3">
+      <circle cx="744" cy="77" r="5" stroke="#f9b76d"/>
+      <circle cx="713" cy="168" r="5" stroke="#8dbeff"/>
+      <circle cx="772" cy="235" r="5" stroke="#ad9bff"/>
+      <circle cx="1149" cy="114" r="5" stroke="#64edd0"/>
+      <circle cx="1126" cy="210" r="5" stroke="#64edd0"/>
+    </g>
+    <use xlink:href="#terminal" x="684" y="77" color="#f9b76d"/>
+    <use xlink:href="#terminal" x="646" y="168" color="#8dbeff"/>
+    <use xlink:href="#terminal" x="684" y="259" color="#ad9bff"/>
+    <use xlink:href="#slot" x="1192" y="114"/>
+    <use xlink:href="#slot" x="1192" y="222"/>
+    <g transform="translate(931 117)">
+      <use xlink:href="#tile" y="109" fill="#091a2c" stroke="#25566b" stroke-width="2"/>
+      <use xlink:href="#plinth" y="82"/>
+      <use xlink:href="#plinth" y="41"/>
+      <use xlink:href="#wall" fill="url(#edge)" stroke="#52c6c2" stroke-width="2"/>
+      <use xlink:href="#tile" fill="url(#cap)" stroke="#adffec" stroke-width="2.5"/>
+      <use xlink:href="#tile" transform="scale(.84)" stroke="#197c87" fill="none" stroke-width="1.8" opacity=".65"/>
+      <g transform="matrix(1 .5 -1 .5 0 0)" fill="none" stroke="#093045" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M-34 -20L-14 0-34 20M3 20H33"/>
+      </g>
+      <path d="M0 69v16" stroke="#69dacf" stroke-width="2"/>
+    </g>
+  </g>
+</svg>
