@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORMS = ("darwin", "linux")
 ARCHITECTURES = ("amd64", "arm64")
+PROGRAMS = ("ak", "ak-pool", "ripsaw")
 
 
 def validate(version):
@@ -24,7 +25,7 @@ def validate(version):
 def sources():
     """List all non-executable assets, including the portable pool build recipe."""
     files = {"README.md": ROOT / "scripts/BINARY_README.md.in"}
-    for name in ("LICENSE", "SECURITY.md", "THIRD_PARTY_NOTICES.md",
+    for name in ("LICENSE", "SECURITY.md", "THIRD_PARTY_NOTICES.md", "licenses/Go.txt",
                  "docs/operations.md", "docs/replay.md", "docs/adapters.md",
                  "pool/build.py", "pool/ripsaw.patch", "internal/identity/identity.go"):
         files[name] = ROOT / name
@@ -43,8 +44,10 @@ def sources():
     return files
 
 
-def archive(path, binary):
+def archive(path, binary, *, backends=None):
     files = dict(sources(), ak=binary)
+    if backends is not None:
+        files.update({name: backends / name for name in PROGRAMS if name != "ak"})
     prefix = path.name.removesuffix(".tar.gz")
     with (path.open("wb") as raw,
           gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as gz,
@@ -53,7 +56,7 @@ def archive(path, binary):
             data = source.read_bytes()
             entry = tarfile.TarInfo(f"{prefix}/{name}")
             entry.size = len(data)
-            entry.mode = 0o755 if name == "ak" else 0o644
+            entry.mode = 0o755 if name in PROGRAMS else 0o644
             tar.addfile(entry, io.BytesIO(data))
 
 

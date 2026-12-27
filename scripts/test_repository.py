@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class RepositoryTests(unittest.TestCase):
     def test_all_documentation_links_resolve(self):
         paths = set(ROOT.glob("*.md"))
-        for directory in ("docs", "examples", "bench", ".github"):
+        for directory in ("docs", "examples", "bench", "pool", ".github"):
             paths.update((ROOT / directory).rglob("*.md"))
         for doc in sorted(paths):
             for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)", doc.read_text(encoding="utf-8")):

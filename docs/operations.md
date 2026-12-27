@@ -3,9 +3,10 @@
 ## Install and verify
 
 Use Go 1.24+ on macOS or Linux. A macOS backend build needs the Command
-Line Tools for Xcode. `make setup` writes the binaries to `bin/` under this
-checkout. It does not edit shell profiles, configure a system service or
-start a pool. For a user-managed Go bin directory, the equivalent steps are
+Line Tools for Xcode. `make setup` also uses Git and Python 3.9+ to build
+the optional pool extension. It writes to `bin/` under this checkout
+without starting a service or editing shell profiles. For a user-managed
+Go bin directory with just the stock path, use
 
 ```sh
 go install github.com/shreeve/ripsaw/cmd/ripsaw@v0.5.7
@@ -33,16 +34,71 @@ auto-start normally observes disk pacing in an isolated directory. The shared
 pool normally uses automatic pacing and may have user-specific settings.
 Only a live snapshot reports what is in effect.
 
-`ready` is a compatibility and environment check. `trust_env` records the
+`ready` is a compatibility and environment check.
+`optimized_server_installed` indicates that a compatible local helper is
+present. Only the running pool's version shows which server is active.
+`trust_env` records the
 operator assertion. Review the [trust boundary](../SECURITY.md) before
 managed execution. A backend started from a less restricted terminal must
 never be used to execute commands for a sandboxed agent. Check a small
 command from both callers, in separate terminals, before wider rollout.
 
+## Select the server
+
+`ak run` uses the active pool. If none is running, an ordinary managed
+command can auto-start the pinned stock server. To use the optimized path
+explicitly, first check `ak status --json` for **all** work, including
+`other_runs`. Coordinate with the other callers. Drain any existing pool,
+then use `ripsaw stop` on that endpoint. Start the extension in a trusted
+foreground terminal.
+
+```sh
+ak serve --ak-nice=8 --ak-interactive=true
+```
+
+The CLI looks for a locally built `ak-pool` beside itself or at the absolute
+path in `AK_POOL`. A regular executable with the expected Go entry point,
+build tag and restricted write permissions is required. A new server
+refuses to replace a live one. With a binary archive, build the helper
+from its root using `python3 pool/build.py --out "$PWD/ak-pool" --test`.
+The build checks the stock source archive before applying the patch.
+
+On another terminal with identical permissions, submit an ordinary and an
+interactive command. All options before `--` belong to `ak`.
+
+```sh
+ak run --trust-pool --session build --group-by session -- go test ./... &
+ak run --trust-pool --session review --group-by session --interactive -- gofmt -l internal
+wait
+ak status --json
+```
+
+| Server option | Default | Effect |
+| --- | --- | --- |
+| `--cpus N`, `--max N`, `--sample D` | Up to 2 CPU units, 2 live tasks, 100 ms | The default budget follows smaller automatic quotas. An explicit upstream CPU setting overrides it. |
+| `--idle D` | 0 | Run until stopped. Status polling on the extension does not extend a nonzero idle deadline. |
+| `--host-idle=true`, `--ak-burst=true` | Both on | Allow a second managed task only within the private budget and pressure checks when the host-idle gate alone blocks it. |
+| `--ak-burst=false` | Optional override | Keep the strict host-idle limit. Disabling host feedback entirely with `--host-idle=false` removes that limit for all clients. |
+| `--ak-reserve=true` | On | Hold a borrowed slot for a competing root during the first managed launch's initial CPU measurement. |
+| `--ak-interactive=true` | Off | Allow one marked foreground preference before ordinary work gets a turn. The operator must trust all participating clients. |
+| `--ak-nice N` | 0 | Best-effort nice increment from 0 to 19 on newly launched managed background children. The OS can cap or refuse it. |
+| `--ak-spawn=false` | Native launch on where supported | Opt out of Darwin's direct spawn path. Linux keeps the original cgroup-aware launch. |
+
+Check `pool_version` for `akpool-v1` and `ak_profile` for `balanced`,
+`strict` or `budget`. `ak_inline_starts` counts successful attached launches.
+`ak_overlaps` counts starts that needed the host-idle exception.
+`ak_protecting` shows suspension after repeated late ticks. `ak_nice_starts`
+counts successful priority adjustments. `ak_reserve`, `ak_interactive`
+and `ak_native` describe capabilities enabled on this server. False or zero
+extension fields may be omitted. Check counters across two snapshots of
+the same PID and start time. Host utilization, pool CPU estimates and
+kernel enforcement are separate observations.
+
 ## Commands
 
 | Command | Behavior |
 | --- | --- |
+| `ak serve [options]` | Start the opt-in foreground server on the shared endpoint. |
 | `ak run -- [command] [args...]` | Submit exactly one foreground invocation, without retry. Requires a trusted pool or an inherited parent grant. |
 | `ak run --dry-run -- ...` | Print a JSON plan without executing any program. The planned route assumes a compatible installation. |
 | `ak run --direct -- ...` | Run locally in the caller's process. No pool, receipt, new resource settings or adaptation. |
@@ -64,7 +120,11 @@ a controlling terminal or perform their own job control may need `--direct`.
 | `--project KEY` | Stable project identity. Falls back to `AK_PROJECT`, then the nearest directory with a .git entry or the working directory. |
 | `--session KEY` | Stable root session identity. Falls back to `AK_SESSION`. Use the same key for children. |
 | `--group-by project` | Default stock fairness account per project. Session IDs remain visible as fingerprints. |
-| `--group-by session` | Separate stock account per project and root pair. Requires a session. Use consistently for all competing roots. |
+| `--group-by session` | Share CPU accounting across siblings in their project on the extension. Stock uses a project per pair. Requires a stable session. |
+| `--transport auto` | Prefer the attached request on a compatible live pool. A named lock or new Cargo jobserver still needs the stock client and helper. |
+| `--transport attached` | Require the optimized submission path. Incompatible options or a missing server fail before submission. |
+| `--transport cli` | Force the stock client. An optimized server, if present, still owns admission. |
+| `--interactive` | Request an authorized preference on an attached command. No lock or new Cargo jobserver. This flag never preempts a running job. |
 | `--lock KEY` | One named exclusive resource across cooperating clients and projects. Takes precedence over default project grouping. Cannot combine with session grouping. |
 | `--memory SIZE` | Pinned memory need. It cannot become a hard limit. |
 | `--disk SIZE` | Expected temporary space on the working filesystem. A tool writing to another volume must account for that separately. |
@@ -82,8 +142,9 @@ limits fail before acquiring any additional grant.
 
 The wrapper reserves `AK_ACTIVE`, `AK_PROJECT`, `AK_SESSION`, `AK_REQUEST_ID`,
 `_AK_ARGV_V1*` and `_AK_LOCK_V1`. The backend adds its own `RIPSAW_*` fields.
-The internal argument envelope is removed before the target runs. It expands
-the aggregate argv size by roughly one-third. The OS limit on total environment
+Attached requests use a private byte field in a 16 MiB protocol envelope.
+On the stock helper path the encoded arguments travel in the environment
+until exec, which expands their size by roughly one-third. The OS limit on total environment
 and argument bytes still applies. Prefer a tool's native response file for
 very large inputs. Non-UTF-8 argv is supported. Working directories, helper
 paths and transmitted environment values must be valid UTF-8.
@@ -97,6 +158,7 @@ ID can be reused after a restart.
 | Typical `blocked_by` | Check | Release condition |
 | --- | --- | --- |
 | `cpu` or `measuring launch` | Compare `available`, `host_idle`, and `usage.pending` | A task finishes or a sample shows sufficient room. |
+| `session turn` | A sibling is still unmeasured and the second slot would require borrowing | A competing root may enter. The first usable reading or completion ends the grace. |
 | `label limit` | Check for a live holder of the same named resource | The existing holder exits and the pool confirms termination. |
 | `memory need` or `memory turn` | Compare the declared need and outstanding growth with visible free memory | More memory becomes available or an older reservation clears. |
 | `memory pressure` | Review host pressure separately from the task's estimate | Host recovery or a backend-specific exception. AgentKernel refuses detected severe pressure before submission and rechecks macOS at launch. |
@@ -139,7 +201,10 @@ unmeasured `usage.pending` reading cannot show actual idle CPU.
    before running user code. Inspect that holder. Never unlink the guard file
    while a writer might hold it. Tools that close descriptors or outlive their
    parent need their own native locking.
-4. To roll back, stop submitting, drain live work, then resume the original
-   command or a compatible stock client in the same pool. Restore any native
-   worker flags and locking the workload needs. Do not start a second pool
-   against the same workload or replace an active backend binary.
+4. To roll back, stop submitting and drain **all** clients. Confirm that
+   `runs` is empty and `other_runs` is zero. Stop the foreground server with
+   `ripsaw stop`. Omit `--interactive` and any forced attached transport.
+   Resume ordinary `ak run` or launch stock Ripsaw on the same endpoint.
+   Check its PID and version before continuing. Live upgrade handover is
+   disabled on the extension. Keep the pool directory and any lock files
+   intact throughout the change.

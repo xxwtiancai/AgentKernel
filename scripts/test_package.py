@@ -15,6 +15,27 @@ import smoke
 
 
 class PackageTests(unittest.TestCase):
+    def test_runtime_is_a_separate_complete_three_program_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in package.PROGRAMS:
+                (root / name).write_bytes(name.encode())
+            path = root / "runtime.tar.gz"
+            package.archive(path, root / "ak", backends=root)
+            with self.assertRaisesRegex(ValueError, "unexpected"):
+                smoke.contents(path)
+            data = smoke.contents(path, runtime=True)
+            for name in package.PROGRAMS:
+                self.assertEqual(data[name], name.encode())
+            self.assertIn("licenses/Go.txt", data)
+            self.assertIn("THIRD_PARTY_NOTICES.md", data)
+            package.archive(path, root / "ak")
+            with self.assertRaisesRegex(ValueError, "missing executable"):
+                smoke.contents(path, runtime=True)
+            (root / "ak-pool").unlink()
+            with self.assertRaises(FileNotFoundError):
+                package.archive(path, root / "ak", backends=root)
+
     def test_rebuild_mismatch_cannot_replace_verified_outputs(self):
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp) / "dist"

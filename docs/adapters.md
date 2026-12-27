@@ -37,6 +37,21 @@ The third command reports `preserve` and `explicit_workers`. A launcher's
 For managed execution, omit `--dry-run` and specify `--trust-pool` only after
 verifying that the caller and pool share a permission boundary.
 
+## Transport and admission
+
+These tool settings work with either server. The planner fixes any
+authorized cap before submission. The optimized server can overlap two
+managed commands under its additional checks. It never assumes that a
+worker count is the command's measured CPU or memory demand.
+
+The default transport uses an attached request with a live optimized
+server. Cargo jobservers require the original client, which creates
+and hands off the jobserver descriptors. Named locks also use the helper.
+Both routes share one queue. A native `cargo -j` setting that suppressed
+jobserver creation can use the attached path like other ordinary commands.
+Forced attached execution and interactive preference reject an incompatible
+new jobserver or lock. See [server selection](operations.md).
+
 ## Reading a decision
 
 | Mode | Typical reason | Interpretation |

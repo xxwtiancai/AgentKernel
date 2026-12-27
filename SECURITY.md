@@ -8,8 +8,9 @@ private channel without posting exploit details. Do not attach raw commands,
 environment dumps, home paths, source, or the Ripsaw journal. A synthetic
 reproduction, affected versions and impact are usually sufficient.
 
-The initial development line targets macOS and Linux with stock Ripsaw
-v0.5.7. There is no supported release branch or guaranteed response time yet.
+The preview targets macOS and Linux with stock Ripsaw v0.5.7 or the
+opt-in `akpool-v1` extension built against that release. There is no
+supported release branch or guaranteed response time yet.
 
 ## Trust boundary
 
@@ -23,17 +24,26 @@ v0.5.7. There is no supported release branch or guaranteed response time yet.
   locally without scheduling or tool changes.
 - Use trusted executable directories, a trusted working tree, a short private
   pool directory (0700), and a single pool for cooperating clients. Never
-  install either binary setuid or setgid. Update only when the pool is empty.
+  install these binaries setuid or setgid. Update only when the pool is empty.
 - This is cooperative scheduling. Clients can forge names, flags and environment
   markers. The admission policy cannot constrain unwrapped or hostile programs.
   A worker count, memory estimate or job label is not an isolation mechanism.
 
+The optional server is built from an exact Go module checksum and a
+local patch. Its build tag and protocol field detect compatibility only.
+Trust the installation directory, `AK_POOL` and `AK_RIPSAW` as you would
+the executable itself. Keep local interactive preference disabled unless
+all clients can be trusted to request it only for short foreground work.
+Changing priority or relaxing the host-idle gate cannot create CPU isolation.
+
 ## Data and recovery
 
 The service receives environment variables, working directory, file descriptors
-and an encoded argument vector. Encoding preserves argument boundaries and
-keeps target arguments out of the stock command journal. It provides **no
-confidentiality** from processes that can access the environment, service
+and an encoded argument vector. The attached protocol uses a private request
+field. The stock-client route uses a temporary environment envelope. Both
+preserve argument boundaries and leave target arguments out of the command
+journal. This provides **no confidentiality** from processes that can
+access the environment, service
 memory or operating system process listings. The target sees its real argv.
 Use the target's native secret-handling facilities.
 

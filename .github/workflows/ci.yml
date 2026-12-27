@@ -63,7 +63,7 @@ jobs:
         run: |
           cd "$GITHUB_WORKSPACE"
           out="$RUNNER_TEMP/native"
-          nice -n 8 python3 bench/tools/checks.py --blocks 1 --output "$out.jsonl" > "$out.json"
+          nice -n 8 python3 bench/tools/checks.py --tuned-sample-ms 500 --blocks 1 --output "$out.jsonl" > "$out.json"
           python3 bench/tools/checks.py --report "$out.jsonl" > "$out.checked"
           cmp "$out.json" "$out.checked"
       - name: Fuzz command boundaries and replay, then validate recorded comparisons
@@ -80,6 +80,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       artifact: ${{ steps.archive.outputs.artifact-id }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -91,8 +92,25 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
+      - name: Validate the release tag or use a unique CI version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            VERSION="$GITHUB_REF_NAME"
+          fi
+          (cd scripts && python3 -c 'import package, sys; package.validate(sys.argv[1])' "$VERSION")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Build every release target twice and compare hashes
         run: make release-check
+      - name: Include the tagged source tree in the manifest
+        if: github.ref_type == 'tag'
+        run: |
+          git archive --format=tar.gz --prefix="AgentKernel-$VERSION/" \
+            --output="dist/AgentKernel-$VERSION-source.tar.gz" HEAD
+          cd dist
+          sha256sum "AgentKernel-$VERSION-source.tar.gz" >> SHA256SUMS
       - name: Verify the generated manifest against every archive
         working-directory: dist
         run: sha256sum --check SHA256SUMS
@@ -102,7 +120,7 @@ jobs:
         with:
           name: ak-${{ github.sha }}-${{ github.run_attempt }}
           path: |
-            dist/ak_*.tar.gz
+            dist/*.tar.gz
             dist/SHA256SUMS
           if-no-files-found: error
           compression-level: 0
@@ -111,6 +129,8 @@ jobs:
   smoke:
     name: Native package / ${{ matrix.os }}
     needs: package
+    env:
+      VERSION: ${{ needs.package.outputs.version }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -134,10 +154,18 @@ jobs:
           path: dist
           merge-multiple: true
           digest-mismatch: error
-      - name: Build the packaged recipe and exercise both private pools
+      - name: Verify CLI packages and test the complete native runtime from its archive
         run: |
           make backend
-          make smoke
+          make bundle
+      - name: Retain the tested runtime with the stock and optimized servers
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: runtime-${{ matrix.os }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: dist/native/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
 
   gate:
     name: CI gate

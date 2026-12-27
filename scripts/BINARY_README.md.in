@@ -1,14 +1,35 @@
-# AgentKernel command-line archive
+# AgentKernel
 
-This preview contains `ak`, the optimized pool build recipe, replay traces and operating
-instructions. Extract into a trusted directory and verify the archive
-against the accompanying SHA256SUMS from a trusted source.
+Verify the archive against the accompanying SHA256SUMS from a trusted
+source and extract into a trusted directory. The `AgentKernel_` runtime
+includes all three programs. The smaller `ak_` package contains just the
+CLI and a build recipe for the optional pool. Both include operating
+instructions and offline traces.
 
 ```sh
 ./ak version
 ./ak replay examples/replay/mixed.json
 ./ak run --dry-run --workers 2 --tool-version 1.62.1 -- playwright test
 ```
+
+## Ready-to-run native runtime
+
+If this directory already contains `ripsaw` and `ak-pool`, no Go build
+is needed. Read [security](SECURITY.md) and check `./ak doctor`.
+On an idle endpoint start the optimized server in a foreground terminal.
+
+```sh
+./ak serve --ak-nice=8 --ak-interactive=true
+```
+
+From a second terminal within the same permission boundary, verify
+`./ak status --json` reports `akpool-v1`. For a short check, try
+
+```sh
+./ak run --trust-pool --session review --group-by session --interactive -- echo ready
+```
+
+## CLI-only installation
 
 For managed commands, install the separate
 [Ripsaw v0.5.7](https://github.com/shreeve/ripsaw/tree/v0.5.7) executable
@@ -49,7 +70,9 @@ See [operations](docs/operations.md), [adapters](docs/adapters.md),
 ## 简体中文
 
 解压后运行 `./ak version` 和 `./ak replay examples/replay/mixed.json`
-即可查看版本并回放离线样例。运行实际命令还需要单独安装 Ripsaw v0.5.7。
+即可查看版本并回放离线样例。`AgentKernel_` 开头的原生包已包含三个可执行程序，
+可直接运行 `./ak doctor`。以下安装步骤仅适用于 `ak_` 开头的精简包。
+精简包运行实际命令还需要单独安装 Ripsaw v0.5.7。
 可用上面的 Go 安装命令把它放入当前目录，再运行 `./ak doctor`。若要使用
 优化池，请用包内的 `pool/build.py` 在目标机器上构建。先排空原版池，
 再运行 `./ak serve`，让其他终端连接同一个池。只有确认调用方和池的

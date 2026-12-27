@@ -3,9 +3,15 @@
 AgentKernel uses the Go standard library. For foreground scheduling it
 interfaces with the separately installed
 [Ripsaw v0.5.7](https://github.com/shreeve/ripsaw/tree/c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6)
-CLI and local status and cancellation protocol. Ripsaw is not redistributed
-in the binary archive. Its copyright and license are reproduced below for
-attribution.
+CLI and local protocol. The optional server recipe includes a source patch
+derived from that revision and local Go extensions. It retrieves the exact
+upstream module at build time. The portable CLI archive includes the
+recipe. The native runtime additionally contains the stock Ripsaw
+executable and an AgentKernel-modified server. The following upstream
+notice accompanies both forms. No upstream source tree is bundled.
+
+Executables include compiled portions of the Go standard library and
+runtime. The [Go license](licenses/Go.txt) is included in both archives.
 
 Cargo, Playwright, Chromium and the external test suites are optional local
 tools or evaluation inputs. No test-runner binaries, browsers or upstream

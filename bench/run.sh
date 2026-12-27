@@ -31,7 +31,7 @@ measure() {
 measure core mixed,fanout,wait,locks direct,stock,tuned,tune100,candidate 200 27021
 measure stream stream direct,stock,tuned,tune100,candidate 500 27022
 measure interact interact direct,stock,tuned,tuned_fg,candidate 200 27023
-nice -n 8 "$python" bench/tools/checks.py --blocks "$blocks" --output "$out/checks.jsonl" > "$out/checks.json"
+nice -n 8 "$python" bench/tools/checks.py --tuned-sample-ms 500 --blocks "$blocks" --output "$out/checks.jsonl" > "$out/checks.json"
 "$python" bench/tools/checks.py --report "$out/checks.jsonl" > "$out/recomputed"
 cmp "$out/recomputed" "$out/checks.json"
 rm "$out/recomputed"

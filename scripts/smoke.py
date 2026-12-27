@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import platform
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -24,30 +25,33 @@ def verify_manifest(directory, version):
         raise ValueError("release manifest differs from the expected archives")
 
 
-def contents(archive):
+def contents(archive, *, runtime=False):
     # Materialize only known paths, never arbitrary links or member names. Check
     # every source byte against this checkout before running the packaged recipe.
     prefix = archive.name.removesuffix(".tar.gz") + "/"
     sources = package.sources()
+    programs = package.PROGRAMS if runtime else ("ak",)
     files = {}
     with tarfile.open(archive, "r:gz") as tar:
         for member in tar:
             name = member.name.removeprefix(prefix)
             if (name == member.name or not member.isfile() or name in files
-                    or (name != "ak" and name not in sources)):
+                    or (name not in programs and name not in sources)):
                 raise ValueError(f"unsafe or unexpected member {member.name!r}")
-            if member.mode != (0o755 if name == "ak" else 0o644):
+            if member.mode != (0o755 if name in programs else 0o644):
                 raise ValueError(f"invalid mode for {name}")
             files[name] = tar.extractfile(member).read()
-    if "ak" not in files or any(files.get(n) != src.read_bytes() for n, src in sources.items()):
+    if not all(name in files for name in programs) or any(files.get(n) != src.read_bytes() for n, src in sources.items()):
         raise ValueError("missing executable or changed archive sources")
     return files
 
 
-def exercise(ak, backend, home, optimized):
+def exercise(ak, backend, home, optimized, *, bundled=False):
     home.mkdir(mode=0o700)
     env = {"HOME": str(home), "TMPDIR": str(home), "PATH": os.defpath,
-           "RIPSAW_HOME": str(home), "AK_RIPSAW": str(backend)}
+           "RIPSAW_HOME": str(home)}
+    if not bundled:
+        env["AK_RIPSAW"] = str(backend)
 
     def invoke(*args, code=0):
         result = subprocess.run([ak, *args], cwd=home, env=env, stdin=subprocess.DEVNULL,
@@ -58,7 +62,7 @@ def exercise(ak, backend, home, optimized):
 
     doctor = json.loads(invoke("doctor", "--json"))
     if (not doctor["ready"] or doctor["pool"]["running"]
-            or doctor["optimized_server_installed"] != optimized):
+            or doctor["optimized_server_installed"] != (bundled or optimized)):
         raise ValueError("expected a compatible, idle private pool")
     cmd = [ak if optimized else backend, "serve", "--cpus=2", "--max=2", "--sample=50ms",
            "--disk=observe", "--host-idle=true", "--cgroup=off", "--idle=30s"]
@@ -96,7 +100,37 @@ def exercise(ak, backend, home, optimized):
                     server.wait()
 
 
-def smoke(directory, version, backend):
+def materialize(root, files):
+    for name, data in files.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        path.chmod(0o755 if name in package.PROGRAMS else 0o644)
+
+
+def bundle(directory, version, target, root, backend):
+    """Stage only the binaries just exercised, then test sibling lookup from scratch."""
+    dest = directory / "native" / target
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(backend, root / "ripsaw")
+    with tempfile.TemporaryDirectory(dir=dest) as tmp:
+        archive = Path(tmp) / f"AgentKernel_{version}_{target}.tar.gz"
+        package.archive(archive, root / "ak", backends=root)
+        files = contents(archive, runtime=True)
+        if any(files[name] != (root / name).read_bytes() for name in package.PROGRAMS):
+            raise ValueError("runtime differs from the tested executables")
+        unpacked = root / "runtime"
+        materialize(unpacked, files)
+        for mode, optimized in (("portable-stock", False), ("portable-pool", True)):
+            exercise(unpacked / "ak", unpacked / "ripsaw", root / mode, optimized, bundled=True)
+        sums = Path(tmp) / "SHA256SUMS"
+        sums.write_text(package.checksum(archive) + "\n", encoding="utf-8")
+        archive.replace(dest / archive.name)
+        sums.replace(dest / sums.name)
+    print(f"Verified ready-to-run runtime in {dest}")
+
+
+def smoke(directory, version, backend, *, build_bundle=False):
     package.validate(version)
     verify_manifest(directory, version)
     os_name = platform.system().lower()
@@ -104,12 +138,8 @@ def smoke(directory, version, backend):
     files = contents(directory / f"ak_{version}_{os_name}_{arch}.tar.gz")
     with tempfile.TemporaryDirectory(prefix="ak-smoke-", dir="/tmp") as tmp:
         root = Path(tmp)
-        for name, data in files.items():
-            path = root / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
+        materialize(root, files)
         ak = root / "ak"
-        ak.chmod(0o755)
         banner = subprocess.check_output([ak, "version"], cwd=root, timeout=5)
         if not banner.startswith(f"ak {version} ({os_name}/{arch})".encode()):
             raise ValueError("wrong binary version or target")
@@ -123,6 +153,8 @@ def smoke(directory, version, backend):
         subprocess.run([sys.executable, "pool/build.py", "--out", root / "ak-pool"],
                        cwd=root, check=True, timeout=300)
         exercise(ak, backend, root / "optimized", True)
+        if build_bundle:
+            bundle(directory, version, f"{os_name}_{arch}", root, backend)
     print(f"Verified all hashes and native {os_name}/{arch} smoke for {version}")
 
 
@@ -130,5 +162,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version")
     parser.add_argument("--backend", type=Path, default=package.ROOT / "bin/ripsaw")
+    parser.add_argument("--bundle", action="store_true", help="stage and verify the native three-program archive")
     args = parser.parse_args()
-    smoke(package.ROOT / "dist", args.version, args.backend.resolve(strict=True))
+    smoke(package.ROOT / "dist", args.version, args.backend.resolve(strict=True), build_bundle=args.bundle)

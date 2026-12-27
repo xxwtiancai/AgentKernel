@@ -7,7 +7,7 @@ BLOCKS ?= 3
 MEASUREMENTS ?= measurements
 
 .PHONY: all build setup backend pool install fmt lint test race check integration verify
-.PHONY: fuzz evidence perf release release-check smoke
+.PHONY: fuzz evidence perf release release-check smoke bundle
 
 all: build
 
@@ -76,3 +76,6 @@ release-check:
 
 smoke:
 	$(PYTHON) scripts/smoke.py "$(VERSION)"
+
+bundle:
+	$(PYTHON) scripts/smoke.py --bundle "$(VERSION)"
