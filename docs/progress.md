@@ -6,6 +6,18 @@
 current implementation. Version names in the evidence identify local
 builds. The project has not issued a stable release.
 
+## Hosted verification
+
+[The first public build](https://github.com/xxwtiancai/AgentKernel/actions/runs/52074181051)
+passed all ten jobs on commit
+[`ef541ae`](https://github.com/xxwtiancai/AgentKernel/commit/ef541ae6ae465e244957d66fe7eec098a2734dbb).
+GitHub ran the source tests on Linux and macOS with Go 1.24.x and
+stable. Separate native jobs unpacked and exercised the CLI and both
+server modes on Linux amd64, Linux arm64, Apple silicon and Intel Mac.
+The run produced one set of CLI archives and four runtime artifacts.
+These are temporary CI downloads. Use the latest successful run for
+the corresponding source revision.
+
 ## What works today
 
 | Area | Implementation | What was checked |

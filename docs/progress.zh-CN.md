@@ -4,6 +4,10 @@
 
 **开发预览 · 2026-12-27。** 当前实现可从源码构建。实测报告中的版本号用于识别当时的本地构建，项目尚未发布稳定版。
 
+## GitHub 托管验证
+
+[首次公开构建](https://github.com/xxwtiancai/AgentKernel/actions/runs/52074181051)对应提交 [`ef541ae`](https://github.com/xxwtiancai/AgentKernel/commit/ef541ae6ae465e244957d66fe7eec098a2734dbb)，**10 项任务全部通过**。GitHub 在 Linux、macOS 上分别使用 Go 1.24.x 和稳定版运行源码测试，并在 Linux amd64、Linux arm64、Apple 芯片 Mac 和 Intel Mac 上解包运行 CLI 和两种后端。产物包含一组 CLI 压缩包和四个原生运行包。CI 产物有保存期限，请按目标提交查找对应的成功构建。
+
 ## 已实现并验证
 
 | 范围 | 已实现 | 验证与边界 |

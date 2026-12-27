@@ -108,9 +108,10 @@ archives and the macOS runtime matched across independent builds.
 | macOS amd64 | Cross-build, Mach-O and embedded Go target verified. Local x86 execution returned `Bad CPU type in executable` |
 
 Native runtime checksums are per target in `dist/native/OS_ARCH/`.
-The Intel Mac runtime still requires the corresponding hosted job or
-an Intel host. Local verification does not establish a hosted workflow
-result.
+The subsequent [public CI run for `ef541ae`](https://github.com/xxwtiancai/AgentKernel/actions/runs/52074181051)
+passed all four native package jobs, including Intel Mac. That build
+includes the later protocol checks. The local RC2 record above still
+describes the earlier binary.
 
 ## Historical local preview verification
 

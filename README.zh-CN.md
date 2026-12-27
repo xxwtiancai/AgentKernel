@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/assets/agentkernel.svg" alt="AgentKernel" width="100%"></h1>
+<h1 align="center"><picture><source srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@ef541ae6ae465e244957d66fe7eec098a2734dbb/docs/assets/agentkernel.svg" type="image/svg+xml"><img src="docs/assets/agentkernel.svg" alt="AgentKernel" width="100%"></picture></h1>
 
 <p align="center">
   <a href="https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml"><img src="https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI on main"></a>
