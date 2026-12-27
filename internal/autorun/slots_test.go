@@ -10,7 +10,7 @@ import (
 
 func TestSlotsShareLimitAndReleaseOnClose(t *testing.T) {
 	dir := t.TempDir()
-	for _, name := range []string{"slot-0", "slot-1"} {
+	for _, name := range []string{"enabled.json", "slot-0", "slot-1"} {
 		if err := os.WriteFile(filepath.Join(dir, name), nil, 0400); err != nil {
 			t.Fatal(err)
 		}
@@ -69,7 +69,7 @@ func TestSlotsShareLimitAndReleaseOnClose(t *testing.T) {
 
 func TestSlotsRejectInvalidInputs(t *testing.T) {
 	dir := t.TempDir()
-	for _, limit := range []int{-1, 0, 1} {
+	for _, limit := range []int{-1, 0, 1, 33} {
 		if _, err := Acquire(dir, limit); err == nil {
 			t.Fatalf("accepted invalid limit or missing slot for limit %d", limit)
 		}
@@ -89,6 +89,9 @@ func TestSlotsRejectInvalidInputs(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "enabled.json"), nil, 0400); err != nil {
+				t.Fatal(err)
+			}
 			if err := create(filepath.Join(dir, "slot-0")); err != nil {
 				t.Fatal(err)
 			}

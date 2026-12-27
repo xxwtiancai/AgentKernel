@@ -9,29 +9,67 @@ import (
 	"time"
 )
 
-var errNoSlots = errors.New("slot limit must be positive")
+var errNoSlots = errors.New("slot limit must be between 1 and 32")
 
-// Acquire holds one pre-installed slot until the caller closes the returned
-// file. The wrapper stays in the caller's sandbox and keeps the lock itself.
+// Acquire serializes admission, not execution. The lifecycle lease held by
+// dispatch pins enabled.json until the child exits. Its independent lock
+// keeps newcomers from racing the current waiter when a slot becomes free.
+// flock does not specify the order among processes waiting for this gate.
 func Acquire(dir string, limit int) (*os.File, error) {
-	if limit < 1 {
+	if limit < 1 || limit > 32 {
 		return nil, errNoSlots
 	}
-	for {
-		for i := range limit {
-			f, err := trySlot(dir, i)
-			if err != nil || f != nil {
-				return f, err
+	gate, err := openRegular(filepath.Join(dir, "enabled.json"))
+	if err != nil {
+		return nil, err
+	}
+	defer gate.Close()
+	if _, err := take(gate, syscall.LOCK_EX); err != nil {
+		return nil, err
+	}
+
+	// Blocking on a particular slot is safe only when there is just one.
+	// Otherwise keep the validated descriptors open and check every slot.
+	// Only the gate holder wakes up. No writable state or daemon is needed.
+	var slots [32]*os.File
+	defer func() {
+		for _, f := range slots[:limit] {
+			if f != nil {
+				f.Close()
 			}
 		}
-		// Waiting on any single descriptor could strand a free slot.
-		time.Sleep(25 * time.Millisecond)
+	}()
+	flags := syscall.LOCK_EX | syscall.LOCK_NB
+	if limit == 1 {
+		flags = syscall.LOCK_EX
+	}
+	delay := time.Millisecond
+	for {
+		for i := range limit {
+			if slots[i] == nil {
+				slots[i], err = openRegular(slotPath(dir, i))
+				if err != nil {
+					return nil, err
+				}
+			}
+			ok, err := take(slots[i], flags)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				winner := slots[i]
+				slots[i] = nil
+				return winner, nil
+			}
+		}
+		time.Sleep(delay)
+		delay = min(2*delay, 4*time.Millisecond)
 	}
 }
 
 // Busy samples occupancy without waiting for or releasing another job's slot.
 func Busy(dir string, limit int) (int, error) {
-	if limit < 1 {
+	if limit < 1 || limit > 32 {
 		return 0, errNoSlots
 	}
 	count := 0
@@ -51,7 +89,23 @@ func Busy(dir string, limit int) (int, error) {
 
 // A nil file without an error means another process holds this slot.
 func trySlot(dir string, i int) (*os.File, error) {
-	path := filepath.Join(dir, fmt.Sprintf("slot-%d", i))
+	f, err := openRegular(slotPath(dir, i))
+	if err != nil {
+		return nil, err
+	}
+	ok, err := take(f, syscall.LOCK_EX|syscall.LOCK_NB)
+	if !ok {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+func slotPath(dir string, i int) string {
+	return filepath.Join(dir, fmt.Sprintf("slot-%d", i))
+}
+
+func openRegular(path string) (*os.File, error) {
 	// OpenFile sets close-on-exec. Never create or replace a slot here:
 	// a second inode would let two callers hold the same slot.
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
@@ -66,22 +120,25 @@ func trySlot(dir string, i int) (*os.File, error) {
 	}
 	if st.Mode&syscall.S_IFMT != syscall.S_IFREG || st.Nlink != 1 {
 		f.Close()
-		return nil, fmt.Errorf("%s must be a regular slot file without hard links", path)
+		return nil, fmt.Errorf("%s must be a regular file without hard links", path)
 	}
+	return f, nil
+}
+
+func take(f *os.File, flags int) (bool, error) {
 	for {
-		err = syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB)
-		if err != syscall.EINTR {
-			break
+		err := syscall.Flock(int(f.Fd()), flags)
+		switch {
+		case err == nil:
+			return true, nil
+		case err == syscall.EINTR:
+			continue
+		case err == syscall.EWOULDBLOCK && flags&syscall.LOCK_NB != 0:
+			return false, nil
+		default:
+			return false, &os.PathError{Op: "flock", Path: f.Name(), Err: err}
 		}
 	}
-	if err == nil {
-		return f, nil
-	}
-	f.Close()
-	if err == syscall.EWOULDBLOCK {
-		return nil, nil
-	}
-	return nil, &os.PathError{Op: "flock", Path: path, Err: err}
 }
 
 // Hold pins the installation while a local command is queued or running.
