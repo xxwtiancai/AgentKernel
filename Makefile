@@ -19,7 +19,7 @@ MEASUREMENTS ?= measurements
 DIST ?= dist
 
 .PHONY: all build setup backend pool install fmt lint test race check integration verify
-.PHONY: fuzz evidence perf release release-check smoke bundle check-tools ci
+.PHONY: fuzz evidence charts perf release release-check smoke bundle check-tools ci
 
 all: build
 
@@ -67,6 +67,9 @@ fuzz:
 
 evidence:
 	$(PYTHON) bench/evidence.py
+
+charts:
+	$(PYTHON) bench/evidence.py --charts
 
 perf:
 	PYTHON="$(PYTHON)" GO="$(GO)" sh bench/run.sh "$(BLOCKS)" "$(MEASUREMENTS)"
