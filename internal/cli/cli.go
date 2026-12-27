@@ -13,6 +13,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"agentkernel/internal/autorun"
 	"agentkernel/internal/backend"
 	"agentkernel/internal/identity"
 	"agentkernel/internal/replay"
@@ -20,6 +21,7 @@ import (
 
 const usage = `AgentKernel • one local pool for foreground development commands
 
+  ak auto install|status|uninstall    coordinate builds from Codex and Claude Code
   ak doctor [--json]                    inspect the client, endpoint and safety boundary
   ak serve [options]                    start the optimized foreground pool on this endpoint
   ak run [options] -- command [args]    submit once and wait for the original exit code
@@ -50,11 +52,21 @@ func Main(args []string, version string) int {
 		}
 		fmt.Printf("ak %s (%s/%s), Ripsaw %s\n", version, runtime.GOOS, runtime.GOARCH, backend.Release)
 		return 0
+	case "auto":
+		return auto(args[1:])
+	case "_auto":
+		return dispatch(args[1:])
 	case "_exec":
 		return stage(args[1:])
 	case "serve":
 		return serve(args[1:])
 	case "run":
+		// Explicit runs, including --direct, must not re-enter automatic admission.
+		if root, err := autorun.Root(); err == nil {
+			if err := stripShims(root); err != nil {
+				return fail(1, err)
+			}
+		}
 		return run(args[1:])
 	case "replay":
 		if len(args) != 2 {

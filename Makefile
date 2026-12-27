@@ -85,7 +85,8 @@ verify: check race backend pool
 	$(MAKE) integration AK_RIPSAW="$(CURDIR)/bin/ripsaw" AK_TEST_POOL=
 	$(MAKE) integration AK_RIPSAW="$(CURDIR)/bin/ripsaw" AK_TEST_POOL="$(CURDIR)/bin/ak-pool"
 
-check-tools:
+check-tools: build
+	$(PYTHON) -m unittest discover -s integration -p test_auto.py
 	$(PYTHON) -m unittest discover -s integration -p test_lock_demo.py
 	@set -eu; dir="$$(mktemp -d)"; \
 	trap 'rm -f "$$dir/raw.jsonl" "$$dir/result" "$$dir/check"; rmdir "$$dir"' EXIT; \

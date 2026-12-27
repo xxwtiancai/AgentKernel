@@ -1,0 +1,231 @@
+package cli
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	"agentkernel/internal/autorun"
+)
+
+const autoUsage = `Usage: ak auto install [--slots 2] [--shell zsh|bash]
+       ak auto status
+       ak auto uninstall
+
+Add scoped PATH entries to the Codex login shell and Claude Code SessionStart.
+New agent shells share local slots. Execution stays in the original sandbox.
+Set AK_AUTO=0 to bypass, or AK_AUTO_TRACE=1 to report routing on stderr.
+Use AK_AUTO=pool with AK_TRUST_POOL=1 only for identically trusted callers.
+`
+
+func auto(args []string) int {
+	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
+		fmt.Print(autoUsage)
+		return 0
+	}
+	if args[0] == "install" {
+		f := flag.NewFlagSet("ak auto install", flag.ContinueOnError)
+		f.Usage = func() { fmt.Fprint(f.Output(), autoUsage) }
+		slots := f.Int("slots", 2, "shared local command slots")
+		shell := f.String("shell", filepath.Base(os.Getenv("SHELL")), "agent shell")
+		if err := f.Parse(args[1:]); err != nil {
+			return flagExit(err)
+		}
+		if f.NArg() != 0 {
+			return fail(2, errors.New(autoUsage))
+		}
+		if root, err := autorun.Root(); err == nil {
+			if err := stripShims(root); err != nil {
+				return fail(1, err)
+			}
+		}
+		cfg, err := autorun.Install(*shell, *slots)
+		if err != nil {
+			return fail(1, err)
+		}
+		fmt.Printf("Installed for Codex (%s) and Claude Code. Restart both agents.\nLocal slots: %d\nTools: %s\n", cfg.Shell, cfg.Slots, strings.Join(cfg.Tools, ", "))
+		return 0
+	}
+	if len(args) != 1 {
+		return fail(2, errors.New(autoUsage))
+	}
+	switch args[0] {
+	case "uninstall":
+		if err := autorun.Uninstall(); err != nil {
+			return fail(1, err)
+		}
+		fmt.Println("AgentKernel auto disabled. Restart agent shells to clear cached command paths.")
+		return 0
+	case "status":
+		root, err := autorun.Root()
+		if err != nil {
+			return fail(1, err)
+		}
+		cfg, err := autorun.Load(root)
+		if errors.Is(err, os.ErrNotExist) {
+			fmt.Println("AgentKernel auto is not installed.")
+			return 0
+		}
+		if err != nil {
+			return fail(1, err)
+		}
+		busy, err := autorun.Busy(root, cfg.Slots)
+		if err != nil {
+			return fail(1, err)
+		}
+		fmt.Printf("Installed for Codex (%s) and Claude Code\nLocal slots: %d/%d busy\nTools: %s\n", cfg.Shell, busy, cfg.Slots, strings.Join(cfg.Tools, ", "))
+		who, _ := agentSession()
+		if who == "" {
+			fmt.Println("Outside an agent shell.")
+		} else {
+			fmt.Printf("Current agent: %s, shims on PATH: %t\n", who, slices.Contains(filepath.SplitList(os.Getenv("PATH")), filepath.Join(root, "shims")))
+		}
+		return 0
+	default:
+		return fail(2, errors.New(autoUsage))
+	}
+}
+
+func agentSession() (string, string) {
+	if id := os.Getenv("CLAUDE_CODE_SESSION_ID"); id != "" || os.Getenv("CLAUDECODE") != "" {
+		return "claude", id
+	}
+	for _, key := range []string{"CODEX_THREAD_ID", "CODEX_SESSION_ID"} {
+		if id := os.Getenv(key); id != "" {
+			return "codex", id
+		}
+	}
+	return "", ""
+}
+
+// Remove all copies of this directory before PATH lookup. A login shell and
+// a session hook may both have added it. Never run a shell to interpret argv.
+func stripShims(root string) error {
+	dir := filepath.Join(root, "shims")
+	parts := filepath.SplitList(os.Getenv("PATH"))
+	left := slices.DeleteFunc(parts, func(p string) bool {
+		if filepath.Clean(p) == dir {
+			return true
+		}
+		if filepath.Base(p) != "shims" {
+			return false
+		}
+		info, err := os.Stat(p)
+		if err != nil {
+			return false
+		}
+		orig, err := os.Stat(dir)
+		return err == nil && os.SameFile(info, orig)
+	})
+	if len(left) == len(parts) {
+		return nil
+	}
+	return os.Setenv("PATH", strings.Join(left, string(os.PathListSeparator)))
+}
+
+func dispatch(args []string) int {
+	if len(args) == 0 || !slices.Contains(autorun.Tools(), args[0]) {
+		return fail(2, errors.New("expected an installed build tool"))
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return fail(1, err)
+	}
+	root := filepath.Dir(self)
+	if err := stripShims(root); err != nil {
+		return fail(1, err)
+	}
+	who, id := agentSession()
+	mode := os.Getenv("AK_AUTO")
+	path, err := resolve(args[0])
+	if err != nil {
+		return lookupError(err)
+	}
+	// Also reject paths that lead back through an alias of a shim.
+	if target, err := os.Stat(path); err == nil {
+		if shim, err := os.Stat(filepath.Join(root, "shims", args[0])); err == nil && os.SameFile(target, shim) {
+			return fail(126, errors.New("recursive AgentKernel shim on PATH"))
+		}
+	}
+	if mode == "0" || who == "" || os.Getenv("AK_AUTO_ACTIVE") != "" || os.Getenv("AK_ACTIVE") == "1" ||
+		os.Getenv("RIPSAW_ACTIVE") == "1" || !autorun.Match(args[0], args[1:]) {
+		return execute(args)
+	}
+	cfg, err := autorun.Load(root)
+	if errors.Is(err, os.ErrNotExist) {
+		return execute(args)
+	}
+	if err != nil {
+		return fail(1, err)
+	}
+	trace := os.Getenv("AK_AUTO_TRACE") == "1"
+	if !slices.Contains(cfg.Tools, args[0]) {
+		return execute(args)
+	}
+	if mode == "pool" {
+		if os.Getenv("AK_TRUST_POOL") != "1" || boundary() != nil {
+			return fail(1, errors.New("auto pool requires equivalent permissions and AK_TRUST_POOL=1 outside a restricted shell, unset AK_AUTO for local slots"))
+		}
+		prefix := []string{}
+		if id != "" {
+			prefix = []string{"--session", who + "-" + id, "--group-by", "session"}
+		}
+		if trace {
+			fmt.Fprintf(os.Stderr, "ak auto: agent=%s tool=%s mode=pool\n", who, args[0])
+		}
+		return run(append(append(prefix, "--"), args...))
+	}
+	start := time.Now()
+	slot, err := autorun.Acquire(root, cfg.Slots)
+	if err != nil {
+		return fail(1, err)
+	}
+	defer slot.Close()
+	if trace {
+		fmt.Fprintf(os.Stderr, "ak auto: agent=%s tool=%s mode=local waited_ms=%d\n", who, args[0], time.Since(start).Milliseconds())
+	}
+	return runLocal(path, args)
+}
+
+// Hold the lease only in the parent. A build daemon must not retain a slot
+// after its launcher exits. The child shares the original process group.
+func runLocal(path string, args []string) int {
+	cmd := exec.Command(path)
+	cmd.Args = args
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	cmd.Env = append(os.Environ(), "AK_AUTO_ACTIVE=1")
+	signals := make(chan os.Signal, 4)
+	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
+	defer signal.Stop(signals)
+	if err := cmd.Start(); err != nil {
+		return lookupError(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	for {
+		select {
+		case s := <-signals:
+			_ = cmd.Process.Signal(s)
+		case err := <-done:
+			if err == nil {
+				return 0
+			}
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) {
+				return fail(1, err)
+			}
+			if status, ok := exit.Sys().(syscall.WaitStatus); ok && status.Signaled() {
+				return 128 + int(status.Signal())
+			}
+			return exit.ExitCode()
+		}
+	}
+}

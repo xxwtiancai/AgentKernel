@@ -168,7 +168,7 @@ func (o options) plan(argv []string, dir string) (adapter.Decision, error) {
 // variable or uid alone proves equivalent sandbox rights. Trust is opt-in.
 func boundary() error {
 	if os.Getenv("APP_SANDBOX_CONTAINER_ID") != "" || os.Getenv("FLATPAK_ID") != "" ||
-		os.Getenv("CODEX_SANDBOX") != "" || os.Getenv("CODEX_SANDBOX_NETWORK_DISABLED") == "1" {
+		os.Getenv("SANDBOX_RUNTIME") != "" || os.Getenv("CODEX_SANDBOX") != "" || os.Getenv("CODEX_SANDBOX_NETWORK_DISABLED") == "1" {
 		return errors.New("restricted caller detected, cannot delegate to a pool outside the sandbox")
 	}
 	return nil

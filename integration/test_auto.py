@@ -1,0 +1,121 @@
+"""Exercise the installed agent shell integration in a disposable home."""
+
+import json
+import select
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+AK = Path(__file__).resolve().parents[1] / "bin" / "ak"
+TOOL = r"""#!/bin/sh
+if [ "${0##*/}" = make ]; then exec go "$@"; fi
+printf '%s\n' "${AK_AUTO_ACTIVE:-0}"
+printf '%s\0' "$@"
+if [ -n "${HOLD:-}" ]; then read -r gate; fi
+if [ -n "${FAIL_LOG:-}" ]; then echo attempt >> "$FAIL_LOG"; exit 17; fi
+"""
+
+
+class AutoTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="ak auto ")
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        tools = self.home / "bin"
+        tools.mkdir()
+        for name in ("go", "make", "npm"):
+            tool = tools / name
+            tool.write_text(TOOL)
+            tool.chmod(0o755)
+        # No inherited shell startup files, session IDs, or agent settings.
+        self.env = {"HOME": str(self.home), "PATH": f"{tools}:/usr/bin:/bin",
+                    "CODEX_HOME": str(self.home / ".codex"),
+                    "CLAUDE_CONFIG_DIR": str(self.home / "claude config")}
+        self.profile = self.home / ".zprofile"
+        self.profile.write_text("# existing profile\n")
+        self.settings = Path(self.env["CLAUDE_CONFIG_DIR"]) / "settings.json"
+        self.settings.parent.mkdir()
+        hook = {"hooks": [{"type": "command", "command": "true"}]}
+        self.original = {"theme": "dark", "hooks": {"SessionStart": [hook]}}
+        self.settings.write_text(json.dumps(self.original))
+        self.auto("install", "--shell", "zsh", "--slots", "1")
+        self.codex = self.activate(self.profile, CODEX_THREAD_ID="codex-test")
+        hooks = json.loads(self.settings.read_text())["hooks"]["SessionStart"]
+        self.assertEqual(len(hooks), 2)
+        env_file = self.home / "session env"
+        subprocess.run(["/bin/sh", "-c", hooks[1]["hooks"][0]["command"]], check=True,
+                       env=dict(self.env, CLAUDE_ENV_FILE=str(env_file)), cwd=self.home, timeout=5)
+        self.claude = self.activate(env_file, CLAUDE_CODE_SESSION_ID="claude-test")
+
+    def auto(self, *args):
+        return subprocess.check_output([AK, "auto", *args], env=self.env, cwd=self.home,
+                                       text=True, timeout=5)
+
+    def activate(self, profile, **values):
+        env = dict(self.env, **values)
+        env["PATH"] = subprocess.check_output(
+            ["/bin/sh", "-c", '. "$1"; printf %s "$PATH"', "sh", profile],
+            env=env, cwd=self.home, text=True, timeout=5)
+        return env
+
+    def test_preserve_arguments_and_exit_without_retry(self):
+        args = ["test", "", "two words", "x\ny", "$(touch unexpected)", "*", "--", "-v"]
+        log = self.home / "attempts"
+        result = subprocess.run(["go", *args], check=False, env=dict(self.codex, FAIL_LOG=str(log)),
+                                cwd=self.home, capture_output=True, text=True, timeout=5)
+        self.assertEqual(result.returncode, 17, result.stderr)
+        self.assertEqual(result.stdout, "1\n" + "".join(a + "\0" for a in args))
+        self.assertEqual(log.read_text(), "attempt\n")
+        self.assertFalse((self.home / "unexpected").exists())
+
+    def test_nested_and_unselected_calls(self):
+        result = subprocess.run(["make", "test"], env=dict(self.claude, AK_AUTO_TRACE="1"),
+                                cwd=self.home, capture_output=True, text=True, timeout=5, check=True)
+        self.assertEqual(result.stdout, "1\ntest\0")
+        self.assertEqual(result.stderr.count("mode=local"), 1)
+        for env, args in [(self.codex, ["go", "env"]), (self.claude, ["npm", "install"]),
+                          (dict(self.codex, AK_AUTO="0"), ["go", "test"]),
+                          (dict(self.claude, AK_ACTIVE="1"), ["npm", "test"])]:
+            self.assertEqual(subprocess.check_output(args, env=env, cwd=self.home, text=True,
+                                                     timeout=5), "0\n" + args[1] + "\0")
+        self.assertEqual(self.activate(self.profile)["PATH"], self.env["PATH"])
+
+    def test_restricted_clients_stay_local(self):
+        for env in (dict(self.codex, CODEX_SANDBOX="seatbelt"), dict(self.claude, SANDBOX_RUNTIME="1")):
+            self.assertEqual(subprocess.check_output(["go", "test"], env=env, cwd=self.home,
+                                                     text=True, timeout=5), "1\ntest\0")
+            refused = subprocess.run(["go", "test"], env=dict(env, AK_AUTO="pool", AK_TRUST_POOL="1"),
+                                     cwd=self.home, capture_output=True, text=True, timeout=5, check=False)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("AK_TRUST_POOL", refused.stderr)
+            self.assertEqual(refused.stdout, "")
+
+    def test_agents_contend_for_the_same_slot(self):
+        def start(env, *args):
+            return subprocess.Popen(args, cwd=self.home, env=env, text=True,
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+        with start(dict(self.codex, HOLD="1"), "go", "build") as first:
+            self.assertTrue(select.select([first.stdout], [], [], 5)[0])
+            self.assertEqual(first.stdout.readline(), "1\n")
+            self.assertIn("Local slots: 1/1 busy", self.auto("status"))
+            with start(self.claude, "npm", "test") as second:
+                try:
+                    self.assertFalse(select.select([second.stdout], [], [], 0.3)[0])
+                finally:
+                    first.communicate("release\n", timeout=5)
+                self.assertEqual(second.communicate(timeout=5)[0], "1\ntest\0")
+                self.assertEqual(second.returncode, 0)
+            self.assertEqual(first.returncode, 0)
+        self.assertIn("Local slots: 0/1 busy", self.auto("status"))
+
+    def test_uninstall_preserves_other_settings(self):
+        with self.profile.open("a") as stream:
+            stream.write("# later edit\n")
+        self.auto("uninstall")
+        self.assertEqual(self.profile.read_text(), "# existing profile\n# later edit\n")
+        self.assertEqual(json.loads(self.settings.read_text()), self.original)
+        self.assertIn("not installed", self.auto("status"))
+        self.assertEqual(subprocess.check_output(["go", "test"], env=self.codex,
+                                                 cwd=self.home, text=True, timeout=5), "0\ntest\0")

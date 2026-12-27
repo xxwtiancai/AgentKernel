@@ -58,7 +58,7 @@ jobs:
         run: make integration
       - name: Repeat integration with the optimized pool
         run: AK_TEST_POOL="$PWD/bin/ak-pool" make integration
-      - name: Verify the README demo and real Git and gofmt outputs
+      - name: Verify agent routing, the README demo and real Git and gofmt outputs
         if: matrix.go == 'stable'
         run: make check-tools
       - name: Fuzz command boundaries and replay, then validate recorded comparisons
