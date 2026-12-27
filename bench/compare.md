@@ -76,7 +76,9 @@ Their exact values are stored in the manifest.
 Select settings on separate exploratory runs. To screen the stock sample
 interval, use `--tuned-sample-ms`. The corresponding `--stock-sample-ms`
 also applies to the previous arm, and `--candidate-sample-ms` applies to
-both new client arms. Freeze all choices and a new seed before running
+both new client arms unless `--alternate-sample-ms` is specified. Use
+that option to compare two sampling periods on the same binary within
+one paired block. Freeze all choices and a new seed before running
 the final blocks. “Tuned” names a configuration. It does not establish
 that a particular host has no faster configuration.
 
@@ -154,3 +156,71 @@ when any baseline is below 1 ms. Check units on each reported delta.
 Do not claim a win over tuned stock unless the throughput interval excludes
 zero in the favorable direction and the relevant service and foreground
 constraints hold. Also report direct and original-profile outcomes.
+
+## Recorded Darwin runs
+
+Use the JSONL header as the source for exact tool hashes, flags and arm
+order. The server, CLI and stock comparison binary used Go 1.26.12. The
+driver used Python 3.9.6 on Darwin 27.2.0 arm64. Linux cgroups were off,
+disk mode was observe, each server logged trace timing and the workers and
+probe inherited nice +8. Shell `nice` accepts a relative adjustment, so
+check the resulting header if your shell is already running at lower priority.
+The workload below starts each client separately.
+
+| Case | Blocks | Seed | Profiles in shuffle input order |
+| --- | ---: | ---: | --- |
+| Stock calibration, mixed and stream | 20 | 729481 | direct, tune50, tune100, tune200, tune500 |
+| Initial overlap pilot | 480 | 127091 | direct, tuned, candidate, previous, stock, tune100 |
+| Final mixed | 480 | 327091 | direct, tuned, candidate, previous, stock, tune100, alternate |
+| Fanout | 100 | 127092 | direct, tuned, candidate, previous, stock |
+| Interactive | 100 | 127093 | direct, tuned, candidate, tuned_fg, stock |
+| Stream | 60 | 127094 | direct, tuned, candidate, stock, tune100 |
+| Wait and locks | 30 | 127095 | direct, tuned, candidate, stock |
+| Git and gofmt calibration | 20 | 125346 | tune50, tune100, tune200, tune500 |
+| Git and gofmt | 120 | 125347 | direct, stock, tuned, candidate |
+
+The stock calibration selected 200 ms by median completed commands per
+minute for mixed, and 500 ms for stream. Use 200 ms for the remaining
+synthetic controls. A second calibration chose 500 ms for Git and gofmt.
+Use `bench/tools/checks.py` for the latter. Keep the original client in
+project grouping on mixed and session grouping on fanout.
+
+To reconstruct the previous CLI from source, build the earlier checkout
+at `ec604e7` using the following command from its root. The previous
+release binary hash starts with `bb66a964805d` on this toolchain. The
+initial pilot used the earlier development build instead.
+
+```sh
+CGO_ENABLED=0 go build -trimpath -buildvcs=false \
+  -ldflags="-s -w -X main.version=v0.1.0-rc.1" -o bin/ak ./cmd/ak
+```
+
+Set `PREVIOUS` to that earlier CLI's absolute path. In the current checkout
+a full mixed run uses the following arguments. Start an experiment only
+on a machine you can load for the duration.
+
+```sh
+make setup VERSION=v0.2.0-rc.1
+nice -n 8 python3 bench/compare.py --ak bin/ak --pool-binary bin/ak-pool \
+  --ripsaw bin/ripsaw --previous "$PREVIOUS" --previous-group-by project \
+  --cases mixed --blocks 480 --seed 327091 \
+  --strategies direct,tuned,candidate,previous,stock,tune100,alternate \
+  --stock-sample-ms 50 --candidate-sample-ms 100 --tuned-sample-ms 200 \
+  --candidate-host-idle=true --candidate-serve-flag=--ak-interactive=true \
+  --candidate-serve-flag=--ak-nice=8 --interactive \
+  --alternate-serve-flag=--ak-interactive=true --alternate-serve-flag=--ak-nice=0 \
+  --output /tmp/ak-mixed.jsonl > /tmp/ak-mixed.json
+```
+
+The 480-block pilot used the implementation from `08e584f`. It measured
++2.73% throughput over tuned stock [+1.80%, +3.89%], and −3.35%
+[−4.29%, −2.08%] against direct. Regression tests then exposed two
+control-plane issues. Status reads could extend server life, and failed
+execs could spend the interactive turn. The final build fixes both and
+holds initial same-root borrowing until an actual CPU reading. The two
+studies have distinct client and server hashes. They are kept separate.
+
+The final runtime sources are present at `4f7b4d6`, with the verification
+recipe and timed drivers at `e073765`. Trace headers identify the actual
+artifacts. Analysis is deterministic on the recorded data. The exact
+timing of a new run is not reproducible on demand.

@@ -1,8 +1,9 @@
 # Checking a local release candidate
 
-The build does not publish, tag, sign or upload anything. Use a clean
-checkout and record the source commit, Go and Python versions, and
-backend revision alongside the result.
+Local builds write files under `bin/` and `dist/`. The CI workflow retains
+candidate archives as run artifacts for 14 days. Neither path creates a
+tag or public release. Use a clean checkout and record the source commit,
+Go and Python versions, and backend revision alongside the result.
 
 ## 1. Verify the checkout
 
@@ -12,11 +13,13 @@ go version
 python3 --version
 make setup
 make verify
-go mod tidy
+make pool POOL_TEST_FLAGS=--race
+make fuzz evidence
+go mod tidy -diff
 git diff --exit-code
 ```
 
-Review the [evidence](evaluation.md), including regressions. If an adapter
+Review the [current comparison](performance.md) and [historical evidence](evaluation.md), including regressions. If an adapter
 changes, repeat the [tool checks](../bench/tools/README.md). If the backend
 changes, re-check build identification, the status and cancellation
 protocol, launch flags, signal handling, and journal fields against that
@@ -25,36 +28,66 @@ exact version. Run the independent-client checks on both target systems.
 ## 2. Build locally
 
 ```sh
-make release VERSION=v0.1.0-rc.1
+make release-check VERSION=v0.2.0-rc.1
 (cd dist && shasum -a 256 -c SHA256SUMS)
 ```
 
 Use `sha256sum --check SHA256SUMS` on a Linux system without `shasum`.
 Each operating system and architecture pair has a separate tarball under
 `dist/`. The included CLI uses the Go standard library with cgo disabled.
-Ripsaw is installed separately. Application archives deliberately omit
-third-party executables, raw traces and machine-specific settings.
+Ripsaw is installed separately. The archive includes an allowlist of
+patch and Go source files needed by `python3 pool/build.py --out ./ak-pool`.
+Build this optional helper on the target host. Application archives omit
+third-party executables, native helpers, raw traces and machine settings.
 
 The packager sorts members, fixes permissions, removes path and VCS
 information from the binary build and normalizes gzip and tar timestamps.
-Rebuild with the same toolchain and compare all four hashes. This checks
-byte stability in that environment. A digest alone cannot verify the person
-or service that produced it.
+`make release-check` repeats the build in a second output directory using
+the same toolchain. A different hash aborts staging. `make release` is the
+single-build variant. A digest alone cannot verify the person or service
+that produced the file.
 
 ## 3. Exercise each available target
 
-Extract into a fresh directory. Check `./ak version`, replay the mixed
-fixture and inspect the help text. Install or point to a compatible Ripsaw,
-run `./ak doctor`, and run a disposable trusted foreground command with a
-known exit code. A successful cross-build does not verify runtime behavior
-on another architecture.
+After `make backend`, run the smoke check against the candidate files.
+
+```sh
+make smoke VERSION=v0.2.0-rc.1
+make bundle VERSION=v0.2.0-rc.1
+```
+
+It verifies the manifest and native target, checks all packaged source
+bytes against the checkout, and replays the mixed fixture. It also runs
+foreground commands with a known argument and exit code against separate
+private servers. The optimized server is built from the archive itself.
+An optimized test must show evidence of an inline launch.
+
+The `bundle` target includes the smoke checks. It stages the tested CLI,
+the stock Ripsaw executable and the freshly compiled `ak-pool` under
+`dist/native/OS_ARCH/`. The runtime archive has its own `SHA256SUMS`.
+The packager reopens that archive, compares all program bytes and source
+assets, and exercises both private servers again without a backend
+environment override. Users of the resulting runtime need compatible OS
+libraries, but no Go or Python toolchain. Only the four CLI archives are
+covered by the cross-platform two-build reproducibility gate.
+
+In [CI](../.github/workflows/ci.yml), a single Linux job builds all four
+archives after the source checks succeed. Native Linux x64, Linux arm64,
+macOS arm64 and macOS Intel [hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+[download the same artifact by ID](https://github.com/actions/download-artifact#download-artifacts-by-id)
+and run these checks. Each retains its tested runtime as a separate
+workflow artifact. Branch and pull-request builds use `v0.0.0-ci.RUN_NUMBER`.
+For a version tag, the workflow validates the tag before passing it to
+Make, builds the corresponding version and includes the tagged source
+tree in the checksum manifest. Use the
+artifact only if the entire workflow, including `CI gate`, succeeded.
 
 Release archives built here have no Apple Developer ID signature or
 notarization. A public release needs a separately authorized repository,
 a name decision, configured maintainer and disclosure channels, and a
 review of distribution and signing requirements.
 
-## Local preview verification
+## Historical local preview verification
 
 The local `v0.1.0-rc.1` archives were built twice with Go 1.26.12 on macOS
 arm64 and compared byte for byte. The extracted macOS arm64 executable

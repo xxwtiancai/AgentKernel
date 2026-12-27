@@ -1,0 +1,49 @@
+{
+  "versions": {
+    "pi": "1.4.0",
+    "qwen": "0.30.9"
+  },
+  "sha256": {
+    "ak": "fcbebfcb5c33331dbb3773352feca9b1138cc112a59aae27a5cb936c67fdb6a0",
+    "ripsaw": "79d5f0da0a1647ba6dbc84ac8ac1d9e36995c0218039a92164c93f85c3e46d9d",
+    "pi": "de2b54d4f4bfbb844ce6d8077f63d715f7d8e80079dd9689b561e45b6679c81b",
+    "qwen": "16e11eeee8bd9cb7c6ad1e55c24e9df6df4edd2ecefe6af37287392f71c05645",
+    "pool": "945e904001f3e63f001bc5e0ed8fd312c15fe9355e21d0f98e45ea8d381ad140"
+  },
+  "checks": [
+    {
+      "same_pool": true,
+      "blocked_by": "label limit",
+      "holder": {
+        "name": "pi",
+        "role": "holder",
+        "code": 0
+      },
+      "waiter": {
+        "name": "qwen",
+        "role": "waiter",
+        "code": 130
+      },
+      "remaining": 0,
+      "attached_starts": 2,
+      "pool": "akpool-v1"
+    },
+    {
+      "same_pool": true,
+      "blocked_by": "label limit",
+      "holder": {
+        "name": "qwen",
+        "role": "holder",
+        "code": 0
+      },
+      "waiter": {
+        "name": "pi",
+        "role": "waiter",
+        "code": 130
+      },
+      "remaining": 0,
+      "attached_starts": 2,
+      "pool": "akpool-v1"
+    }
+  ]
+}

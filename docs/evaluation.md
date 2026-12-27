@@ -1,4 +1,8 @@
-# Evidence and limits
+# First stock-pool evaluation
+
+This report describes the original stock-only client. See the
+[optimized pool evaluation](performance.md) for the new preflight,
+bounded overlap and full-window measurements.
 
 [简体中文](evaluation.zh-CN.md)
 

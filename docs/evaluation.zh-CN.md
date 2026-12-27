@@ -1,4 +1,6 @@
-# 验证结果与使用建议
+# 原版后端的首轮评估
+
+本页保留原始客户端的结论与风险。优化池、新的前台探针和调优原版对照见[后续评估](performance.zh-CN.md)。
 
 [English report](evaluation.md) · [实测原始记录](../bench/results) · [复现步骤](../bench/README.md)
 

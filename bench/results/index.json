@@ -2,11 +2,56 @@
   "agent-runners-darwin-arm64.json": {
     "sha256": "fea1a778b42c1d6e95ad639723b6508d245330329e3db323f68b0da48fd33b17"
   },
+  "balanced-agents-darwin-arm64.json": {
+    "sha256": "2ab98617b93ae7f73b9fd6ab64ce187b6e1520b8aeb534bc4aa2171ebc6cb580"
+  },
+  "balanced-fanout-darwin-arm64.jsonl.gz": {
+    "blocks": 100,
+    "report_sha256": "35b58bad6838615e3bf198ba67c157bab885deea9543e52d775172cabb4b7248",
+    "schema": "compare-v1",
+    "sha256": "858097b9f530dfa58b5406f24339126fff254c526d7b61e4c9eeb59b33231f7a"
+  },
+  "balanced-interactive-darwin-arm64.jsonl.gz": {
+    "blocks": 100,
+    "report_sha256": "d49a533444ee32a703ec0c101d495cea076406c1f4249cd4a10e7168c7d07504",
+    "schema": "compare-v1",
+    "sha256": "0cee778ac3a03275ae36751d63e0643c429ccb3d7c754d3e14fd6c0b51aea2b5"
+  },
+  "balanced-limits-darwin-arm64.jsonl.gz": {
+    "blocks": 30,
+    "report_sha256": "7890d1cd8bad26712d44862c383cd792cdb5eb9fe63fd799fec638cb0e99546b",
+    "schema": "compare-v1",
+    "sha256": "6fb1dce2f444bbea10986e188a372dcb429f9ed2575e2ad4c741151ea5de9c91"
+  },
+  "balanced-mixed-darwin-arm64.jsonl.gz": {
+    "blocks": 480,
+    "report_sha256": "9c500b5726806cc571cfd5d6c3054f8ad3e16d2b5a3eeab97e8edd12692a47ca",
+    "schema": "compare-v1",
+    "sha256": "f1339cf85c5953a27945e8be87e9e64288b3ef6c3a84ad23f0becb6b5ef969b0"
+  },
   "balanced-pilot-darwin-arm64.jsonl.gz": {
     "blocks": 480,
     "report_sha256": "fd9938494a592a52caadd79d6b66e67660d54760b1575a4d76483f772d3680d4",
     "schema": "compare-v1",
     "sha256": "38472047c70819c19ff84f6dad2e39f48b1e6c10184ef6f16c257fc2739986c3"
+  },
+  "balanced-stream-darwin-arm64.jsonl.gz": {
+    "blocks": 60,
+    "report_sha256": "f8386aaee1415a06d894ab14375c4c473b4cdca95b58f0d7db6b68c489713863",
+    "schema": "compare-v1",
+    "sha256": "b697f523acd45a4126e6414ade3f98938782489cf837571c8f9fcabea9319ace"
+  },
+  "checks/balanced-darwin-arm64.jsonl.gz": {
+    "blocks": 120,
+    "report_sha256": "2419edea8be326cb12d7e5c31214233dc4f76193545169ee76c13c4671bd7180",
+    "schema": "checks-v1",
+    "sha256": "80fd3a42bd77eb1c55193ca3d46e2310c707f0227fbfe636d94254b7e105b56b"
+  },
+  "checks/stock-sweep-darwin-arm64.jsonl.gz": {
+    "blocks": 20,
+    "report_sha256": "1905aa3f6a3f9acdfbe133899f3d03bf41ac49045950ad4d031bc553f283d6c8",
+    "schema": "checks-v1",
+    "sha256": "10bcc583f049ea454e591e57686a8fdaad6f5eb5b5c1b52daeb5bd3d8f09e410"
   },
   "fanout-agentkernel-darwin-arm64.jsonl.gz": {
     "blocks": 30,
@@ -26,6 +71,12 @@
     "schema": 1,
     "sha256": "f48de3721593110171ff8082871268ca3cf0f6702d2adf66a4a95167ba925894"
   },
+  "matched-period-stream-darwin-arm64.jsonl.gz": {
+    "blocks": 300,
+    "report_sha256": "b14d10ca397e2d43a9f31033d03b4c9fd231e8f5bbeec1dd82ec5c81004d6aa9",
+    "schema": "compare-v1",
+    "sha256": "e3e83b8298077b7d9b053f020baa20a5be81e6f34010584fb688da30df82c948"
+  },
   "pilot-darwin-arm64.jsonl.gz": {
     "blocks": 30,
     "report_sha256": "838d7230a9f6839ba3a46b58507b8f09f893ab22456ac7fbcfc72b21e4dd14dd",
@@ -35,6 +86,9 @@
   "rc1-darwin-arm64.json": {
     "sha256": "85c9c430e4dddc52b96f88d71430b1fb0c6c3d5001b0a983b0917ab01485ca38"
   },
+  "runtime-v0.2.0-rc.1-darwin-arm64.json": {
+    "sha256": "0785c8c00292f20137b6cb7f0288b118caa58b73da659d31ad38803659f6e423"
+  },
   "stock-sweep-darwin-arm64.jsonl.gz": {
     "blocks": 20,
     "report_sha256": "9ba7fd6bd1d1a2a9450511e4944f994038855dcbacef792576a83d711803be7e",
@@ -43,6 +97,24 @@
   },
   "tools-darwin-arm64.json": {
     "sha256": "fe421aafac3afde75e401c74fb839031004a923b800aaf4147cbae59540b6c5b"
+  },
+  "tools/balanced-darwin-arm64.jsonl.gz": {
+    "blocks": 30,
+    "report_sha256": "268fb476d697e8b2d8244b3b013d2dd855916a43cc454c169a73d5fd51d220cf",
+    "schema": "tools-pair-v2",
+    "sha256": "b8e2848419a4e106de7f9acf7a7bf43839d73b1c7bdfdf1a8f19fefaf06d2db1"
+  },
+  "tools/stock-sweep-darwin-arm64.jsonl.gz": {
+    "blocks": 20,
+    "report_sha256": "3a413bd7408f4916009e2e701214bc98a36f42718974284c77e85fe318c2da3c",
+    "schema": "tools-pair-v2",
+    "sha256": "c346fa7cae5301e457fef1a97aace0e66338e971846695149436a520aaa1d172"
+  },
+  "tools/study-initial-darwin-arm64.jsonl.gz": {
+    "blocks": 20,
+    "report_sha256": "9539b69e817be4961a95fa83f422038c0f4eb470b0074cb8967fc16799f7e651",
+    "schema": "tools-pair-v1",
+    "sha256": "84a72e1b9dc798f7943e78ea6066be4472fb7b40f4e8a1a10c30a5296bf106f7"
   },
   "validation-darwin-arm64.jsonl.gz": {
     "blocks": 30,

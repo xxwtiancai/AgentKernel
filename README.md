@@ -2,7 +2,7 @@
 
 **One local queue for commands from multiple coding agents.**
 
-[简体中文](README.zh-CN.md) · [Operations](docs/operations.md) · [Design](docs/design.md) · [Measurements](docs/evaluation.md) · [Contributing](CONTRIBUTING.md)
+[简体中文](README.zh-CN.md) · [Operations](docs/operations.md) · [Design](docs/design.md) · [Measurements](docs/performance.md) · [CI](.github/workflows/ci.yml) · [Contributing](CONTRIBUTING.md)
 
 When one terminal is building Rust and another starts a browser suite, each
 tool sees the same machine. `ak` lets cooperating callers share a CPU budget,
@@ -12,15 +12,42 @@ cancel a particular request from a different terminal.
 
 **Development preview** · macOS and Linux · Go 1.24+ · MIT
 
-The live path uses [Ripsaw v0.5.7](https://github.com/shreeve/ripsaw/tree/v0.5.7).
-The Go module has no third-party library dependencies. A separate offline
-simulator tests proposed policies without changing live scheduling.
+The CLI uses the Go standard library. The default backend is
+[Ripsaw v0.5.7](https://github.com/shreeve/ripsaw/tree/v0.5.7). For concurrent
+development sessions, `ak serve` runs a small extension inside the same
+admission loop. It can overlap a second managed command on a busy host,
+share recent CPU usage among sibling requests and give an authorized short
+check the next eligible turn. A normal `ak run` never replaces a live pool.
+
+## Local measurements
+
+The first mixed burst lost 44.28% of direct throughput. In a new
+480-block comparison, the previous release overlapped the two payloads
+in zero blocks. The optimized server did so in all 480. It finished
+**4.08% below direct** and **84.27% above the previous release**.
+
+| Compared with tuned stock Ripsaw | Paired change | 95% interval |
+| --- | ---: | ---: |
+| Two simultaneous jobs, 480 blocks | +3.11% throughput | +2.13% to +4.41% |
+| Four successive pairs, both at 500 ms, 300 blocks | +5.22% throughput | +3.62% to +6.77% |
+| Git and gofmt sessions, 120 blocks | +26.54% throughput | +20.64% to +35.54% |
+| Small session in a 10-to-1 fanout, 100 blocks | −68.31% entry P95 | −76.16% to −30.78% |
+
+These are profile-specific results on one busy Apple silicon Mac. The
+two-command foreground latency estimates fit a 5% screen, but their
+confidence intervals allow larger regressions. The strict profile kept
+the probe faster. The first Cargo and Chromium comparison trailed tuned
+stock. See [all controls, failures and follow-ups](docs/performance.md).
 
 ## Start in two terminals
 
-Build both executables in this checkout with Go and Make. On macOS, install
-the Command Line Tools for Xcode first. No system service or global PATH
-change is required.
+If you already have the [native runtime](docs/releasing.md), its three
+programs are siblings. Run `./ak doctor` from the extracted directory and
+use `./ak` in place of `./bin/ak` below. No local build is needed.
+
+For a source checkout use Go 1.24+, Git, Make and Python 3.9+. macOS needs the Command Line
+Tools for Xcode. This builds `bin/ak`, `bin/ripsaw` and `bin/ak-pool`
+locally. No system service or global PATH change is required.
 
 ```sh
 make setup
@@ -32,13 +59,41 @@ The server starts the command. Use `--trust-pool` only inside a shared
 permission boundary. A common Unix user cannot establish sandbox equivalence.
 Read the [security policy](SECURITY.md) before connecting an agent.
 
-In terminal A, hold a named resource for 20 seconds.
+### Opt in to the optimized pool
+
+When the shared endpoint is idle, start the foreground server in terminal A.
+
+```sh
+./bin/ak serve --ak-nice=8 --ak-interactive=true
+```
+
+Use terminal B for a short check. Give each independent session a stable
+root key. Use the same key for its children and omit `--interactive` on
+ordinary background work.
+
+```sh
+./bin/ak run --trust-pool --transport=attached --session review \
+  --group-by session --interactive -- /bin/echo ready
+./bin/ak status --json
+```
+
+Check for `pool_version` equal to `akpool-v1`. These settings lower new
+background children’s scheduling priority on a best-effort basis. They
+leave existing processes alone. Without a live optimized server, the
+ordinary auto-start path still starts stock Ripsaw. An explicit
+`--transport=attached` fails if the optimized path is unavailable.
+See [limits and rollback](docs/operations.md).
+
+### Try a lock on either backend
+
+Use two client terminals. If you started the foreground server, keep it
+running in its own terminal. In client A, hold a resource for 20 seconds.
 
 ```sh
 ./bin/ak run --trust-pool --session build --lock shared-target -- sleep 20
 ```
 
-In terminal B, request that resource, then inspect the queue.
+In client B, request that resource, then inspect the queue.
 
 ```sh
 ./bin/ak run --trust-pool --session check --lock shared-target -- echo ready &
@@ -67,13 +122,14 @@ The [launcher guide](examples/launchers.md) shows shell and Python integration.
 | --- | --- | --- |
 | Shared output directory | `--lock KEY` | One live holder for this explicitly named resource across projects |
 | Known transient demand | `--memory 2GiB --disk 1GiB` | Pinned memory estimate and working-volume space estimate |
-| One root floods a project | `--session ROOT --group-by session` | Use a stock fairness account per project and root pair, consistently across clients |
+| One root floods a project | `--session ROOT --group-by session` | Account for siblings together within their project on the optimized server |
 | An already managed command calls `ak` | No additional resource flags | Inherit the existing grant and parent jobserver |
 | A short local operation needs no coordination | `--direct` or the original command | Bypass the pool explicitly |
 
 Default grouping is by project. `--session` identifies related work and
-propagates to children. Opt-in session grouping can increase the share of
-projects that have many roots. Use stable launcher-assigned keys. Do not use
+propagates to children. With `--group-by session`, the optimized server
+keeps the project share. Stock Ripsaw uses a project per root pair, which
+can increase the share of a many-root project. Use stable launcher-assigned keys. Do not use
 a prompt, secret, or random per-command value as a grouping key.
 
 ### Cargo and Playwright
@@ -116,16 +172,10 @@ claim. The smaller `d` can pass once. After `d` and `a` finish, `c` fits.
 
 The [replay guide](docs/replay.md) also covers simultaneous arrivals,
 a 10-to-1 fanout, missing measurements, and restoring capacity after idle
-samples. Live commands **do not** use these experimental decisions.
+samples. Live commands take fixed worker settings. Joint worker selection and
+multi-resource lookahead are still offline experiments.
 
 ## What has been verified?
-
-In a 30-block local comparison, named locks completed 120/120 tasks versus
-65/120 under direct contention. Configured stock Ripsaw also reached
-120/120. Opt-in session grouping shortened the small session's wait inside
-AgentKernel, while a restrictive two-CPU pool reduced mixed-workload
-throughput versus direct execution. Read the [controls and uncertainty](docs/evaluation.md)
-before adopting a setting.
 
 - Real separate client processes, shared-pool discovery, argv and stream
   fidelity, queue and running cancellation, stale IDs, client loss, pool
@@ -133,12 +183,15 @@ before adopting a setting.
 - [Real tool fixtures](bench/tools/README.md) record overlapping Cargo build
   scripts and Playwright worker processes. These counts do not measure
   CPU isolation or application correctness.
-- [Paired local measurements](docs/evaluation.md) include failed work,
-  direct execution, static limits and configured native Ripsaw. No general
-  speedup or protection of unwrapped workloads is claimed.
+- The [original comparison](docs/evaluation.md) retains early failures and static controls.
+- [The comparison harness](bench/compare.md) retains failed commands and
+  checks real outputs. These measurements cannot establish editor latency
+  or universal speedups.
 
 ```sh
-make verify    # after make setup, requires Python 3.9+
+make verify     # after make setup, both backend modes
+make evidence   # re-evaluate archived measurements offline
+make perf       # three fresh blocks, requires a new measurements/ directory
 ```
 
 AgentKernel does not intercept every shell command, preempt arbitrary

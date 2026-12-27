@@ -41,6 +41,28 @@ Use `terminal-b` for an unrelated session. To compare session grouping in a
 single project, add `--group-by session` to every participating top-level
 call. Leave that option out for nested invocations and named locks.
 
+## Require the optimized transport for short checks
+
+Start `ak serve --ak-interactive=true` once in a trusted terminal on an
+idle endpoint. Check `ak status --json` from both launchers. Look for
+`pool_version` equal to `akpool-v1` and `ak_interactive` equal to true.
+A launcher that wants a short approved check to fail if this route is
+unavailable can use the following function.
+
+```sh
+run_review_check() {
+  ak run --trust-pool --transport=attached --group-by session --interactive -- "$@"
+}
+
+run_review_check git diff --check
+```
+
+Use the stable project and session variables from the preceding example.
+Keep long builds on the ordinary path. A named lock or a new Cargo
+jobserver requires the helper and is incompatible with a forced attachment.
+The preference never interrupts a running task. See the
+[operator controls](../docs/operations.md) for switching back to stock.
+
 ## Programmatic launcher
 
 The following Python snippet forwards the child streams and uses a

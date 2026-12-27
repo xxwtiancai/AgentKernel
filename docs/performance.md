@@ -1,0 +1,304 @@
+# Performance of the optional pool
+
+[简体中文](performance.zh-CN.md) · [Reproduce](../bench/compare.md) · [Raw observations](../bench/results) · [Original evaluation](evaluation.md)
+
+## Two simultaneous commands
+
+**The final build delivered 3.11% more completed commands per minute
+than tuned stock** on this burst, with a paired 95% interval of +2.13%
+to +4.41%. Relative to direct execution the estimate was **−4.08%**
+[−5.01%, −2.85%]. The 5% throughput screen passed by point estimate.
+Its lower confidence bound missed by 0.01 percentage points.
+
+[480 complete randomized blocks](../bench/results/balanced-mixed-darwin-arm64.jsonl.gz)
+on a 10-logical-CPU Apple silicon Mac with 32 GiB RAM. All **6,720 commands**
+completed. Each row reports medians across the 480 batches. Queue is the
+larger of the two backend queue-to-launch intervals in each batch. All
+durations are in milliseconds. Probe values are medians of batch P95s.
+
+| Profile | Commands/min | Elapsed | Queue | Payload overlap | Full P95 | Payload P95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Direct | 422.29 | 284.16 | — | 155.00 | 4.421 | 5.142 |
+| Previous CLI v0.1.0-rc.1, strict stock | 220.67 | 543.80 | 249 | 0 | 2.263 | 2.447 |
+| Strict stock, per-root projects | 228.12 | 526.03 | 244 | 0 | 2.263 | 2.487 |
+| Tuned stock, 200 ms | 394.53 | 304.16 | 7 | 155.01 | 4.232 | 5.108 |
+| Tuned stock, 100 ms | 394.17 | 304.44 | 7 | 156.44 | 4.261 | 5.123 |
+| Optimized, no nice increment | 408.33 | 293.88 | 2 | 156.95 | 4.287 | 5.223 |
+| Optimized, nice increment 8 | 406.25 | 295.38 | 2 | 154.92 | 4.218 | 4.990 |
+
+- The optimized pool overlapped work in 480/480 trials. The previous
+  release and strict native pool each did so in 0/480. Each candidate
+  trial began at zero observed host idle and needed one additional
+  admission. All 960 launches used the attached path. All 960 background
+  priority adjustments succeeded. Paired throughput increased 84.27%
+  [+82.36%, +86.41%] over the previous release in this experiment.
+- Tuning stock recovers most of the loss. Relative to 200 ms tuned stock,
+  the full probe P95 changed **+2.10%** [−4.95%, +8.86%] and payload
+  P95 changed **+2.52%** [−6.42%, +11.37%]. Both point estimates are
+  within 5%. The intervals permit larger regressions. Relative to direct,
+  the changes were −3.90% [−8.03%, +2.40%] and +0.98% [−5.82%, +8.99%].
+  Paired estimates are calculated within blocks, so dividing two table
+  entries can give a different magnitude or even sign.
+- **The strict profiles kept the independent probe more responsive.**
+  Full P95 rose from 2.26 to 4.22 ms when switching from the previous
+  release to the balanced profile. If single-task latency under saturation
+  matters more than overlap, retain the strict host-idle gate. A 5%
+  foreground guarantee relative to that profile would be false.
+- At the same 100 ms sampling interval the candidate gained 3.57%
+  [+2.49%, +4.33%] over configured stock. Without the extra nice
+  increment the optimized client still gained 2.88% [+1.60%, +4.91%]
+  over 200 ms stock. Comparing nice +8 directly with no increment gave
+  −0.21% [−1.29%, +1.02%] on throughput. There is no clear benefit
+  from changing process priority alone.
+
+### Session fairness and interactive response
+
+In the [10-to-1 fanout](../bench/results/balanced-fanout-darwin-arm64.jsonl.gz),
+A submits ten jobs at once and B becomes ready 40 ms later. **All 5,500
+commands completed** across 100 blocks and five arms. The previous client
+also used session grouping in this case. Time includes process startup.
+
+| Profile | B entry P95 (ms) | B return P95 (ms) | B actually submitted last | Median batch (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Direct | 508.62 | 519.67 | No server | 405.64 |
+| Previous CLI | 882.92 | 948.92 | 33/100 | 1,729.20 |
+| Strict stock | 961.75 | 1,019.11 | 45/100 | 1,581.48 |
+| Tuned stock | 1,080.17 | 1,119.25 | 53/100 | 996.34 |
+| Optimized | 342.32 | 350.90 | 59/100 | 947.58 |
+
+Against tuned stock B's entry P95 fell **68.31%** [−76.16%, −30.78%]
+and return P95 fell 68.65% [−74.59%, −34.09%]. The heavy root finished
+6.90% sooner [−8.81%, −3.09%]. Batch time changed −6.90%
+[−8.85%, −3.09%], throughput +7.42% [+2.97%, +9.62%]. Full and payload
+probe P95 changed −2.01% [−12.26%, +2.02%] and +0.06%
+[−3.36%, +6.12%]. The wait target cleared the 25% threshold even at
+the adverse confidence bound. The payload probe interval crossed 5%.
+
+B entered before the last background exit in every trial of every arm.
+No trial was filtered by arrival order. High external load affected the
+tails. Direct execution let all eleven clients run without the two-slot
+limit. Its batch completed faster at the cost of a 15.75 ms median
+full-window P95 versus 1.70 ms on the optimized pool.
+[Integration tests](../integration/optimized_test.go) separately hold the
+only slot, confirm queue order and verify an unrelated project's first
+turn and bounded interactive priority.
+
+### An explicit short check
+
+In [100 more blocks](../bench/results/balanced-interactive-darwin-arm64.jsonl.gz),
+four background commands from two roots arrive together. One root adds
+a short check 100 ms later. Each managed arm received the check last
+in 100/100 trials. All 2,500 commands completed. Only the optimized
+request asked for the operator-authorized preference. The server lowered
+priority for 400 of 400 background commands and none of the checks.
+
+| Profile | Check return P95 (ms) | Checks entering before final background exit | Median commands/min | Full P95 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Direct | 189.41 | 100/100 | 861.76 | 4.188 |
+| Strict stock | 1,032.60 | 0/100 | 295.72 | 1.603 |
+| Tuned stock | 594.06 | 5/100 | 497.99 | 2.340 |
+| Tuned stock with a dedicated foreground project | 384.83 | 100/100 | 488.21 | 2.140 |
+| Optimized | 308.02 | 100/100 | 526.83 | 2.239 |
+
+- Against ordinary per-root tuned stock, return P95 improved **48.15%**
+  [−54.61%, −40.76%] and throughput improved 5.21% [+3.43%, +6.65%].
+  Background completion slowed by 8.49% [+5.11%, +10.75%]. The marked
+  request can move ahead of ordinary jobs, so the last background exit
+  and the last exit of the entire batch can change in opposite directions.
+- Giving stock a separate account for the final request is a stronger
+  latency control. The improvement shrank to **19.958%** [−40.44%,
+  −5.11%], narrowly missing the 20% screen. Throughput rose 6.88%
+  [+4.41%, +9.15%], and background completion time fell 6.44%
+  [−7.88%, −4.21%]. Full and payload probe P95 changed +1.68%
+  [−4.32%, +9.74%] and +4.52% [−0.74%, +12.33%].
+- Unrestricted direct execution still returned this check fastest.
+  Its full-window probe P95 was higher, and it did not enforce the two
+  live slots.
+
+## Two concurrent tool sessions
+
+One session issues ten distinct Git code searches. Another runs gofmt
+on ten different Go files. Each root waits for its own previous result.
+The test checks the output of every command byte for byte. A separate
+[stock calibration](../bench/results/checks/stock-sweep-darwin-arm64.jsonl.gz)
+picked a 500 ms period. All **9,600 commands** across
+[120 new blocks](../bench/results/checks/balanced-darwin-arm64.jsonl.gz)
+were verified, including all 2,400 candidate receipts.
+
+| Profile | Commands/min | Batch (ms) | Search stream (ms) | Format stream (ms) | Probe P95 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Direct | 2,865.07 | 418.84 | 418.84 | 176.61 | 1.785 |
+| Strict stock | 1,612.03 | 744.45 | 744.45 | 657.31 | 1.606 |
+| Tuned stock | 1,715.60 | 700.53 | 700.53 | 412.30 | 1.676 |
+| Optimized | 2,275.11 | 527.47 | 527.47 | 287.71 | 1.566 |
+
+Paired throughput increased **26.54%** [+20.64%, +35.54%] over tuned
+stock. The independent full-window P95 changed −7.73% [−13.65%, +0.74%].
+Short, uncoordinated direct calls were faster. The optimized path lost
+19.71% [−22.04%, −16.69%] to direct while providing supervision.
+The external workload changed substantially over the run. The test
+does not insert timing instrumentation inside Git or gofmt.
+
+## Cargo and real Chromium workers
+
+Cargo checks eight fresh crates offline with `-j2`. Playwright uses two
+workers to run six local page interactions without artificial delays. The
+[fixture](../bench/tools/README.md) checks new metadata files, report
+counts, worker identities, run IDs and both terminal receipts. It keeps
+the tools' original arguments. The probe covers the whole command pair,
+with no separate payload-entry timestamps.
+
+The [initial calibration](../bench/results/tools/study-initial-darwin-arm64.jsonl.gz)
+retains two early Playwright exits on stock, one each at 50 and 200 ms.
+Neither arm received a timing rank. A separate diagnostic reproduced a
+missing-directory failure during recursive test discovery while a build
+directory was being renamed. The original stderr was discarded, so the
+two specific failures cannot be attributed definitively. The revised
+fixture uses sibling workspaces under one shared endpoint and records a
+sanitized error category. It passed all 80 trials of the
+[fresh calibration](../bench/results/tools/stock-sweep-darwin-arm64.jsonl.gz).
+The 200 ms stock arm again had the highest median throughput.
+
+In the [first 30 holdout blocks](../bench/results/tools/balanced-darwin-arm64.jsonl.gz)
+all 240 commands completed, including 960 crate artifacts and 720 browser
+checks. Both the optimized and tuned servers overlapped commands in 30/30
+trials. Strict stock overlapped in 0/30. The original 100 ms profile with
+an extra nice increment of 8 improved throughput over strict stock by
+56.55% [+35.82%, +70.28%]. It **missed the throughput guardrail** against
+tuned stock at −6.95% [−19.43%, +1.60%]. Full-window foreground P95
+changed −0.25% [−17.20%, +11.58%]. The median maximum launch wait was 2 ms
+versus 20.5 ms for tuned stock. The early launch alone could not determine
+the total duration of the browser run.
+
+## Repeated arrivals, a light command and contention
+
+The [first sustained test](../bench/results/balanced-stream-darwin-arm64.jsonl.gz)
+delivered four pairs 200 ms apart, with 60 blocks and 2,400 completed
+commands. The optimized pool completed a median 361.42 commands/min
+against 354.16 with tuned stock, 208.11 with strict stock and 463.95
+without a live-task limit.
+
+- **The original sustained screen failed.** The paired throughput change
+  against the fastest calibrated stock interval, 500 ms, was effectively
+  zero [−3.85%, +4.88%]. Full P95 changed +8.40% [−0.13%, +22.52%]
+  and payload P95 +13.81% [−2.35%, +29.54%], both over the 5% point
+  limit. Matching the stock interval to 100 ms gave +2.73% throughput
+  [+0.44%, +7.03%] with full and payload P95 changes of −1.91% and
+  −8.05%. Differences in sampling and external load matter.
+- Against direct execution, the two-slot pool gave up 22.06% throughput
+  [−25.33%, −19.88%] but cut full-window P95 by 29.39%
+  [−35.82%, −24.15%]. The single-burst result does not carry over to an
+  unconstrained queue of eight commands.
+
+### Matching the sustained sampling interval
+
+A [fresh 300-block comparison](../bench/results/matched-period-stream-darwin-arm64.jsonl.gz)
+kept the same binaries, limits, priority and 200 ms arrivals. All **9,600
+commands** finished. It included the original 100 ms pool, the same pool
+at the stock control's 500 ms interval, 500 ms tuned stock, and direct.
+The longer interval was fixed before collecting these blocks.
+
+| Profile | Commands/min | Elapsed (ms) | Full P95 (ms) | Payload P95 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Direct | 483.34 | 993.09 | 3.858 | 3.990 |
+| Tuned stock, 500 ms | 373.28 | 1,285.89 | 3.043 | 3.294 |
+| Optimized, 100 ms | 386.17 | 1,242.99 | 3.169 | 3.461 |
+| Optimized, 500 ms | 391.76 | 1,225.26 | 3.050 | 3.298 |
+
+- At the same 500 ms interval, throughput improved **5.22%** [+3.62%,
+  +6.77%] over tuned stock. Full P95 changed −0.38% [−3.59%, +3.91%].
+  Payload P95 changed −0.87% [−4.42%, +3.01%]. Both confidence bounds
+  cleared the 5% guardrail in this experiment.
+- Against the 100 ms optimized arm in these same blocks, the 500 ms arm
+  gained 2.12% throughput [+0.55%, +3.42%]. The original 100 ms profile
+  itself now gained 2.81% over tuned stock with both probe point estimates
+  below +1%. The difference from the first 60 blocks cannot be attributed
+  entirely to sampling.
+- Against direct, the matched 500 ms pool lost 18.29% throughput but
+  reduced full P95 by 18.77%. A slower sample can also delay detecting
+  a change in demand or pressure. This is a workload-specific option,
+  and the shipped default remains 100 ms.
+
+### Light commands and exclusive access
+
+In the [30-block wait and lock controls](../bench/results/balanced-limits-darwin-arm64.jsonl.gz),
+a command waiting 1.1 seconds had +0.87% elapsed overhead [+0.32%, +1.63%]
+against direct. For conflicting writers, each managed arm finished 120/120,
+while uncoordinated direct execution returned 60 conflicts in 120 attempts.
+No incomplete arm qualified for timing. The optimized lock path cost
+3.59% throughput [−5.85%, −0.30%] against tuned native label limits.
+It retains the helper for the additional inherited advisory lock.
+
+[Pi and Qwen Code shell runners](../bench/results/balanced-agents-darwin-arm64.json)
+also swapped lock ownership in separate private pools. Each completed
+an interactive attachment. A waiter cancelled in the queue returned 130,
+the holder finished normally and neither run left outstanding work.
+These checks used the local shell execution components with fixed test
+input. They made no provider calls.
+
+## What changed in the experiment
+
+The original comparison measured a **44.28% paired loss** against direct
+execution for two simultaneous commands. Their supervised workloads never
+overlapped in the 30 original project-grouped trials. All 30 direct pairs
+overlapped. Strict stock Ripsaw showed the same serialization. The issue was
+the interaction of a saturated host with the idle gate, in addition to
+the cost of launching a helper.
+
+The first 100 events in the original probe covered scheduled offsets
+0–198 ms. In 16 of 30 original project-grouped trials none occurred
+inside a payload. The follow-up retains that opening statistic and adds
+two windows. **Full** includes each scheduled event from readiness to
+the last client exit. **Payload** uses the union of measured workload
+intervals, including intentional waits. Neither is an editor benchmark.
+The older and newer percentages must not be subtracted as a paired result.
+
+### Protocol
+
+- Host throughput and foreground delay are observed together. A separate
+  process round-trips 32 KiB on a fixed schedule and charges backlog to
+  the original arrival. Take each trial's nearest-rank P95, then the
+  median of paired changes. Small-session latency uses one observation
+  per block and compares P95s across blocks. Intervals resample 2,000
+  sets of whole paired blocks. Results are unadjusted across secondary
+  endpoints.
+- Fresh private servers, two estimated CPU units and two live slots.
+  Disk observation and session accounting are common to managed trials.
+  Linux cgroups are off in this experiment. Server and probe setup are
+  untimed. Caller process creation, queueing, command startup and final
+  client exit are timed. The machine was busy with unrelated work.
+  Cache state, external load and thermal conditions were uncontrolled.
+- Every strategy runs the same scheduled source work in shuffled order
+  within a block. A failure disqualifies an entire arm for that case.
+  Throughput counts completed original commands per minute. Neither
+  child processes nor probe observations count as independent successes.
+- The strict stock control keeps host idle on at 50 ms. The configured
+  stock control maps roots to projects and disables host-idle feedback.
+  A separate 20-block sweep of 50, 100, 200 and 500 ms chose 200 ms for
+  the initial mixed burst and 500 ms for the longer stream by median
+  useful throughput. The two controls use the same unmodified v0.5.7
+  binary. The new pool keeps host feedback, uses 100 ms readings and
+  grants one conditional overlap. See [policy and limits](design.md).
+- The launcher and probe run at nice +8. The evaluated profile requests
+  an additional nice increment of 8 for new managed background commands.
+  Only the final interactive request is marked. Priority adjustment is
+  best effort. The profile combines policy, transport and launch changes.
+  An experimental Darwin background scheduling class timed out during
+  development and was discarded.
+- The primary screen allows 5% loss in throughput and 5% increases in
+  both full and payload P95 (0.05 ms on a sub-millisecond baseline).
+  Use the adverse confidence bound to claim a limit with 95% confidence.
+  A point estimate alone passing a screen gives weaker evidence. Small
+  root waiting targets a 25% reduction with at most 10% extra time for
+  the heavy root and 5% for the batch. The marked interactive response
+  target is a 20% reduction. No timing threshold blocks pull requests.
+
+### Reproduction
+
+`make setup` installs local builds. `make perf BLOCKS=3` checks a short
+contemporary comparison. Use the [synthetic driver](../bench/compare.md)
+or [real commands](../bench/tools/README.md) for longer campaigns with
+the settings in each trace header. `make evidence` validates compressed
+raw-file digests, recomputes the reports and checks their canonical
+digests against the committed index. This checks the evidence in the
+repository. It does not rerun timings on the reader's machine.

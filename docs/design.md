@@ -8,14 +8,13 @@ taken by one CLI is already stale when a second CLI arrives.
 ## Live path
 
 ```text
-caller A  ── ak run ─┐
-                     ├─ attached Ripsaw clients ─┬─ one same-user pool
-caller B  ── ak run ─┘                            │   project fairness
-                                                  │   CPU, memory, disk, job caps
-                       stdin / stdout / stderr ────┘
-                                                         │ grant
-                                                         ▼
-                                              ak _exec → original argv
+  ak run       ┌─ attached request + stdio ───────┐
+     │         │                                  ▼
+     └─────────┤                       one Ripsaw event loop
+               │                          │ account, choose, debit
+               └─ stock CLI + helper ─────┘
+                                          ▼
+                                 supervised foreground task
 ```
 
 1. The caller separates options at the first literal `--`. A direct call
@@ -28,26 +27,83 @@ caller B  ── ak run ─┘                            │   project fairness
    server build. Passive reads and cancellation use two small operations
    from the [pinned v0.5.7 wire protocol](https://github.com/shreeve/ripsaw/blob/c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6/cmd/ripsaw/wire.go).
    A live status read never starts a process. A lookup after completion
-   can invoke the backend's read-only history command. Actual submissions use the
-   unmodified `ripsaw run` executable, including its stdio handling,
-   supervision and optional jobserver.
-4. A new random 128-bit request ID travels in the run name. The job label is
-   stable across calls. By default a backend project represents a project,
-   with the session retained for attribution. With explicit session grouping,
-   a backend project represents the pair (project, root). Every child under
-   that pair shares its account. This can give a many-session project more
-   weight against other projects. A global named lock instead uses a single
-   shared backend label and a live limit of one.
-5. The launcher becomes the attached client via exec. The server starts the
-   helper after admission. It strips the command envelope, checks severe
-   pressure on macOS, optionally acquires a nonblocking crash guard, then
-   becomes the target with its original arguments. No shell is inserted.
-   This keeps the target arguments out of the stock journal and preserves
-   the PID used for supervision.
+   can invoke the backend's read-only history command.
+4. With an active optimized server, an ordinary local command sends a single
+   [attached request](../internal/backend/submit.go) over a Unix socket.
+   The kernel peer PID must match the preflight answer. SCM_RIGHTS carries
+   stdin, stdout and stderr. The private byte payload contains the absolute
+   executable and NUL-delimited argv. The server validates it, replaces the
+   public representation with `ak _exec` and retains the actual vector on
+   the client object. Acceptance and the terminal result use that socket.
+5. Stock servers, locks and Cargo jobservers use the original `ripsaw run`
+   client and an exec helper. This preserves descriptor inheritance for
+   jobserver tokens and advisory locks. The helper removes the encoded
+   arguments from the environment, checks macOS pressure, takes a requested
+   lock without blocking and execs the target. No shell is inserted.
 6. The caller receives the original exit code or a backend error. Status
    correlates only recognized AgentKernel labels and names. A terminal
    receipt comes from [Ripsaw history](https://github.com/shreeve/ripsaw/blob/c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6/cmd/ripsaw/history.go).
    A dropped or rotated receipt leaves the outcome unknown.
+
+## One optional extension
+
+The [build recipe](../pool/build.py) asks Go for the pinned v0.5.7 module.
+It checks the expected module digest, recomputes the
+[Go directory hash](https://pkg.go.dev/golang.org/x/mod/sumdb/dirhash#Hash1)
+over the cached archive, and applies a [version-specific patch](../pool/ripsaw.patch)
+in a fresh directory. The patch is applied to an exact source revision.
+The Go module cache is never edited. The stock executable remains available.
+Only the server changes when the operator starts `ak serve` on the normal
+endpoint. A running pool and a second claimant cannot both own its listener.
+
+**Admission.** The original scheduler caps starts on host idle as well
+as its private CPU budget. A saturated host can serialize two independent
+jobs even when the pool has room for both. In the balanced profile, a
+[bounded exception](../pool/_policy/agentkernel.go) applies only when the
+host-idle test alone would prevent another start. It requires exactly one
+live managed job, a managed candidate that fits the free budget including
+its learned launch charge, a budget and live limit of at least two, and
+available pressure and host observations. A cancellation, missing task
+reading, active solo, protected turn or pressure guard prevents borrowing.
+The host reading must be at most the larger of 250 ms and three sampling
+periods old. Job caps, label limits, memory, disk pacing and space checks
+still run. Ordinary unborrowed starts retain upstream charging semantics.
+
+The loop also observes its own timer delay. Two consecutive delays of at
+least 20 ms suspend borrowing. Four healthy observations re-enable it.
+This local congestion signal does not measure another application's
+latency. The evaluation uses an independent foreground process.
+
+**Fairness.** A random 128-bit attempt ID travels in the run name. The
+job label stays stable for learning and cancellation. With session
+grouping the stock client uses one project per project/root pair. The
+extension restores the outer project and keeps a second service counter
+for the root. Unspecified roots share one managed account per project.
+Every provisional and reconciled CPU charge updates all three levels.
+A two-second half-life matches the parent account. A new job from an
+existing root cannot reset the root's service. Within one root the
+ordinary per-job comparison still breaks ties. Named resources keep
+their cross-project label and limit of one.
+
+During a busy period the first start can leave a borrowed second slot
+available for a different root until the initial task's first usable CPU
+reading. A timer tick too early to measure that task cannot spend this
+grace. It never holds an ordinary native slot. With operator permission,
+one marked interactive command can pass eligible ordinary work. With
+both classes still eligible, the next turn belongs to ordinary work.
+Reserved turns and exclusivity come first. Grants are non-preemptive.
+Only a successful launch advances these preference and overlap counters.
+A failed launch still follows upstream failure accounting.
+
+**Launch.** For a compatible local attached task on Darwin the server
+uses [posix_spawn](../pool/_server/launch_darwin.go) with a new session,
+the requested directory, explicit stdio, a cleared signal mask and
+close-on-exec by default. Linux retains the cgroup-aware launcher. The
+existing wait4 loop owns reaping, cancellation, timeouts and metering.
+The server never tries a second launcher after an attempted spawn.
+A configurable nice increment applies only to new, noninteractive managed
+children. Its success counter indicates that the OS call succeeded.
+It cannot establish the priority of every descendant.
 
 ## Safety and limits
 
@@ -69,7 +125,7 @@ is part of this implementation.
 
 | Evidence | Decision | Boundary |
 | --- | --- | --- |
-| [Ripsaw scheduling code](https://github.com/shreeve/ripsaw/blob/c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6/internal/pool/pool.go#L645-L779) and [learned startup charge](https://github.com/shreeve/ripsaw/blob/c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6/internal/pool/learned.go) | Reuse its project accounting and immediate startup debit. Compare session mapping before considering a fork. | A cold charge is independent of a Playwright worker count. |
+| [Ripsaw scheduling code](https://github.com/shreeve/ripsaw/blob/c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6/internal/pool/pool.go#L645-L779) and [learned startup charge](https://github.com/shreeve/ripsaw/blob/c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6/internal/pool/learned.go) | Reuse its project accounting and immediate startup debit. Retain the stock project comparison and charge roots at the same update sites. | A cold charge is independent of a Playwright worker count. |
 | [ToolSched, §3.3](https://arxiv.org/html/2611.05269v1) | In replay, account for new claims invisible to the sampling window and separate CPU service from memory peaks. | The paper uses different sampling and prediction policies. Its performance figures do not measure this binary. |
 | [AgentCgroup](https://arxiv.org/abs/2602.09345) | Preserve the command and process family as the measurement boundary. Test cancellation of children. | Linux kernel isolation and agent workloads differ from a local macOS session. |
 | [Google, Large-scale cluster management with Borg](https://research.google/pubs/large-scale-cluster-management-at-google-with-borg/) | Expose admission decisions, runtime measurements and enforcement as distinct capabilities. Keep simulation independent of execution. | A cooperative local pool cannot promise the process isolation or failure recovery of a managed cluster. |
@@ -80,9 +136,11 @@ is part of this implementation.
 ## Promotion rule
 
 The [simulator](replay.md) has its own entry point and no execution path.
-Changing its policy cannot change a live run. A live extension would require a
-counterexample on a configured stock pool, a small versioned change in the
-same admission loop, independent ablations for each feature and a rollback.
-A speed comparison must include all failures, front-end latency, useful
-throughput and the strongest feasible static or upstream control. See the
-[measurement protocol](../bench/README.md).
+Changing its policy cannot change a live run. The live server never
+selects worker counts from the replay model. The extension addresses a
+[measured serialization problem](evaluation.md) and remains opt-in.
+Use the [paired controls](../bench/compare.md) and the
+[follow-up results](performance.md) before changing a default.
+A speed comparison must include failed work, foreground latency, useful
+throughput and tuned native settings. The operator can drain the server
+and resume the stock path without migrating application data.

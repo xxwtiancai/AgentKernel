@@ -64,7 +64,17 @@ class RecordedEvidence(unittest.TestCase):
         self.assertEqual(exits, {0: 119, -4: 1})
 
     def test_runner_overlap_is_recomputable(self):
-        data = json.loads((RESULTS / "tools-darwin-arm64.json").read_text())
+        self.check_tools(json.loads((RESULTS / "tools-darwin-arm64.json").read_text()))
+        runtime = json.loads((RESULTS / "runtime-v0.2.0-rc.1-darwin-arm64.json").read_text())
+        self.assertEqual(runtime["optimized"]["attached_starts"], 5)
+        for mode in ("stock", "optimized"):
+            self.check_tools(runtime[mode])
+        with gzip.open(RESULTS / "balanced-mixed-darwin-arm64.jsonl.gz", "rt") as raw:
+            measured = json.loads(next(raw))["sha256"]
+        for name in ("ak", "ripsaw", "pool"):
+            self.assertEqual(runtime["sha256"][name], measured[name])
+
+    def check_tools(self, data):
         self.assertGreater(data["mixed"]["overlap_ms"], 0)
         self.assertEqual(len(data["checks"]), 8)
         for row in data["checks"]:
@@ -77,8 +87,15 @@ class RecordedEvidence(unittest.TestCase):
                 self.assertLessEqual(peak, int(row["scenario"].split("-")[-1]))
 
     def test_each_agent_held_and_waited(self):
-        data = json.loads((RESULTS / "agent-runners-darwin-arm64.json").read_text())
-        checks = data["checks"]
+        for run in ("agent-runners", "balanced-agents"):
+            checks = json.loads((RESULTS / f"{run}-darwin-arm64.json").read_text())["checks"]
+            if run == "balanced-agents":
+                for check in checks:
+                    self.assertEqual(check["pool"], "akpool-v1")
+                    self.assertEqual(check["attached_starts"], 2)
+            self.check_agents(checks)
+
+    def check_agents(self, checks):
         for role, expected in (("holder", 0), ("waiter", 130)):
             self.assertCountEqual([c[role]["name"] for c in checks], ["pi", "qwen"])
             for check in checks:
@@ -86,6 +103,14 @@ class RecordedEvidence(unittest.TestCase):
                 self.assertEqual(check["blocked_by"], "label limit")
                 self.assertEqual(check[role]["code"], expected)
                 self.assertEqual(check["remaining"], 0)
+
+    def test_initial_tool_calibration_retains_both_early_exits(self):
+        with gzip.open(RESULTS / "tools/study-initial-darwin-arm64.jsonl.gz", "rt") as stream:
+            meta = json.loads(next(stream))
+            failures = [(r["arm"], r["block"], j["tool"], j["exit"])
+                        for r in map(json.loads, stream) for j in r["jobs"] if j["error"]]
+        self.assertEqual(meta["schema"], "tools-pair-v1")
+        self.assertCountEqual(failures, [("tune50", 15, "playwright", 1), ("tune200", 8, "playwright", 1)])
 
 
 if __name__ == "__main__":
