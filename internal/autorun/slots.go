@@ -11,6 +11,15 @@ import (
 
 var errNoSlots = errors.New("slot limit must be between 1 and 32")
 
+// A notification is only a hint to retry flock. The timer also covers
+// unavailable watches, coalesced events and filesystems without notifications.
+type slotEvents interface {
+	wait(time.Duration) (bool, error)
+	close()
+}
+
+var watchReleases func([]*os.File) slotEvents
+
 // Acquire serializes admission, not execution. The lifecycle lease held by
 // dispatch pins enabled.json until the child exits. Its independent lock
 // keeps newcomers from racing the current waiter when a slot becomes free.
@@ -44,6 +53,8 @@ func Acquire(dir string, limit int) (*os.File, error) {
 		flags = syscall.LOCK_EX
 	}
 	delay := time.Millisecond
+	subscribe := watchReleases
+	var events slotEvents
 	for {
 		for i := range limit {
 			if slots[i] == nil {
@@ -62,7 +73,24 @@ func Acquire(dir string, limit int) (*os.File, error) {
 				return winner, nil
 			}
 		}
-		time.Sleep(delay)
+		if subscribe != nil {
+			events = subscribe(slots[:limit])
+			subscribe = nil
+			if events != nil {
+				defer events.close()
+				// A slot could have been released between the first scan
+				// and registration. Check again before going to sleep.
+				continue
+			}
+		}
+		if events != nil {
+			if _, err := events.wait(delay); err != nil {
+				events = nil
+			}
+		}
+		if events == nil {
+			time.Sleep(delay)
+		}
 		delay = min(2*delay, 4*time.Millisecond)
 	}
 }
