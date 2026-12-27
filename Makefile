@@ -1,4 +1,15 @@
+# A developer can keep a complete Go distribution under this ignored
+# checkout-local path. An existing toolchain on PATH always takes precedence.
+ifeq ($(shell command -v go 2>/dev/null),)
+ifneq ($(wildcard .local/go/bin/go),)
+GO ?= $(realpath .local/go/bin/go)
+GOFMT ?= $(realpath .local/go/bin/gofmt)
+export PATH := $(realpath .local/go/bin):$(PATH)
+endif
+endif
+
 GO ?= go
+GOFMT ?= gofmt
 PYTHON ?= python3
 RIPSAW_VERSION := v0.5.7
 VERSION ?= dev
@@ -31,10 +42,10 @@ install:
 	CGO_ENABLED=0 $(GO) install -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$(VERSION)" ./cmd/ak
 
 fmt:
-	gofmt -w cmd internal integration pool
+	$(GOFMT) -w cmd internal integration pool
 
 lint:
-	@files="$$(gofmt -l cmd internal integration pool)" && test -z "$$files" || { echo "Run make fmt"; echo "$$files"; exit 1; }
+	@files="$$($(GOFMT) -l cmd internal integration pool)" && test -z "$$files" || { echo "Run make fmt"; echo "$$files"; exit 1; }
 	$(GO) mod tidy -diff
 	$(GO) vet -tags=integration ./...
 	$(GO) mod verify

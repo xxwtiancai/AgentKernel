@@ -11,6 +11,11 @@ The CLI module uses only the standard library. The stock and optimized
 backend builds need the pinned Ripsaw sources and a native toolchain,
 including Xcode Command Line Tools on macOS.
 
+When a system Go installation is unavailable, you can place a trusted
+Go distribution or a link to its root at `.local/go`. The Makefile only
+uses that ignored directory when there is no `go` on PATH. Nothing
+downloads a replacement toolchain or changes a global shell profile.
+
 ```sh
 make ci            # complete local gate and isolated dist/ci/ packages
 make check         # formatting, vet, modules, unit tests, harness and replay
