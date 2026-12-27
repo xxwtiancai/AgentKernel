@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Remove installed auto-routing files and restore user settings on uninstall.
+  Preserve later edits, refuse cleanup during active work, and recognize
+  private client files left by the previous uninstaller.
+
 - Add [one-time agent setup](docs/agents.md) for Codex and Claude Code.
   Matching builds and tests keep their sandbox and share local slots.
   Trusted callers can explicitly select the existing pool instead.

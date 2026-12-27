@@ -63,7 +63,7 @@ make setup
 
 重启两个客户端。以后直接让 Agent 跑 `make test`、`npm run build` 或 `pytest`。匹配的命令默认共用两个执行槽，保留原来的沙箱，无需启动服务或设置 `--trust-pool`。
 
-用 `./bin/ak auto status` 查看已识别工具和占用情况，`./bin/ak auto uninstall` 撤销配置。[支持范围、验证方法和共享池模式](docs/agents.zh-CN.md)
+用 `./bin/ak auto status` 查看已识别工具和占用情况，任务结束后用 `./bin/ak auto uninstall` 移除接入配置和私有文件。[支持范围、验证方法和共享池模式](docs/agents.zh-CN.md)
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" width="35" height="28" align="absmiddle" alt="">运行自己的命令
 

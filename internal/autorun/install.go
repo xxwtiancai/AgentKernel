@@ -112,6 +112,12 @@ func planProfiles(cfg Config, install bool) ([]edit, error) {
 		if err != nil {
 			return err
 		}
+		// If a user has replaced the original file and we need to add our
+		// entry again, record the new file's provenance. A no-op reinstall
+		// keeps the original record below by returning before assignment.
+		if install {
+			origin = profileOrigin{Created: e.before == nil}
+		}
 		if path == cfg.ClaudeSettings {
 			e.after, err = patchClaude(e.before, install, &origin)
 		} else {
@@ -124,9 +130,6 @@ func planProfiles(cfg Config, install bool) ([]edit, error) {
 			return nil
 		}
 		if install {
-			if !managed {
-				origin.Created = e.before == nil
-			}
 			cfg.Receipt.Profiles[path] = origin
 		} else if origin.Created && (len(e.after) == 0 ||
 			(path == cfg.ClaudeSettings && bytes.Equal(e.after, []byte("{}\n")))) {

@@ -83,6 +83,11 @@ func TestBashConfigRefusesConflicts(t *testing.T) {
 	if _, err := editBashConfig(nil, true); err == nil {
 		t.Fatal("overrode inherited BASH_ENV")
 	}
+	extra := "# user edit\n[features]\nhooks = true\n"
+	restored, err := editBashConfig(append(config, extra...), false)
+	if err != nil || string(restored) != extra {
+		t.Fatalf("kept an empty installer table or changed an unrelated section: %q, %v", restored, err)
+	}
 	got, err := editBashConfig(append(config, "KEEP = 'new'\n"...), false)
 	if err != nil || strings.TrimSpace(string(got)) != bashTable+"\nKEEP = 'new'" {
 		t.Fatalf("lost new user settings %q (%v)", got, err)

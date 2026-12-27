@@ -156,3 +156,70 @@ class AutoTests(unittest.TestCase):
                     subprocess.run([AK, "auto", "uninstall"], cwd=home, env=env,
                                    capture_output=True, check=True, timeout=10)
                 self.assertEqual(list(home.iterdir()), [])
+
+    def test_uninstall_retains_later_settings_and_foreign_files(self):
+        current = json.loads(self.settings.read_text())
+        current["hooks"]["SessionStart"].append({"hooks": [{"type": "command", "command": "echo new"}]})
+        current["permissions"] = {"deny": ["Bash(example)"]}
+        current["sandbox"] = {"enabled": True}
+        self.settings.write_text(json.dumps(current, indent=2))
+        current["hooks"]["SessionStart"].pop(1)
+        spare = self.root / "shims" / "user-file"
+        spare.write_text("keep")
+        self.auto("uninstall")
+        self.assertEqual(json.loads(self.settings.read_text()), current)
+        self.assertEqual(spare.read_text(), "keep")
+        self.assertEqual(set(self.root.rglob("*")), {spare.parent, spare})
+        self.auto("uninstall")
+        self.assertEqual(spare.read_text(), "keep")
+
+    def test_refuse_ambiguous_cleanup_before_any_edits(self):
+        for target in (self.root / "ak", self.root / "shims" / "go", self.root / "slot-0",
+                       self.profile, self.settings):
+            with self.subTest(target=target.name):
+                saved = target.with_name(target.name + ".original")
+                target.rename(saved)
+                target.symlink_to(saved)
+                try:
+                    result = subprocess.run([AK, "auto", "uninstall"], env=self.env,
+                                            cwd=self.home, capture_output=True, check=False, timeout=5)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertTrue(target.is_symlink())
+                    self.assertIn("AgentKernel auto", (self.home / ".zshenv").read_text())
+                    self.assertTrue((self.root / "enabled.json").exists())
+                    self.assertIn("agentkernel/auto/shims", self.settings.read_text())
+                finally:
+                    target.unlink()
+                    saved.rename(target)
+        shim = self.root / "shims" / "go"
+        original = shim.read_bytes()
+        shim.write_text("# replaced by user\n")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.auto("uninstall")
+        self.assertEqual(shim.read_text(), "# replaced by user\n")
+        shim.write_bytes(original)
+        self.auto("uninstall")
+        self.assertFalse(self.root.exists())
+
+    def test_previous_installation_without_receipt(self):
+        manifest = self.root / "enabled.json"
+        legacy = json.loads(manifest.read_text())
+        del legacy["receipt"]
+        manifest.write_text(json.dumps(legacy))
+        self.auto("uninstall")
+        self.assertFalse(self.root.exists())
+        self.assertEqual(self.profile.read_text(), "# existing profile\n")
+        self.assertEqual(json.loads(self.settings.read_text()), self.original)
+
+    def test_previous_uninstaller_left_private_files(self):
+        # Reproduce the old layout after its uninstall removed the manifest
+        # and startup edits, but left the copied client and all shims in place.
+        (self.root / "enabled.json").unlink()
+        self.profile.write_text("# current user settings\n")
+        (self.home / ".zshenv").write_text("")
+        self.settings.write_text(json.dumps(self.original))
+        self.auto("uninstall")
+        self.assertFalse(self.root.exists())
+        self.assertEqual(self.profile.read_text(), "# current user settings\n")
+        self.assertEqual((self.home / ".zshenv").read_text(), "")
+        self.assertEqual(self.settings.read_text(), json.dumps(self.original))

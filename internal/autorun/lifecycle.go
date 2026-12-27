@@ -36,8 +36,23 @@ func directories(root string, cfg Config) []string {
 	local := filepath.Join(home, ".local")
 	paths := []string{local, filepath.Join(local, "share"), filepath.Dir(root), root, filepath.Join(root, "shims")}
 	for _, name := range []string{cfg.CodexConfig, cfg.ClaudeSettings} {
-		if name != "" && filepath.Dir(name) != home {
-			paths = append(paths, filepath.Dir(name))
+		if name == "" {
+			continue
+		}
+		dir := filepath.Dir(name)
+		if rel, err := filepath.Rel(home, dir); err == nil && filepath.IsLocal(rel) {
+			// Support nested config roots without claiming any directory
+			// above HOME, or any pre-existing directory.
+			var add []string
+			for dir != filepath.Clean(home) {
+				add = append(add, dir)
+				dir = filepath.Dir(dir)
+			}
+			for i := len(add) - 1; i >= 0; i-- {
+				paths = append(paths, add[i])
+			}
+		} else {
+			paths = append(paths, dir)
 		}
 	}
 	return paths

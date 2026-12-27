@@ -9,7 +9,8 @@ For Codex and Claude Code, run `./ak auto install` once from the verified
 archive and restart both clients. The default local limit uses two slots and
 requires no backend. See [agent setup](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/agents.md)
 or [中文指南](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/agents.zh-CN.md).
-Use `./ak auto uninstall` to undo the setup.
+After jobs finish, use `./ak auto uninstall` to remove the managed settings
+and private files. Restart the clients to clear their shell caches.
 
 Verify the archive against the accompanying SHA256SUMS from a trusted
 source and extract into a trusted directory. The `AgentKernel_` runtime

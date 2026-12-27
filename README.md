@@ -73,7 +73,7 @@ or `pytest` as usual. Matching commands share two local slots and keep
 their original sandbox. No server or `--trust-pool` is needed.
 
 Run `./bin/ak auto status` to see detected tools and occupied slots.
-Undo with `./bin/ak auto uninstall`. [Coverage, verification and pool mode](docs/agents.md)
+After jobs finish, run `./bin/ak auto uninstall` to remove the integration and its private files. [Coverage, verification and pool mode](docs/agents.md)
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" width="35" height="28" align="absmiddle" alt="">Run your own commands
 
