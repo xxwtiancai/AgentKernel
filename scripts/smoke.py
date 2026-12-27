@@ -161,7 +161,8 @@ def smoke(directory, version, backend, *, build_bundle=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version")
+    parser.add_argument("--directory", type=Path, default=package.ROOT / "dist")
     parser.add_argument("--backend", type=Path, default=package.ROOT / "bin/ripsaw")
     parser.add_argument("--bundle", action="store_true", help="stage and verify the native three-program archive")
     args = parser.parse_args()
-    smoke(package.ROOT / "dist", args.version, args.backend.resolve(strict=True), build_bundle=args.bundle)
+    smoke(args.directory, args.version, args.backend.resolve(strict=True), build_bundle=args.bundle)

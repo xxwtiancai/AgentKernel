@@ -5,9 +5,10 @@ VERSION ?= dev
 FUZZTIME ?= 5s
 BLOCKS ?= 3
 MEASUREMENTS ?= measurements
+DIST ?= dist
 
 .PHONY: all build setup backend pool install fmt lint test race check integration verify
-.PHONY: fuzz evidence perf release release-check smoke bundle
+.PHONY: fuzz evidence perf release release-check smoke bundle check-tools ci
 
 all: build
 
@@ -37,6 +38,8 @@ lint:
 	$(GO) mod tidy -diff
 	$(GO) vet -tags=integration ./...
 	$(GO) mod verify
+	sh -n bench/run.sh
+	$(PYTHON) -m compileall -q bench scripts pool
 
 test:
 	$(GO) test -count=1 -shuffle=on $(GO_TEST_FLAGS) ./...
@@ -63,19 +66,35 @@ check: lint test build
 integration:
 	PATH="$(CURDIR)/bin:$$PATH" $(GO) test -count=1 -tags=integration -timeout 3m ./integration
 
-verify: check race
-	$(MAKE) integration AK_TEST_POOL=
-	@if test -x bin/ak-pool; then $(MAKE) integration AK_TEST_POOL="$(CURDIR)/bin/ak-pool"; \
-	else echo "Only stock integration ran. Use make pool for the optimized backend."; fi
+verify: POOL_TEST_FLAGS := --race
+verify: check race backend pool
+	$(MAKE) integration AK_RIPSAW="$(CURDIR)/bin/ripsaw" AK_TEST_POOL=
+	$(MAKE) integration AK_RIPSAW="$(CURDIR)/bin/ripsaw" AK_TEST_POOL="$(CURDIR)/bin/ak-pool"
+
+check-tools:
+	@set -eu; dir="$$(mktemp -d)"; \
+	trap 'rm -f "$$dir/raw.jsonl" "$$dir/result" "$$dir/check"; rmdir "$$dir"' EXIT; \
+	nice -n 8 $(PYTHON) bench/tools/checks.py --tuned-sample-ms 500 --blocks 1 --output "$$dir/raw.jsonl" > "$$dir/result"; \
+	$(PYTHON) bench/tools/checks.py --report "$$dir/raw.jsonl" > "$$dir/check"; \
+	cmp "$$dir/result" "$$dir/check"; echo "Git and gofmt outputs and paired report verified"
+
+# Keep CI artifacts separate from a maintainer's candidate release.
+ci: VERSION := $(if $(filter dev,$(VERSION)),v0.0.0-ci.0,$(VERSION))
+ci: verify
+	$(MAKE) check-tools
+	$(MAKE) fuzz
+	$(MAKE) evidence
+	$(MAKE) release-check DIST="$(DIST)/ci" VERSION="$(VERSION)"
+	$(MAKE) bundle DIST="$(DIST)/ci" VERSION="$(VERSION)"
 
 release:
-	$(PYTHON) scripts/package.py "$(VERSION)"
+	$(PYTHON) scripts/package.py --directory "$(DIST)" "$(VERSION)"
 
 release-check:
-	$(PYTHON) scripts/package.py --repeat "$(VERSION)"
+	$(PYTHON) scripts/package.py --directory "$(DIST)" --repeat "$(VERSION)"
 
 smoke:
-	$(PYTHON) scripts/smoke.py "$(VERSION)"
+	$(PYTHON) scripts/smoke.py --directory "$(DIST)" "$(VERSION)"
 
 bundle:
-	$(PYTHON) scripts/smoke.py --bundle "$(VERSION)"
+	$(PYTHON) scripts/smoke.py --directory "$(DIST)" --bundle "$(VERSION)"

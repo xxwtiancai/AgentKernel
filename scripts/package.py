@@ -86,10 +86,10 @@ def build(directory, version):
     return checksums(directory, version)
 
 
-def main(version, repeat=False):
+def main(version, repeat=False, *, directory=None):
     validate(version)
-    dest = ROOT / "dist"
-    dest.mkdir(exist_ok=True)
+    dest = (directory or ROOT / "dist").resolve()
+    dest.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest) as tmp:
         work = Path(tmp)
         manifest = build(work, version)
@@ -107,9 +107,10 @@ def main(version, repeat=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("version")
+    parser.add_argument("--directory", type=Path, default=ROOT / "dist")
     parser.add_argument("--repeat", action="store_true", help="compare two builds before writing dist")
     args = parser.parse_args()
     try:
-        main(args.version, args.repeat)
+        main(args.version, args.repeat, directory=args.directory)
     except ValueError as error:
         raise SystemExit(str(error)) from error

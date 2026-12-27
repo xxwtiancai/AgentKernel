@@ -60,12 +60,7 @@ jobs:
         run: AK_TEST_POOL="$PWD/bin/ak-pool" make integration
       - name: Check real Git and gofmt outputs from competing sessions
         if: matrix.go == 'stable'
-        run: |
-          cd "$GITHUB_WORKSPACE"
-          out="$RUNNER_TEMP/native"
-          nice -n 8 python3 bench/tools/checks.py --tuned-sample-ms 500 --blocks 1 --output "$out.jsonl" > "$out.json"
-          python3 bench/tools/checks.py --report "$out.jsonl" > "$out.checked"
-          cmp "$out.json" "$out.checked"
+        run: make check-tools
       - name: Fuzz command boundaries and replay, then validate recorded comparisons
         if: runner.os == 'Linux' && matrix.go == 'stable'
         run: make fuzz evidence

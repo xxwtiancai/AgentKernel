@@ -7,6 +7,7 @@ import re
 import tarfile
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -15,6 +16,27 @@ import smoke
 
 
 class PackageTests(unittest.TestCase):
+    def test_ci_artifacts_leave_the_release_manifest_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp) / "dist"
+            dist.mkdir()
+            public = dist / "SHA256SUMS"
+            public.write_text("verified release")
+
+            def produce(directory, version):
+                for _, _, name in package.targets(version):
+                    (directory / name).write_bytes(name.encode())
+                return package.checksums(directory, version)
+
+            version = "v0.0.0-ci.0"
+            with (patch.object(package, "ROOT", Path(tmp)),
+                  patch.object(package, "build", side_effect=produce),
+                  redirect_stdout(io.StringIO())):
+                package.main(version, repeat=True, directory=dist / "ci")
+            smoke.verify_manifest(dist / "ci", version)
+            self.assertEqual(public.read_text(), "verified release")
+            self.assertEqual(list(dist.glob("*.tar.gz")), [])
+
     def test_runtime_is_a_separate_complete_three_program_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

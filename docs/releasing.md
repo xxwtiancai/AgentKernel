@@ -11,10 +11,7 @@ Go and Python versions, and backend revision alongside the result.
 git status --short
 go version
 python3 --version
-make setup
-make verify
-make pool POOL_TEST_FLAGS=--race
-make fuzz evidence
+make ci
 go mod tidy -diff
 git diff --exit-code
 ```

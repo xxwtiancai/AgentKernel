@@ -12,17 +12,26 @@ backend builds need the pinned Ripsaw sources and a native toolchain,
 including Xcode Command Line Tools on macOS.
 
 ```sh
+make ci            # complete local gate and isolated dist/ci/ packages
 make check         # formatting, vet, modules, unit tests, harness and replay
 make race          # Go race detector
 make setup         # build ak, pinned ripsaw and tested ak-pool under bin/
 make integration   # exercise disposable stock pools and real clients
 AK_TEST_POOL="$PWD/bin/ak-pool" make integration
-make verify        # check, race and both integration modes after setup
+make verify        # check, rebuild both backends, race and both integration modes
+make check-tools   # compare real Git and gofmt output after setup
 make fuzz          # three bounded Go fuzz targets
 make evidence      # recompute the recorded benchmark summaries offline
 make pool POOL_TEST_FLAGS=--race  # race-check the pinned overlay packages
 make perf BLOCKS=3  # new measurements/ directory, no shared pool
 ```
+
+The local `make ci` target exercises the host toolchain, bounded fuzzing,
+historical evidence, repeated cross-builds and the native bundle. It
+writes its release checksums under `dist/ci` so existing candidate
+manifests stay intact. Only hosted CI runs the independent OS and
+toolchain matrix. `make check` is suitable for work without installed
+backends.
 
 Read the [overlay guide](pool/README.md) before editing the optional
 server. Files under `pool/_policy` and `pool/_server` need the isolated
