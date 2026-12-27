@@ -38,6 +38,12 @@ var errClaude = errors.New("invalid Claude settings or SessionStart hooks, leavi
 // Splice only our array element. Re-encoding the whole settings file would
 // disturb unrelated hooks, user formatting and potentially large numbers.
 func editClaudeSettings(before []byte, install bool) ([]byte, error) {
+	return patchClaude(before, install, &profileOrigin{})
+}
+
+// Remember only which JSON containers we introduced. Never store a copy of
+// the user's settings, which can include credentials or unrelated hooks.
+func patchClaude(before []byte, install bool, origin *profileOrigin) ([]byte, error) {
 	if before == nil {
 		if !install {
 			return nil, nil
@@ -53,6 +59,8 @@ func editClaudeSettings(before []byte, install bool) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	type span struct{ start, end int }
+	var removeParent span
 	base := 0
 	dec := json.NewDecoder(bytes.NewReader(before))
 	for _, field := range []string{"hooks", "SessionStart"} {
@@ -61,7 +69,8 @@ func editClaudeSettings(before []byte, install bool) ([]byte, error) {
 			return nil, errClaude
 		}
 		last := base + int(dec.InputOffset())
-		var start int
+		var start, fields int
+		var member span
 		comma := ""
 		for dec.More() {
 			key, err := dec.Token()
@@ -69,24 +78,39 @@ func editClaudeSettings(before []byte, install bool) ([]byte, error) {
 			if err != nil || dec.Decode(&raw) != nil {
 				return nil, errClaude
 			}
+			prev := last
 			last = base + int(dec.InputOffset())
+			fields++
 			comma = ","
 			if key == field {
 				if start != 0 {
 					return nil, errClaude
 				}
 				start = last - len(raw)
+				member = span{prev, last}
+				if fields == 1 && dec.More() {
+					member.end += bytes.IndexByte(before[last:], ',') + 1
+				}
 			}
 		}
 		if start == 0 {
 			if !install {
 				return before, nil
 			}
+			origin.AddedHooks = field == "hooks"
+			origin.AddedSession = true
 			value := `"SessionStart":[` + string(entry) + `]`
 			if field == "hooks" {
 				value = `"hooks":{` + value + `}`
 			}
 			return bytes.Join([][]byte{before[:last], []byte(comma + value), before[last:]}, nil), nil
+		}
+		// Prune only an installer-created, otherwise empty container.
+		if field == "hooks" && origin.AddedHooks {
+			removeParent = member
+		}
+		if field == "SessionStart" && origin.AddedSession && (fields > 1 || !origin.AddedHooks) {
+			removeParent = member
 		}
 		base = start
 		dec = json.NewDecoder(bytes.NewReader(before[base:]))
@@ -99,8 +123,9 @@ func editClaudeSettings(before []byte, install bool) ([]byte, error) {
 	}
 	last := base + int(dec.InputOffset())
 	comma := ""
-	var from, to int
+	var from, to, groups int
 	for dec.More() {
+		groups++
 		var group map[string]any
 		if dec.Decode(&group) != nil {
 			return nil, errClaude
@@ -125,6 +150,8 @@ func editClaudeSettings(before []byte, install bool) ([]byte, error) {
 			if comma == "" && dec.More() {
 				to += bytes.IndexByte(before[end:], ',') + 1
 			}
+		} else if bytes.Contains(canonical, []byte("agentkernel/auto/shims")) {
+			return nil, errors.New("modified AgentKernel SessionStart hook, leaving settings intact")
 		}
 		last, comma = end, ","
 	}
@@ -133,6 +160,9 @@ func editClaudeSettings(before []byte, install bool) ([]byte, error) {
 	}
 	if install {
 		return bytes.Join([][]byte{before[:last], []byte(comma), entry, before[last:]}, nil), nil
+	}
+	if groups == 1 && removeParent.end != 0 {
+		from, to = removeParent.start, removeParent.end
 	}
 	return bytes.Join([][]byte{before[:from], before[to:]}, nil), nil
 }

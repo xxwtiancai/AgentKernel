@@ -1,0 +1,187 @@
+package autorun
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"syscall"
+)
+
+type profileOrigin struct {
+	Created      bool `json:"created,omitempty"`
+	AddedHooks   bool `json:"added_hooks,omitempty"`
+	AddedSession bool `json:"added_session,omitempty"`
+}
+
+type receipt struct {
+	Profiles map[string]profileOrigin `json:"profiles"`
+	Files    map[string]string        `json:"files"`
+	Dirs     map[string]bool          `json:"dirs"`
+}
+
+func newReceipt() *receipt {
+	return &receipt{
+		Profiles: make(map[string]profileOrigin),
+		Files:    make(map[string]string),
+		Dirs:     make(map[string]bool),
+	}
+}
+
+// Walk only paths independently derived from HOME and validated settings.
+// No path from the receipt is ever passed directly to a filesystem operation.
+func directories(root string, cfg Config) []string {
+	home, _ := os.UserHomeDir()
+	local := filepath.Join(home, ".local")
+	paths := []string{local, filepath.Join(local, "share"), filepath.Dir(root), root, filepath.Join(root, "shims")}
+	for _, name := range []string{cfg.CodexConfig, cfg.ClaudeSettings} {
+		if name != "" && filepath.Dir(name) != home {
+			paths = append(paths, filepath.Dir(name))
+		}
+	}
+	return paths
+}
+
+// Rmdir can only remove empty directories. A user file added after install
+// keeps its directory and every ancestor alive.
+func prune(paths []string, owned map[string]bool) error {
+	var result error
+	for i := len(paths) - 1; i >= 0; i-- {
+		path := paths[i]
+		if owned[path] {
+			err := syscall.Rmdir(path)
+			if err != nil && !errors.Is(err, syscall.ENOENT) && !errors.Is(err, syscall.ENOTEMPTY) && !errors.Is(err, syscall.EEXIST) {
+				result = errors.Join(result, &os.PathError{Op: "rmdir", Path: path, Err: err})
+			}
+		}
+	}
+	return result
+}
+
+func prepare(path string, private, install bool, made map[string]bool) error {
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		if !install {
+			return nil
+		}
+		if err := os.Mkdir(path, 0700); err != nil {
+			return err
+		}
+		made[path] = true
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() || private && (info.Mode().Perm()&0077 != 0 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid())) {
+		return fmt.Errorf("unsafe installation or settings directory %s", path)
+	}
+	return nil
+}
+
+func update(cfg Config, install bool) (Config, error) {
+	root, err := Root()
+	if err != nil {
+		return cfg, err
+	}
+	paths := directories(root, cfg)
+	made := make(map[string]bool)
+	committed := false
+	defer func() {
+		if !committed {
+			_ = prune(paths, made)
+		}
+	}()
+	for _, path := range paths {
+		if err := prepare(path, path == root || path == filepath.Join(root, "shims"), install, made); err != nil {
+			return cfg, err
+		}
+	}
+	lock, err := lockDirectory(root, syscall.LOCK_EX)
+	if !install && errors.Is(err, os.ErrNotExist) {
+		return cfg, nil
+	}
+	if err != nil {
+		return cfg, err
+	}
+	defer lock.Close()
+
+	manifest, err := snapshot(filepath.Join(root, "enabled.json"))
+	if err != nil {
+		return cfg, err
+	}
+	var old Config
+	if manifest.before != nil {
+		old, err = decodeConfig(manifest.before)
+		if err != nil {
+			return cfg, err
+		}
+		if err := old.locations(); err != nil {
+			return cfg, err
+		}
+		if install && old.Shell != cfg.Shell {
+			return cfg, errors.New("uninstall the current shell integration before changing shells")
+		}
+	}
+	if !install {
+		cfg = old
+		paths = directories(root, cfg)
+		for _, path := range paths {
+			if err := prepare(path, false, false, nil); err != nil {
+				return cfg, err
+			}
+		}
+	}
+	cfg.Receipt = old.Receipt
+	if cfg.Receipt == nil {
+		cfg.Receipt = newReceipt()
+	}
+	if cfg.Receipt.Profiles == nil || cfg.Receipt.Files == nil || cfg.Receipt.Dirs == nil {
+		return cfg, errors.New("incomplete AgentKernel installation receipt")
+	}
+	for path := range made {
+		cfg.Receipt.Dirs[path] = true
+	}
+
+	// Older releases have no receipt. Their uninstall removed just the
+	// manifest, so a second uninstall can still find the private client.
+	legacy := old.Receipt == nil && (manifest.before != nil || !install)
+	if legacy {
+		if err := recoverLegacy(root, &cfg); err != nil {
+			return cfg, err
+		}
+	}
+	var edits []edit
+	if install || manifest.before != nil {
+		edits, err = planProfiles(cfg, install)
+		if err != nil {
+			return cfg, err
+		}
+	}
+	assets, err := planAssets(root, cfg, install)
+	if err != nil {
+		return cfg, err
+	}
+	if install {
+		data, err := json.Marshal(cfg)
+		if err != nil {
+			return cfg, err
+		}
+		manifest.after = append(data, '\n')
+		edits = append(assets, edits...)
+	} else {
+		edits = append(edits, assets...)
+	}
+	if install || manifest.before != nil {
+		edits = append(edits, manifest)
+	}
+	if err := apply(edits); err != nil {
+		return cfg, err
+	}
+	committed = true
+	if !install {
+		return cfg, prune(paths, cfg.Receipt.Dirs)
+	}
+	return cfg, nil
+}
