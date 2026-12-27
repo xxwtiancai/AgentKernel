@@ -144,3 +144,27 @@ A failed arm retains its failures and receives no comparative ranking.
 The [paired estimator and guardrails](../compare.md) use whole blocks, with
 2,000 bootstrap resamples for intervals. Interpret a win over tuned stock
 separately from any improvement over the strict stock setting.
+
+### Reproducing the five-arm comparison
+
+The calibrated stock control and the longer matched comparison used
+200 ms. The `ak_default` arm preserves the common two-CPU and two-slot
+limits while using the normal 100 ms sample and extension defaults.
+The `alternate` arm uses the same binary with the earlier nice increment.
+Set `CARGO_BIN`, `PLAYWRIGHT_BIN` and `CHROMIUM_BIN` to trusted executables.
+
+```sh
+nice -n 8 python3 bench/tools/pair.py --ak bin/ak --ripsaw bin/ripsaw \
+  --pool-binary bin/ak-pool --cargo "$CARGO_BIN" --playwright "$PLAYWRIGHT_BIN" \
+  --browser "$CHROMIUM_BIN" --strategies direct,tuned,candidate,alternate,ak_default \
+  --blocks 100 --seed 827019 --tuned-sample-ms 200 --candidate-sample-ms 200 \
+  --alternate-sample-ms 100 --candidate-serve-flag=--ak-nice=0 \
+  --candidate-serve-flag=--ak-interactive=true --alternate-serve-flag=--ak-nice=8 \
+  --alternate-serve-flag=--ak-interactive=true --output /tmp/ak-five-arm.jsonl
+```
+
+The separate workspace calibration used 20 blocks with seed 729493.
+The initial four-arm comparison used 30 blocks with seed 777127, a 100 ms
+candidate with nice increment 8 and the 200 ms tuned stock control.
+See [all historical results](../../docs/performance.md) before interpreting
+a short run on another system.

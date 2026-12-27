@@ -104,6 +104,12 @@
     "schema": "tools-pair-v2",
     "sha256": "b8e2848419a4e106de7f9acf7a7bf43839d73b1c7bdfdf1a8f19fefaf06d2db1"
   },
+  "tools/paired-period-darwin-arm64.jsonl.gz": {
+    "blocks": 100,
+    "report_sha256": "cd674931eda069fd7e617ff7fc024328e9828e250f133178f76f52c20edd0c2c",
+    "schema": "tools-pair-v2",
+    "sha256": "3336a6477e65e1431f1e1d491c9d3179ab9c00421308981ccf0d444f1c5b5b84"
+  },
   "tools/stock-sweep-darwin-arm64.jsonl.gz": {
     "blocks": 20,
     "report_sha256": "3a413bd7408f4916009e2e701214bc98a36f42718974284c77e85fe318c2da3c",

@@ -51,7 +51,7 @@ durations are in milliseconds. Probe values are medians of batch P95s.
   −0.21% [−1.29%, +1.02%] on throughput. There is no clear benefit
   from changing process priority alone.
 
-### Session fairness and interactive response
+## Session fairness and interactive response
 
 In the [10-to-1 fanout](../bench/results/balanced-fanout-darwin-arm64.jsonl.gz),
 A submits ten jobs at once and B becomes ready 40 ms later. **All 5,500
@@ -169,6 +169,31 @@ tuned stock at −6.95% [−19.43%, +1.60%]. Full-window foreground P95
 changed −0.25% [−17.20%, +11.58%]. The median maximum launch wait was 2 ms
 versus 20.5 ms for tuned stock. The early launch alone could not determine
 the total duration of the browser run.
+
+### Checking the longer jobs with matched settings
+
+[100 independent five-arm blocks](../bench/results/tools/paired-period-darwin-arm64.jsonl.gz)
+kept the real commands and concurrency settings unchanged. All 1,000
+commands succeeded. Validation counted 4,000 fresh compiler artifacts
+and 3,000 browser checks. All supervised pairs overlapped. This comparison
+used 200 ms for the candidate, no extra priority adjustment, and the
+same 200 ms for tuned stock. The original 100 ms / +8 profile and the
+100 ms default also ran within each block.
+
+| Profile | Median commands/min | Median batch (ms) | Paired throughput vs tuned stock | Full P95 change vs tuned stock |
+| --- | ---: | ---: | ---: | ---: |
+| Direct | 9.47 | 12,676.52 | — | — |
+| Tuned stock, 200 ms | 9.35 | 12,836.24 | Reference | Reference |
+| Optimized, 100 ms / +8 | 9.44 | 12,706.42 | −0.77% [−2.73%, +2.27%] | +2.30% [−1.36%, +5.47%] |
+| Optimized, default 100 ms / +0 | 9.32 | 12,879.45 | +0.17% [−1.37%, +2.29%] | +0.46% [−1.19%, +3.11%] |
+| Optimized, 200 ms / +0 | 9.41 | 12,752.38 | +0.99% [−0.44%, +2.79%] | −1.25% [−1.89%, +1.51%] |
+
+Both confidence intervals for the matched configuration fit the 5%
+guardrails. **There is no demonstrated heavy-tool speedup.** The original
+profile also performed differently in the new blocks, and the two
+optimized configurations did not separate on throughput. This prevents
+attributing the entire change to nice or sampling. The strong result on
+short native commands cannot be extrapolated to a browser-dominated batch.
 
 ## Repeated arrivals, a light command and contention
 

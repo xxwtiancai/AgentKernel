@@ -37,7 +37,9 @@ These are profile-specific results on one busy Apple silicon Mac. The
 two-command foreground latency estimates fit a 5% screen, but their
 confidence intervals allow larger regressions. The strict profile kept
 the probe faster. The first Cargo and Chromium comparison trailed tuned
-stock. See [all controls, failures and follow-ups](docs/performance.md).
+stock. At matching sampling periods the 100-block follow-up measured
++0.99% [−0.44%, +2.79%], so the difference was inconclusive.
+See [all controls, failures and follow-ups](docs/performance.md).
 
 ## Start in two terminals
 
@@ -189,7 +191,8 @@ multi-resource lookahead are still offline experiments.
   or universal speedups.
 
 ```sh
-make verify     # after make setup, both backend modes
+make ci         # full local gate, keeps test packages under dist/ci/
+make verify     # rebuild and test both backends
 make evidence   # re-evaluate archived measurements offline
 make perf       # three fresh blocks, requires a new measurements/ directory
 ```
