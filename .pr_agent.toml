@@ -1,0 +1,8 @@
+# Keep Qodo available on request without automatic review or summary comments.
+[github_app]
+pr_commands = []
+handle_push_trigger = false
+push_commands = []
+
+[review_agent]
+persistent_comment_notification = false
