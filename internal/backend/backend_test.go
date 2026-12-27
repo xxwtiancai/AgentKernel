@@ -84,7 +84,10 @@ func TestCancelRejectsAmbiguity(t *testing.T) {
 
 func TestCancelWire(t *testing.T) {
 	s, _, _ := fixture(t)
-	for _, reply := range []string{`{}`, `{"retry":true}`, `{"code":1}`, `{"error":"private"}`, ""} {
+	for _, reply := range []string{
+		`{}`, `{"retry":true}`, `{"code":1}`, `{"error":"private"}`, "",
+		`null`, `{"reload":true}`, `{"more":true}`, `{"private":1}`,
+	} {
 		client, server := net.Pipe()
 		go func() {
 			defer server.Close()
@@ -104,8 +107,8 @@ func TestCancelWire(t *testing.T) {
 		}()
 		err := sendCancel(client, s.Runs[0])
 		client.Close()
-		if (err == nil) != (reply == "{}") {
-			t.Fatalf("reply %q: unexpected %v", reply, err)
+		if (err == nil) != (reply == "{}") || err != nil && strings.Contains(err.Error(), "private") {
+			t.Errorf("reply %q: unexpected %v", reply, err)
 		}
 	}
 }

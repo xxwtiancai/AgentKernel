@@ -26,6 +26,9 @@ const (
 	Release     = "v0.5.7"
 	Revision    = "c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6"
 	PoolVersion = "akpool-v1"
+
+	wireHeader   = "\x01" // Ripsaw local protocol 1.
+	maxWireBytes = 16 << 20
 )
 
 type Client struct {
@@ -176,8 +179,13 @@ func (c Client) clientVersion() (string, error) {
 	return v, nil
 }
 
-func (c Client) dial(ctx context.Context) (net.Conn, error) {
-	return (&net.Dialer{Timeout: time.Second}).DialContext(ctx, "unix", filepath.Join(c.Home, "pool.sock"))
+func (c Client) dial(ctx context.Context) (*net.UnixConn, error) {
+	conn, err := (&net.Dialer{Timeout: time.Second}).DialContext(ctx, "unix", filepath.Join(c.Home, "pool.sock"))
+	if err != nil {
+		return nil, err
+	}
+	// The fixed "unix" network yields *net.UnixConn for peer and descriptor operations.
+	return conn.(*net.UnixConn), nil
 }
 
 // Status issues a single read-only, descriptor-free v0.5.7 request. It never
@@ -217,11 +225,11 @@ func (c Client) readStatus(ctx context.Context, compact bool) (Status, error) {
 	if compact {
 		body = `{"Op":"status","AKProbe":true}`
 	}
-	if _, err := io.WriteString(conn, "\x01"+body+"\n"); err != nil {
+	if _, err := io.WriteString(conn, wireHeader+body+"\n"); err != nil {
 		return Status{}, err
 	}
 	var reply struct{ Status *snapshot }
-	if err := json.NewDecoder(io.LimitReader(conn, 16<<20)).Decode(&reply); err != nil {
+	if err := json.NewDecoder(io.LimitReader(conn, maxWireBytes)).Decode(&reply); err != nil {
 		return Status{}, errors.New("invalid or missing Ripsaw status reply")
 	}
 	s := reply.Status

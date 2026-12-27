@@ -187,7 +187,7 @@ func TestSubmitRejectsInvalidDescriptor(t *testing.T) {
 	}
 	defer raw.Close()
 	peer := acceptClient(t, l)
-	if err := writeSubmission(raw.(*net.UnixConn), []byte("{}"), [3]int{0, -1, 2}); err == nil {
+	if err := writeSubmission(raw, []byte("{}"), [3]int{0, -1, 2}); err == nil {
 		t.Fatal("invalid FD accepted")
 	}
 	raw.Close()
@@ -234,6 +234,9 @@ func TestSubmitReplies(t *testing.T) {
 		{disk + ack + disk + `{"code":37}`, 37, false},
 		{disk + `{}`, 1, true},
 		{disk, 1, true},
+		{`{"accepted":7,"more":true,"cancelled":1}` + `{}`, 1, true},
+		{`{"accepted":7,"more":true,"unstarted":1}` + `{}`, 1, true},
+		{`{"accepted":7,"more":true,"memory_need_bytes":1}` + `{}`, 1, true},
 		{`{"more":true,"notice":"secret","accepted":7}` + `{}`, 1, true},
 		{`{"more":true,"notice":"secret","cancelled":1}` + ack + `{}`, 1, true},
 		{ack + `{"code":143}`, 143, false},
@@ -263,7 +266,7 @@ func TestSubmitReplies(t *testing.T) {
 		r := <-done
 		cancel()
 		if r.code != tc.code || (r.err != nil) != tc.failed || r.err != nil && strings.Contains(r.err.Error(), "secret") {
-			t.Fatalf("response %q: %+v", tc.wire, r)
+			t.Errorf("response %q: %+v", tc.wire, r)
 		}
 	}
 }

@@ -72,7 +72,7 @@ func (s Submission) marshal() ([]byte, error) {
 		Notices: true, Receipt: true, Interactive: s.Interactive,
 	}
 	data, err := json.Marshal(req)
-	if err != nil || len(data) >= 16<<20 {
+	if err != nil || len(data) >= maxWireBytes {
 		return nil, errors.New("request cannot fit in the backend's 16 MiB envelope")
 	}
 	return append(data, '\n'), nil
@@ -97,8 +97,7 @@ func (c Client) Submit(ctx context.Context, s Status, sub Submission) (int, erro
 		return 1, errors.New("pool unavailable, no request submitted")
 	}
 	defer conn.Close()
-	u := conn.(*net.UnixConn)
-	pid, err := connectedPID(u)
+	pid, err := connectedPID(conn)
 	if err != nil || pid != s.PID {
 		return 1, errors.New("pool changed, no request submitted")
 	}
@@ -109,13 +108,13 @@ func (c Client) Submit(ctx context.Context, s Status, sub Submission) (int, erro
 		stop := context.AfterFunc(ctx, func() { conn.Close() })
 		defer stop()
 	}
-	if err := u.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+	if err := conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		return 1, err
 	}
-	if err := writeSubmission(u, frame, [3]int{0, 1, 2}); err != nil {
+	if err := writeSubmission(conn, frame, [3]int{0, 1, 2}); err != nil {
 		return lostSubmission(ctx, sub.Tag.ID)
 	}
-	return readResult(ctx, u, sub.Tag.ID)
+	return readResult(ctx, conn, sub.Tag.ID)
 }
 
 func lostSubmission(ctx context.Context, id string) (int, error) {
@@ -127,8 +126,8 @@ func lostSubmission(ctx context.Context, id string) (int, error) {
 // larger than the socket send buffer, so write it separately.
 func writeSubmission(conn *net.UnixConn, frame []byte, fds [3]int) error {
 	rights := syscall.UnixRights(fds[:]...)
-	n, m, err := conn.WriteMsgUnix([]byte{1}, rights, nil)
-	if err != nil || n != 1 || m != len(rights) {
+	n, m, err := conn.WriteMsgUnix([]byte(wireHeader), rights, nil)
+	if err != nil || n != len(wireHeader) || m != len(rights) {
 		return errors.New("could not transfer command descriptors")
 	}
 	if n, err := conn.Write(frame); err != nil || n != len(frame) {
@@ -140,7 +139,7 @@ func writeSubmission(conn *net.UnixConn, frame []byte, fds [3]int) error {
 // Ripsaw omits zero fields. An empty object only means success after an
 // admission receipt. Reject unexpected frames, including upgrade requests.
 func readResult(ctx context.Context, conn net.Conn, id string) (int, error) {
-	d := json.NewDecoder(io.LimitReader(conn, 16<<20))
+	d := json.NewDecoder(io.LimitReader(conn, maxWireBytes))
 	d.DisallowUnknownFields()
 	var accepted int
 	for {
@@ -155,16 +154,18 @@ func readResult(ctx context.Context, conn net.Conn, id string) (int, error) {
 		if err := d.Decode(&r); err != nil || r == nil || r.Code < 0 || r.Code > 255 || r.Job != 0 && r.Job != accepted {
 			return lostSubmission(ctx, id)
 		}
+		// Only a terminal reply can carry results or final resource limits.
+		interim := r.More && r.Code == 0 && r.Error == "" && r.Job == 0 && r.Unstarted == 0 &&
+			r.Cancelled == 0 && r.Max == 0 && r.MaxLabel == 0 && r.MemoryNeed == 0
 		switch {
-		case r.More && accepted == 0 && r.Accepted > 0 && r.Code == 0 && r.Error == "" && r.Notice == "":
+		case interim && accepted == 0 && r.Accepted > 0 && r.Notice == "":
 			accepted = r.Accepted
 			// The command may wait in the queue indefinitely. Its execution
 			// deadline, if any, is enforced by the pool after admission.
 			if err := conn.SetDeadline(time.Time{}); err != nil {
 				return lostSubmission(ctx, id)
 			}
-		case r.More && r.Accepted == 0 && r.Notice != "" && r.Error == "" && r.Code == 0 &&
-			r.Job == 0 && r.Unstarted == 0 && r.Cancelled == 0 && r.Max == 0 && r.MaxLabel == 0 && r.MemoryNeed == 0:
+		case interim && r.Accepted == 0 && r.Notice != "":
 			// A space measurement can emit a notice before the receipt.
 			// Consume it privately without accepting the job or extending
 			// the handshake deadline. Success still needs a real receipt.
