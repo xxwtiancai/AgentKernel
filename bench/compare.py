@@ -235,6 +235,8 @@ def profile_for(arm, args):
                 else args.candidate_host_idle == "true")
     prefix = "candidate" if candidate else "tuned" if calibrated else "stock"
     ms = TUNING.get(arm) or getattr(args, prefix + "_sample_ms") or args.sample_ms
+    if arm == "alternate" and args.alternate_sample_ms is not None:
+        ms = args.alternate_sample_ms
     cli = "session" if arm == "stock" or calibrated else "ak_session"
     flags = [f"--cpus={args.cpus}", f"--max={args.max_live}", f"--sample={ms}ms",
              "--disk=observe", "--host-idle=" + str(idle).lower(),
@@ -458,6 +460,7 @@ def main():
     p.add_argument("--max-live", type=int, default=2)
     for name in ("sample-ms", "stock-sample-ms", "tuned-sample-ms", "candidate-sample-ms"):
         p.add_argument("--" + name, type=int, default=50 if name == "sample-ms" else None)
+    p.add_argument("--alternate-sample-ms", type=int, help="override only the alternate server's period")
     args = p.parse_args()
     if args.report:
         reader = gzip.open if args.report.suffix == ".gz" else open
@@ -468,7 +471,8 @@ def main():
     arms = args.strategies.split(",") if args.strategies else list(DEFAULT)
     if not args.strategies and args.previous:
         arms.append("previous")
-    if not args.strategies and (args.alternate_ak or args.alternate_flag or args.alternate_serve_flag):
+    if not args.strategies and (args.alternate_ak or args.alternate_flag or args.alternate_serve_flag
+                                or args.alternate_sample_ms is not None):
         arms.append("alternate")
     for chosen, allowed in ((cases, set(CASES)), (arms, set(ARMS))):
         if len(set(chosen)) != len(chosen) or not set(chosen) <= allowed:
@@ -476,7 +480,8 @@ def main():
     if not args.output or not 1 <= args.blocks <= MAX_BLOCKS or not 1 <= args.cpus <= 256 or not 1 <= args.max_live <= 256:
         p.error("require --output, 1..600 blocks and 1..256 CPUs and slots")
     if any(x is not None and not 10 <= x <= 1000 for x in
-           (args.sample_ms, args.stock_sample_ms, args.tuned_sample_ms, args.candidate_sample_ms)):
+           (args.sample_ms, args.stock_sample_ms, args.tuned_sample_ms, args.candidate_sample_ms,
+            args.alternate_sample_ms)):
         p.error("sample periods must be 10..1000 ms")
     if "previous" in arms and not args.previous:
         p.error("--previous is required for the previous arm")

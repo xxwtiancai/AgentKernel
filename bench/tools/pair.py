@@ -23,7 +23,8 @@ import compare
 
 from tools import campaign, verify
 
-ARM_NAMES = (*compare.DEFAULT, *compare.TUNING)
+AK_ARMS = {"candidate", "alternate", "ak_default"}
+ARM_NAMES = (*compare.DEFAULT, *compare.TUNING, "alternate", "ak_default")
 PERIOD = 5
 CRATES, TYPES, TESTS = 8, 96, 6
 FIXTURE = Path(__file__).with_name("table.spec.cjs")
@@ -43,11 +44,15 @@ impl std::str::FromStr for ItemN {
 
 
 def prepare(home):
-    (home / "samples").mkdir()
-    shutil.copyfile(FIXTURE, home / FIXTURE.name)
-    (home / "Cargo.toml").write_text('[workspace]\nmembers=["batch*"]\nresolver="2"\n')
+    # Playwright recursively enumerates the test directory. Put Cargo's
+    # transient directories and the live pool outside its discovery root.
+    for folder in ("samples", "cargo", "playwright"):
+        (home / folder).mkdir()
+    shutil.copyfile(FIXTURE, home / "playwright" / FIXTURE.name)
+    rust = home / "cargo"
+    (rust / "Cargo.toml").write_text('[workspace]\nmembers=["batch*"]\nresolver="2"\n')
     for i in range(CRATES):
-        crate = home / f"batch{i}"
+        crate = rust / f"batch{i}"
         (crate / "src").mkdir(parents=True)
         (crate / "Cargo.toml").write_text(
             f'[package]\nname="batch{i}"\nversion="0.1.0"\nedition="2021"\n')
@@ -62,10 +67,21 @@ def command(arm, tool, tools):
             [tools["playwright"], "test", "--workers=2", "--reporter=json"])
     if arm == "direct":
         return args
-    if arm == "candidate":
+    if arm in AK_ARMS:
         return [tools["ak"], "run", "--trust-pool", "--project", "suite", "--session", tool,
                 "--group-by=session", "--", *args]
     return [tools["ripsaw"], "run", "-j", tool + ":test", "--", *args]
+
+
+def profile_for(arm, args):
+    if arm != "ak_default":
+        return compare.profile_for(arm, args)
+    # Keep the same CPU and live limits. Only the sampling interval and
+    # extension options take their normal ak serve defaults.
+    defaults = argparse.Namespace(**vars(args))
+    defaults.candidate_sample_ms = 100
+    defaults.candidate_serve_flag = []
+    return compare.profile_for("candidate", defaults)
 
 
 def cargo_run(home, body):
@@ -76,7 +92,7 @@ def cargo_run(home, body):
     # Cargo metadata filenames differ by release. The compiler records
     # option_env! inputs in the corresponding textual dependency files.
     ids = [int(s.split("=")[1]) if "=" in s else 0
-           for f in (home / "target").rglob("*.d") for s in f.read_text().splitlines()
+           for f in (home / "cargo" / "target").rglob("*.d") for s in f.read_text().splitlines()
            if s.startswith("# env-dep:RIPSAW_RUN")]
     if (not rows[-1].get("success") or len(names) != CRATES or len(ids) != CRATES
             or set(names) != {f"batch{i}" for i in range(CRATES)} or len(set(ids)) != 1):
@@ -115,16 +131,28 @@ def receipts(jobs, records):
     return max(0, min(j["end_ms"] for j in jobs) - max(j["start_ms"] for j in jobs))
 
 
+def failure_kind(out, err):
+    for text, category in ((b"ENOENT", "missing_file"), (b"ENOSPC", "no_space"),
+                           (b"TimeoutError", "tool_timeout"), (b"No tests found", "discovery"),
+                           (b"browserType.launch", "browser_launch")):
+        if text in out or text in err:
+            return category
+    return "unclassified"
+
+
 def run(arm, tools, env, home):
     def launch(tool, start):
         delay = (start - b.now()) / 1e9
         if delay > 0:
             time.sleep(delay)
         launched = b.ms(b.now() - start)
-        proc = subprocess.run(command(arm, tool, tools), check=False, cwd=home, env=env, timeout=90,
-                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        return {"tool": tool, "dispatch_ms": launched, "exited_ms": b.ms(b.now() - start),
-                "exit": proc.returncode, "error": "exit" if proc.returncode else None}, proc.stdout
+        proc = subprocess.run(command(arm, tool, tools), check=False, cwd=home / tool, env=env,
+                              timeout=90, stdin=subprocess.DEVNULL, capture_output=True)
+        job = {"tool": tool, "dispatch_ms": launched, "exited_ms": b.ms(b.now() - start),
+               "exit": proc.returncode, "error": "exit" if proc.returncode else None}
+        if proc.returncode:
+            job["diagnostic"] = failure_kind(proc.stdout, proc.stderr)
+        return job, proc.stdout
 
     outputs = []
 
@@ -153,7 +181,7 @@ def trial(arm, tools, profile, base):
     with tempfile.TemporaryDirectory(prefix="ak-tools-", dir="/tmp") as tmp:
         home = Path(tmp)
         prepare(home)
-        env = dict(base, HOME=tmp, TMPDIR=tmp, CARGO_HOME=str(home / "cargo"),
+        env = dict(base, HOME=tmp, TMPDIR=tmp, CARGO_HOME=str(home / "cargo-cache"),
                    AK_SAMPLES=str(home / "samples"), RIPSAW_HOME=tmp)
         managed = arm != "direct"
         with compare.server(profile, tools, env) if managed else nullcontext() as session:
@@ -173,7 +201,7 @@ def trial(arm, tools, profile, base):
             try:
                 records = [json.loads(line) for line in (home / "jobs.jsonl").read_text().splitlines()]
                 row["overlap_ms"] = receipts(row["jobs"], records)
-                if status["starts"] != 2 or (arm == "candidate" and
+                if status["starts"] != 2 or (arm in AK_ARMS and
                         (status["ak_inline_starts"] != 2 or
                          any(r["argv"] != ["ak", "_exec"] for r in records))):
                     raise ValueError("unexpected history")
@@ -184,8 +212,8 @@ def trial(arm, tools, profile, base):
 
 def summarize(meta, rows):
     n, arms = meta["blocks"], meta["profiles"]
-    if (meta["schema"] != "tools-pair-v1" or not 1 <= n <= 100 or not arms or not set(arms) <= set(ARM_NAMES)
-            or meta["work"] != workload()):
+    if (meta["schema"] not in ("tools-pair-v1", "tools-pair-v2") or not 1 <= n <= 100
+            or not arms or not set(arms) <= set(ARM_NAMES) or meta["work"] != workload()):
         raise ValueError("invalid manifest")
     return campaign.summarize(meta, rows, measure)
 
@@ -209,10 +237,10 @@ def measure(row):
               "cargo_ms": jobs[0]["exited_ms"], "playwright_ms": jobs[1]["exited_ms"]}
     if arm != "direct":
         overlap = max(0, min(j["end_ms"] for j in jobs) - max(j["start_ms"] for j in jobs))
-        servers = {"akpool-v1"} if arm == "candidate" else compare.PIN
+        servers = {"akpool-v1"} if arm in AK_ARMS else compare.PIN
         if (overlap != row["overlap_ms"] or row["pool"]["starts"] != 2
                 or row["pool"]["version"] not in servers
-                or (arm == "candidate" and row["pool"]["inline"] != 2)
+                or (arm in AK_ARMS and row["pool"]["inline"] != 2)
                 or any(not 0 <= j["queue_ms"] <= j["start_ms"] <= j["end_ms"] for j in jobs)):
             raise ValueError("invalid receipt evidence")
         values.update(overlap_ms=overlap, max_queue_ms=max(j["queue_ms"] for j in jobs))
@@ -240,8 +268,11 @@ def main():
     p.add_argument("--stock-sample-ms", type=int, default=50)
     p.add_argument("--tuned-sample-ms", type=int)
     p.add_argument("--candidate-sample-ms", type=int)
+    p.add_argument("--alternate-sample-ms", type=int)
     p.add_argument("--candidate-serve-flag", type=compare.flag, action="append", default=[])
-    p.set_defaults(candidate_flag=[], interactive=False, candidate_group_by="session", candidate_host_idle="true")
+    p.add_argument("--alternate-serve-flag", type=compare.flag, action="append", default=[])
+    p.set_defaults(candidate_flag=[], alternate_flag=[], alternate_ak=None,
+                   interactive=False, candidate_group_by="session", candidate_host_idle="true")
     args = p.parse_args()
     if args.report:
         campaign.report(args.report, summarize)
@@ -249,10 +280,13 @@ def main():
     arms = args.strategies.split(",")
     if not args.output or not 1 <= args.blocks <= 100 or len(set(arms)) != len(arms) or not set(arms) <= set(ARM_NAMES):
         p.error("use --output, 1..100 blocks and distinct supported strategies")
-    periods = (args.sample_ms, args.stock_sample_ms, args.tuned_sample_ms, args.candidate_sample_ms)
+    periods = (args.sample_ms, args.stock_sample_ms, args.tuned_sample_ms,
+               args.candidate_sample_ms, args.alternate_sample_ms)
+    server_flags = (args.candidate_serve_flag, args.alternate_serve_flag)
     if (not 1 <= args.cpus <= 256 or not 1 <= args.max_live <= 256
             or any(n is not None and not 10 <= n <= 1000 for n in periods)
-            or any(not f.startswith("--ak-") for f in args.candidate_serve_flag)):
+            or any(not f.startswith("--ak-") for flags in server_flags for f in flags)
+            or any(len({f.partition("=")[0] for f in flags}) != len(flags) for flags in server_flags)):
         p.error("expected bounded pool settings and --ak-* candidate flags")
     tools = {k: verify.resolve(getattr(args, k)) for k in ("ak", "ripsaw", "cargo", "playwright", "browser")}
     tools["pool"] = verify.resolve(args.pool_binary)
@@ -268,8 +302,8 @@ def main():
                     for k, exe in {**tools, "node": "node"}.items() if k in ("cargo", "playwright", "browser", "node")}
     sources = {**tools, "driver": __file__, "fixture": FIXTURE, "probe": compare.PROBE,
                "compare": compare.__file__, "campaign": campaign.__file__, "benchmark": b.__file__, "report": compare.report.__file__}
-    meta = {"schema": "tools-pair-v1", "blocks": args.blocks, "seed": args.seed, "versions": versions,
-            "profiles": {arm: compare.profile_for(arm, args) for arm in arms},
+    meta = {"schema": "tools-pair-v2", "blocks": args.blocks, "seed": args.seed, "versions": versions,
+            "profiles": {arm: profile_for(arm, args) for arm in arms},
             "host": {"os": platform.system(), "release": platform.release(), "arch": platform.machine(),
                      "cpus": os.cpu_count(), "nice": os.getpriority(os.PRIO_PROCESS, 0)},
             "work": workload(),

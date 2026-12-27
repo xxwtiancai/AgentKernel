@@ -31,10 +31,11 @@ def summarize(meta, rows, measure):
         if "overlap_ms" in data[0]:
             stats[arm]["overlapping_blocks"] = sum(t["overlap_ms"] > 0 for t in data)
     out = {"blocks": n, "by_arm": stats}
-    if "candidate" in complete:
-        out["candidate_minus_baseline"] = {
-            arm: compare.paired(complete["candidate"], d, meta["seed"])
-            for arm, d in complete.items() if arm != "candidate"}
+    for target in ("candidate", "alternate", "ak_default"):
+        if target in complete:
+            out[target + "_minus_baseline"] = {
+                arm: compare.paired(complete[target], d, meta["seed"])
+                for arm, d in complete.items() if arm != target}
     return out
 
 

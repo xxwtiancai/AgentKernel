@@ -93,12 +93,17 @@ python3 bench/tools/pair.py --report /tmp/ak-real.jsonl
 One block is a smoke check. For comparisons, freeze the configuration before
 running multiple blocks, keep CPU priority and external load comparable,
 and retain the whole raw file. `--report` also accepts gzip-compressed files.
-The real-workload schema is `tools-pair-v1`. Keep these files in a distinct
+The real-workload schema is `tools-pair-v2`. The reader still understands
+the `tools-pair-v1` shared-directory pilot. Keep these files in a distinct
 location such as `bench/results/tools/`. The main synthetic report reader
 expects different data.
 
 Each arm begins with a new temporary home, Cargo target, workspace and
-browser profile. The worker clients are released together. Every arm uses
+browser profile. The two clients share the same pool. Cargo and Playwright
+have sibling working directories, keeping transient compiler files out
+of recursive browser test discovery. Failure records use a small category
+allowlist and discard the raw diagnostic. The worker clients are released
+together. Every arm uses
 the same native `cargo check --workspace --offline -j2` and Playwright
 `--workers=2` controls. Cargo checks eight local crates, each declaring
 96 record types and parsers. The driver verifies fresh, nonempty compiler
@@ -110,12 +115,16 @@ outcomes, and observations from both workers.
 The default arms are direct, stock Ripsaw, tuned Ripsaw and the candidate.
 Each managed arm uses a separate server in the same permission domain,
 2 CPU units, 2 live slots, disk observation and session accounting.
-Stock has host idle feedback and 50 ms samples. Tuned uses 100 ms with the
-idle gate off. The candidate retains host idle feedback and 100 ms samples.
+Stock has host idle feedback and 50 ms samples. By default tuned uses
+100 ms with the idle gate off. The example explicitly selects 200 ms,
+the period chosen in the synthetic burst calibration. The candidate retains host idle feedback and 100 ms samples.
 Use `--stock-sample-ms`, `--tuned-sample-ms`, `--candidate-sample-ms`,
 `--cpus` and `--max-live` to reproduce a different fixed design. Both
 managed tools receive separate session identities. Enabling support for
 interactive requests does not tag either payload as interactive.
+The `tune50,tune100,tune200,tune500` arms can calibrate periods on
+separate blocks. Include an independently selected real-tool stock
+control in the holdout if it differs from the synthetic choice.
 
 The two run IDs come from the compiler's `option_env!` dependency records
 and the Playwright worker observations. Both must match successful terminal

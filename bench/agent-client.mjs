@@ -30,6 +30,15 @@ if (doctor.code !== 0) throw new Error('Client preflight failed');
 const check = JSON.parse(doctor.output);
 writeFileSync(role + '.pool', JSON.stringify([check.pool.pool_id, check.pool.pid, check.pool.pool_started_ms]));
 
+// The waiter runs this while another client is holding an unrelated lock.
+if (check.pool.pool_version === 'akpool-v1') {
+  const command = `ak run --trust-pool --project sample --session ${name} --group-by=session --interactive --transport=attached -- /bin/echo ${name}`;
+  const response = await invoke(command);
+  if (response.code !== 0 || response.output.trim() !== name) {
+    throw new Error('Attached session did not return its expected output');
+  }
+}
+
 const payload = role === 'holder'
   ? 'echo ready > ready && while [ ! -f release ]; do sleep 0.05; done && echo completed'
   : 'echo unexpected > overlap';

@@ -1,5 +1,6 @@
 """Unit checks for the optional real-tool comparison."""
 
+import argparse
 import copy
 import json
 import tempfile
@@ -10,6 +11,34 @@ from tools import pair
 
 
 class RealPairTests(unittest.TestCase):
+    def test_optimized_controls_change_settings_only(self):
+        args = argparse.Namespace(cpus=2, max_live=2, sample_ms=100, candidate_sample_ms=200,
+                                  alternate_sample_ms=100, candidate_host_idle="true",
+                                  candidate_serve_flag=["--ak-nice=0"], alternate_serve_flag=["--ak-nice=8"],
+                                  alternate_ak=None, candidate_flag=[], alternate_flag=[], pool_binary="test",
+                                  interactive=False, candidate_group_by="session")
+        trial = pair.profile_for("candidate", args)
+        alt = pair.profile_for("alternate", args)
+        default = pair.profile_for("ak_default", args)
+        self.assertEqual([p["sample_ms"] for p in (trial, alt, default)], [200, 100, 100])
+        self.assertIn("--ak-nice=8", alt["serve_flags"])
+        self.assertFalse(any(f.startswith("--ak-") for f in default["serve_flags"]))
+        self.assertEqual(args.candidate_serve_flag, ["--ak-nice=0"])
+        for p in (trial, alt, default):
+            self.assertEqual((p["server"], p["client"], p["interactive"]), ("pool", "ak_session", False))
+
+    def test_discovery_does_not_visit_the_changing_cargo_tree(self):
+        with tempfile.TemporaryDirectory() as root:
+            home = Path(root)
+            pair.prepare(home)
+            self.assertEqual([p.name for p in (home / "playwright").iterdir()], [pair.FIXTURE.name])
+            self.assertTrue((home / "cargo" / "Cargo.toml").is_file())
+            self.assertFalse((home / "playwright" / "target").exists())
+
+    def test_error_category_never_copies_diagnostics_into_the_report(self):
+        self.assertEqual(pair.failure_kind(b"ENOENT: scandir '/private/path'", b""), "missing_file")
+        self.assertEqual(pair.failure_kind(b"unknown", b"a private message"), "unclassified")
+
     def test_identical_native_caps_and_payloads(self):
         tools = {k: "/path with space/" + k for k in ("cargo", "playwright", "ak", "ripsaw")}
         for tool, cap in (("cargo", "-j2"), ("playwright", "--workers=2")):
@@ -20,13 +49,14 @@ class RealPairTests(unittest.TestCase):
                     continue
                 invocation = pair.command(arm, tool, tools)
                 self.assertEqual(direct, invocation[invocation.index("--") + 1:])
+                self.assertEqual(invocation[0], tools["ak"] if arm in pair.AK_ARMS else tools["ripsaw"])
 
     def test_requires_new_artifacts_with_same_run_id(self):
         with tempfile.TemporaryDirectory() as root:
             home = Path(root)
             pair.prepare(home)
-            self.assertEqual(len(list(home.glob("batch*/src/lib.rs"))), pair.CRATES)
-            build = home / "target"
+            self.assertEqual(len(list((home / "cargo").glob("batch*/src/lib.rs"))), pair.CRATES)
+            build = home / "cargo" / "target"
             build.mkdir()
             events = []
             for i in range(pair.CRATES):

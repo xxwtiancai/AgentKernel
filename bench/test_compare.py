@@ -70,7 +70,7 @@ class ComparisonTests(unittest.TestCase):
                                   candidate_host_idle=None, candidate_group_by="session",
                                   previous_group_by="project", interactive=True,
                                   pool_binary="ak-pool", alternate_ak=None, candidate_flag=[],
-                                  alternate_flag=["--transport=cli"], alternate_serve_flag=[],
+                                  alternate_flag=["--transport=cli"], alternate_serve_flag=[], alternate_sample_ms=None,
                                   candidate_serve_flag=["--ak-interactive=true"])
         profiles = {arm: c.profile_for(arm, args) for arm in c.ARMS}
         self.assertEqual(profiles["previous"]["client"], "ak")
@@ -80,6 +80,10 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(profiles["tuned"]["sample_ms"], 100)
         self.assertEqual(c.policy(profiles["candidate"]), "balanced")
         self.assertEqual(profiles["candidate"]["serve_flags"], profiles["alternate"]["serve_flags"])
+        args.alternate_sample_ms = 500
+        self.assertEqual(c.profile_for("alternate", args)["sample_ms"], 500)
+        self.assertIn("--sample=500ms", c.profile_for("alternate", args)["serve_flags"])
+        self.assertEqual(c.profile_for("candidate", args)["sample_ms"], 50)
         args.alternate_serve_flag = ["--ak-nice=0"]
         self.assertIn("--ak-nice=0", c.profile_for("alternate", args)["serve_flags"])
         self.assertNotIn("--ak-nice=0", c.profile_for("candidate", args)["serve_flags"])

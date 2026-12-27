@@ -12,7 +12,8 @@ from tools import checks, pair
 ROOT = Path(__file__).resolve().with_name("results")
 INDEX = ROOT / "index.json"
 READERS = {1: compare.summarize, "compare-v1": compare.summarize,
-           "tools-pair-v1": pair.summarize, "checks-v1": checks.summarize}
+           "tools-pair-v1": pair.summarize, "tools-pair-v2": pair.summarize,
+           "checks-v1": checks.summarize}
 
 
 def digest(blob):

@@ -10,9 +10,20 @@ import tempfile
 import time
 from pathlib import Path
 
-from benchmark import server
+import benchmark
+import compare
 
 CLIENT = Path(__file__).with_name("agent-client.mjs").resolve()
+
+
+def private_server(tools, env):
+    if "pool" not in tools:
+        return benchmark.server(tools, env)
+    flags = [f for f in benchmark.SERVE if not f.startswith("--sample=")]
+    flags.extend(["--sample=100ms", "--ak-interactive=true", "--ak-nice=8"])
+    profile = {"server": "pool", "host_idle": True, "max_live": 2, "cpus": 2,
+               "sample_ms": 100, "serve_flags": flags}
+    return compare.server(profile, tools, env)
 
 
 def wait_for(predicate, description):
@@ -58,7 +69,7 @@ def exercise(tools, clients, holder):
             return next((row for row in status["runs"]
                          if row["id"] == waiter_id and row["state"] == "waiting"), None)
 
-        with server(tools, env) as (_, pool):
+        with private_server(tools, env) as (_, pool):
             try:
                 a = launch(holder, "holder")
                 wait_for((work / "ready").exists, "holder in the pool")
@@ -81,10 +92,16 @@ def exercise(tools, clients, holder):
                     raise ValueError("cancellation disturbed the holder")
                 (work / "release").touch()
                 holder_result = result(a)
-                if (work / "overlap").exists() or ak("status")["runs"]:
+                final = ak("status")
+                if (work / "overlap").exists() or final["runs"] or final["pid"] != pool["pid"]:
                     raise ValueError("unexpected side effect or outstanding request")
-                return {"same_pool": True, "blocked_by": queued["blocked_by"],
-                        "holder": holder_result, "waiter": waiter_result, "remaining": 0}
+                report = {"same_pool": True, "blocked_by": queued["blocked_by"],
+                          "holder": holder_result, "waiter": waiter_result, "remaining": 0}
+                if "pool" in tools:
+                    if final.get("ak_inline_starts") != 2 or final["pool_version"] != "akpool-v1":
+                        raise ValueError("missing one of the interactive launches")
+                    report.update(attached_starts=2, pool=final["pool_version"])
+                return report
             finally:
                 (work / "release").touch()
                 for child in children:
@@ -102,6 +119,7 @@ def main():
     parser.add_argument("--qwen", type=Path, required=True)
     parser.add_argument("--ak", default="bin/ak", type=Path)
     parser.add_argument("--ripsaw", default="bin/ripsaw", type=Path)
+    parser.add_argument("--pool-binary", type=Path, help="require both clients to exercise interactive attachment")
     args = parser.parse_args()
     pi = args.pi.resolve() / "packages/coding-agent"
     qwen = args.qwen.resolve() / "packages/core"
@@ -112,6 +130,8 @@ def main():
     tools = {"ak": str(args.ak.absolute()), "ripsaw": str(args.ripsaw.absolute()),
              "pi": pi / "src/core/tools/bash.ts",
              "qwen": qwen / "dist/src/services/shellExecutionService.js"}
+    if args.pool_binary:
+        tools["pool"] = str(args.pool_binary.absolute())
     versions = {key: json.loads((path / "package.json").read_text())["version"]
                 for key, path in [("pi", pi), ("qwen", qwen)]}
     digests = {key: hashlib.sha256(Path(path).read_bytes()).hexdigest()

@@ -14,6 +14,11 @@ or the value of the offline scheduling policies.
 ## Run
 
 Use Python 3.9+ on macOS or Linux. Only the Python standard library is needed.
+Interactive runs print the first, last and roughly minute-spaced complete
+block counts to stderr. Set `AK_BENCH_PROGRESS=1` for the same updates in
+redirected logs. The measurement file and stdout remain machine-readable.
+The progress clock is read between whole randomized blocks.
+
 From the repository root, with trusted builds of Ripsaw v0.5.7 and `ak` available,
 choose a new output filename for each experiment.
 
@@ -187,13 +192,19 @@ a Qwen Code tree with the core package built. The recorded run used Node
 ```sh
 python3 bench/agents.py --pi "$PI_SRC" --qwen "$QWEN_SRC" \
   --ak bin/ak --ripsaw bin/ripsaw
+python3 bench/agents.py --pi "$PI_SRC" --qwen "$QWEN_SRC" \
+  --ak bin/ak --ripsaw bin/ripsaw --pool-binary bin/ak-pool
 ```
 
 The participants have temporary homes, a small explicit environment and
 a fresh private server. Each runner inspects the same pool, one takes a
 named resource, and the other waits. The driver cancels only the waiter,
 checks the holder remains active, then releases it. A second run swaps the
-roles. The command strings in [agent-client.mjs](agent-client.mjs) are fixed
+roles. In the optimized variant, each runner also makes a checked interactive
+request using the attached transport. The second one executes while the
+first client's unrelated lock remains held. The driver requires both
+attached starts in the final status.
+The command strings in [agent-client.mjs](agent-client.mjs) are fixed
 test input. This check does not load an agent conversation, call a model,
 modify launcher permissions or test the clients' full interactive UIs. The
 [recorded run](results/agent-runners-darwin-arm64.json) includes the exact
