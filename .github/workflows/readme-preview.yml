@@ -22,13 +22,13 @@ jobs:
           done
       - name: Inspect light, dark and narrow layouts
         run: |
-          python3 - <<'PY'
+          python3 -u - <<'PY'
           import pathlib, os, subprocess, re, base64, textwrap, html, shutil
           P = pathlib.Path
           chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
           if not P(chrome).exists():
               raise RuntimeError("Chrome absent from this image")
-          for lang,doc,tone,w,h in [('zh','README.zh-CN.md','light',864,1870),('en','README.md','dark',860,1830),('phone','README.zh-CN.md','light',390,1420)]:
+          for lang,doc,tone,w,h in [('zh','README.zh-CN.md','light',864,2040),('mini','README.md','dark',390,1880),('phone','README.zh-CN.md','light',390,1830)]:
               body=P(doc+'.html').read_text()
               print(lang,re.findall('id="user-content-([^"]+)"',body))
               def remap(m):
@@ -52,14 +52,36 @@ jobs:
               svg{fill:currentColor} @media(max-width:450px){body{padding:16px}}
               '''
               css+=f'body{{background:{bg};color:{ink}}} h2{{border-bottom:1px solid {line}}} a{{color:{link}}} pre,code{{background:{code}}}'
+              if w==390:
+                  css+='body{width:390px;box-sizing:border-box;padding:16px} pre{max-width:100%;box-sizing:border-box}'
+              if lang=='phone':
+                  body=body.replace('<details','<details open',1)
               f=P(lang+'.html')
               f.write_text('<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src file: data:; style-src \'unsafe-inline\'"><style>'+css+'</style>'+body)
               proc=subprocess.run([chrome,'--headless','--disable-background-networking','--disable-gpu','--no-first-run','--hide-scrollbars','--window-size='+str(w)+','+str(h),'--user-data-dir='+os.environ['RUNNER_TEMP']+'/p'+lang,'--virtual-time-budget=10','--screenshot='+lang+'.png',f.resolve().as_uri()],capture_output=True,timeout=60)
               if not P(lang+'.png').is_file():raise RuntimeError(proc.stderr[-350:])
               subprocess.run(['sips','-s','format','jpeg','-s','formatOptions','79',lang+'.png','--out',lang+'.jpg'],check=True)
               s=base64.b64encode(P(lang+'.jpg').read_bytes()).decode()
-              print('length',lang,len(s))
+              print('length',lang,len(s),flush=True)
               for i in range(0,len(s),7000):print('capture-'+lang+' '+s[i:i+7000])
+          import urllib.request, concurrent.futures, time
+          urls=set()
+          for name in ('README.md','README.zh-CN.md'):
+              for url in re.findall(r'srcset="(https://camo\.githubusercontent\.com/[^"]+)"',P(name+'.html').read_text()):
+                  orig=bytes.fromhex(url.split('/')[-1]).decode()
+                  if orig.startswith('https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@'):
+                      urls.add(url)
+          def compare(url):
+              name=bytes.fromhex(url.split('/')[-1]).decode().split('/docs/assets/')[-1]
+              for run in range(3):
+                  try:
+                      with urllib.request.urlopen(url,timeout=12) as response:
+                          if response.read()==(P('docs/assets')/name).read_bytes():return 'match '+name
+                  except OSError:
+                      time.sleep(1)
+              return 'check '+name
+          with concurrent.futures.ThreadPoolExecutor(3) as service:
+              print('Proxy results',list(service.map(compare,urls)))
           PY
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         if: always()

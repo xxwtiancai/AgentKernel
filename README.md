@@ -8,8 +8,8 @@
 </p>
 
 <p align="center">
-  <strong>AgentKernel queues builds and tests for Codex and Claude Code.</strong><br>
-  Two jobs run at a time by default. A third waits for a free slot.
+  <strong>One local queue for Codex and Claude Code.</strong><br>
+  Two builds or tests run at once. The rest wait for a free slot.
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="35" height="28" align="absmiddle">Quick start
 
-Try the queue **without changing your settings**. On macOS or Linux, use Go 1.24+, Git, Make and Python 3.9+.
+Try AgentKernel **without changing your settings**. Use macOS or Linux with Go 1.24+, Git, Make and Python 3.9+.
 
 ```sh
 git clone https://github.com/xxwtiancai/AgentKernel.git
@@ -29,23 +29,23 @@ cd AgentKernel
 make demo
 ```
 
-Watch `make check` go from `waiting` to `running` and look for **`3/3 done`**. The [demo](examples/queue_demo.py) runs three sample Make targets in a temporary workspace, then removes it. No agent account required.
+Look for **`3/3 done`**. The [demo](examples/queue_demo.py) runs three sample Make targets in a temporary workspace and cleans up afterward. You can watch `make check` move from `waiting` to `running` without signing in to either agent.
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" alt="" width="35" height="28" align="absmiddle">Codex and Claude Code
 
-**Enable once** in the checkout. This updates your shell or Codex configuration and adds one Claude Code startup hook. [See exactly what changes](docs/agents.md#settings-and-rollback).
+**Enable once** from the AgentKernel directory. Skip the demo with `make build` if you prefer. Setup updates your shell or Codex settings and adds a Claude Code startup hook. [See exactly what changes](docs/agents.md#settings-and-rollback).
 
 ```sh
 ./bin/ak auto install
 ./bin/ak auto status
 ```
 
-**Restart your clients.** In your own project, ask either agent to run `npm test`, `make build` or `pytest` as usual. Matching commands share two slots and stay in the original sandbox. No `ak run` prefix or server needed.
+Find your build tool under `Tools`. **Restart the clients**, then ask either agent to run `npm test`, `make build` or `pytest` in your project. Supported commands keep their sandbox and queue automatically. No extra prefix or server needed.
 
 <details>
 <summary><strong>Verify, change the limit or uninstall</strong></summary>
 
-Check the `Tools` line in `auto status`. In a project with a `test` target, ask the agent to run the following command. Look for `mode=local` and `waited_ms` on stderr.
+`Outside an agent shell` is expected in a regular terminal. In a project with a `test` target, ask the agent to run the following command. Look for `mode=local` and `waited_ms` on stderr.
 
 ```sh
 AK_AUTO_TRACE=1 make test
@@ -61,7 +61,7 @@ Wait for queued and running jobs to finish before changing the limit or uninstal
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" alt="" width="35" height="28" align="absmiddle">Benchmarks
 
-**How long until the next job starts?** With both slots busy, we released one job and timed the next one entering its Make target. Each runner compared the previous and updated local scheduler in 60 paired trials.
+**How soon does the next job start?** We timed the gap from releasing one of two busy slots to the next Make task starting. Each platform ran 60 paired comparisons of the old and new schedulers.
 
 <p align="center">
   <a href="docs/assets/handoff.svg">
@@ -72,11 +72,11 @@ Wait for queued and running jobs to finish before changing the limit or uninstal
   </a>
 </p>
 
-For a batch of 12 Git checks, median time fell **32% on Linux** and **17.74% on macOS**. This test measures local commands. It says nothing about model response times.
+For a batch of 12 Git checks, median time fell **32% on Linux** and **17.74% on macOS**. The timings cover local commands only.
 
 [Results and intervals](docs/progress.md) · [Method](bench/README.md#local-agent-handoff) · [GitHub Actions run](https://github.com/xxwtiancai/AgentKernel/actions/runs/52129652384)
 
-## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" alt="" width="35" height="28" align="absmiddle">Run your own commands
+## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" alt="" width="35" height="28" align="absmiddle"> Optional pool
 
 Need to share a build directory or give a short check priority? The [optional pool](docs/usage.md) adds named locks, per-session accounting and interactive turns.
 

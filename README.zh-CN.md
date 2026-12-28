@@ -8,8 +8,8 @@
 </p>
 
 <p align="center">
-  <strong>AgentKernel 让 Codex 和 Claude Code 共用一个本地队列。</strong><br>
-  默认同时跑两个构建或测试。任意一个结束，第三个就能开始。
+  <strong>Codex 和 Claude Code 共用一个本地队列。</strong><br>
+  默认同时跑两个构建或测试。空出位置，下一条就开始。
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="35" height="28" align="absmiddle">快速开始
 
-**先试用，不改个人设置。** 支持 macOS 和 Linux，需要 Go 1.24+、Git、Make 和 Python 3.9+。
+**先试用，不改个人设置。** AgentKernel 支持 macOS 和 Linux，需要 Go 1.24+、Git、Make 和 Python 3.9+。
 
 ```sh
 git clone https://github.com/xxwtiancai/AgentKernel.git
@@ -29,23 +29,23 @@ cd AgentKernel
 make demo
 ```
 
-看到 `make check` 从 `waiting` 变成 `running`，最后出现 **`3/3 done`** 就成功了。[演示](examples/queue_demo.py)在临时目录里运行三个示例任务，结束后自动清理，无需登录任何 Agent。
+看到 **`3/3 done`** 就成功了。[演示](examples/queue_demo.py)会让 `make check` 从 `waiting` 变成 `running`。三个示例任务都在临时目录里运行，结束后自动清理，无需登录。
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" alt="" width="35" height="28" align="absmiddle">Codex 和 Claude Code
 
-**需要日常使用时，再执行这一步。** 在仓库目录运行以下命令，会更新 Shell 或 Codex 配置，并添加一条 Claude Code 启动钩子。[查看具体改动](docs/agents.zh-CN.md#配置位置和撤销)。
+**要让 Agent 自动排队，再做这一步。** 如果跳过了演示，先运行 `make build`。以下命令会更新 Shell 或 Codex 配置，并添加一条 Claude Code 启动钩子。[查看具体改动](docs/agents.zh-CN.md#配置位置和撤销)。
 
 ```sh
 ./bin/ak auto install
 ./bin/ak auto status
 ```
 
-**重启客户端**，回到自己的项目。照常让 Agent 跑 `npm test`、`make build` 或 `pytest`。匹配的命令会自动排队，保留原来的沙箱，不用加 `ak run` 前缀，也不用启动服务。
+在 `Tools` 里找到你用的工具后，**重启客户端**。回到自己的项目，照常让 Agent 跑 `npm test`、`make build` 或 `pytest`。支持的命令会在原有沙箱里自动排队，不用加前缀或启动服务。
 
 <details>
 <summary><strong>确认接入、调整并发或卸载</strong></summary>
 
-先看 `auto status` 输出的 `Tools` 列表。在有 `test` 目标的项目里，让 Agent 执行下方命令。诊断信息中应出现 `mode=local` 和 `waited_ms`。
+在普通终端看到 `Outside an agent shell` 是正常的。在有 `test` 目标的项目里，让 Agent 执行下方命令。诊断信息中应出现 `mode=local` 和 `waited_ms`。
 
 ```sh
 AK_AUTO_TRACE=1 make test
@@ -61,7 +61,7 @@ AK_AUTO_TRACE=1 make test
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" alt="" width="35" height="28" align="absmiddle">性能实测
 
-**腾出一个位置后，下一个任务要等多久？** 两个任务都在运行时，放行其中一个，计时到下一个任务进入 Make 目标。每个平台在同一台机器上对比优化前后各 60 组。
+**空出位置后，下一条命令多久能启动？** 我们让两个任务同时运行，记录其中一个结束到下一个开始的时间。每个平台在同一台机器上做了 60 组新旧版本对比。
 
 <p align="center">
   <a href="docs/assets/handoff.zh-CN.svg">
@@ -76,7 +76,7 @@ AK_AUTO_TRACE=1 make test
 
 [数据与置信区间](docs/progress.zh-CN.md) · [测量方法](bench/README.md#local-agent-handoff) · [运行记录](https://github.com/xxwtiancai/AgentKernel/actions/runs/52129652384)
 
-## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" alt="" width="35" height="28" align="absmiddle">运行自己的命令
+## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" alt="" width="35" height="28" align="absmiddle"> 进阶用法
 
 如果多个任务读写同一份构建产物，或希望短检查优先执行，可以选用[共享池](docs/usage.zh-CN.md)。它支持具名锁、按会话计算 CPU 用量和交互优先。
 

@@ -27,8 +27,10 @@ build:
 	CGO_ENABLED=0 $(GO) build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$(VERSION)" -o bin/ak ./cmd/ak
 
 # Exercise local routing without installing into the caller's home.
-demo: build
-	$(PYTHON) -I examples/queue_demo.py
+demo:
+	@echo "Building AgentKernel for a temporary demo..."
+	@$(MAKE) -s build
+	@$(PYTHON) -I examples/queue_demo.py
 
 # Keep stock Ripsaw available for compatibility and paired comparisons.
 backend:
