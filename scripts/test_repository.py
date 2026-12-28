@@ -72,6 +72,19 @@ class RepositoryTests(unittest.TestCase):
             report.feed((ROOT / f"docs/performance{suffix}.md").read_text(encoding="utf-8"))
             self.assertIn(f"assets/intervals{suffix}.svg", report.images)
 
+    def test_local_chart_matches_published_two_slot_results(self):
+        for suffix in ("", ".zh-CN"):
+            report = (ROOT / f"docs/progress{suffix}.md").read_text(encoding="utf-8")
+            pairs = re.findall(r"^\| (?:Linux x86-64|macOS arm64) · (?:2|双槽) \| ([\d.]+) → ([\d.]+)",
+                               report, re.MULTILINE)
+            self.assertEqual(len(pairs), 2)
+            chart = ET.parse(ROOT / f"docs/assets/handoff{suffix}.svg")
+            labels = [t.text for t in chart.iterfind(".//{*}text")]
+            for before, after in pairs:
+                self.assertIn(before, labels)
+                self.assertIn(after, labels)
+                self.assertIn(f"↓ {1 - float(after) / float(before):.2%}", labels)
+
     def test_readme_art_is_self_contained(self):
         for asset in (ROOT / "docs/assets").rglob("*.svg"):
             with self.subTest(asset=asset.name):

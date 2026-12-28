@@ -38,9 +38,10 @@ class QueueDemoTests(unittest.TestCase):
 
     def test_banner_shows_the_observed_queue(self):
         svg = ET.parse(ROOT / "docs/assets/queue.svg")
-        for line in EXPECTED.splitlines()[:3]:
+        for line in EXPECTED.splitlines()[:-1]:
             command, target, state = line.split()
             row = svg.find(f".//{{*}}g[@id='{target}']")
             self.assertIsNotNone(row)
             self.assertIn(command + " " + target, list(row.itertext()))
             self.assertIn(state, list(row.itertext()))
+        self.assertIn(EXPECTED.splitlines()[-1], list(svg.getroot().itertext()))

@@ -23,6 +23,8 @@
       @media (prefers-reduced-motion: no-preference) {
         .initial, .done, .next { animation: 10s steps(1,end) infinite }
         .next { animation-name: handoff }
+        #summary .initial { animation-name: leave2 }
+        #summary .done { animation-name: done2 }
         @keyframes handoff { 0%,100% {opacity:0} 44% {opacity:1} 87% {opacity:0} }
         .spark {animation: shimmer 3.5s steps(4) infinite alternate}
         @keyframes shimmer { from {opacity:.35} to {opacity:1} }
@@ -413,7 +415,10 @@
   <g font-family="ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" font-size="35" font-weight="600">
     <path d="M90 178l11 11-11 11" fill="none" stroke="#ff9266" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
     <text x="122" y="200" font-size="30" fill="#ffbc91">make demo</text>
-    <g fill="#a6a0b7"><circle cx="592" cy="189" r="5"/><circle cx="613" cy="189" r="5"/><circle cx="634" cy="189" r="5"/></g>
+    <g id="summary">
+      <g class="initial" fill="#a6a0b7"><circle cx="592" cy="189" r="5"/><circle cx="613" cy="189" r="5"/><circle cx="634" cy="189" r="5"/></g>
+      <text class="done" x="641" y="200" font-size="29" text-anchor="end" fill="#83e6c5">3/3 done</text>
+    </g>
     <g id="build" transform="translate(0 260)">
       <text x="88" y="12" fill="#fcf9ff">make build</text>
       <g class="initial"><rect x="341" y="-12" width="12" height="23" rx="2" fill="#ff956d" opacity="1"/><rect x="358" y="-12" width="12" height="23" rx="2" fill="#ff956d" opacity="1"/><rect x="375" y="-12" width="12" height="23" rx="2" fill="#ff956d" opacity="1"/><rect x="392" y="-12" width="12" height="23" rx="2" fill="#ff956d" opacity="1"/><rect x="409" y="-12" width="12" height="23" rx="2" fill="#ff956d" opacity="1"/><rect x="426" y="-12" width="12" height="23" rx="2" fill="#ff956d" opacity="1"/><rect x="443" y="-12" width="12" height="23" rx="2" fill="#ff956d" opacity="0.17"/><rect x="460" y="-12" width="12" height="23" rx="2" fill="#ff956d" opacity="0.17"/><rect x="477" y="-12" width="12" height="23" rx="2" fill="#ff956d" opacity="0.17"/><text x="516" y="11" font-size="32" fill="#ff956d">running</text></g>
