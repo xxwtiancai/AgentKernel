@@ -1,63 +1,85 @@
 <p align="center">
   <a href="#快速开始">
     <picture>
-      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@cd2ceb3101955f66e96b278ecc4f87b69620ed7b/docs/assets/queue.svg">
-      <img src="docs/assets/queue.svg" width="100%" alt="AgentKernel 演示。构建和测试同时运行，检查排队，构建结束后检查立即开始。">
+      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@b23760fc71c3be8835bbf465618c5b6409f5b327/docs/assets/queue.svg">
+      <img src="docs/assets/queue.svg" width="100%" alt="AgentKernel 演示。Codex 在构建，Claude Code 在测试。第三条检查命令等到构建结束再启动。">
     </picture>
   </a>
 </p>
 
 <p align="center">
-  <strong>Codex 和 Claude Code 共用一个本地队列。</strong><br>
-  默认同时跑两个任务，第三个自动排队。
+  <strong>让 Codex 和 Claude Code 的构建和测试自动排队。</strong><br>
+  默认最多同时跑两个，空出位置再启动下一个。
 </p>
 
 <p align="center">
-  <a href="#快速开始"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="20" height="16" align="absmiddle">上手</a> &nbsp;
-  <a href="docs/agents.zh-CN.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" alt="" width="20" height="16" align="absmiddle"> 指南</a> &nbsp;
+  <a href="#快速开始"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="20" height="16" align="absmiddle">接入</a> &nbsp;
+  <a href="#codex-和-claude-code"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" alt="" width="20" height="16" align="absmiddle"> 验证</a> &nbsp;
   <a href="#性能实测"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" alt="" width="20" height="16" align="absmiddle">实测</a> &nbsp;
   <a href="README.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/globe.svg" alt="" width="20" height="16" align="absmiddle"> English</a>
 </p>
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="35" height="28" align="absmiddle">快速开始
 
-**先试用，不改个人设置。** AgentKernel 支持 macOS 和 Linux，需要 Go 1.24+、Make 和 Python 3.9+。
+**AgentKernel 适合同一台电脑上同时开多个编程 Agent 的人。** 它限制的是跨项目同时运行的构建和测试条数。聊天、模型请求和普通终端不受影响。
+
+**1. 在普通终端下载项目**　macOS 或 Linux · Go 1.24+ · Make
 
 ```sh
 git clone https://github.com/xxwtiancai/AgentKernel.git
 cd AgentKernel
+```
+
+也可以[下载 ZIP](https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip)，解压后进入目录。
+
+<details>
+<summary><strong>只想看看效果？试用时不改个人设置</strong></summary>
+
+演示额外需要 Python 3.9+。在 AgentKernel 目录里运行这一条即可。
+
+```sh
 make demo
 ```
 
-没有 Git 也可以[下载 ZIP](https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip)，解压后进入目录运行 `make demo`。
+[演示](examples/queue_demo.py)会在临时目录里运行三个示例任务。看到 `3/3 done` 只表示演示完成，你的 Agent 还没有接入。
 
-看到 **`3/3 done`** 就成功了。[演示](examples/queue_demo.py)在临时目录里运行三个示例任务，结束后自动清理，无需登录。
+</details>
+
+**2. 在同一个终端启用一次**
+
+这条命令会构建客户端，更新 Shell 或 Codex 配置，并添加一条 Claude Code 启动钩子。[查看会改哪些文件](docs/agents.zh-CN.md#配置位置和撤销)。
+
+```sh
+make auto-install
+```
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" alt="" width="35" height="28" align="absmiddle">Codex 和 Claude Code
 
-**要让 Agent 自动排队，再做这一步。** 在仓库目录执行以下命令，会更新 Shell 或 Codex 配置，并添加一条 Claude Code 启动钩子。[查看具体改动](docs/agents.zh-CN.md#配置位置和撤销)。
+**3. 重启客户端，在 Agent 里打开 AgentKernel 目录。** 新建会话，把下面这句话发给它。
 
-```sh
-./bin/ak auto install
-./bin/ak auto status
-```
+> 请运行 `make -C examples check`，把输出发给我。
 
-在 `Tools` 里找到你用的工具后，**重启客户端**。回到自己的项目，照常让 Agent 跑 `npm test`、`make build` 或 `pytest`。支持的命令会在原有沙箱里自动排队，不用加前缀或启动服务。
+看到 **`AgentKernel active (local)`** 就说明这次 Make 命令真的进了队列。两个客户端都用的话，分别确认一次。
+
+**回到自己的项目**，照常让 Agent 跑 `npm test`、`pytest` 或 `make build`。不用加 `ak run`，也不用启动服务。
 
 <details>
-<summary><strong>确认接入、调整并发或卸载</strong></summary>
+<summary><strong>显示 inactive？检查运行位置和工具路径</strong></summary>
 
-在普通终端看到 `Outside an agent shell` 是正常的。在有 `test` 目标的项目里，让 Agent 执行下方命令。诊断信息中应出现 `mode=local` 和 `waited_ms`。
+普通终端会跳过队列。请在新的 Agent 会话里检查。在仓库目录运行 `./bin/ak auto status`，确认 `Tools` 里有 `make`。安装新工具后重新运行 `make auto-install`，再重启客户端。
 
-```sh
-AK_AUTO_TRACE=1 make test
-```
+`git status`、`npm install`、`python -m pytest` 和直接指定绝对路径的命令都不会自动排队。[支持的命令](docs/agents.zh-CN.md#哪些命令会排队)
 
-- **临时跳过一次**　`AK_AUTO=0 make test`
-- **改成一次只跑一个任务**　`./bin/ak auto install --slots 1`
-- **撤销接入**　`./bin/ak auto uninstall`
+</details>
 
-调整并发或卸载前先等任务结束，操作后重启客户端。直接调用绝对路径或 `python -m pytest` 会绕过自动接入。[支持的命令](docs/agents.zh-CN.md#哪些命令会排队)
+<details>
+<summary><strong>调整并发、临时跳过或卸载</strong></summary>
+
+- **一次只跑一条**　`./bin/ak auto install --slots 1`
+- **跳过这一次**　`AK_AUTO=0 npm test`
+- **卸载**　`make auto-uninstall`
+
+修改设置或卸载前先等任务结束，在普通终端的 AgentKernel 目录里操作，完成后重启客户端。
 
 </details>
 

@@ -1,0 +1,108 @@
+name: README layout review
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  render:
+    if: github.head_ref == 'onboarding/confirm-agent-routing'
+    runs-on: macos-26
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Read rendered Markdown from GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REV: ${{ github.event.pull_request.head.sha }}
+        run: |
+          for doc in README.md README.zh-CN.md; do
+            gh api -H 'Accept: application/vnd.github.html+json' "repos/$GITHUB_REPOSITORY/contents/$doc?ref=$REV" > "$doc.html"
+          done
+      - name: Inspect light, dark and narrow layouts
+        run: |
+          python3 -u - <<'PY'
+          import pathlib, os, subprocess, re, base64, textwrap, html, shutil
+          P = pathlib.Path
+          chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+          if not P(chrome).exists():
+              raise RuntimeError("Chrome absent from this image")
+          for lang,doc,tone,w,h in [('zh','README.zh-CN.md','light',864,1820),('mini','README.md','dark',390,1740),('phone','README.zh-CN.md','light',390,1850)]:
+              body=P(doc+'.html').read_text()
+              print(lang,re.findall('id="user-content-([^"]+)"',body))
+              def remap(m):
+                  attr,url=m.groups()
+                  if 'camo.githubusercontent.com/' in url:
+                      url=bytes.fromhex(url.split('/')[-1]).decode()
+                  if 'docs/assets/' in url:
+                      path='docs/assets/'+url.split('docs/assets/')[-1]
+                      assert P(path).is_file(), path
+                      return attr+'="'+path+'"'
+                  return attr+'=""'
+              body=re.sub(r'(srcset|src)="([^"]+)"',remap,body)
+              body=re.sub(r'<img src=""[^>]*>','',body)
+              if tone=='light': bg,ink,line,link,code='#fff','#1f2328','#d1d9e0','#0969da','#f6f8fa'
+              else: bg,ink,line,link,code='#0d1117','#f0f6fc','#3d444d','#58a6ff','#151b23'
+              css='''body{margin:0;padding:26px;font:16px/1.52 -apple-system,BlinkMacSystemFont,Arial,sans-serif;overflow-x:hidden}
+              .anchor{display:none} p{margin:0 0 16px} a{text-decoration:none}
+              h2{font-size:24px;line-height:1.3;margin:24px 0 16px;padding-bottom:7px}
+              img{max-width:100%;vertical-align:middle} pre,code{font:85%/1.5 Menlo,monospace;border-radius:6px;padding:2px 5px}
+              pre{padding:16px;overflow:auto;margin:0 0 16px} details{margin:0 0 16px}
+              svg{fill:currentColor} @media(max-width:450px){body{padding:16px}}
+              '''
+              css+=f'body{{background:{bg};color:{ink}}} h2{{border-bottom:1px solid {line}}} a{{color:{link}}} pre,code{{background:{code}}}'
+              css+='blockquote{border-color:'+link+';background:'+code+';padding:10px 16px} blockquote p:last-child{margin:0}'
+              if w==390:
+                  css+='body{width:390px;box-sizing:border-box;padding:16px} pre{max-width:100%;box-sizing:border-box}'
+              css+='blockquote{padding:0 16px;margin:0 0 16px;border-left:4px solid '+line+';color:'+ink+'} h3{font-size:20px;margin:22px 0 12px} .markdown-alert{border-left:4px solid '+link+';margin:0 0 16px;padding:8px 16px} .markdown-alert-title{font-weight:600;color:'+link+';margin:0 0 5px} .markdown-alert p:last-child{margin:0} table{display:table;max-width:100%;margin-bottom:16px} th,td{padding:6px 10px;text-align:left} td p{margin:0}'
+              f=P(lang+'.html')
+              f.write_text('<!DOCTYPE html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src file: data:; style-src \'unsafe-inline\'"><style>'+css+'</style>'+body)
+              proc=subprocess.run([chrome,'--headless','--disable-background-networking','--disable-gpu','--no-first-run','--hide-scrollbars','--window-size='+str(w)+','+str(h),'--user-data-dir='+os.environ['RUNNER_TEMP']+'/p'+lang,'--virtual-time-budget=10','--screenshot='+lang+'.png',f.resolve().as_uri()],capture_output=True,timeout=60)
+              if not P(lang+'.png').is_file():raise RuntimeError(proc.stderr[-350:])
+              subprocess.run(['sips','-s','format','jpeg','-s','formatOptions','79',lang+'.png','--out',lang+'.jpg'],check=True)
+              s=base64.b64encode(P(lang+'.jpg').read_bytes()).decode()
+              print('length',lang,len(s),flush=True)
+              for i in range(0,len(s),7000):print('capture-'+lang+' '+s[i:i+7000])
+          import urllib.request, concurrent.futures, time
+          urls=set()
+          for name in ('README.md','README.zh-CN.md'):
+              for url in re.findall(r'srcset="(https://camo\.githubusercontent\.com/[^"]+)"',P(name+'.html').read_text()):
+                  orig=bytes.fromhex(url.split('/')[-1]).decode()
+                  if orig.startswith('https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@'):
+                      urls.add(url)
+          def compare(url):
+              name=bytes.fromhex(url.split('/')[-1]).decode().split('/docs/assets/')[-1]
+              for run in range(3):
+                  try:
+                      with urllib.request.urlopen(url,timeout=12) as response:
+                          if response.read()==(P('docs/assets')/name).read_bytes():return 'match '+name
+                  except OSError:
+                      time.sleep(1)
+              return 'check '+name
+          with concurrent.futures.ThreadPoolExecutor(3) as service:
+              print('Proxy results',list(service.map(compare,urls)))
+          PY
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        if: always()
+        with:
+          go-version: stable
+          cache: false
+      - name: Check the documented demo from the checkout
+        if: always()
+        run: |
+          make help
+          make demo
+          git archive --format=zip HEAD > "$RUNNER_TEMP/checkout.zip"
+          mkdir -p "$RUNNER_TEMP/from-zip"
+          unzip -q "$RUNNER_TEMP/checkout.zip" -d "$RUNNER_TEMP/from-zip"
+          cd "$RUNNER_TEMP/from-zip"
+          export HOME="$RUNNER_TEMP/agent-home" SHELL=/bin/zsh
+          export CLAUDE_CONFIG_DIR="$HOME/.claude" CODEX_HOME="$HOME/.codex" GOTOOLCHAIN=local
+          mkdir -m 700 "$HOME"
+          make auto-install
+          CODEX_THREAD_ID=preview /bin/zsh -lc 'make -C examples check'
+          make auto-uninstall
+          test ! -e "$HOME/.local/share/agentkernel/auto"
+          test ! -e "$HOME/.claude/settings.json"
+          test ! -e "$HOME/.zshenv"
