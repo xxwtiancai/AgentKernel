@@ -42,6 +42,7 @@ class QueueDemoTests(unittest.TestCase):
             command, target, state = line.split()
             row = svg.find(f".//{{*}}g[@id='{target}']")
             self.assertIsNotNone(row)
+            self.assertIn("Claude" if target == "test" else "Codex", list(row.itertext()))
             self.assertIn(command + " " + target, list(row.itertext()))
             self.assertIn(state, list(row.itertext()))
         self.assertIn(EXPECTED.splitlines()[-1], list(svg.getroot().itertext()))

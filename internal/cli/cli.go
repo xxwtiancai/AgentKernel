@@ -19,20 +19,27 @@ import (
 	"agentkernel/internal/replay"
 )
 
-const usage = `AgentKernel • one local pool for foreground development commands
+const usage = `AgentKernel • queue local builds and tests from Codex and Claude Code
 
-  ak auto install|status|uninstall    coordinate builds from Codex and Claude Code
+Automatic mode (two commands at a time by default)
+  ak auto install                       update your startup settings once, then restart agents
+  ak auto status                        show detected tools and occupied slots
+  ak auto uninstall                     remove the integration after work finishes
+
+Optional Ripsaw pool (session scheduling, priority and locks)
   ak doctor [--json]                    inspect the client, endpoint and safety boundary
   ak serve [options]                    start the optimized foreground pool on this endpoint
   ak run [options] -- command [args]    submit once and wait for the original exit code
   ak status [--json]                    list live AgentKernel requests in this pool
   ak why [--json] ID                    explain a live request or look up its receipt
   ak cancel [--json] ID                 cancel one exact live request and verify its end
+
+Other commands
   ak replay FILE|-                      simulate a JSON trace offline, never execute it
   ak version                            print the CLI and required backend versions
 
-Use ak run --help for resource flags. Managed execution requires Ripsaw v0.5.7
-and explicit trust that its service has the same permissions as the caller.`
+Use ak auto --help for local setup. Only pool execution requires Ripsaw v0.5.7
+and explicit trust that the service has the same permissions as the caller.`
 
 func Main(args []string, version string) int {
 	if os.Geteuid() != os.Getuid() || os.Getegid() != os.Getgid() {

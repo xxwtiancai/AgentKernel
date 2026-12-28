@@ -20,8 +20,10 @@ const autoUsage = `Usage: ak auto install [--slots 2] [--shell zsh|bash]
        ak auto status
        ak auto uninstall
 
-Add scoped PATH entries to the Codex login shell and Claude Code SessionStart.
-New agent shells share local slots. Execution stays in the original sandbox.
+Install once from a regular terminal, then restart Codex or Claude Code.
+Installation edits the user's shell or Codex settings and adds one Claude
+Code startup hook. Supported builds keep their sandbox. No server needed.
+Run ak auto status for the tool list. Ordinary terminals stay outside the queue.
 Set AK_AUTO=0 to bypass, or AK_AUTO_TRACE=1 to report routing on stderr.
 Use AK_AUTO=pool with AK_TRUST_POOL=1 only for identically trusted callers.
 `
@@ -84,7 +86,7 @@ func auto(args []string) int {
 		fmt.Printf("Installed for Codex (%s) and Claude Code\nLocal slots: %d/%d busy\nTools: %s\n", cfg.Shell, busy, cfg.Slots, strings.Join(cfg.Tools, ", "))
 		who, _ := agentSession()
 		if who == "" {
-			fmt.Println("Outside an agent shell.")
+			fmt.Println("Outside an agent shell. Run builds in a new Codex or Claude Code session to use the queue.")
 		} else {
 			fmt.Printf("Current agent: %s, shims on PATH: %t\n", who, slices.Contains(filepath.SplitList(os.Getenv("PATH")), filepath.Join(root, "shims")))
 		}
