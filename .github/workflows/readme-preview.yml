@@ -6,53 +6,39 @@ permissions:
 jobs:
   render:
     if: github.head_ref == 'docs/see-the-queue'
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Observe the original SVG in an image element
+      - name: Inspect live frames after the browser has fully loaded the banner
         run: |
           python3 -u - <<'PY'
-          import base64, os, pathlib, subprocess, threading, time
-          from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-          hero = pathlib.Path("docs/assets/queue.svg").read_bytes()
-          class Frame(BaseHTTPRequestHandler):
-              def log_message(self, *args):
-                  pass
-              def do_GET(self):
-                  kind = 'text/html'
-                  if self.path == '/queue.svg':
-                      kind, data = 'image/svg+xml', hero
-                  elif self.path == '/finish':
-                      time.sleep(9.6)
-                      data=b''
-                  elif self.path == '/':
-                      data=b'''<!doctype html><meta charset=utf-8><style>body{margin:0;background:#15131f}canvas,img{display:block} #delay{width:1px;height:1px}</style>
-                      <canvas id="first" width="780" height="312"></canvas>
-                      <canvas id="next" width="780" height="312"></canvas>
-                      <img id="hero" src="/queue.svg" width="780" height="312">
-                      <img id="delay" src="/finish">
-                      <script>
-                      const image=document.getElementById('hero');
-                      function record(id) { document.getElementById(id).getContext('2d').drawImage(image,0,0,780,312) }
-                      setTimeout(()=>record('first'),1200);
-                      setTimeout(()=>record('next'),5700);
-                      </script>'''
-                  else:
-                      data=b''
-                  self.send_response(200)
-                  self.send_header("Content-Type",kind)
-                  self.end_headers()
-                  self.wfile.write(data)
-          with ThreadingHTTPServer(('127.0.0.1',0),Frame) as server:
-              threading.Thread(target=server.serve_forever,daemon=True).start()
-              chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-              subprocess.run([chrome,'--headless','--disable-gpu','--hide-scrollbars','--no-first-run','--disable-background-networking','--window-size=780,936','--user-data-dir='+os.environ['RUNNER_TEMP']+'/timeline','--screenshot=timeline.png','http://127.0.0.1:%d/' % server.server_port],check=True,timeout=28)
-              server.shutdown()
-          subprocess.run(['sips','-s','format','jpeg','-s','formatOptions','88','timeline.png','--out','timeline.jpg'],check=True)
-          s=base64.b64encode(pathlib.Path('timeline.jpg').read_bytes()).decode()
-          print('length frame',len(s))
-          for i in range(0,len(s),7000):print('capture-frame '+s[i:i+7000])
+          from pathlib import Path
+          import json, os, urllib.request, subprocess, time
+          page = Path("preview.html")
+          page.write_text('<body style="margin:0;background:#191727"><img id="hero" width="800" height="320" src="docs/assets/queue.svg"><div id="inline">'+Path('docs/assets/queue.svg').read_text()+'</div></body>')
+          def command(path,data=None):
+              payload=json.dumps(data).encode() if data is not None else None
+              r=urllib.request.Request('http://127.0.0.1:9515'+path,data=payload,headers={'Content-Type':'application/json'})
+              return json.load(urllib.request.urlopen(r,timeout=15))['value']
+          driver=subprocess.Popen(['chromedriver','--port=9515'],stderr=subprocess.STDOUT)
+          try:
+              time.sleep(1)
+              caps={'browserName':'chrome','goog:chromeOptions':{'args':['--headless','--disable-background-networking','--hide-scrollbars','--window-size=840,840']}}
+              ctx='/session/'+command('/session',{'capabilities':{'alwaysMatch':caps}})['sessionId']
+              command(ctx+'/url',{'url':page.resolve().as_uri()})
+              start=time.monotonic()
+              element=list(command(ctx+'/element',{'using':'css selector','value':'#hero'}).values())[0]
+              for label,at in [('start',1.2),('running',5.6),('done',9.4)]:
+                  time.sleep(max(0,start+at-time.monotonic()))
+                  script="""return [matchMedia('(prefers-reduced-motion: reduce)').matches,document.getAnimations().length,...Array.from(document.querySelectorAll('#inline .initial,#inline .next,#inline .done')).map(el=>getComputedStyle(el).opacity)]"""
+                  print('status',label,command(ctx+'/execute/sync',{'script':script,'args':[]}))
+                  s=command(ctx+'/element/'+element+'/screenshot')
+                  print('length',label,len(s))
+                  for i in range(0,len(s),7000):print('capture-'+label+' '+s[i:i+7000])
+          finally:
+              driver.terminate()
+              driver.wait(timeout=5)
           PY
