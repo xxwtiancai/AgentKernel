@@ -18,13 +18,17 @@ BLOCKS ?= 3
 MEASUREMENTS ?= measurements
 DIST ?= dist
 
-.PHONY: all build setup backend pool install fmt lint test race check integration verify
+.PHONY: all build demo setup backend pool install fmt lint test race check integration verify
 .PHONY: fuzz evidence charts perf release release-check smoke bundle check-tools ci
 
 all: build
 
 build:
 	CGO_ENABLED=0 $(GO) build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=$(VERSION)" -o bin/ak ./cmd/ak
+
+# Exercise local routing without installing into the caller's home.
+demo: build
+	$(PYTHON) -I examples/queue_demo.py
 
 # Keep stock Ripsaw available for compatibility and paired comparisons.
 backend:
@@ -88,6 +92,7 @@ verify: check race backend pool
 check-tools: build
 	$(PYTHON) -m unittest discover -s integration -p test_auto.py -v
 	$(PYTHON) -m unittest discover -s integration -p test_lock_demo.py
+	$(PYTHON) -m unittest discover -s integration -p test_queue_demo.py
 	@set -eu; dir="$$(mktemp -d)"; \
 	trap 'rm -f "$$dir/raw.jsonl" "$$dir/result" "$$dir/check"; rmdir "$$dir"' EXIT; \
 	nice -n 8 $(PYTHON) bench/tools/checks.py --tuned-sample-ms 500 --blocks 1 --output "$$dir/raw.jsonl" > "$$dir/result"; \
