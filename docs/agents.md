@@ -106,7 +106,13 @@ profiles or JSON containers, so ambiguous empty settings are preserved.
 
 ## What was verified
 
-A local macOS check used Codex CLI 0.180.0 and Claude Code 2.1.150.
+The [first-run checks](../integration/test_onboarding.py) use disposable
+homes on hosted Linux and macOS runners. They run Make through the generated
+Zsh, Bash and Claude Code startup settings using test session identifiers,
+then check that removal restores the previous files. The [package checks](../scripts/smoke.py)
+also run the example from each unpacked archive. These checks use no model accounts.
+
+An earlier macOS check used Codex CLI 0.180.0 and Claude Code 2.1.150.
 Deterministic local model responses requested one `make test` from each
 real CLI. Both shell tools retained their sandbox markers. Two three-second
 targets ran without overlap with one slot and overlapped for about three

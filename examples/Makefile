@@ -13,7 +13,7 @@ check:
 		elif [ -z "$$CODEX_THREAD_ID$$CODEX_SESSION_ID$$CLAUDE_CODE_SESSION_ID$$CLAUDECODE" ]; then \
 			echo "Open this folder in Codex or Claude Code and run the check there."; \
 		else \
-			echo "Check the Tools list with ./bin/ak auto status, then restart the client."; \
+			echo "Check for make in the installer tool list, then restart the client."; \
 		fi; \
 		exit 1; \
 	fi
