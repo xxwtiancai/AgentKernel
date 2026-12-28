@@ -2,7 +2,7 @@
 
 [English](usage.md) · [中文首页](../README.zh-CN.md) · [命令参考](operations.md)
 
-**平时用 Codex 或 Claude Code？** 完成 `make setup` 后，按[自动接入指南](agents.zh-CN.md)配置一次，支持的构建和测试就会自动排队。下文演示可选的共享池和手动提交方式。
+**平时用 Codex 或 Claude Code？** 按[自动接入指南](agents.zh-CN.md)配置一次，支持的构建和测试就会自动排队。下文演示可选的共享池和手动提交方式。
 
 假设你有两个编程 Agent。一个在跑测试，另一个在做代码审查。每个工具只知道自己的并发数，两个会话可能同时把机器占满。AgentKernel 让它们先向同一个本地进程申请运行机会。命令启动后，输出和退出码仍回到发起命令的终端。
 

@@ -2,7 +2,7 @@
 
 [简体中文](usage.zh-CN.md) · [Project home](../README.md) · [Command reference](operations.md)
 
-**Using Codex or Claude Code?** After `make setup`, follow the
+**Using Codex or Claude Code?** Follow the
 [one-time setup](agents.md) to queue supported builds and tests automatically.
 This walkthrough covers the optional shared pool and explicit requests.
 

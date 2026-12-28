@@ -60,17 +60,30 @@ class RepositoryTests(unittest.TestCase):
                         compile(source, doc, "exec")
 
     def test_readmes_link_to_localized_charts_and_icons(self):
-        shared = ["agentkernel.svg", "agentkernel-dark.svg", "lock-demo.svg"]
+        shared = ["queue.svg", "lock-demo.svg"]
         shared += [f"icons/{name}.svg" for name in ("rocket", "book", "chart", "globe", "terminal", "flag")]
         for suffix in ("", ".zh-CN"):
             html = InlineLinks()
             html.feed((ROOT / f"README{suffix}.md").read_text(encoding="utf-8"))
-            for name in shared + [f"benchmarks{suffix}.svg", f"intervals{suffix}.svg"]:
+            for name in shared + [f"{kind}{suffix}.svg" for kind in ("handoff", "benchmarks", "intervals")]:
                 self.assertTrue(any(link.endswith("/" + name) for link in html.images), name)
                 self.assertTrue((ROOT / "docs/assets" / name).is_file())
             report = InlineLinks()
             report.feed((ROOT / f"docs/performance{suffix}.md").read_text(encoding="utf-8"))
             self.assertIn(f"assets/intervals{suffix}.svg", report.images)
+
+    def test_local_chart_matches_published_two_slot_results(self):
+        for suffix in ("", ".zh-CN"):
+            report = (ROOT / f"docs/progress{suffix}.md").read_text(encoding="utf-8")
+            pairs = re.findall(r"^\| (?:Linux x86-64|macOS arm64) · (?:2|双槽) \| ([\d.]+) → ([\d.]+)",
+                               report, re.MULTILINE)
+            self.assertEqual(len(pairs), 2)
+            chart = ET.parse(ROOT / f"docs/assets/handoff{suffix}.svg")
+            labels = [t.text for t in chart.iterfind(".//{*}text")]
+            for before, after in pairs:
+                self.assertIn(before, labels)
+                self.assertIn(after, labels)
+                self.assertIn(f"↓ {1 - float(after) / float(before):.2%}", labels)
 
     def test_readme_art_is_self_contained(self):
         for asset in (ROOT / "docs/assets").rglob("*.svg"):
