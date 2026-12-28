@@ -1,4 +1,4 @@
-ORIGINAL_PATH := $(PATH)
+AK_CALLER_PATH := $(PATH)
 
 # A developer can keep a complete Go distribution under this ignored
 # checkout-local path. An existing toolchain on PATH always takes precedence.
@@ -29,12 +29,12 @@ help:
 	@echo "First time here? Run these from the AgentKernel directory."
 	@echo "  make demo              Try three tasks in a temporary home (no setup)"
 	@echo "  make auto-install      Build and enable the queue for this user"
-	@echo "  make -C examples check Verify from a new Codex or Claude Code session"
+	@echo "  make -C examples check   Verify from a new Codex or Claude Code session"
 	@echo "  make auto-uninstall    Remove the queue and its startup entries"
 	@echo "Use make setup only for the optional Ripsaw pool."
 
 # Discover the user's tools, not a checkout-only toolchain used to build ak.
-auto-install: export PATH := $(ORIGINAL_PATH)
+auto-install: export PATH := $(AK_CALLER_PATH)
 auto-install:
 	@$(MAKE) -s build
 	@./bin/ak auto install

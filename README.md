@@ -23,14 +23,18 @@
 
 Codex starts a build. Claude Code runs tests. Ask for another `npm test` and **AgentKernel** waits for one to finish. The limit is shared across your projects on this machine.
 
-**1. Get the code** · macOS / Linux · Go 1.24+ · Make · [ZIP download](https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip)
+**1. Get the code**
+
+Use a regular terminal on macOS or Linux with Zsh or Bash, Go 1.24+ and Make.
 
 ```sh
 git clone https://github.com/xxwtiancai/AgentKernel.git
 cd AgentKernel
 ```
 
-**Just exploring?** Run `make demo` with Python 3.9+ and stop here. `3/3 done` ends the demo without changing your settings.
+Or [download the ZIP](https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip), extract it and enter `AgentKernel-main`.
+
+**Just exploring?** Run `make demo` with Python 3.9+ and stop here. `3/3 done` means the demo finished. Your settings stay unchanged.
 
 **2. Enable once in your regular terminal**
 
@@ -48,7 +52,7 @@ Restart Codex or Claude Code, open the **AgentKernel** folder and send this mess
 Run make -C examples check and show the output.
 ```
 
-**Success** · `AgentKernel active (local)` means Make entered the queue. Repeat in each client you use.
+**`AgentKernel active (local)`** means this Make command entered the queue. Repeat in each client you use. Check the installer’s `Tools` list for your other tools.
 
 <details>
 <summary>Why does the check say “inactive”?</summary>
@@ -59,7 +63,7 @@ A normal terminal skips the queue. Check in a new agent session, with `AK_AUTO=0
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" alt="" width="35" height="28" align="absmiddle">Codex and Claude Code
 
-**Return to your project and use the same commands.** The default queue runs up to two supported commands at once, inside the original sandbox. No prefix or server required.
+**Return to your project and use the same commands.** Builds and tests keep their sandbox. No `ak run` prefix or background server is required.
 
 | Ask the agent to run | What happens |
 | --- | --- |

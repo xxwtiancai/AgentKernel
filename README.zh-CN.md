@@ -21,16 +21,20 @@
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="35" height="28" align="absmiddle">快速开始
 
-Codex 在编译，Claude Code 在跑测试。这时再让它们跑一次 `npm test`，**AgentKernel** 会等前两个任务中的一个结束再启动它。不同项目也能共用这个限制。
+Codex 在编译，Claude Code 在跑测试。此时你再说「跑一下 `npm test`」，**AgentKernel** 就会让这条命令等到有空位再启动。这个上限在同一台电脑的多个项目间共享。
 
-**1. 下载项目** · macOS / Linux · Go 1.24+ · Make · [下载 ZIP](https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip)
+**1. 获取源码**
+
+需要 macOS 或 Linux、Zsh 或 Bash、Go 1.24+ 和 Make。在普通终端运行以下命令。
 
 ```sh
 git clone https://github.com/xxwtiancai/AgentKernel.git
 cd AgentKernel
 ```
 
-**只想试用？** 运行 `make demo` 即可，需要 Python 3.9+。看到 `3/3 done` 表示演示结束，个人设置没有改变。
+也可以[下载 ZIP](https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip)，解压后进入 `AgentKernel-main` 目录。
+
+**只想试用？** 有 Python 3.9+ 就可以运行 `make demo`，到这里停下即可。`3/3 done` 表示演示完成，个人设置没有改变。
 
 **2. 在普通终端启用一次**
 
@@ -48,7 +52,7 @@ make auto-install
 请运行 make -C examples check 并显示结果。
 ```
 
-**看到 `AgentKernel active (local)` 就接入成功了。** 如果两个客户端都用，请分别检查一次。
+**`AgentKernel active (local)`** 表示这条 Make 命令已进入队列。两种客户端都用的话，分别检查一次。其他常用工具请核对安装输出的 `Tools` 列表。
 
 <details>
 <summary>为什么会显示 inactive？</summary>
@@ -59,7 +63,7 @@ make auto-install
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" alt="" width="35" height="28" align="absmiddle">Codex 和 Claude Code
 
-**回到自己的项目，照常让 Agent 工作。** 默认最多同时运行两条受支持的命令，保留原有沙箱。无需加前缀或启动服务。
+**回到自己的项目，照常让 Agent 跑构建和测试。** 不用在命令前加 `ak run`，也不用启动服务。原有沙箱仍然生效。
 
 | 让 Agent 执行 | 会发生什么 |
 | --- | --- |

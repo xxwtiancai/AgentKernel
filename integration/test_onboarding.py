@@ -44,7 +44,9 @@ class FirstRunTests(unittest.TestCase):
             self.assertIn("make auto-install", help_text)
             self.assertIn("make auto-uninstall", help_text)
             self.assertFalse((project / "bin/ak").exists())
-            self.assertIn("make -C examples check", run(["make", "auto-install"]))
+            installed = run(["make", "auto-install"])
+            self.assertIn("make -C examples check", installed)
+            self.assertIn("make", installed.split("Tools: ", 1)[1].splitlines()[0].split(", "))
             self.assertIn("AgentKernel inactive", run(PROBE, success=False))
             hook = json.loads(settings.read_text())["hooks"]["SessionStart"][0]["hooks"][0]
             session = work / "session.sh"
@@ -62,3 +64,28 @@ class FirstRunTests(unittest.TestCase):
             self.assertFalse((home / ".local/share/agentkernel/auto").exists())
             self.assertEqual({p: p.read_bytes() for p in original}, original)
             self.assertIn("AgentKernel inactive", run(PROBE, success=False))
+
+            # Bash receives BASH_ENV from the generated Codex settings. Check
+            # that a pre-existing config survives setup, use and removal.
+            bash = dict(env, SHELL="/bin/bash")
+            config = home / ".codex/config.toml"
+            config.parent.mkdir(exist_ok=True)
+            config.write_text("[shell_environment_policy.set]\nKEEP = 'original'\n")
+            original[config] = config.read_bytes()
+            run(["make", "auto-install"], bash)
+            startup = home / ".local/share/agentkernel/auto/bash-env.sh"
+            self.assertIn(f'BASH_ENV = "{startup}"', config.read_text())
+            routed = dict(bash, CODEX_THREAD_ID="sample", BASH_ENV=str(startup))
+            self.assertIn("AgentKernel active (local)",
+                          run(["/bin/bash", "-c", 'exec "$@"', "agent", *PROBE], routed))
+            run(["make", "auto-uninstall"], bash)
+            self.assertFalse(startup.parent.exists())
+            self.assertEqual({p: p.read_bytes() for p in original}, original)
+
+    def test_published_instructions_use_the_tested_commands(self):
+        for name in ("README.md", "README.zh-CN.md", "docs/agents.md", "docs/agents.zh-CN.md"):
+            with self.subTest(document=name):
+                text = (ROOT / name).read_text(encoding="utf-8")
+                for command in ("make auto-install", " ".join(PROBE), "make auto-uninstall",
+                                "AgentKernel active (local)"):
+                    self.assertIn(command, text)

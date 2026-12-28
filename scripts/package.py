@@ -26,7 +26,7 @@ def sources():
     """List all non-executable assets, including the portable pool build recipe."""
     files = {"README.md": ROOT / "scripts/BINARY_README.md.in"}
     for name in ("LICENSE", "SECURITY.md", "THIRD_PARTY_NOTICES.md", "licenses/Go.txt",
-                 "docs/operations.md", "docs/replay.md", "docs/adapters.md",
+                 "docs/operations.md", "docs/replay.md", "docs/adapters.md", "examples/Makefile",
                  "pool/build.py", "pool/ripsaw.patch", "internal/identity/identity.go"):
         files[name] = ROOT / name
     for folder in ("pool/_server", "pool/_policy"):

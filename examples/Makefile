@@ -11,9 +11,9 @@ check:
 		if [ "$$AK_AUTO" = 0 ]; then \
 			echo "AK_AUTO=0 bypassed the queue."; \
 		elif [ -z "$$CODEX_THREAD_ID$$CODEX_SESSION_ID$$CLAUDE_CODE_SESSION_ID$$CLAUDECODE" ]; then \
-			echo "Run this check inside Codex or Claude Code, not a regular terminal."; \
+			echo "Open this folder in Codex or Claude Code and run the check there."; \
 		else \
-			echo "Check ./bin/ak auto status, restart the client and make sure make is on its PATH."; \
+			echo "Check the Tools list with ./bin/ak auto status, then restart the client."; \
 		fi; \
 		exit 1; \
 	fi

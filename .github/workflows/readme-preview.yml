@@ -28,7 +28,7 @@ jobs:
           chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
           if not P(chrome).exists():
               raise RuntimeError("Chrome absent from this image")
-          for lang,doc,tone,w,h in [('zh','README.zh-CN.md','light',864,2070),('mini','README.md','dark',390,2020),('phone','README.zh-CN.md','light',390,1850)]:
+          for lang,doc,tone,w,h in [('en','README.md','dark',864,1820),('phone','README.zh-CN.md','light',390,1690)]:
               body=P(doc+'.html').read_text()
               print(lang,re.findall('id="user-content-([^"]+)"',body))
               def remap(m):

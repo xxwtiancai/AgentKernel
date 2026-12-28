@@ -60,6 +60,23 @@ def exercise(ak, backend, home, optimized, *, bundled=False):
             raise RuntimeError(f"ak {args[0]} returned {result.returncode}, expected {code}")
         return result.stdout
 
+    # Check the same Make target from the unpacked CLI and runtime before
+    # either server starts. Source only the fresh temporary agent profile.
+    if not optimized:
+        invoke("auto", "install", "--shell", "zsh")
+        try:
+            probe = subprocess.run(
+                ["/bin/sh", "-c", '. "$HOME/.zshenv" && exec make -C examples check'],
+                env={**env, "CODEX_THREAD_ID": "archive-probe"}, cwd=ak.parent,
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, timeout=15, check=True)
+            if b"AgentKernel active (local)" not in probe.stdout.splitlines():
+                raise ValueError("packaged check did not use the local queue")
+        finally:
+            invoke("auto", "uninstall")
+        if (home / ".zshenv").exists() or (home / ".local/share/agentkernel/auto").exists():
+            raise ValueError("packaged check left an installation behind")
+        print("Verified automatic routing from the unpacked", "runtime" if bundled else "CLI")
+
     doctor = json.loads(invoke("doctor", "--json"))
     if (not doctor["ready"] or doctor["pool"]["running"]
             or doctor["optimized_server_installed"] != (bundled or optimized)):

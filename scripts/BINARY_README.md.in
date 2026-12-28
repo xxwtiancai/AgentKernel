@@ -1,16 +1,8 @@
 # AgentKernel
 
-Use one local queue when agents compete for CPU time or touch the same
-build output. Wrap each participating command with `./ak run`. Your other
-shell commands keep running normally. The [walkthrough](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/usage.md)
-shows how to connect a launcher and diagnose a wait.
-
-For Codex and Claude Code, run `./ak auto install` once from the verified
-archive and restart both clients. The default local limit uses two slots and
-requires no backend. See [agent setup](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/agents.md)
-or [中文指南](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/agents.zh-CN.md).
-After jobs finish, use `./ak auto uninstall` to remove the managed settings
-and private files. Restart the clients to clear their shell caches.
+Use AgentKernel to queue builds and tests started by Codex and Claude Code.
+It allows two supported commands at once by default. Both archive types
+support automatic queuing without building or starting a server.
 
 Verify the archive against the accompanying SHA256SUMS from a trusted
 source and extract into a trusted directory. The `AgentKernel_` runtime
@@ -18,13 +10,29 @@ includes all three programs. The smaller `ak_` package contains just the
 CLI and a build recipe for the optional pool. Both include operating
 instructions and offline traces.
 
+## Enable once
+
+1. In a regular terminal, enter the verified archive directory. Run
+   `./ak auto install` to update your shell or Codex settings and add a
+   Claude Code startup hook. Check the list of detected tools.
+2. Restart the client and open this directory in a new agent session.
+   Ask it to run `make -C examples check` with Make installed.
+   `AgentKernel active (local)` confirms this Make command used the queue.
+3. Return to your project. Ask for `npm test` or `pytest` as usual.
+
+To remove the integration, let all jobs finish, run `./ak auto uninstall`
+from this directory and restart the clients. See [agent setup](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/agents.md)
+or [中文指南](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/agents.zh-CN.md).
+
+## Inspect without installing
+
 ```sh
 ./ak version
 ./ak replay examples/replay/mixed.json
 ./ak run --dry-run --workers 2 --tool-version 1.62.1 -- playwright test
 ```
 
-## Ready-to-run native runtime
+## Optional shared pool with the native runtime
 
 If this directory already contains `ripsaw` and `ak-pool`, no Go build
 is needed. Read [security](SECURITY.md) and check `./ak doctor`.
@@ -48,7 +56,7 @@ overlap, replace `--group-by session --interactive` with the same
 After all callers finish, check that `runs` is empty and `other_runs`
 is zero in `./ak status --json` before stopping your pool with `./ripsaw stop`.
 
-## CLI-only installation
+## Optional shared pool with the CLI-only archive
 
 For managed commands, install the separate
 [Ripsaw v0.5.7](https://github.com/shreeve/ripsaw/tree/v0.5.7) executable
@@ -88,16 +96,14 @@ See [operations](docs/operations.md), [adapters](docs/adapters.md),
 
 ## 简体中文
 
-多个 Agent 争用 CPU 或读写同一份构建产物时，用 `./ak run` 把相关命令交给同一个本地队列。
-安装后不会自动接管其他命令。[双终端实操指南](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/usage.zh-CN.md)
-演示了按会话调度、读写互斥、接入启动器和排查等待的方法。
+先用可信来源提供的 SHA256SUMS 校验下载文件，再解压到可信目录。
+两种压缩包都能使用自动排队，默认同时运行两个任务。
 
-解压后运行 `./ak version` 和 `./ak replay examples/replay/mixed.json`
-即可查看版本并回放离线样例。`AgentKernel_` 开头的原生包已包含三个可执行程序，
-可直接运行 `./ak doctor`。以下安装步骤仅适用于 `ak_` 开头的精简包。
-精简包运行实际命令还需要单独安装 Ripsaw v0.5.7。
-可用上面的 Go 安装命令把它放入当前目录，再运行 `./ak doctor`。若要使用
-优化池，请用包内的 `pool/build.py` 在目标机器上构建。先排空原版池，
-再运行 `./ak serve`，让其他终端连接同一个池。只有确认调用方和池的
-执行权限一致时才使用 `--trust-pool`。这些构建没有使用
-Apple Developer ID 签名或公证，请遵守本机信任策略。
+1. 在普通终端进入解压目录，运行 `./ak auto install`。它会更新 Shell 或 Codex 配置并添加 Claude Code 启动钩子。
+2. 重启客户端，在新会话里打开解压目录。电脑上有 Make 时，让 Agent 运行 `make -C examples check`。
+   看到 `AgentKernel active (local)` 表示这条 Make 命令已接入。
+3. 回到自己的项目，照常让 Agent 执行构建和测试。要卸载，请等任务结束，再在解压目录执行 `./ak auto uninstall` 并重启客户端。
+
+如果需要具名锁或交互优先，请看[共享池实操](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/usage.zh-CN.md)。
+`AgentKernel_` 原生包包含三个程序，`ak_` 精简包需另装 Ripsaw 才能使用共享池。
+构建未经 Apple Developer ID 签名或公证，请遵守本机信任策略。
