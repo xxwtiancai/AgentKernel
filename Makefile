@@ -95,6 +95,7 @@ check-tools: build
 	$(PYTHON) -m unittest discover -s integration -p test_auto.py -v
 	$(PYTHON) -m unittest discover -s integration -p test_lock_demo.py
 	$(PYTHON) -m unittest discover -s integration -p test_queue_demo.py
+	$(PYTHON) -m unittest discover -s integration -p test_onboarding.py -v
 	@set -eu; dir="$$(mktemp -d)"; \
 	trap 'rm -f "$$dir/raw.jsonl" "$$dir/result" "$$dir/check"; rmdir "$$dir"' EXIT; \
 	nice -n 8 $(PYTHON) bench/tools/checks.py --tuned-sample-ms 500 --blocks 1 --output "$$dir/raw.jsonl" > "$$dir/result"; \
