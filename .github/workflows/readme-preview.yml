@@ -12,9 +12,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Check the documented demo from the checkout
-        run: |
-          make demo
       - name: Read rendered Markdown from GitHub
         env:
           GH_TOKEN: ${{ github.token }}
@@ -64,3 +61,11 @@ jobs:
               print('length',lang,len(s))
               for i in range(0,len(s),7000):print('capture-'+lang+' '+s[i:i+7000])
           PY
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        if: always()
+        with:
+          go-version: stable
+          cache: false
+      - name: Check the documented demo from the checkout
+        if: always()
+        run: make demo
