@@ -38,7 +38,7 @@ auto-install: export PATH := $(ORIGINAL_PATH)
 auto-install:
 	@$(MAKE) -s build
 	@./bin/ak auto install
-	@echo "Next: open this folder in a new agent session and run make -C examples check"
+	@echo "Open this folder in a new agent session and run make -C examples check"
 
 auto-uninstall:
 	@if [ ! -x ./bin/ak ]; then $(MAKE) -s build; fi

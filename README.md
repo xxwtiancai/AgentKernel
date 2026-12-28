@@ -8,80 +8,68 @@
 </p>
 
 <p align="center">
-  <strong>Keep Codex and Claude Code from starting too many builds at once.</strong><br>
-  Two jobs run. The next waits. Your commands stay the same.
+  <strong>Queue builds from Codex and Claude Code.</strong><br>
+  Two jobs run at once. A third waits.
 </p>
 
 <p align="center">
   <a href="#quick-start"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="20" height="16" align="absmiddle">Setup</a> &nbsp;
-  <a href="#codex-and-claude-code"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" alt="" width="20" height="16" align="absmiddle"> Verify</a> &nbsp;
+  <a href="docs/agents.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" alt="" width="20" height="16" align="absmiddle"> Guide</a> &nbsp;
   <a href="#benchmarks"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" alt="" width="20" height="16" align="absmiddle">Results</a> &nbsp;
   <a href="README.zh-CN.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/globe.svg" alt="" width="20" height="16" align="absmiddle"> 中文</a>
 </p>
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="35" height="28" align="absmiddle">Quick start
 
-Use **AgentKernel** when multiple agents build or test on the same machine. The limit applies to supported commands across projects. It leaves chat, model calls and ordinary terminals alone.
+Codex starts a build. Claude Code runs tests. Ask for another `npm test` and **AgentKernel** waits for one to finish. The limit is shared across your projects on this machine.
 
-**1. Get the code in your terminal**　macOS or Linux · Go 1.24+ · Make
+**1. Get the code** · macOS / Linux · Go 1.24+ · Make · [ZIP download](https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip)
 
 ```sh
 git clone https://github.com/xxwtiancai/AgentKernel.git
 cd AgentKernel
 ```
 
-You can also [download the ZIP](https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip) and open the extracted directory.
+**Just exploring?** Run `make demo` with Python 3.9+ and stop here. `3/3 done` ends the demo without changing your settings.
 
-<details>
-<summary><strong>Just looking? Try a demo without changing settings</strong></summary>
+**2. Enable once in your regular terminal**
 
-With Python 3.9+ installed, run this in the AgentKernel directory.
-
-```sh
-make demo
-```
-
-The [demo](examples/queue_demo.py) runs three sample tasks in a temporary home. `3/3 done` means the demo finished. Your agents are still unconfigured.
-
-</details>
-
-**2. Enable once in the same terminal**
-
-This builds the client, updates your shell or Codex settings and adds one Claude Code startup hook. [Files changed](docs/agents.md#settings-and-rollback).
+Run this from the AgentKernel directory. It builds the client, updates your shell or Codex settings and adds a Claude Code startup hook. [View changes](docs/agents.md#settings-and-rollback).
 
 ```sh
 make auto-install
 ```
 
+**3. Verify inside your agent**
+
+Restart Codex or Claude Code, open the **AgentKernel** folder and send this message in a new session.
+
+```text
+Run make -C examples check and show the output.
+```
+
+**Success** · `AgentKernel active (local)` means Make entered the queue. Repeat in each client you use.
+
+<details>
+<summary>Why does the check say “inactive”?</summary>
+
+A normal terminal skips the queue. Check in a new agent session, with `AK_AUTO=0` unset. From the checkout use `./bin/ak auto status` to find `make` under `Tools`. Rerun setup after adding tools and restart the client. [Troubleshooting](docs/agents.md#verify-the-route)
+
+</details>
+
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" alt="" width="35" height="28" align="absmiddle">Codex and Claude Code
 
-**3. Restart your agent and open the AgentKernel folder.** Send this message in a new session.
+**Return to your project and use the same commands.** The default queue runs up to two supported commands at once, inside the original sandbox. No prefix or server required.
 
-> Run `make -C examples check` and show me the output.
+| Ask the agent to run | What happens |
+| --- | --- |
+| `npm test`, `pytest`, `make build` | Wait for an open slot |
+| `git status`, `npm install` | Run directly |
+| `AK_AUTO=0 npm test` | Skip the queue once |
 
-Look for **`AgentKernel active (local)`**. This checks that Make actually entered the queue. Repeat in each client you use.
+The limit counts commands, not their internal threads or model calls. [Supported tools](docs/agents.md#coverage) · [Change the limit](docs/agents.md#manage-the-queue)
 
-**Back in your project**, ask for `npm test`, `pytest` or `make build` as usual. No `ak run` prefix or server needed.
-
-<details>
-<summary><strong>Seeing “inactive”? Check the client and tool path</strong></summary>
-
-A regular terminal skips the queue. Run the check in a fresh agent session. From the checkout, use `./bin/ak auto status` to check that `make` appears in `Tools`. Rerun `make auto-install` after adding tools, then restart the client.
-
-Commands such as `git status`, `npm install`, `python -m pytest` and absolute paths bypass local scheduling. [All supported commands](docs/agents.md#coverage)
-
-</details>
-
-<details>
-<summary><strong>Change the limit, skip once or uninstall</strong></summary>
-
-- **One at a time** · `./bin/ak auto install --slots 1`
-- **Skip once** · `AK_AUTO=0 npm test`
-- **Remove setup** · `make auto-uninstall`
-
-For setup changes or removal, wait for all jobs to finish, use your regular terminal in the AgentKernel directory, then restart the clients.
-
-</details>
+**Uninstall** · Let jobs finish, run `make auto-uninstall` in the AgentKernel directory, then restart your clients.
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" alt="" width="35" height="28" align="absmiddle">Benchmarks
 
