@@ -60,12 +60,12 @@ class RepositoryTests(unittest.TestCase):
                         compile(source, doc, "exec")
 
     def test_readmes_link_to_localized_charts_and_icons(self):
-        shared = ["agentkernel.svg", "agentkernel-dark.svg", "lock-demo.svg"]
+        shared = ["queue.svg", "lock-demo.svg"]
         shared += [f"icons/{name}.svg" for name in ("rocket", "book", "chart", "globe", "terminal", "flag")]
         for suffix in ("", ".zh-CN"):
             html = InlineLinks()
             html.feed((ROOT / f"README{suffix}.md").read_text(encoding="utf-8"))
-            for name in shared + [f"benchmarks{suffix}.svg", f"intervals{suffix}.svg"]:
+            for name in shared + [f"{kind}{suffix}.svg" for kind in ("handoff", "benchmarks", "intervals")]:
                 self.assertTrue(any(link.endswith("/" + name) for link in html.images), name)
                 self.assertTrue((ROOT / "docs/assets" / name).is_file())
             report = InlineLinks()

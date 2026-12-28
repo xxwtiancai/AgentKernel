@@ -6,7 +6,7 @@
 
 ## 配置一次
 
-在可信的 AgentKernel 源码目录里用平时的终端运行。只用默认的本地模式时，构建一个 CLI 就够了。如果做过 `make setup`，可以跳过第一行。
+在可信的 AgentKernel 源码目录里用平时的终端运行。只用默认的本地模式时，构建一个 CLI 就够了。如果已经跑过 `make demo` 或 `make setup`，可以跳过第一行。
 
 ```sh
 make build

@@ -10,7 +10,7 @@ working directory and sandbox.
 ## Set up once
 
 Run these commands from a trusted AgentKernel checkout in your usual terminal.
-Local mode needs only the client. Skip the first line after `make setup`.
+Local mode needs only the client. Skip the first line after `make demo` or `make setup`.
 
 ```sh
 make build
