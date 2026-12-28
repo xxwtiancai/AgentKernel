@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Try the two-slot queue with `make demo` from a checkout or source ZIP.
+  The demo uses three Make targets in a disposable home. Enabling agent
+  integration is a separate choice. The [quick start](README.md#quick-start)
+  and [中文首页](README.zh-CN.md#快速开始) show the same steps.
+
 - Shorten local build handoff when all automatic slots are busy. One
   waiter gets the next free slot while the others block. No new service,
   writable queue or extra sandbox permission is required.
