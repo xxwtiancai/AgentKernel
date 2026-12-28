@@ -1,7 +1,7 @@
 # Operating one local pool
 
-For the automatic local limit in Codex and Claude Code, run `ak auto install`
-once after building. See [agent setup](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/agents.md).
+For the automatic local limit in Codex and Claude Code, use `make auto-install`
+in a source checkout or `./ak auto install` in a binary archive. See [agent setup](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/agents.md).
 The instructions below cover the optional Ripsaw pool.
 
 ## Install and verify

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Start from a clean checkout with `make auto-install`. Use
+  `make -C examples check` in an agent session to check routing without
+  running a project suite, and `make auto-uninstall` for removal.
+  Both binary archives include the same verification target.
+
 - Try the two-slot queue with `make demo` from a checkout or source ZIP.
   The demo uses three Make targets in a disposable home. Enabling agent
   integration is a separate choice. The [quick start](README.md#quick-start)

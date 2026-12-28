@@ -9,49 +9,42 @@ working directory and sandbox.
 
 ## Set up once
 
-Run these commands from a trusted AgentKernel checkout in your usual terminal.
-Local mode needs only the client. Skip the first line after `make demo` or `make setup`.
+In a **regular terminal**, enter the trusted AgentKernel source directory. You need Go 1.24+ and Make on macOS or Linux, using Zsh or Bash. This command builds the client, detects tools on your PATH, and updates [startup settings](#settings-and-rollback) for your user. You only need to do it once across projects.
 
 ```sh
-make build
-./bin/ak auto install
-./bin/ak auto status
+make auto-install
 ```
 
-**Restart both clients and open new sessions.** The default limit is two
-top-level commands across projects for this user. A third waits for either
-to finish. To serialize builds, use `./bin/ak auto install --slots 1`.
-Choose 1 to 32 slots. Drain active work before changing the limit.
-
-Installation sets up only tools found on the installer's `PATH`. Check the
-`Tools` line and rerun installation after adding tools or updating AgentKernel.
-Ordinary terminals keep their tools. No background server is needed.
-
-When the limit is reached, only one waiter looks for the next free slot.
-A later arrival cannot jump ahead of that waiter. Other waiters have no
-strict FIFO guarantee. See the [measurement and limits](../bench/README.md#local-agent-handoff).
+Look for `make` and your other tools on the `Tools` line. The installer only includes executables it can find. Run it again after adding a tool or updating the source. The demo and the optional server are both unnecessary for this path.
 
 ## Verify the route
 
-In a project with a `test` target, ask each agent to run the following
-command. The diagnostic switch applies just to this invocation.
+**Restart your client.** Open the AgentKernel directory inside Codex or Claude Code, start a fresh session and send this instruction. If you use both, check each separately.
+
+> Run `make -C examples check` and show me the output.
+
+The [example target](../examples/Makefile) only checks this invocation. It does not run your test suite or edit settings.
+
+| Output | What it means |
+| --- | --- |
+| `AgentKernel active (local)` | Make used a local slot. Go back to your own project and use the usual commands. |
+| `AgentKernel inactive` | This call bypassed the queue. Check that you used a new agent session, not the terminal used for setup. Remove `AK_AUTO=0` and look for `make` under `./bin/ak auto status`. |
+| `AgentKernel active (pool)` | This command ran under a managed pool grant. See [pool mode](#optional-ripsaw-pool). |
+| `No such file or directory` | Make sure the agent has opened the folder containing `examples/Makefile`. |
+
+**Check a specific tool in your project.** Make passing does not prove another tool is routed. If your project uses npm tests, ask the agent to run the following command to see the route and wait time.
 
 ```sh
-AK_AUTO_TRACE=1 make test
+AK_AUTO_TRACE=1 npm test
 ```
 
-Look for a line like `ak auto: agent=codex tool=make mode=local waited_ms=0`
-on stderr. It names the tool and wait time without recording arguments.
-Run `./bin/ak auto status` in the checkout to inspect occupied slots. If the
-trace is missing, check the installed tools, restart the client, and check
-whether the project replaced `PATH` or the agent used an absolute path.
+An example trace is `ak auto: agent=codex tool=npm mode=local waited_ms=0`. The client reports the tool and wait time on stderr. If the trace is missing, check for an absolute executable path or a different `PATH` in the project.
 
-A local macOS check used Codex CLI 0.180.0 and Claude Code 2.1.150.
-Deterministic local model responses requested one `make test` from each
-real CLI. Both shell tools retained their sandbox markers. Two three-second
-targets ran without overlap with one slot and overlapped for about three
-seconds with two. This checks admission. The RC2 homepage charts measure
-the separate, explicitly selected pool.
+## Manage the queue
+
+Run `./bin/ak auto status` in the checkout to see occupied slots. `Outside an agent shell` is normal in a regular terminal. The default is two simultaneous top-level commands. To run one at a time, wait for all jobs to finish, then run `./bin/ak auto install --slots 1`. The limit accepts 1 to 32.
+
+At capacity, one waiter looks for the next available slot. Newcomers cannot bypass that waiter. Ordering among the others is unspecified. [Measurement details](../bench/README.md#local-agent-handoff)
 
 ## Coverage
 
@@ -89,7 +82,7 @@ Prefix a command with `AK_AUTO=0` to bypass routing once. To uninstall,
 let queued and running commands finish. Use a regular terminal in the checkout.
 
 ```sh
-./bin/ak auto uninstall
+make auto-uninstall
 ```
 
 Use the same `HOME`, `CODEX_HOME` and `CLAUDE_CONFIG_DIR` as at installation.
@@ -110,6 +103,21 @@ clients after uninstall so open shells forget cached command paths.
 If an older uninstaller left private files behind, run the new uninstall
 command again. Older installations did not record the origin of empty user
 profiles or JSON containers, so ambiguous empty settings are preserved.
+
+## What was verified
+
+The [first-run checks](../integration/test_onboarding.py) use disposable
+homes on hosted Linux and macOS runners. They run Make through the generated
+Zsh, Bash and Claude Code startup settings using test session identifiers,
+then check that removal restores the previous files. The [package checks](../scripts/smoke.py)
+also run the example from each unpacked archive. These checks use no model accounts.
+
+An earlier macOS check used Codex CLI 0.180.0 and Claude Code 2.1.150.
+Deterministic local model responses requested one `make test` from each
+real CLI. Both shell tools retained their sandbox markers. Two three-second
+targets ran without overlap with one slot and overlapped for about three
+seconds with two. This checks admission. The RC2 homepage charts measure
+the separate, explicitly selected pool.
 
 ## Optional Ripsaw pool
 
