@@ -28,7 +28,7 @@ jobs:
           chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
           if not P(chrome).exists():
               raise RuntimeError("Chrome absent from this image")
-          for lang,doc,tone,w,h in [('zh','README.zh-CN.md','light',864,2040),('mini','README.md','dark',390,1880),('phone','README.zh-CN.md','light',390,1830)]:
+          for lang,doc,tone,w,h in [('zh','README.zh-CN.md','light',864,1480),('mini','README.md','dark',390,1550),('phone','README.zh-CN.md','light',390,1450)]:
               body=P(doc+'.html').read_text()
               print(lang,re.findall('id="user-content-([^"]+)"',body))
               def remap(m):
@@ -54,6 +54,11 @@ jobs:
               css+=f'body{{background:{bg};color:{ink}}} h2{{border-bottom:1px solid {line}}} a{{color:{link}}} pre,code{{background:{code}}}'
               if w==390:
                   css+='body{width:390px;box-sizing:border-box;padding:16px} pre{max-width:100%;box-sizing:border-box}'
+              if lang in ('mini','zh'):
+                  seconds=5.5 if lang=='mini' else 9.2
+                  animation=P('docs/assets/queue.svg').read_text().replace('</style>','.initial,.next,.done{animation-delay:-'+str(seconds)+'s!important}</style>')
+                  P('frame-'+lang+'.svg').write_text(animation)
+                  body=body.replace('docs/assets/queue.svg','frame-'+lang+'.svg')
               if lang=='phone':
                   body=body.replace('<details','<details open',1)
               f=P(lang+'.html')
@@ -90,4 +95,10 @@ jobs:
           cache: false
       - name: Check the documented demo from the checkout
         if: always()
-        run: make demo
+        run: |
+          make demo
+          git archive --format=zip HEAD > "$RUNNER_TEMP/checkout.zip"
+          mkdir -p "$RUNNER_TEMP/from-zip"
+          unzip -q "$RUNNER_TEMP/checkout.zip" -d "$RUNNER_TEMP/from-zip"
+          cd "$RUNNER_TEMP/from-zip"
+          make demo

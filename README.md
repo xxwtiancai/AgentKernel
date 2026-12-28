@@ -1,7 +1,7 @@
 <p align="center">
   <a href="#quick-start">
     <picture>
-      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@96a4787ab7dbba2fba924e782bee31f4d42b2a71/docs/assets/queue.svg">
+      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@cd2ceb3101955f66e96b278ecc4f87b69620ed7b/docs/assets/queue.svg">
       <img src="docs/assets/queue.svg" width="100%" alt="AgentKernel demo. Make build and test run together. Check waits until build finishes.">
     </picture>
   </a>
@@ -9,7 +9,7 @@
 
 <p align="center">
   <strong>One local queue for Codex and Claude Code.</strong><br>
-  Two builds or tests run at once. The rest wait for a free slot.
+  Two builds or tests at once by default.
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="35" height="28" align="absmiddle">Quick start
 
-Try AgentKernel **without changing your settings**. Use macOS or Linux with Go 1.24+, Git, Make and Python 3.9+.
+Try AgentKernel **without changing your settings**. Use macOS or Linux with Go 1.24+, Make and Python 3.9+.
 
 ```sh
 git clone https://github.com/xxwtiancai/AgentKernel.git
@@ -29,11 +29,13 @@ cd AgentKernel
 make demo
 ```
 
-Look for **`3/3 done`**. The [demo](examples/queue_demo.py) runs three sample Make targets in a temporary workspace and cleans up afterward. You can watch `make check` move from `waiting` to `running` without signing in to either agent.
+No Git? [Download the ZIP](https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip), extract it and run `make demo` inside the folder.
+
+Look for **`3/3 done`**. The [demo](examples/queue_demo.py) runs three Make targets in a temporary directory, then cleans up. No agent account needed.
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" alt="" width="35" height="28" align="absmiddle">Codex and Claude Code
 
-**Enable once** from the AgentKernel directory. Skip the demo with `make build` if you prefer. Setup updates your shell or Codex settings and adds a Claude Code startup hook. [See exactly what changes](docs/agents.md#settings-and-rollback).
+**Enable once** in the AgentKernel directory. Setup updates your shell or Codex settings and adds one Claude Code startup hook. [See exactly what changes](docs/agents.md#settings-and-rollback).
 
 ```sh
 ./bin/ak auto install
@@ -66,7 +68,7 @@ Wait for queued and running jobs to finish before changing the limit or uninstal
 <p align="center">
   <a href="docs/assets/handoff.svg">
     <picture>
-      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@96a4787ab7dbba2fba924e782bee31f4d42b2a71/docs/assets/handoff.svg">
+      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@cd2ceb3101955f66e96b278ecc4f87b69620ed7b/docs/assets/handoff.svg">
       <img src="docs/assets/handoff.svg" width="100%" alt="Two-slot handoff P95 fell from 26.514 to 6.459 ms on Linux and from 41.572 to 16.982 ms on macOS.">
     </picture>
   </a>
@@ -74,7 +76,7 @@ Wait for queued and running jobs to finish before changing the limit or uninstal
 
 For a batch of 12 Git checks, median time fell **32% on Linux** and **17.74% on macOS**. The timings cover local commands only.
 
-[Results and intervals](docs/progress.md) · [Method](bench/README.md#local-agent-handoff) · [GitHub Actions run](https://github.com/xxwtiancai/AgentKernel/actions/runs/52129652384)
+[Full results](docs/progress.md) · [Method](bench/README.md#local-agent-handoff) · [CI run](https://github.com/xxwtiancai/AgentKernel/actions/runs/52129652384)
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" alt="" width="35" height="28" align="absmiddle"> Optional pool
 

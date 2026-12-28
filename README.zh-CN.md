@@ -1,7 +1,7 @@
 <p align="center">
   <a href="#快速开始">
     <picture>
-      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@96a4787ab7dbba2fba924e782bee31f4d42b2a71/docs/assets/queue.svg">
+      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@cd2ceb3101955f66e96b278ecc4f87b69620ed7b/docs/assets/queue.svg">
       <img src="docs/assets/queue.svg" width="100%" alt="AgentKernel 演示。构建和测试同时运行，检查排队，构建结束后检查立即开始。">
     </picture>
   </a>
@@ -9,7 +9,7 @@
 
 <p align="center">
   <strong>Codex 和 Claude Code 共用一个本地队列。</strong><br>
-  默认同时跑两个构建或测试。空出位置，下一条就开始。
+  默认同时跑两个任务，第三个自动排队。
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="35" height="28" align="absmiddle">快速开始
 
-**先试用，不改个人设置。** AgentKernel 支持 macOS 和 Linux，需要 Go 1.24+、Git、Make 和 Python 3.9+。
+**先试用，不改个人设置。** AgentKernel 支持 macOS 和 Linux，需要 Go 1.24+、Make 和 Python 3.9+。
 
 ```sh
 git clone https://github.com/xxwtiancai/AgentKernel.git
@@ -29,11 +29,13 @@ cd AgentKernel
 make demo
 ```
 
-看到 **`3/3 done`** 就成功了。[演示](examples/queue_demo.py)会让 `make check` 从 `waiting` 变成 `running`。三个示例任务都在临时目录里运行，结束后自动清理，无需登录。
+没有 Git 也可以[下载 ZIP](https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip)，解压后进入目录运行 `make demo`。
+
+看到 **`3/3 done`** 就成功了。[演示](examples/queue_demo.py)在临时目录里运行三个示例任务，结束后自动清理，无需登录。
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" alt="" width="35" height="28" align="absmiddle">Codex 和 Claude Code
 
-**要让 Agent 自动排队，再做这一步。** 如果跳过了演示，先运行 `make build`。以下命令会更新 Shell 或 Codex 配置，并添加一条 Claude Code 启动钩子。[查看具体改动](docs/agents.zh-CN.md#配置位置和撤销)。
+**要让 Agent 自动排队，再做这一步。** 在仓库目录执行以下命令，会更新 Shell 或 Codex 配置，并添加一条 Claude Code 启动钩子。[查看具体改动](docs/agents.zh-CN.md#配置位置和撤销)。
 
 ```sh
 ./bin/ak auto install
@@ -66,7 +68,7 @@ AK_AUTO_TRACE=1 make test
 <p align="center">
   <a href="docs/assets/handoff.zh-CN.svg">
     <picture>
-      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@96a4787ab7dbba2fba924e782bee31f4d42b2a71/docs/assets/handoff.zh-CN.svg">
+      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@cd2ceb3101955f66e96b278ecc4f87b69620ed7b/docs/assets/handoff.zh-CN.svg">
       <img src="docs/assets/handoff.zh-CN.svg" width="100%" alt="双槽交接 P95 在 Linux 上从 26.514 降至 6.459 毫秒，在 macOS 上从 41.572 降至 16.982 毫秒。">
     </picture>
   </a>
