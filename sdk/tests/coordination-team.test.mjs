@@ -87,7 +87,7 @@ test("a child depending on its waiting parent rejects the entire join", options,
       leaf: async t => { starts.push(t.input); return done(t.input); },
     },
   });
-  const parent = await team.delegate({ to: "parent", input: "" });
+  const parent = await team.delegate({ to: "parent", input: "cycle" });
   await assert.rejects(parent.result(), { taskId: parent.id });
   const next = await team.delegate({ to: "leaf", input: "unrelated" });
   assert.equal(await next.result(), "unrelated");
@@ -227,4 +227,117 @@ test("a failed child rejects the waiting parent without re-entering it", options
   const parent = await team.delegate({ to: "parent", input: "review" });
   await assert.rejects(parent.result(), { code: "dependency_failed", taskId: parent.id });
   assert.equal(turns, 1);
+});
+
+test("cancel signals the worker but does not lend its slot until it exits", options, async () => {
+  const started = gate();
+  const stopping = gate();
+  const finish = gate();
+  const order = [];
+  const team = createTeam({
+    concurrency: 1,
+    agents: {
+      worker: async t => {
+        t.signal.addEventListener("abort", () => stopping.release(), { once: true });
+        started.release();
+        await finish.promise;
+        order.push("exited");
+        return done("late success");
+      },
+      next: async () => { order.push("next"); return done("ok"); },
+    },
+  });
+  const task = await team.delegate({ to: "worker", input: "work" });
+  await started.promise;
+  const next = await team.delegate({ to: "next", input: "other" });
+  const cancelled = assert.rejects(task.result(), { code: "cancelled", taskId: task.id });
+  const requested = task.cancel();
+  await stopping.promise;
+  await nextTurn();
+  assert.deepEqual(order, []);
+  finish.release();
+  await Promise.all([cancelled, requested]);
+  assert.equal(await next.result(), "ok");
+  assert.deepEqual(order, ["exited", "next"]);
+  assert.equal(team.status(task.id), "cancelled");
+});
+
+test("duplicate replies resume only once and conflicting answers are rejected", options, async () => {
+  let resumes = 0;
+  const team = createTeam({
+    concurrency: 1,
+    agents: {
+      worker: async t => {
+        if (t.answers.q === undefined) {
+          return { kind: "ask", to: "@caller", questionId: "q", text: "confirm" };
+        }
+        resumes++;
+        return done(t.answers.q);
+      },
+    },
+  });
+  assert.equal(team.inbox().length, 0);
+  const task = await team.delegate({ to: "worker", input: "work" });
+  const [q] = await questions(team, 1);
+  await assert.rejects(async () => team.reply("unknown", "yes"));
+  await Promise.all([team.reply(q.id, "yes"), team.reply(q.id, "yes")]);
+  assert.equal(await task.result(), "yes");
+  await assert.rejects(async () => team.reply(q.id, "no"));
+  assert.equal(resumes, 1);
+});
+
+test("local answer names cannot resolve inherited properties, even for special keys", options, async () => {
+  const team = createTeam({
+    concurrency: 1,
+    agents: {
+      lead: async t => {
+        if (t.answers.constructor === undefined) {
+          assert.equal(t.answers["__proto__"], undefined);
+          return { kind: "join", children: {
+            constructor: { to: "leaf", input: "first" },
+            ["__proto__"]: { to: "leaf", input: "second" },
+          } };
+        }
+        return done([t.answers.constructor, t.answers["__proto__"]].join(","));
+      },
+      leaf: async t => done(t.input),
+    },
+  });
+  const task = await team.delegate({ to: "lead", input: "exercise aliases" });
+  assert.equal(await task.result(), "first,second");
+});
+
+test("worker errors reach late waiters and release capacity for unrelated work", options, async () => {
+  const team = createTeam({
+    concurrency: 1,
+    agents: {
+      broken: async () => { throw new Error("cannot review"); },
+      healthy: async t => done(t.input),
+    },
+  });
+  const bad = await team.delegate({ to: "broken", input: "work" });
+  const good = await team.delegate({ to: "healthy", input: "available" });
+  assert.equal(await good.result(), "available");
+  await assert.rejects(bad.result(), { code: "failed", taskId: bad.id });
+  assert.equal(team.status(bad.id), "failed");
+});
+
+test("unknown dependencies and inherited agent names cannot start work", options, async () => {
+  let calls = 0;
+  const team = createTeam({
+    concurrency: 1,
+    agents: { worker: async () => { calls++; return done("ok"); } },
+  });
+  await assert.rejects(async () => team.delegate({ to: "constructor", input: "invalid" }));
+  await assert.rejects(async () => team.delegate({ to: "worker", input: "invalid", after: ["missing"] }));
+  const valid = await team.delegate({ to: "worker", input: "valid" });
+  assert.equal(await valid.result(), "ok");
+  assert.equal(calls, 1);
+});
+
+test("a team needs a positive integer capacity", options, () => {
+  const agents = { worker: async t => done(t.input) };
+  for (const concurrency of [0, -1, 1.5, NaN, Infinity, true]) {
+    assert.throws(() => createTeam({ agents, concurrency }));
+  }
 });

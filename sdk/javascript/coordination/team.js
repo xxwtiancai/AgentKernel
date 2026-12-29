@@ -1,0 +1,242 @@
+/** @import {Action, Context, Fact, Id, Job, ResultError, Task, Team, TurnResult, WaitingItem, Worker} from "./index.js" */
+/** @typedef {Extract<Action['intent'], { kind: "start" | "resume" }>} Start */
+import { id, text, terminal, uniqueIds } from "./graph.js";
+import { initialSnapshot, plan } from "./plan.js";
+
+const CALLER = "@caller";
+const HOST = "@host";
+
+/** @param {Id} taskId @param {ResultError['code']} code @param {unknown} [cause] */
+function failure(taskId, code, cause) {
+  return Object.assign(new Error("Task " + taskId + ": " + code, { cause }), { taskId, code });
+}
+
+/**
+ * A team is one isolated, in-memory host. The planner owns all scheduling
+ * and wait edges. This driver owns promises, local names and abort signals.
+ * @param {{ agents: Readonly<Record<string, Worker>>, concurrency: number }} options
+ * @returns {Team}
+ */
+export function createTeam({ agents, concurrency }) {
+  if (!Number.isSafeInteger(concurrency) || concurrency < 1) throw new RangeError("Invalid concurrency");
+  const workers = new Map(Object.entries(agents));
+  /** @type {Context['targets']} */
+  const targets = Object.fromEntries([...workers].map(([name, fn]) => {
+    id(name, "agent");
+    if (name === HOST || name === CALLER || typeof fn !== "function") throw new TypeError("Invalid agent");
+    return [name, { state: "idle", caps: { routes: ["wake"], cancel: true, lookup: false, dedup: false } }];
+  }));
+  let state = initialSnapshot("local");
+  let seq = 0;
+  let scheduled = false;
+  /** @type {Map<Id, AbortController>} */
+  const active = new Map();
+  /** @type {Map<Id, Set<() => void>>} */
+  const waiters = new Map();
+  /** @type {Map<Id, unknown>} */
+  const errors = new Map();
+  /** @type {Map<Id, Map<string, WaitingItem>>} */
+  const names = new Map();
+
+  /** @param {Id} agent */
+  function requireAgent(agent) {
+    if (!workers.has(agent)) throw new Error("Unknown agent: " + agent);
+  }
+
+  /** @param {Id} taskId */
+  function lookup(taskId) {
+    const task = state.tasks.find(t => t.id === taskId);
+    if (!task) throw new Error("Unknown task: " + taskId);
+    return task;
+  }
+
+  /** @param {Id} actor @param {Fact} fact */
+  function commit(actor, fact) {
+    const eligible = fact.kind === "tick" ? state.tasks.filter(t => t.status === "ready").map(t => t.id) : [];
+    const decision = plan(state, { schema: 1, scope: state.scope, id: String(++seq), actor, fact },
+      { admission: "kernel", targets, capacity: concurrency, eligible, nowMs: 0 });
+    state = decision.next;
+    if (waiters.size) {
+      for (const task of state.tasks) {
+        const listeners = waiters.get(task.id);
+        if (listeners && (terminal(task) || task.dependencyFailed || task.status === "uncertain")) {
+          for (const notify of listeners) notify();
+        }
+      }
+    }
+    for (const { intent } of decision.actions) {
+      if (intent.kind === "cancel") active.get(intent.attempt)?.abort();
+    }
+    return decision.actions;
+  }
+
+  /** @param {Id} taskId @param {AbortSignal} [signal] @returns {Promise<string>} */
+  function result(taskId, signal) {
+    return new Promise((resolve, reject) => {
+      const listeners = waiters.get(taskId) ?? new Set();
+      function settle() {
+        const task = lookup(taskId);
+        if (signal?.aborted) reject(failure(taskId, "wait_aborted"));
+        else if (task.dependencyFailed) reject(failure(taskId, "dependency_failed"));
+        else if (task.status === "succeeded") resolve(task.result ?? "");
+        else if (task.status === "cancelled" || task.status === "failed" || task.status === "uncertain") {
+          reject(failure(taskId, task.status, errors.get(taskId)));
+        } else return;
+        signal?.removeEventListener("abort", settle);
+        listeners.delete(settle);
+        if (!listeners.size) waiters.delete(taskId);
+      }
+      listeners.add(settle);
+      waiters.set(taskId, listeners);
+      signal?.addEventListener("abort", settle, { once: true });
+      settle();
+    });
+  }
+
+  /** @param {Start} turn @param {Exclude<TurnResult, {kind: "done"}>} outcome */
+  function suspend(turn, outcome) {
+    const previous = names.get(turn.task) ?? new Map();
+    /** @type {Map<string, WaitingItem>} */
+    const items = new Map();
+    if (outcome.kind === "ask") {
+      const { to, questionId, text: body } = outcome;
+      if (to !== CALLER) requireAgent(to);
+      items.set(questionId, { kind: "question", id: "question-" + ++seq, to, body });
+    } else if (outcome.kind === "join") {
+      const children = Object.entries(outcome.children);
+      const ids = new Map(children.map(([name]) => [name, "child-" + ++seq]));
+      for (const [name, job] of children) {
+        requireAgent(job.to);
+        const deps = job.after ?? [];
+        uniqueIds(deps);
+        items.set(name, { kind: "task", id: /** @type {string} */ (ids.get(name)),
+          to: job.to, input: job.input, after: deps.map(d => ids.get(d) ?? d) });
+      }
+    } else throw new TypeError("Invalid worker result");
+
+    for (const name of items.keys()) {
+      id(name, "answer name");
+      if (previous.has(name)) throw new Error("Answer name already used");
+    }
+    const open = [...items.values()];
+    commit(turn.target, { kind: "park", attempt: turn.attempt, grant: turn.grant,
+      open, waitFor: open.map(({ kind, id }) => ({ kind, id })) });
+    names.set(turn.task, new Map([...previous, ...items]));
+  }
+
+  /** @param {Start} turn @param {AbortSignal} signal */
+  function inputFor(turn, signal) {
+    const task = lookup(turn.task);
+    /** @type {Record<string, string>} */
+    const answers = Object.create(null);
+    for (const [name, item] of names.get(task.id) ?? []) {
+      if (item.kind === "task") answers[name] = lookup(item.id).result ?? "";
+      else {
+        const answer = state.mail.find(m => m.kind === "answer" && m.replyTo === item.id);
+        if (!answer) throw new Error("Missing answer");
+        answers[name] = answer.body;
+      }
+    }
+    const question = task.question && state.mail.find(m => m.id === task.question);
+    const notes = state.mail.filter(m => m.kind === "note" && turn.messageIds.includes(m.id)).map(m => m.body);
+    return { taskId: task.id, attemptId: turn.attempt, input: task.input, answers, notes, signal,
+      ...(question && { question: { id: question.id, from: question.from } }) };
+  }
+
+  /** @param {Start} turn @param {string} action */
+  async function run(turn, action) {
+    const controller = new AbortController();
+    active.set(turn.attempt, controller);
+    commit(HOST, { kind: "receipt", action, evidence: "accepted" });
+    try {
+      const worker = workers.get(turn.target);
+      if (!worker) throw new Error("Missing worker");
+      const outcome = await worker(inputFor(turn, controller.signal));
+      if (controller.signal.aborted) return;
+      if (outcome.kind !== "done") {
+        suspend(turn, outcome);
+        return;
+      }
+      text(outcome.text);
+      commit(turn.target, { kind: "report", attempt: turn.attempt, result: outcome.text, outcome: "succeeded" });
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        errors.set(turn.task, error);
+        commit(turn.target, { kind: "report", attempt: turn.attempt, result: "worker_failed", outcome: "failed" });
+      }
+    } finally {
+      active.delete(turn.attempt);
+      if (controller.signal.aborted) {
+        const stop = state.pending.find(a => a.intent.kind === "cancel" && a.intent.attempt === turn.attempt);
+        if (stop) commit(HOST, { kind: "receipt", action: stop.id, evidence: "stopped" });
+      } else if (state.attempts.some(a => a.grant === turn.grant)) {
+        commit(HOST, { kind: "release", grant: turn.grant });
+      }
+      if (terminal(lookup(turn.task))) names.delete(turn.task);
+      schedule();
+    }
+  }
+
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(() => {
+      scheduled = false;
+      while (active.size < concurrency) {
+        const start = commit(HOST, { kind: "tick" }).find(a =>
+          a.intent.kind === "start" || a.intent.kind === "resume");
+        if (!start) break;
+        const { intent } = start;
+        if (intent.kind === "start" || intent.kind === "resume") void run(intent, start.id);
+      }
+    });
+  }
+
+  return {
+    async delegate({ to, input, after = [] }) {
+      requireAgent(to);
+      const task = "task-" + ++seq;
+      commit(CALLER, { kind: "submit", task, lane: task, to, input, after });
+      schedule();
+      return {
+        id: task,
+        result: options => result(task, options?.signal),
+        async cancel() {
+          commit(CALLER, { kind: "stop", task, epoch: lookup(task).epoch });
+          schedule();
+          return lookup(task).status;
+        },
+      };
+    },
+
+    status: task => lookup(task).status,
+
+    async send({ to, text: body }) {
+      requireAgent(to);
+      const id = "note-" + ++seq;
+      commit(CALLER, { kind: "post", mail: { kind: "note", id, from: CALLER, to, body } });
+      return id;
+    },
+
+    inbox() {
+      return state.mail.filter(m => m.kind === "question" && m.to === CALLER && m.delivery === "pending")
+        .map(m => ({ id: m.id, from: m.from, text: m.body }));
+    },
+
+    async reply(replyTo, body) {
+      text(body);
+      const q = state.mail.find(m => m.id === replyTo);
+      if (q?.kind !== "question" || q.to !== CALLER || q.delivery === "suppressed") {
+        throw new Error("Not a caller question");
+      }
+      const prior = state.mail.find(m => m.kind === "answer" && m.replyTo === q.id);
+      if (prior) {
+        if (prior.body !== body) throw new Error("Conflicting reply");
+        return;
+      }
+      commit(CALLER, { kind: "post", mail: { kind: "answer", id: "answer-" + ++seq,
+        from: CALLER, to: q.from, task: q.task, attempt: q.attempt, replyTo: q.id, body } });
+      schedule();
+    },
+  };
+}

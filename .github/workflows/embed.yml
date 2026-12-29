@@ -55,6 +55,8 @@ jobs:
           env/bin/python -m unittest -v test_scheduler
           node --test *.test.mjs
           npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext types.mts
+          npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext \
+            --allowJs --checkJs "$GITHUB_WORKSPACE"/sdk/javascript/coordination/*.js
           mkdir home
           HOME="$PWD/home" env/bin/python -I "$GITHUB_WORKSPACE/sdk/tests/readmes.py"
           HOME="$PWD/home" env/bin/python -I embed.py
@@ -66,6 +68,36 @@ jobs:
           name: sdk-packages
           path: ${{ runner.temp }}/packages/
           if-no-files-found: error
+
+  adapters:
+    name: Coordination / SQLite and Paseo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Run hosts against the packed public entry point
+        run: |
+          mkdir -p "$RUNNER_TEMP/hosts/examples"
+          cp -R examples/{sqlite,paseo} "$RUNNER_TEMP/hosts/examples/"
+          cd "$RUNNER_TEMP/hosts"
+          npm pack "$GITHUB_WORKSPACE" --silent
+          npm install --ignore-scripts --no-audit --no-fund ./*.tgz
+          node --test examples/sqlite/*.test.mjs examples/paseo/*.test.mjs
+      - name: Check the optional Paseo peer and load its real tool factory
+        run: |
+          cd "$RUNNER_TEMP/hosts"
+          npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund \
+            @getpaseo/plugin@0.22.4 @getpaseo/client@0.22.4 @getpaseo/protocol@0.22.4 \
+            zod@4.6.7 react@19.2.3 typescript@5.9.3
+          ./node_modules/.bin/tsc --noEmit --allowJs --strict --skipLibCheck \
+            --module NodeNext --target ES2022 examples/paseo/report-tool.mts
+          node --test examples/paseo/*.test.mts
 
   source:
     name: GitHub source installation
