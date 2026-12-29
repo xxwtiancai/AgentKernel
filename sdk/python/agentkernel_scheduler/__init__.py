@@ -37,6 +37,8 @@ class Scheduler:
     def resize(self, limit: int) -> None:
         """Adjust future admission. Running calls drain even when over budget."""
         _positive(limit)
+        if self._loop is not None and self._loop is not asyncio.get_running_loop():
+            raise RuntimeError("resize on the owning event loop")
         if any(w > limit and not f.cancelled() for queue in self._queues.values() for w, f in queue):
             raise ValueError("limit would strand a waiting request")
         self._limit = limit
@@ -114,8 +116,10 @@ class Scheduler:
             yield
         finally:
             lease.set_result(None)
-            self._scope.reset(token)
-            self._release(weight)
+            try:
+                self._scope.reset(token)
+            finally:
+                self._release(weight)
 
     async def run(
         self, session: str, operation: Callable[..., Awaitable[T]], /, *args: Any,

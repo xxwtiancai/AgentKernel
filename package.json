@@ -9,8 +9,7 @@
   "exports": {
     ".": {
       "types": "./sdk/javascript/index.d.ts",
-      "node": "./sdk/javascript/node.js",
-      "default": "./sdk/javascript/scheduler.js"
+      "node": "./sdk/javascript/node.js"
     }
   },
   "types": "./sdk/javascript/index.d.ts",

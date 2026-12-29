@@ -102,10 +102,16 @@ jobs:
           fi
           export EXECD_ACCESS_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(24))')"
           echo "::add-mask::$EXECD_ACCESS_TOKEN"
-          cid=$(docker run -d --rm -e EXECD_ACCESS_TOKEN -p 127.0.0.1::44772 --pids-limit 64 --memory 256m --cpus 1 \
+          cid=$(docker run -d -e EXECD_ACCESS_TOKEN -p 127.0.0.1::44772 --pids-limit 64 --memory 256m --cpus 1 \
             docker.io/opensandbox/execd@sha256:773e18fdef801f446f084bda3ed38271731e79549abf27e505a3e8cc8915cda8)
           trap 'docker rm -f "$cid" >/dev/null || true' EXIT
           addr=$(docker port "$cid" 44772/tcp)
           export EXECD_PORT="${addr##*:}"
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 -H "X-EXECD-ACCESS-TOKEN: $EXECD_ACCESS_TOKEN" "http://$addr/ping"
+          # A published port can reset an early connection during execd startup.
+          # Retry only the readiness check, never a submitted command.
+          if ! curl -fsS --retry 12 --retry-all-errors --retry-delay 1 --max-time 3 \
+              -H "X-EXECD-ACCESS-TOKEN: $EXECD_ACCESS_TOKEN" "http://$addr/ping"; then
+            docker logs --tail 20 "$cid"
+            exit 1
+          fi
           python "$GITHUB_WORKSPACE/sdk/tests/endpoint_fixture.py" "${cmd[@]}"

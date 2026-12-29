@@ -87,6 +87,18 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(cleanup.is_set())
         self.assertEqual(q.status()["used"], 0)
 
+    async def test_cross_context_exit_releases_and_resize_stays_on_owner_loop(self):
+        q = Scheduler(1)
+        cm = q.slot("agent")
+        await asyncio.create_task(cm.__aenter__())
+        with self.assertRaises(ValueError):
+            await cm.__aexit__(None, None, None)
+        self.assertEqual(q.status()["used"], 0)
+        with self.assertRaises(RuntimeError):
+            await asyncio.to_thread(q.resize, 3)
+        async with q.slot("after"):
+            self.assertEqual(q.status()["limit"], 1)
+
     async def test_weighted_admission_resize_and_input_validation(self):
         for invalid in (0, -1, True, 1.5):
             with self.assertRaises(ValueError):

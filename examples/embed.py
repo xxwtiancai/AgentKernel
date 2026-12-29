@@ -23,7 +23,17 @@ async def main():
             started.append(name)
             print("Starting", name, flush=True)
             child = await asyncio.create_subprocess_exec(sys.executable, *args, cwd=folder)
-            if await child.wait():
+            try:
+                code = await child.wait()
+            except asyncio.CancelledError:
+                if child.returncode is None:
+                    try:
+                        child.kill()
+                    except ProcessLookupError:
+                        pass
+                await child.wait()
+                raise
+            if code:
                 raise RuntimeError(f"{name} failed")
 
         await asyncio.gather(
