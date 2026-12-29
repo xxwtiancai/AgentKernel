@@ -1,5 +1,22 @@
 # What owns a launch decision?
 
+## In-process tool calls
+
+The [Python](../sdk/python/agentkernel_scheduler/__init__.py) and
+[JavaScript](../sdk/javascript/scheduler.js) implementations keep a FIFO
+queue per session in insertion order. After granting a request, a session
+with remaining work moves to the back. When the last served session is
+again first and another session is waiting, the other session gets a turn.
+A request is admitted only if its full weight fits, so a heavy head request
+can temporarily leave room unused. A callback releases its grant in a
+finally block. Queue mutations are synchronous on one event loop.
+
+This instance never talks to a shared server or the local file-lock
+protocol. It sees only calls submitted to that instance and tracks call
+lifetimes rather than CPU use. See [SDK ownership](../sdk/README.md#scheduling-contract).
+
+## Cross-process commands
+
 AgentKernel runs one foreground command at a time per invocation. An arbitrary
 number of cooperating invocations can share a local Ripsaw pool. For commands
 submitted to that pool, **only its event loop can grant admission**. The

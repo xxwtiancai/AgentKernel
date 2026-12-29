@@ -1,25 +1,123 @@
+<h1 align="center">AgentKernel</h1>
+
 <p align="center">
-  <a href="#quick-start">
-    <picture>
-      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@b23760fc71c3be8835bbf465618c5b6409f5b327/docs/assets/queue.svg">
-      <img src="docs/assets/queue.svg" width="100%" alt="AgentKernel. Codex builds, Claude Code tests and a third command waits for a free slot.">
-    </picture>
-  </a>
+  <strong>Schedule tool calls across agent sessions.</strong><br>
+  A quick check can start while another agent still has a backlog of builds.
 </p>
 
 <p align="center">
-  <strong>Connect your coding agents once. Keep using their usual commands.</strong><br>
-  Heavy builds share capacity. A new session gets a turn.
+  <a href="https://stackblitz.com/github/xxwtiancai/AgentKernel?file=examples%2Fplayground%2Findex.html&amp;startScript=start&amp;view=preview"><b>Queue lab ↗</b></a> &nbsp;·&nbsp;
+  <a href="https://colab.research.google.com/github/xxwtiancai/AgentKernel/blob/main/examples/quickstart.ipynb">Python notebook ↗</a> &nbsp;·&nbsp;
+  <a href="sdk/README.md">SDK guide</a> &nbsp;·&nbsp;
+  <a href="#connect-cli-agents">Connect CLIs</a> &nbsp;·&nbsp;
+  <a href="README.zh-CN.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/globe.svg" alt="" width="20" height="16" align="absmiddle"> 简体中文</a>
 </p>
 
 <p align="center">
-  <a href="#quick-start"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="20" height="16" align="absmiddle">Setup</a> &nbsp;
-  <a href="docs/agents.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" alt="" width="20" height="16" align="absmiddle"> Guide</a> &nbsp;
-  <a href="#benchmarks"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" alt="" width="20" height="16" align="absmiddle">Results</a> &nbsp;
-  <a href="README.zh-CN.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/globe.svg" alt="" width="20" height="16" align="absmiddle"> 中文</a>
+  <a href="https://github.com/xxwtiancai/AgentKernel/actions/workflows/embed.yml"><img src="https://github.com/xxwtiancai/AgentKernel/actions/workflows/embed.yml/badge.svg?branch=main" alt="Embedded SDKs"></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-315F85?logo=python&amp;logoColor=white" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/Node-18%2B-276749?logo=nodedotjs&amp;logoColor=white" alt="Node 18+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-59636b" alt="MIT"></a>
 </p>
+
+[Install for Python](#python) · [Install for Node](#node-and-typescript) · [OpenSandbox example](examples/opensandbox/README.md)
+
+**Building an agent app?** Wrap the async tool call you already have. The Python and Node SDKs run inside your app with no runtime dependencies, Go installation, service or profile edits.
+
+```python
+from agentkernel_scheduler import Scheduler
+
+queue = Scheduler(limit=2)
+
+async def run_tool(session_id, sandbox, argv):
+    return await queue.run(session_id, sandbox.commands.run, argv)
+```
+
+This uses your existing async sandbox client. Share the queue across sessions and give each session a stable ID. AgentKernel decides when to invoke the function. Your app owns the sandbox.
+
+**Running separate CLI agents?** [Connect Codex, Claude Code and other clients once](#connect-cli-agents).
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="35" height="28" align="absmiddle">Quick start
+
+One slot, two sessions. Build submits a compile and a full suite. Review arrives last. [**Open the queue lab**](https://stackblitz.com/github/xxwtiancai/AgentKernel?file=examples%2Fplayground%2Findex.html&startScript=start&view=preview) and finish the first task to see Review take the next turn. You can also cancel a request or change capacity.
+
+<p align="center">
+  <a href="https://stackblitz.com/github/xxwtiancai/AgentKernel?file=examples%2Fplayground%2Findex.html&amp;startScript=start&amp;view=preview"><img src="docs/assets/queue-lab.png" alt="Live queue lab. B1 starts after A1, before the earlier A2 and A3 requests." width="810"></a>
+</p>
+
+The lab uses the JavaScript scheduling core with manually controlled task durations. From a checkout you can also run `npm start`.
+
+### Python
+
+```sh
+python -m pip install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip
+```
+
+<details>
+<summary><strong>Run this example · no sandbox or API key required</strong></summary>
+
+```python
+import asyncio
+from agentkernel_scheduler import Scheduler
+
+async def main():
+    queue = Scheduler(limit=1)
+    started = []
+
+    async def check(name):
+        started.append(name)
+        await asyncio.sleep(0)
+
+    await asyncio.gather(
+        queue.run("build", check, "compile"),
+        queue.run("build", check, "full suite"),
+        queue.run("review", check, "quick check"),
+    )
+    print(" -> ".join(started))
+
+asyncio.run(main())
+```
+
+</details>
+
+### Node and TypeScript
+
+```sh
+npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.tar.gz
+```
+
+<details>
+<summary><strong>Run this example · save as example.mjs</strong></summary>
+
+```javascript
+import { Scheduler } from "agentkernel-scheduler";
+
+const queue = new Scheduler(1);
+const started = [];
+const check = name => async () => { started.push(name); };
+
+await Promise.all([
+  queue.run("build", check("compile")),
+  queue.run("build", check("full suite")),
+  queue.run("review", check("quick check")),
+]);
+console.log(started.join(" -> "));
+```
+
+</details>
+
+Both examples print `compile -> quick check -> full suite`. These commands install the development version from GitHub.
+
+| Goal | Working examples |
+| --- | --- |
+| Watch sessions take turns in your browser | [Python notebook](https://colab.research.google.com/github/xxwtiancai/AgentKernel/blob/main/examples/quickstart.ipynb) · [Queue lab](https://stackblitz.com/github/xxwtiancai/AgentKernel?file=examples%2Fplayground%2Findex.html&startScript=start&view=preview) |
+| Run real compilers and tests | [Python](examples/embed.py) · [Node.js](examples/embed.mjs) |
+| Use an existing OpenSandbox | [Setup and verification](examples/opensandbox/README.md) · [Python](examples/opensandbox/python_demo.py) · [Node.js](examples/opensandbox/node_demo.mjs) |
+| Set weights, cancel a wait or resize the queue | [SDK reference](sdk/README.md) |
+
+The SDK limits calls sharing one instance. It provides no cross-process coordination or security isolation. The CLI below coordinates separate processes on one machine.
+
+## Connect CLI agents
 
 Codex starts eight builds. You ask Claude Code for one quick test. **AgentKernel** can give that test the next opening, even when the builds arrived first. It adjusts concurrency as CPU and memory pressure change.
 
@@ -33,6 +131,15 @@ cd AgentKernel
 ```
 
 Or [download the ZIP](https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip), extract it and enter `AgentKernel-main`.
+
+<p align="center">
+  <a href="#connect-cli-agents">
+    <picture>
+      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@b23760fc71c3be8835bbf465618c5b6409f5b327/docs/assets/queue.svg">
+      <img src="docs/assets/queue.svg" width="100%" alt="AgentKernel. Codex builds, Claude Code tests and a third command waits for a free slot.">
+    </picture>
+  </a>
+</p>
 
 **Just exploring?** Run `make demo` with Python 3.9+ for the two-slot example above. `3/3 done` means the demo finished. Your settings stay unchanged.
 
@@ -111,6 +218,8 @@ Fresh installs allow up to three commands on 4+ CPUs and two on smaller hosts. U
 **Uninstall** · Let jobs finish, run `make auto-uninstall` in the AgentKernel directory, then restart your clients.
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" alt="" width="35" height="28" align="absmiddle">Benchmarks
+
+These measurements cover the cross-process CLI. The embedded SDKs have not been benchmarked against these tools.
 
 [Compare explicit commands with Hostslot, Ripsaw and direct execution](docs/scheduler-comparison.md) · [Experiment code](bench/local_schedulers.py)
 

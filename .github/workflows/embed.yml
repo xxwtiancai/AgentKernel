@@ -56,6 +56,7 @@ jobs:
           node --test scheduler.test.mjs
           npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext types.mts
           mkdir home
+          HOME="$PWD/home" env/bin/python -I "$GITHUB_WORKSPACE/sdk/tests/readmes.py"
           HOME="$PWD/home" env/bin/python -I embed.py
           HOME="$PWD/home" node embed.mjs
           test -z "$(ls -A home)"
@@ -65,6 +66,33 @@ jobs:
           name: sdk-packages
           path: ${{ runner.temp }}/packages/
           if-no-files-found: error
+
+  source:
+    name: GitHub source installation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install from the documented archive formats at this exact revision
+        shell: bash
+        env:
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          mkdir "$RUNNER_TEMP/source-consumer"
+          cd "$RUNNER_TEMP/source-consumer"
+          python -m venv env
+          env/bin/python -m pip install "https://github.com/$GITHUB_REPOSITORY/archive/$REVISION.zip"
+          npm install --ignore-scripts --no-audit --no-fund "https://github.com/$GITHUB_REPOSITORY/archive/$REVISION.tar.gz"
+          env/bin/python -I "$GITHUB_WORKSPACE/sdk/tests/readmes.py"
 
   playground:
     runs-on: ubuntu-24.04
@@ -90,14 +118,6 @@ jobs:
           cmp "$work/served.html" "$work/playground.html"
           cd "$work"
           node "$GITHUB_WORKSPACE/sdk/tests/playground.mjs"
-          echo '::group::Rendered preview'
-          for width in 1152 390; do
-            while read -r part; do
-              echo "RENDER-$width $part"
-              sleep 0.08
-            done < <(base64 -w 2400 "preview-$width.png")
-          done
-          echo '::endgroup::'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: queue-lab
