@@ -21,4 +21,5 @@ export default function contribute(server: PluginServerContext) {
     const task = await team.delegate({ to: "lead", input: nonce });
     return { result: await task.result() };
   });
+  return () => {};
 }
