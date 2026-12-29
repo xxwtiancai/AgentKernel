@@ -113,7 +113,7 @@ verify: check race backend pool
 	$(MAKE) integration AK_RIPSAW="$(CURDIR)/bin/ripsaw" AK_TEST_POOL="$(CURDIR)/bin/ak-pool"
 
 check-tools: build
-	$(PYTHON) -m unittest discover -s integration -p test_auto.py -v
+	$(PYTHON) -m unittest discover -s integration -p 'test_auto*.py' -v
 	$(PYTHON) -m unittest discover -s integration -p test_lock_demo.py
 	$(PYTHON) -m unittest discover -s integration -p test_queue_demo.py
 	$(PYTHON) -m unittest discover -s integration -p test_onboarding.py -v
