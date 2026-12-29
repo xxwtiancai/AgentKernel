@@ -56,7 +56,7 @@ func Load(root string) (Config, error) {
 func decodeConfig(b []byte) (Config, error) {
 	var cfg Config
 	if json.Unmarshal(b, &cfg) != nil || cfg.Slots < 1 || cfg.Slots > 32 ||
-		(cfg.Shell != "zsh" && cfg.Shell != "bash") {
+		(cfg.Shell != "zsh" && cfg.Shell != "bash" && cfg.Shell != "none") {
 		return Config{}, errors.New("invalid AgentKernel auto configuration")
 	}
 	return cfg, nil
@@ -91,6 +91,12 @@ func editZshProfile(before []byte, install bool) ([]byte, error) {
 // Never trust paths read from a previous installation as write targets.
 // Require the same configuration roots before changing or removing hooks.
 func (c *Config) locations() error {
+	if c.Shell == "none" {
+		if c.ClaudeSettings != "" || c.CodexConfig != "" || c.Receipt != nil && len(c.Receipt.Profiles) > 0 {
+			return errors.New("unexpected startup settings in a hook-free installation")
+		}
+		return nil
+	}
 	claude, err := claudeSettingsPath()
 	if err != nil {
 		return err
@@ -191,7 +197,7 @@ func install(shell string, slots int, preserve bool) (Config, error) {
 	if slots < 1 || slots > 32 {
 		return cfg, errors.New("use 1 to 32 slots")
 	}
-	if shell != "zsh" && shell != "bash" {
+	if shell != "zsh" && shell != "bash" && shell != "none" {
 		return cfg, errors.New("use --shell zsh or --shell bash")
 	}
 	if err := cfg.locations(); err != nil {
@@ -202,7 +208,7 @@ func install(shell string, slots int, preserve bool) (Config, error) {
 			cfg.Tools = append(cfg.Tools, tool)
 		}
 	}
-	if len(cfg.Tools) == 0 {
+	if len(cfg.Tools) == 0 && shell != "none" {
 		return cfg, errors.New("no supported build or test tools found on PATH")
 	}
 	return update(cfg, true, preserve)

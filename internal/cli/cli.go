@@ -1,4 +1,4 @@
-// Package cli implements the public ak interface. Only run can submit work.
+// Package cli implements the public ak interface. Only run submits to a pool.
 package cli
 
 import (
@@ -19,11 +19,16 @@ import (
 	"agentkernel/internal/replay"
 )
 
-const usage = `AgentKernel • queue local builds and tests from Codex and Claude Code
+const usage = `AgentKernel • share local capacity across agents and commands
 
-Automatic mode (two commands at a time by default)
+Local scheduling (no server or pool required)
+  ak auto install --no-hooks            prepare a private queue without changing startup files
+  ak agent --session KEY -- agent-cli   route supported tools launched by this agent
+  ak exec [--session KEY] -- cmd [args] schedule one command, including custom tools
+
+Automatic mode for Codex and Claude Code
   ak auto install                       update your startup settings once, then restart agents
-  ak auto status                        show detected tools and occupied slots
+  ak auto status [--json]               show tools, waiting commands and resource budget
   ak auto uninstall                     remove the integration after work finishes
 
 Optional Ripsaw pool (session scheduling, priority and locks)
@@ -61,6 +66,8 @@ func Main(args []string, version string) int {
 		return 0
 	case "auto":
 		return auto(args[1:])
+	case "agent", "exec":
+		return localCommand(args[0], args[1:])
 	case "_auto":
 		return dispatch(args[1:])
 	case "_exec":

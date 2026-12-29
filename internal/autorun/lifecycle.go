@@ -171,7 +171,7 @@ func update(cfg Config, install, preserve bool) (Config, error) {
 			cfg.Slots = old.Slots
 		}
 		if install && old.Shell != cfg.Shell {
-			return cfg, errors.New("uninstall the current shell integration before changing shells")
+			return cfg, errors.New("uninstall the current integration before changing its shell or hook mode")
 		}
 	}
 	if !install {
@@ -205,7 +205,7 @@ func update(cfg Config, install, preserve bool) (Config, error) {
 		}
 	}
 	var edits []edit
-	if cfg.Shell != "" {
+	if cfg.Shell != "" && cfg.Shell != "none" {
 		edits, err = planProfiles(cfg, install)
 		if err != nil {
 			return cfg, err
