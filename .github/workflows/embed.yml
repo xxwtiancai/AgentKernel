@@ -50,6 +50,8 @@ jobs:
           npm install --ignore-scripts --no-audit --no-fund ../packages/*.tgz
           cp "$GITHUB_WORKSPACE"/sdk/tests/{test_scheduler.py,scheduler.test.mjs,types.mts} .
           cp "$GITHUB_WORKSPACE"/examples/{embed.py,embed.mjs} .
+          cp "$GITHUB_WORKSPACE/examples/quickstart.ipynb" .
+          env/bin/python -I "$GITHUB_WORKSPACE/sdk/tests/notebook.py"
           env/bin/python -m unittest -v test_scheduler
           node --test scheduler.test.mjs
           npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext types.mts
@@ -89,7 +91,10 @@ jobs:
           node "$GITHUB_WORKSPACE/sdk/tests/playground.mjs"
           echo '::group::Rendered preview'
           for width in 1152 390; do
-            cat preview-$width.png | base64 -w 3000 | sed "s/^/RENDER-$width /"
+            while read -r part; do
+              echo "RENDER-$width $part"
+              sleep 0.08
+            done < <(base64 -w 2400 "preview-$width.png")
           done
           echo '::endgroup::'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
