@@ -8,9 +8,10 @@ import (
 
 // Budget can shrink admission for new jobs. It never revokes existing work.
 type Budget struct {
-	Limit   int
-	Workers int
-	Reason  string
+	Limit        int
+	Workers      int
+	QuietWorkers int
+	Reason       string
 }
 
 type Grant struct {
@@ -41,6 +42,18 @@ func (g *Grant) confirm(dir string, maximum int) error {
 		}
 		if busy > max(1, g.Limit) {
 			return errPressure
+		}
+	}
+	// Spare CPU can help an isolated build or the tail of a batch.
+	// F_GETLK excludes our own ticket. This is a hint only, never an
+	// additional command slot. Do not close or reopen the session file.
+	if g.QuietWorkers > g.Workers {
+		_, waiting, err := g.turn.find(0, running)
+		if err != nil {
+			return err
+		}
+		if !waiting {
+			g.Workers = g.QuietWorkers
 		}
 	}
 	ok, err := g.turn.promote(g.aged)

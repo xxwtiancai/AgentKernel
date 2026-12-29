@@ -24,8 +24,8 @@ Install once from a regular terminal, then restart Codex or Claude Code.
 Installation edits the user's shell or Codex settings and adds one Claude
 Code startup hook. Supported builds keep their sandbox. No server needed.
 Run ak auto status for the tool list. Ordinary terminals stay outside the queue.
-The default ceiling is 3 on 4+ CPUs and 2 on smaller hosts. Use AK_AUTO=fixed
-for the configured ceiling without pressure control or session turns.
+Fresh installs use 3 slots on 4+ CPUs and 2 otherwise. Upgrades keep the limit.
+Use AK_AUTO=fixed for the ceiling without pressure control or session turns.
 Set AK_AUTO=0 to bypass, or AK_AUTO_TRACE=1 to report routing on stderr.
 Use AK_AUTO=pool with AK_TRUST_POOL=1 only for identically trusted callers.
 `
@@ -51,7 +51,13 @@ func auto(args []string) int {
 				return fail(1, err)
 			}
 		}
-		cfg, err := autorun.Install(*shell, *slots)
+		install := autorun.InstallDefault
+		f.Visit(func(option *flag.Flag) {
+			if option.Name == "slots" {
+				install = autorun.Install
+			}
+		})
+		cfg, err := install(*shell, *slots)
 		if err != nil {
 			return fail(1, err)
 		}
@@ -96,7 +102,8 @@ func auto(args []string) int {
 		}
 		fmt.Printf("Adaptive queue: %d waiting\n", pending)
 		b := currentBudget(cfg.Slots)
-		fmt.Printf("Adaptive budget: %d slot(s), %d worker(s) per eligible tool, %s\n", b.Limit, b.Workers, b.Reason)
+		fmt.Printf("Adaptive budget: %d slot(s), %d to %d worker(s) per eligible tool, %s\n",
+			b.Limit, b.Workers, max(b.Workers, b.QuietWorkers), b.Reason)
 		who, _ := agentSession()
 		if who == "" {
 			fmt.Println("Outside an agent shell. Run builds in a new Codex or Claude Code session to use the queue.")

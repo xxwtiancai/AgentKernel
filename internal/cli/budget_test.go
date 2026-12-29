@@ -24,6 +24,27 @@ func TestAdmissionRespondsToHeadroom(t *testing.T) {
 	}
 }
 
+func TestWorkerBudgets(t *testing.T) {
+	if b := budget(capacity{cpus: 4}, 3); b.QuietWorkers != 2 {
+		t.Fatalf("lost spare worker: %+v", b)
+	}
+	for _, tc := range []struct {
+		host           capacity
+		slots, workers int
+	}{
+		{capacity{cpus: 8}, 3, 2},
+		{capacity{cpus: 4}, 3, 1},
+		{capacity{cpus: 3}, 2, 2},
+		{capacity{cpus: 12, cpuBusy: true}, 3, 2},
+		{capacity{cpus: 12, warning: true}, 3, 1},
+		{capacity{cpus: 8, memoryLow: true}, 3, 1},
+	} {
+		if got := budget(tc.host, tc.slots); got.Workers != tc.workers {
+			t.Fatalf("budget(%+v) = %+v, want %d workers", tc.host, got, tc.workers)
+		}
+	}
+}
+
 func TestWorkerPolicyPreservesExplicitControls(t *testing.T) {
 	for _, key := range []string{"GOMAXPROCS", "GOFLAGS", "CARGO_BUILD_JOBS", "CARGO_MAKEFLAGS", "MAKEFLAGS", "MFLAGS"} {
 		t.Setenv(key, "")
@@ -32,7 +53,7 @@ func TestWorkerPolicyPreservesExplicitControls(t *testing.T) {
 		t.Fatal("missing adaptive worker setting")
 	}
 	for _, args := range [][]string{
-		{"go", "build", "-p", "3"}, {"go", "test", "-parallel=4"},
+		{"go", "build", "-p", "3"}, {"go", "test", "-parallel=4"}, {"go", "test", "-bench=."},
 		{"cargo", "test", "--jobs=4"}, {"cargo", "build", "-j2"}, {"npm", "test"},
 	} {
 		if got := workerSetting(args, 2); got != "" {

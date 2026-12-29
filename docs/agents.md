@@ -38,13 +38,18 @@ The [example target](../examples/Makefile) only checks this invocation. It does 
 AK_AUTO_TRACE=1 npm test
 ```
 
-An example trace is `ak auto: agent=codex tool=npm mode=local waited_ms=0`. The client reports the tool and wait time on stderr. If the trace is missing, check for an absolute executable path or a different `PATH` in the project.
+An example trace is `ak auto: agent=codex tool=npm mode=local waited_ms=0 policy=balanced limit=2 yields=0`. The client reports the tool and wait time on stderr. If the trace is missing, check for an absolute executable path or a different `PATH` in the project.
 
 ## Manage the queue
 
-Run `./bin/ak auto status` in the checkout to see occupied slots. `Outside an agent shell` is normal in a regular terminal. The default is two simultaneous top-level commands. To run one at a time, wait for all jobs to finish, then run `./bin/ak auto install --slots 1`. The limit accepts 1 to 32.
+Run `./bin/ak auto status` to see occupied slots, waiting commands and the budget if a job started now. `Outside an agent shell` is normal in a regular terminal.
 
-At capacity, one waiter looks for the next available slot. Newcomers cannot bypass that waiter. Ordering among the others is unspecified. [Measurement details](../bench/README.md#local-agent-handoff)
+- **Fresh install** · Up to three commands on four or more CPUs, two on smaller hosts. The actual limit can shrink to one. To change the ceiling, wait for jobs to finish and run `./bin/ak auto install --slots 2` with a value from 1 to 32.
+- **Upgrade** · Run `make auto-install` again from the updated source and restart both clients. The installer refreshes its private copy and keeps the existing ceiling. A previous two-slot setup stays at two unless you explicitly change it.
+- **Session turns** · If Codex has a backlog and Claude Code arrives while every slot is busy, the new session can take the next opening ahead of another Codex job. A single session can use every idle slot. Equal rounds have no fixed order. The scheduler cannot interrupt a running command or promise an equal CPU share.
+- **Pressure** · Before launch the wrapper checks CPU capacity, recent load and memory signals. A warning reduces the budget. Critical memory pressure admits one command at a time. Active jobs finish normally. For eligible Go and Cargo invocations the child receives `GOMAXPROCS` or `CARGO_BUILD_JOBS`. The wrapper respects explicit controls, including Go parallel flags, Cargo job settings and detected Cargo configuration. Make, npm and other tools share admission only.
+
+`AK_AUTO_TRACE=1 go test ./...` reports the grant reason, effective limit, how many times this command yielded at handoff and any injected worker setting. To compare with a static limit, use `AK_AUTO=fixed go test ./...`. This still holds a physical slot but skips session turns and worker settings. `AK_AUTO=0` bypasses admission entirely. [Scheduling details](design.md#automatic-local-admission)
 
 ## Coverage
 
@@ -93,7 +98,7 @@ clients after uninstall so open shells forget cached command paths.
   and Claude Code startup entry it added. Existing empty files, other
   hooks, approval and sandbox settings, and subsequent user edits stay.
 - **Private files.** Uninstall removes the copied client, command shims,
-  Bash startup script, slots and activation manifest. Installer-created
+  Bash startup script, slot and session lock files, and activation manifest. Installer-created
   profiles and directories are removed only when empty. The original
   checkout and separately installed Ripsaw are outside this operation.
 - **Conflicts.** If a managed file was replaced, linked or edited, inspect
@@ -121,9 +126,8 @@ the separate, explicitly selected pool.
 
 ## Optional Ripsaw pool
 
-The local limit counts top-level commands. It does not cap each tool's
-workers or guarantee ordering, session fairness or interactive priority.
-For named locks or priority use the [explicit commands](usage.md).
+Local turns count command starts. For measured CPU accounting, named locks
+or interactive priority use the [explicit commands](usage.md).
 
 Only select pool execution if every participant has
 [equivalent permissions](../SECURITY.md#trust-boundary). Start `./bin/ak serve`

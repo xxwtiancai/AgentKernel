@@ -28,14 +28,14 @@ func TestAdmitResamplesBeforeStartingAndReleasesRejectedSlot(t *testing.T) {
 			// The host came under pressure between registration and grant.
 			return Budget{Limit: 1, Reason: "memory"}
 		default:
-			return Budget{Limit: 2, Reason: "recovered"}
+			return Budget{Limit: 2, Workers: 1, QuietWorkers: 2, Reason: "recovered"}
 		}
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer g.Close()
-	if calls != 3 || g.Reason != "recovered" {
+	if calls != 3 || g.Reason != "recovered" || g.Workers != 2 {
 		t.Fatalf("admitted without recovery: %d samples, %+v", calls, g.Budget)
 	}
 	if busy, err := Busy(dir, 2); err != nil || busy != 2 {

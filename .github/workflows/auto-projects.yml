@@ -21,13 +21,14 @@ concurrency:
 
 jobs:
   compare:
-    name: Real workloads / ${{ matrix.os }}
+    name: Real workloads / ${{ matrix.os }} / ${{ matrix.seed }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-26]
+        seed: [817019, 817020, 817021]
     env:
       GOTOOLCHAIN: local
     steps:
@@ -70,7 +71,7 @@ jobs:
       - name: Interleave unwrapped, reference and candidate trials
         shell: bash
         run: |
-          python3 -u adaptive/bench/auto_projects.py --root . --blocks 6 --seed 3117 --output results/raw.jsonl | tee results/observed.txt
+          python3 -u adaptive/bench/auto_projects.py --root . --blocks 6 --seed ${{ matrix.seed }} --output results/raw.jsonl | tee results/observed.txt
           python3 adaptive/bench/auto_projects.py --report results/raw.jsonl > results/report.txt
           grep '^RESULT ' results/observed.txt | diff -u - results/report.txt
           {
@@ -84,7 +85,42 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: projects-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: projects-${{ matrix.os }}-${{ matrix.seed }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: results/
           if-no-files-found: warn
           retention-days: 30
+
+  report:
+    needs: compare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: projects-*-${{ github.run_id }}-*
+          path: campaigns
+      - name: Combine three complete campaigns per platform
+        shell: bash
+        run: |
+          for platform in ubuntu-24.04 macos-26; do
+            paths=()
+            for seed in 817019 817020 817021; do
+              runs=(campaigns/projects-"$platform"-"$seed"-*/raw.jsonl)
+              paths+=("${runs[-1]}")
+            done
+            echo "PLATFORM $platform"
+            python3 bench/auto_projects.py --report "${paths[@]}" | tee "$platform.txt"
+            {
+              echo "### $platform · 18 paired blocks across three runners"
+              echo '~~~json'
+              cat "$platform.txt"
+              echo '~~~'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done

@@ -124,7 +124,7 @@ func prepare(path string, private, install bool, made map[string]bool) error {
 	return nil
 }
 
-func update(cfg Config, install bool) (Config, error) {
+func update(cfg Config, install, preserve bool) (Config, error) {
 	root, err := Root()
 	if err != nil {
 		return cfg, err
@@ -166,6 +166,9 @@ func update(cfg Config, install bool) (Config, error) {
 		}
 		if err := old.locations(); err != nil {
 			return cfg, err
+		}
+		if install && preserve {
+			cfg.Slots = old.Slots
 		}
 		if install && old.Shell != cfg.Shell {
 			return cfg, errors.New("uninstall the current shell integration before changing shells")

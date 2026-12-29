@@ -41,13 +41,24 @@ func budget(c capacity, maximum int) autorun.Budget {
 		// serialize two independent roots on that historical signal.
 		n, reason = min(n, 2), "cpu"
 	}
-	workers := max(1, (cores+n/2)/n)
+	// Split cores conservatively above two lanes. Round the two-lane
+	// share to keep useful parallelism on small machines.
+	workers := max(1, cores/n)
+	if n == 2 {
+		workers = (cores + 1) / 2
+	}
 	if reason == "cpu" {
 		workers = min(workers, 2)
 	} else if reason != "balanced" {
 		workers = 1
 	}
-	return autorun.Budget{Limit: n, Workers: workers, Reason: reason}
+	b := autorun.Budget{Limit: n, Workers: workers, Reason: reason}
+	if reason == "balanced" {
+		// When no other command is waiting, use the remainder of
+		// the split instead of rounding it away.
+		b.QuietWorkers = max(workers, (cores+n-1)/n)
+	}
+	return b
 }
 
 func currentBudget(maximum int) autorun.Budget {
@@ -68,7 +79,7 @@ func workerSetting(args []string, workers int) string {
 		for _, arg := range args[1:] {
 			name, _, _ := strings.Cut(arg, "=")
 			switch strings.TrimLeft(name, "-") {
-			case "p", "parallel", "cpu", "test.parallel", "test.cpu", "race":
+			case "p", "parallel", "cpu", "test.parallel", "test.cpu", "race", "bench", "test.bench", "fuzz":
 				return ""
 			}
 		}

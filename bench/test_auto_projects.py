@@ -2,6 +2,7 @@
 
 import itertools
 import unittest
+from unittest.mock import patch
 
 import auto_projects as projects
 
@@ -13,6 +14,15 @@ class ProjectTests(unittest.TestCase):
             orders = [tuple(a for i, case, a in rows if i == b and case == name) for b in range(18)]
             self.assertCountEqual(orders, list(itertools.permutations(projects.ARMS)) * 3)
         self.assertEqual(len(rows), 18 * len(projects.CASES) * 3)
+
+    def test_reject_mismatched_runners(self):
+        meta = dict(seed=1, projects=projects.PROJECTS, blocks=6, candidate="abc",
+                    host=["Linux", "x86_64", 4], clients={"adaptive": "v2"}, go="stable")
+        for other in (meta, dict(meta, seed=2, candidate="xyz"),
+                      dict(meta, seed=2, host=["Darwin", "arm64", 3])):
+            with patch.object(projects, "load", side_effect=[(meta, {}), (other, {})]):
+                with self.assertRaises(ValueError):
+                    projects.summarize(["first", "second"])
 
     def test_short_session_and_route(self):
         row = dict(task=8, project="sync", offset_ms=80, dispatched_ms=81, exited_ms=200,

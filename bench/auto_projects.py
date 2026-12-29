@@ -142,11 +142,13 @@ def verify(case, i, output, data, env):
     return [name, passed]
 
 
-def execute(case, i, root, env, directory, start, groups):
+def execute(case, i, root, env, directory, start, groups, started):
     offset = 80 if i == 8 else 0
     user = "CLAUDE_CODE_SESSION_ID" if i == 8 else "CODEX_THREAD_ID"
     output = directory / f"output-{i}"
     project, args = task(case, i, output)
+    if i == 8 and not started.wait(timeout=15):
+        raise RuntimeError("initial burst did not launch")
     time.sleep(max(0, (start - clock()) / 1e9 + offset / 1000))
     launched = clock()
     with subprocess.Popen(["go", *args], cwd=root / project, env={**env, user: "session"},
@@ -154,6 +156,8 @@ def execute(case, i, root, env, directory, start, groups):
                           stderr=subprocess.PIPE) as proc:
         groups.add(proc.pid)
         try:
+            if len(groups) == 8:
+                started.set()
             data, errors = proc.communicate(timeout=90)
         except subprocess.TimeoutExpired:
             os.killpg(proc.pid, signal.SIGKILL)
@@ -191,9 +195,13 @@ def trial(root, env, case, arm, ticks):
 
         def launch(start):
             nonlocal samples
+            # The last request is due at +80 ms, but must really be
+            # submitted last even on a heavily loaded runner. Its latency
+            # includes dispatch delay against the original deadline.
+            started = threading.Event()
             observing = pool.submit(monitor, groups, stop, start, ticks)
             try:
-                futures = [pool.submit(execute, case, i, root, env, Path(folder), start, groups)
+                futures = [pool.submit(execute, case, i, root, env, Path(folder), start, groups, started)
                            for i in range(9)]
                 results.extend(f.result() for f in futures)
             finally:
@@ -204,7 +212,7 @@ def trial(root, env, case, arm, ticks):
             return [r[0] for r in results]
 
         samples = []
-        data = with_probe(PERIOD, env, launch, lead_ms=40, timeout=15)
+        data = with_probe(PERIOD, env, launch, lead_ms=120, timeout=15)
         for i, (row, stdout, output) in enumerate(results):
             row["verified"] = verify(case, i, output, stdout, env)
             validate_job(case, arm, i, row)
@@ -260,7 +268,7 @@ def schedule(n, seed):
                 yield block, case, arm
 
 
-def compare(rows, n, seed):
+def compare(rows, n, seed, per_runner):
     report = {}
     for case in CASES:
         stats = {arm: [metrics(rows[b, case, arm]) for b in range(n)] for arm in ARMS}
@@ -283,6 +291,8 @@ def compare(rows, n, seed):
                         waits.append(int(route["waited_ms"]))
                     if arm == "adaptive":
                         decisions["/".join(route[k] for k in ("policy", "limit", "GOMAXPROCS"))] += 1
+            if last != n:
+                raise ValueError("short session was not dispatched last")
             checks[arm] = dict(submitted_last=last, finished_before_batch=early,
                                short_queue_ms=median(waits) if waits else None,
                                max_sample_gap_ms=round(max(gaps), 3))
@@ -293,7 +303,9 @@ def compare(rows, n, seed):
             for arm in ("direct", "current"):
                 diffs = [(new / old - 1) * 100 for new, old in zip(values["adaptive"], values[arm])]
                 rng = random.Random(seed)
-                resamples = [median(rng.choices(diffs, k=n)) for _ in range(2000)]
+                groups = [diffs[i:i + per_runner] for i in range(0, n, per_runner)]
+                resamples = [median(x for group in groups for x in rng.choices(group, k=per_runner))
+                             for _ in range(2000)]
                 result["vs_" + arm] = [round(x, 2) for x in
                                        (median(diffs), quantile(resamples, .025), quantile(resamples, .975))]
             report[case][metric] = result
@@ -315,7 +327,25 @@ def load(path):
             rows[key] = record
         if list(rows) != list(schedule(meta["blocks"], meta["seed"])):
             raise ValueError("incomplete campaign")
-        return compare(rows, meta["blocks"], meta["seed"])
+        return meta, rows
+
+
+def summarize(paths):
+    """Pair within a runner, preserving its block count on every bootstrap draw."""
+    rows = {}
+    seeds = set()
+    baseline = None
+    for path in paths:
+        meta, block = load(path)
+        if baseline is None:
+            baseline = meta
+        fields = ("blocks", "host", "clients", "candidate", "go", "projects")
+        if meta["seed"] in seeds or any(meta[k] != baseline[k] for k in fields):
+            raise ValueError("duplicate seed or incompatible campaign")
+        offset = len(seeds) * meta["blocks"]
+        seeds.add(meta["seed"])
+        rows.update({(b + offset, c, a): record for (b, c, a), record in block.items()})
+    return compare(rows, len(paths) * baseline["blocks"], baseline["seed"], baseline["blocks"])
 
 
 def measure(args):
@@ -370,13 +400,13 @@ def main():
     p.add_argument("--output", type=Path)
     p.add_argument("--blocks", type=int, default=6)
     p.add_argument("--seed", type=int, default=3117)
-    p.add_argument("--report", type=Path)
+    p.add_argument("--report", type=Path, nargs="+")
     args = p.parse_args()
     if not args.report:
         if not args.root or not args.output or args.blocks not in range(6, 61, 6):
             p.error("specify --root and --output with 6 to 60 blocks in multiples of six")
         measure(args)
-    result = load(args.report or args.output)
+    result = summarize(args.report or [args.output])
     for case in CASES:
         print("RESULT", case, json.dumps(result[case]))
 
