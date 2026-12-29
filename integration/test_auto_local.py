@@ -150,7 +150,7 @@ class LocalQueueTests(unittest.TestCase):
         self.install()
         self.call("exec", "touch", "bad", code=2)
         self.call("exec", "--session", "--", "touch", "bad", code=2)
-        self.call("agent", "--", "touch", "bad", code=2)
+        self.call("agent", "--session=", "--", "touch", "bad", code=2)
         self.call("agent", "--session", "scope", "--", "touch", "bad", code=1,
                   env=dict(self.env, AK_AUTO="pool", AK_TRUST_POOL="1"))
         self.assertFalse((self.home / "bad").exists())
