@@ -86,7 +86,8 @@ jobs:
           node examples/playground/server.mjs &
           server=$!
           trap 'kill "$server" || true' EXIT
-          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:3000/ | cmp - "$work/playground.html"
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:3000/ -o "$work/served.html"
+          cmp "$work/served.html" "$work/playground.html"
           cd "$work"
           node "$GITHUB_WORKSPACE/sdk/tests/playground.mjs"
           echo '::group::Rendered preview'

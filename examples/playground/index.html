@@ -75,7 +75,7 @@ footer a{white-space:nowrap;font-size:13px}
 <main>
   <nav>
     <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#006c50"/><path d="M7 23 15 8h3l7 15h-5l-4-10-5 10Z" fill="#eefff6"/><path d="M14 23h4l-2-5Z" fill="#67efc0"/></svg>AgentKernel <span data-t="lab"></span></div>
-    <div class="actions"><button id="lang"></button><button id="reset" data-t="reset"></button></div>
+    <div class="actions"><button id="lang" aria-label="Switch language / 切换语言"></button><button id="reset" data-t="reset"></button></div>
   </nav>
   <header><h1 data-t="title"></h1><p data-t="intro"></p></header>
   <div class="grid">
@@ -87,7 +87,7 @@ footer a{white-space:nowrap;font-size:13px}
     <section class="card dark">
       <div class="live" data-t="live"></div><h2 data-t="order"></h2>
       <div id="order"></div><p id="note" aria-live="polite"></p>
-      <div class="code"><small>JavaScript</small><pre id="code"></pre></div>
+      <div class="code"><small>JavaScript · example</small><pre id="code"></pre></div>
     </section>
   </div>
   <footer><span data-t="foot"></span><a href="https://github.com/xxwtiancai/AgentKernel/blob/main/sdk/README.md" target="_blank" rel="noreferrer" data-t="guide"></a></footer>
@@ -158,7 +158,7 @@ function reset() {
 function draw() {
   const { limit, running, waiting } = queue.status();
   document.documentElement.lang = language ? "zh-CN" : "en";
-  byId("lang").textContent = language ? "EN" : "中文";
+  byId("lang").textContent = language ? "EN" : "ZH";
   for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
   byId("limits").replaceChildren(...[1, 2, 3].map(n => {
     const button = el("button", String(n));
@@ -200,8 +200,9 @@ function draw() {
   const ahead = cut >= 0 && jobs.some(j => j.type === "A" &&
     (j.state === "waiting" || started.indexOf(j) > cut));
   byId("note").textContent = t(!running && !waiting ? "empty" : running > limit ? "drain" : ahead ? "turn" : "next");
-  byId("code").innerHTML = 'const q = <em>new Scheduler(' + limit + ')</em>;\n\n' +
-    'q.run(<em>"build"</em>, compile);\nq.run(<em>"build"</em>, test);\nq.run(<em>"build"</em>, pack);\nq.run(<strong>"review"</strong>, check);';
+  byId("code").innerHTML = 'const q = <em>new Scheduler(1)</em>;\n\n' +
+    'q.run(<em>"build"</em>, compile);\nq.run(<em>"build"</em>, test);\nq.run(<em>"build"</em>, pack);\nq.run(<strong>"review"</strong>, check);' +
+    (limit !== 1 ? '\n<em>q.resize(' + limit + ');</em>' : '');
 }
 byId("add").onclick = () => { submit("B", "check"); draw(); };
 byId("lang").onclick = () => { language = 1 - language; draw(); };

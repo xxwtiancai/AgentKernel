@@ -35,13 +35,14 @@ if (location.search === "?test") {
   await wait();
   check(state("A1") === "running" && state("B1") === "waiting");
   click("#lang");
-  check(document.querySelector("h1").textContent.length > 0);
+  check(["Who gets the next slot?", "下一个空位给谁？"].includes(document.querySelector("h1").textContent));
+  check(document.body.scrollWidth <= window.innerWidth);
   document.body.dataset.test = "pass";
 }
 `;
 writeFileSync("checked.html", page.replace("</html>", '<script type="module">' + test + "</script></html>"));
 for (const width of [390, 1152]) {
-  const flags = ["--headless", "--disable-gpu", "--no-first-run", "--lang=en-US",
+  const flags = ["--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--lang=en-US",
     "--virtual-time-budget=1000", "--window-size=" + width + ",744",
     "--user-data-dir=" + resolve("profile-" + width)];
   const url = pathToFileURL(resolve("checked.html")).href;
