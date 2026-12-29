@@ -2,9 +2,33 @@
 
 [简体中文](progress.zh-CN.md) · [Home](../README.md) · [Change log](../CHANGELOG.md) · [CI history](https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml)
 
-**Development preview · 2026-12-27.** Use the source checkout to try the
+**Development preview · 2026-12-29.** Use the source checkout to try the
 current implementation. Version names in the evidence identify local
 builds. The project has not issued a stable release.
+
+## Default scheduling · 2026-12-29
+
+The [cross-session regression](https://github.com/xxwtiancai/AgentKernel/actions/runs/52430462434)
+showed a queued sibling taking the only slot ahead of a different agent's
+first command. The [installed-client tests](../integration/test_auto.py)
+now hold and release real processes over four rounds with equal raw IDs
+in Codex and Claude Code. They also check a legacy upgrade, damaged
+receipts and preservation of settings. [Pressure recovery](../internal/autorun/admit_test.go)
+uses injected readings to check a withdrawal and recovery at grant time.
+
+The [first screen](https://github.com/xxwtiancai/AgentKernel/actions/runs/52430980399)
+doubled macOS elapsed time under a policy that allowed historical load to serialize the queue. That screen did not log individual pressure decisions.
+[Two slots with one worker](https://github.com/xxwtiancai/AgentKernel/actions/runs/52431699703)
+still slowed the Linux build by 8.63% relative to bf89204. We tested
+[a wider queue](https://github.com/xxwtiancai/AgentKernel/actions/runs/52432421529),
+then [added incremental builds](https://github.com/xxwtiancai/AgentKernel/actions/runs/52433019933).
+The first [18-block comparison](https://github.com/xxwtiancai/AgentKernel/actions/runs/52433881453)
+cut Linux warm build time by 11.89% and test time by 16.29%, yet the
+mixed batch took 9.57% longer than bf89204. We tested a higher share
+for Go compilation in a [second comparison](https://github.com/xxwtiancai/AgentKernel/actions/runs/52434705436).
+
+[Measured results, trade-offs and exact builds](auto-performance.md) ·
+[How automatic mode works](agents.md#manage-the-queue)
 
 ## Local build handoff · 2026-12-27
 
@@ -65,7 +89,7 @@ the corresponding source revision.
 
 | Area | Implementation | What was checked |
 | --- | --- | --- |
-| Codex and Claude Code | Opt-in [build and test routing](agents.md) with two local slots by default | [Isolated shell tests](../integration/test_auto.py) cover configuration, contention, skipped commands, original arguments and exit codes. |
+| Codex and Claude Code | Opt-in [build and test routing](agents.md) with session turns and adaptive concurrency | [Isolated shell tests](../integration/test_auto.py) cover configuration, contention, skipped commands, original arguments and exit codes. |
 | One foreground command per request | Stable IDs, attached standard streams, status, cancellation and terminal receipts | [Real client tests](../integration/foreground_test.go) cover exits, timeouts, disconnection, restart and nested calls. |
 | One optional server | Project and root CPU accounting, bounded overlap and one interactive turn when authorized | [Policy tests](../pool/_policy/agentkernel_test.go) keep three roots backlogged for 200 turns and check 100 alternating interactive and background grants. |
 | Shared output | A common lock label plus an inherited advisory lock | [Restart tests](../integration/foreground_test.go) cover a surviving writer. Tools that discard descriptors still need native locking. |

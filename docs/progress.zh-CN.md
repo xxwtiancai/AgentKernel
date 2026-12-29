@@ -2,7 +2,15 @@
 
 [English](progress.md) · [首页](../README.zh-CN.md) · [变更记录](../CHANGELOG.md) · [CI 实时记录](https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml)
 
-**开发预览 · 2026-12-27。** 当前实现可从源码构建。实测报告中的版本号用于识别当时的本地构建，项目尚未发布稳定版。
+**开发预览 · 2026-12-29。** 当前实现可从源码构建。实测报告中的版本号用于识别当时的本地构建，项目尚未发布稳定版。
+
+## 默认调度 · 2026-12-29
+
+[旧版失败记录](https://github.com/xxwtiancai/AgentKernel/actions/runs/52430462434)显示，同一会话的第二条命令会抢在另一个会话的第一条命令前启动。现在的[安装后集成测试](../integration/test_auto.py)让 Codex 和 Claude Code 使用相同的原始 ID，逐个放行真实进程，检查四轮竞争中的启动次数差。还覆盖旧版升级、卸载凭据损坏和保留原配置。[压力恢复测试](../internal/autorun/admit_test.go)用可控读数验证放行前收紧上限、退回空位和恢复并发。
+
+[第一轮](https://github.com/xxwtiancai/AgentKernel/actions/runs/52430980399)的策略允许根据历史负载缩到单槽，macOS 总耗时翻倍。那轮没有单条调度原因记录。[改为双槽、每条命令一个工作线程](https://github.com/xxwtiancai/AgentKernel/actions/runs/52431699703)后，Linux 构建仍比旧版慢 8.63%。之后测试了[放宽并发](https://github.com/xxwtiancai/AgentKernel/actions/runs/52432421529)，再[加入增量构建混跑](https://github.com/xxwtiancai/AgentKernel/actions/runs/52433019933)。[首轮 18 组对照](https://github.com/xxwtiancai/AgentKernel/actions/runs/52433881453)中，Linux 热缓存构建和并发测试比旧版耗时分别缩短 11.89% 和 16.29%，但混跑慢了 9.57%。[第二轮对照](https://github.com/xxwtiancai/AgentKernel/actions/runs/52434705436)提高了有余量时 Go 编译的并行度。
+
+[完整实测与取舍](auto-performance.zh-CN.md) · [默认调度规则](agents.zh-CN.md#管理队列)
 
 ## 本地构建排队 · 2026-12-27
 
@@ -32,7 +40,7 @@
 | 范围 | 已实现 | 验证与边界 |
 | --- | --- | --- |
 | 前台命令 | 请求号、标准流、状态查询、取消和终态回执 | [真实客户端测试](../integration/foreground_test.go)覆盖退出码、超时、断线、重启和嵌套调用。 |
-| Codex 和 Claude Code | [一次配置](agents.zh-CN.md)后自动协调构建与测试，默认两个本地执行槽 | [独立环境验证](../integration/test_auto.py)覆盖配置、竞争、跳过规则、参数和退出码。 |
+| Codex 和 Claude Code | [一次配置](agents.zh-CN.md)后自动协调构建与测试，按会话轮转并根据资源压力调整并发 | [独立环境验证](../integration/test_auto.py)覆盖配置、竞争、跳过规则、参数和退出码。 |
 | 单池调度 | 项目和根会话两级 CPU 计量，有条件地放行第二个任务，授权后允许交互优先 | [调度测试](../pool/_policy/agentkernel_test.go)验证三个持续有任务的根会话在 200 轮中的份额，以及交互与后台任务连续竞争 100 轮时的顺序。 |
 | 共享目录 | 跨项目的同名资源互斥和继承式文件锁 | [崩溃恢复测试](../integration/foreground_test.go)验证后端重启后旧写入者仍持锁的情况。主动关闭描述符的工具仍需自身的锁。 |
 | 工具适配 | Cargo jobserver 上限和 Playwright worker 数，保留用户原生参数 | [真实工具测试](../bench/tools/README.md)检查新编译产物与实际 worker。只适配可识别的直接调用。 |

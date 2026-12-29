@@ -82,6 +82,8 @@ make auto-uninstall
 
 ## 验证范围
 
+[Linux 和 macOS 真实项目对照](auto-performance.zh-CN.md)比较了不安装、旧版和新版。混合负载一节同时列出后来会话完成一条测试需要多久、整批任务何时结束、峰值内存如何变化。实验在 GitHub Actions 上使用会话环境标记。
+
 [首次接入测试](../integration/test_onboarding.py)在 GitHub 托管的 Linux 和 macOS 临时用户目录中，用模拟会话标识加载实际生成的 Zsh、Bash 和 Claude Code 启动配置，运行 Make 检查，再核对卸载后原有文件是否恢复。[安装包测试](../scripts/smoke.py)也会在解压目录里运行检查。这两项测试都不需要模型账号。
 
 此前在 macOS 上用 Codex CLI 0.180.0 和 Claude Code 2.1.150 做了双客户端验证。本地固定的模型回复只要求各自执行一次 `make test`。两个真实客户端的沙箱标记均保留，测试目标各运行约 3 秒。单槽时两次执行没有重叠，双槽时重叠约 3 秒。这个实验验证排队行为。首页 RC2 性能图针对另一套显式共享池实验。

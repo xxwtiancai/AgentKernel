@@ -50,9 +50,10 @@ A rejected grant drops its slot before retrying after 50 ms.
 The default ceiling is three on hosts with at least four CPUs and two
 otherwise, further limited by available CPUs at launch. A configured
 ceiling survives upgrades. Eligible Go and Cargo children receive a
-per-command worker hint. Quiet queues may round up their share, so the
-aggregate worker count can exceed the CPU count. These are launch choices,
-not an OS resource quota. Explicit user controls take precedence.
+per-command worker hint. Quiet queues may round up their share. When a balanced Go build would
+otherwise get one worker and the split has a remainder, it can use two.
+The aggregate worker count can exceed the CPU count. Explicit user
+controls take precedence. The wrapper sets no hard OS resource quota.
 
 The admission lock is released before launch. The wrapper keeps its
 physical slot, running ticket and installation lease until the child exits.

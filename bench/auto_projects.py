@@ -268,6 +268,20 @@ def schedule(n, seed):
                 yield block, case, arm
 
 
+def paired_metric(values, seed, per_runner):
+    n = len(values["adaptive"])
+    result = {a: round(median(v), 3) for a, v in values.items()}
+    for arm in ("direct", "current"):
+        diffs = [(new / old - 1) * 100 for new, old in zip(values["adaptive"], values[arm])]
+        rng = random.Random(seed)
+        groups = [diffs[i:i + per_runner] for i in range(0, n, per_runner)]
+        resamples = [median(x for group in groups for x in rng.choices(group, k=per_runner))
+                     for _ in range(2000)]
+        result["vs_" + arm] = [round(x, 2) for x in
+                               (median(diffs), quantile(resamples, .025), quantile(resamples, .975))]
+    return result
+
+
 def compare(rows, n, seed, per_runner):
     report = {}
     for case in CASES:
@@ -299,16 +313,7 @@ def compare(rows, n, seed, per_runner):
         report[case] = {"admissions": dict(decisions), "checks": checks}
         for metric in METRICS:
             values = {a: [s[metric] for s in stats[a]] for a in ARMS}
-            result = {a: round(median(v), 3) for a, v in values.items()}
-            for arm in ("direct", "current"):
-                diffs = [(new / old - 1) * 100 for new, old in zip(values["adaptive"], values[arm])]
-                rng = random.Random(seed)
-                groups = [diffs[i:i + per_runner] for i in range(0, n, per_runner)]
-                resamples = [median(x for group in groups for x in rng.choices(group, k=per_runner))
-                             for _ in range(2000)]
-                result["vs_" + arm] = [round(x, 2) for x in
-                                       (median(diffs), quantile(resamples, .025), quantile(resamples, .975))]
-            report[case][metric] = result
+            report[case][metric] = paired_metric(values, seed, per_runner)
     return report
 
 

@@ -28,7 +28,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-26]
-        seed: [912701, 912702, 912703]
+        # A pull request checks the protocol once on each OS. A manual
+        # run repeats it on three runners for a combined report.
+        seed: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[912701,912702,912703]' || '[3117]') }}
     env:
       GOTOOLCHAIN: local
     steps:
@@ -91,6 +93,7 @@ jobs:
           retention-days: 30
 
   report:
+    if: github.event_name == 'workflow_dispatch'
     needs: compare
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -112,8 +115,10 @@ jobs:
           for platform in ubuntu-24.04 macos-26; do
             paths=()
             for seed in 912701 912702 912703; do
-              runs=(campaigns/projects-"$platform"-"$seed"-*/raw.jsonl)
-              paths+=("${runs[-1]}")
+              pattern="campaigns/projects-$platform-$seed-"
+              path=$(find campaigns/ -name raw.jsonl -path "$pattern*/raw.jsonl" | sort -V | tail -1)
+              test -n "$path"
+              paths+=("$path")
             done
             echo "PLATFORM $platform"
             python3 bench/auto_projects.py --report "${paths[@]}" | tee "$platform.txt"

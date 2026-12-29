@@ -111,6 +111,11 @@ profiles or JSON containers, so ambiguous empty settings are preserved.
 
 ## What was verified
 
+[Linux and macOS project trials](auto-performance.md) compare fresh
+installs with unwrapped commands. See the mixed rows for the time to
+finish one late test, the whole batch and the change in peak memory.
+The workloads run in GitHub Actions with agent markers.
+
 The [first-run checks](../integration/test_onboarding.py) use disposable
 homes on hosted Linux and macOS runners. They run Make through the generated
 Zsh, Bash and Claude Code startup settings using test session identifiers,

@@ -1,7 +1,9 @@
 """Checks for real-project routing, receipts, pairing and resource units."""
 
+import csv
 import itertools
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import auto_projects as projects
@@ -37,6 +39,32 @@ class ProjectTests(unittest.TestCase):
                     dict(exited_ms=float("nan")), dict(offset_ms=0)):
             with self.assertRaises(ValueError):
                 projects.validate_job("mixed", "adaptive", 8, {**row, **bad})
+
+    def test_published_tables_replay_from_each_paired_block(self):
+        root = Path(__file__).resolve().parents[1]
+        seeds = (912701, 912702, 912703)
+        cells = []
+        for platform in ("linux", "macos"):
+            path = root / "bench" / "results" / "auto" / f"{platform}.csv"
+            with path.open(encoding="utf-8") as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual([(int(r["seed"]), int(r["block"]), r["case"], r["arm"]) for r in rows],
+                             [(s, *key) for s in seeds for key in projects.schedule(6, s)])
+            for case in projects.CASES:
+                for metric in projects.METRICS:
+                    values = {arm: [float(r[metric]) for r in rows if r["arm"] == arm and r["case"] == case]
+                              for arm in projects.ARMS}
+                    stats = projects.paired_metric(values, seeds[0], 6)
+                    row = [f"{stats[a]:.3f}" for a in projects.ARMS]
+                    for control in ("direct", "current"):
+                        pct, low, high = stats["vs_" + control]
+                        row.append(f"{pct:.2f}% [{low:.2f}, {high:.2f}]")
+                    cells.append(row)
+        for name in ("auto-performance.md", "auto-performance.zh-CN.md"):
+            lines = (root / "docs" / name).read_text(encoding="utf-8").splitlines()
+            actual = [line.split(" | ")[1:] for line in (s.removesuffix(" |") for s in lines)
+                      if line.startswith("| ") and "% [" in line]
+            self.assertEqual(actual, cells)
 
     def test_host_windows(self):
         samples = [(0, 100, 10, 0), (100, 140, 30, 2048), (200, 180, 30, 0)]
