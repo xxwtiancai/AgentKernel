@@ -1,0 +1,78 @@
+name: Real project comparison
+
+on:
+  pull_request:
+    paths:
+      - internal/autorun/**
+      - internal/cli/auto.go
+      - bench/auto_projects.py
+      - .github/workflows/auto-projects.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: projects-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Real workloads / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26]
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: adaptive
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: kernel
+          ref: bf8920464e9c8c59e456f054c3cd262ec996d3aa
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: shreeve/ripsaw
+          ref: c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6
+          path: ripsaw
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: golang/sync
+          ref: 1f920df1e8fcf601d1aaf0f2ea500e1d2ccce105
+          path: sync
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: stable
+          cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Build reference and candidate
+        run: |
+          mkdir -p current/bin results
+          make -C kernel build
+          cp kernel/bin/ak current/bin/ak
+          make -C adaptive build
+          git -C adaptive rev-parse HEAD > results/candidate.txt
+      - name: Interleave unwrapped, reference and candidate trials
+        run: |
+          python3 -u adaptive/bench/auto_projects.py --root . --blocks 6 --seed 3117 --output results/raw.jsonl
+          python3 adaptive/bench/auto_projects.py --report results/raw.jsonl > results/report.txt
+          cat results/report.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep raw samples including partial runs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: projects-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 30

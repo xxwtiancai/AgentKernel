@@ -310,3 +310,30 @@ class AutoTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         for path, content in before.items():
             self.assertEqual(path.read_bytes(), content)
+
+    def test_another_session_precedes_the_running_sessions_backlog(self):
+        pipes = dict(cwd=self.home, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        with ExitStack() as stack:
+            def launch(env):
+                child = stack.enter_context(subprocess.Popen(
+                    ["go", "test"], env=dict(env, HOLD="1"), **pipes))
+                stack.callback(stop, child)
+                return child
+
+            def stop(child):
+                if child.poll() is None:
+                    child.terminate()
+                    child.wait(timeout=5)
+
+            first = launch(self.codex)
+            self.assertTrue(select.select([first.stdout], [], [], 5)[0])
+            self.assertEqual(first.stdout.readline(), "1\n")
+            sibling = launch(self.codex)
+            self.wait_for_leader(sibling)
+            other = launch(self.claude)
+            self.assertFalse(select.select([sibling.stdout, other.stdout], [], [], .25)[0])
+            first.communicate("release\n", timeout=5)
+            self.assertEqual(select.select([sibling.stdout, other.stdout], [], [], 5)[0], [other.stdout])
+            other.communicate("release\n", timeout=5)
+            self.assertEqual(sibling.communicate("release\n", timeout=5)[0], "1\ntest\0")
+            self.assertEqual([p.returncode for p in (first, sibling, other)], [0, 0, 0])
