@@ -10,6 +10,15 @@ on:
       - integration/client_replay.py
       - .github/workflows/agent-clients.yml
   workflow_dispatch:
+    inputs:
+      experiment:
+        description: Run the existing CLI replay or the isolated Paseo comparison
+        type: choice
+        default: replay
+        options:
+          - replay
+          - paseo-probe
+          - paseo-ollama
 
 permissions:
   contents: read
@@ -20,6 +29,7 @@ concurrency:
 
 jobs:
   replay:
+    if: github.event_name != 'workflow_dispatch' || inputs.experiment == 'replay'
     name: Claude Code + ${{ matrix.client }} / ${{ matrix.mode }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
@@ -62,3 +72,32 @@ jobs:
           CLIENT: ${{ matrix.client }}
           MODE: ${{ matrix.mode }}
         run: python3 integration/client_replay.py "$CLIENT" "$RUNNER_TEMP/client/node_modules/.bin" "$MODE"
+
+  paseo:
+    name: Paseo / ${{ inputs.experiment }}
+    if: github.event_name == 'workflow_dispatch' && startsWith(inputs.experiment, 'paseo-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install the packaged kernel and the actual daemon and clients
+        run: |
+          dir="$RUNNER_TEMP/paseo-live"
+          mkdir -p "$dir" "$RUNNER_TEMP/paseo-home"
+          npm pack --silent --pack-destination "$dir"
+          cp -R bench/paseo "$dir/experiment"
+          cd "$dir"
+          npm install --no-audit --no-fund ./*.tgz @getpaseo/cli@0.22.4 @getpaseo/client@0.22.4 \
+            @getpaseo/plugin@0.22.4 @getpaseo/protocol@0.22.4 zod@4.6.7 react@19.2.3 \
+            @openai/codex@0.180.0 @anthropic-ai/claude-code@2.1.150
+      - name: Verify the live Paseo plugin over loopback
+        run: |
+          cd "$RUNNER_TEMP/paseo-live"
+          env -i PATH="$PWD/node_modules/.bin:$PATH" HOME="$RUNNER_TEMP/paseo-home" \
+            CI=true SHELL=/bin/bash TERM=dumb node experiment/run.mjs ${{ inputs.experiment }}
