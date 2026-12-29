@@ -86,6 +86,24 @@ test("two slots serve two lanes before a second sibling, regardless of candidate
   assert.deepEqual(starts(h.tick("b", "c")), []);
 });
 
+test("arriving lanes cannot indefinitely pass a sibling already in the rotation", () => {
+  const h = host();
+  h.apply("lead", submit("a1", "w1", "A"));
+  h.apply("lead", submit("a2", "w1", "A"));
+  h.apply("lead", submit("b", "w2", "B"));
+  const finish = (actor, start) => {
+    h.receipt(start, "accepted");
+    h.apply(actor, report(start.intent.attempt, "done"));
+    h.release(start.intent.grant);
+  };
+  finish("w1", starts(h.tick("a1", "a2", "b"))[0]);
+  const [b] = starts(h.tick("a2", "b"));
+  assert.equal(b.intent.task, "b");
+  h.apply("lead", submit("c", "w3", "C"));
+  finish("w2", b);
+  assert.equal(starts(h.restart().tick("a2", "c"))[0].intent.task, "a2");
+});
+
 test("host admission waits for the host's grant and never launches a second queue on tick", () => {
   const h = host({ admission: "host", capacity: 2 });
   h.apply("lead", submit("a"));

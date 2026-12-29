@@ -95,21 +95,23 @@ export function refresh(tasks, mail, answers) {
 
 /**
  * Preserve registration order independently of host eligibility order.
- * Keep the previous lane in the ring even when its last job just finished.
+ * Append new lanes behind the existing rotation. A cursor over the task
+ * array alone lets a continuous stream of new lanes starve old siblings.
  * @param {Iterable<Task>} tasks
  * @param {Iterable<Attempt>} attempts
  * @param {Context} ctx
- * @param {Id | undefined} last
+ * @param {{ lastLane?: Id, laneOrder?: readonly Id[] }} cursor
  * @param {Id | undefined} requested
  * @param {(subject: Id, code: string) => void} reason
  */
-export function choose(tasks, attempts, ctx, last, requested, reason) {
+export function choose(tasks, attempts, ctx, cursor, requested, reason) {
   let slots = ctx.capacity;
   for (const attempt of attempts) if (attempt.grant) slots--;
   const eligible = new Set(ctx.eligible);
   /** @type {Map<Id, Task | undefined>} */
   const lanes = new Map();
   for (const task of tasks) {
+    if (terminal(task)) continue;
     if (!lanes.has(task.lane)) lanes.set(task.lane, undefined);
     if (requested !== undefined && task.id !== requested) continue;
     if (task.status === "blocked") {
@@ -128,10 +130,13 @@ export function choose(tasks, attempts, ctx, last, requested, reason) {
       else if (!lanes.get(task.lane)) lanes.set(task.lane, task);
     }
   }
-  const order = [...lanes.keys()];
-  const offset = last === undefined ? 0 : order.indexOf(last) + 1;
-  for (let i = 0; i < order.length; i++) {
-    const next = lanes.get(order[(i + offset) % order.length]);
-    if (next) return next;
+  const order = new Set(cursor.laneOrder?.filter(lane => lanes.has(lane)));
+  for (const lane of lanes.keys()) order.add(lane);
+  const first = [...order].find(lane => lane !== cursor.lastLane && lanes.has(lane) && lanes.get(lane));
+  const selected = lanes.get(first ?? cursor.lastLane ?? "");
+  if (selected) {
+    order.delete(selected.lane);
+    order.add(selected.lane);
   }
+  return { selected, laneOrder: [...order] };
 }

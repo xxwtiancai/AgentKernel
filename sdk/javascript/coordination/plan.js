@@ -47,6 +47,7 @@ class Transition {
     this.mail = index(state.mail);
     this.pending = index(state.pending);
     this.lastLane = state.lastLane;
+    this.laneOrder = state.laneOrder;
     for (const message of this.mail.values()) {
       if (message.kind === "answer") this.answers.set(message.replyTo, message);
     }
@@ -82,10 +83,23 @@ class Transition {
     }
   }
 
+  /** @param {readonly Id[]} ids */
+  consumed(ids) {
+    for (const mid of ids) {
+      const m = get(this.mail, mid);
+      if (m.delivery !== "suppressed") m.delivery = "accepted";
+    }
+  }
+
+  // A worker may supply execution evidence before a transport ACK arrives.
   /** @param {Id} attempt */
   clearStart(attempt) {
     for (const a of this.pending.values()) {
-      if (startsTurn(a.intent) && a.guard?.attempt === attempt) this.remove(a.id);
+      if (a.guard?.attempt !== attempt) continue;
+      if (a.intent.kind === "start" || a.intent.kind === "resume") {
+        this.consumed(a.intent.messageIds);
+        this.remove(a.id);
+      }
     }
   }
 
@@ -120,7 +134,8 @@ class Transition {
     }
     if (m.kind !== "question" && m.kind !== "answer") throw new Error("Invalid outgoing kind");
     const task = get(this.tasks, m.task);
-    if (task.current !== m.attempt || terminal(task) || task.status === "stopping") {
+    id(m.attempt, "attempt");
+    if (task.current !== m.attempt || terminal(task) || get(this.attempts, m.attempt).stopRequested) {
       this.reason(task.id, "stale");
       return;
     }
@@ -150,6 +165,8 @@ class Transition {
     for (const a of this.pending.values()) {
       if (a.intent.kind === "deliver" && a.intent.message === q.id) this.remove(a.id);
     }
+    // An explicit reply may also race a queued automatic responder.
+    for (const t of this.tasks.values()) if (t.question === q.id && !terminal(t)) this.stop(t);
   }
 
   /** @param {Extract<Fact, {kind: "park"}>} fact @param {Task} task @param {Attempt} attempt */
@@ -178,6 +195,12 @@ class Transition {
       if (kind !== "task" && kind !== "question") throw new Error("Unknown wait kind");
       return { kind, id };
     });
+    // If the answer preceded park, move unclaimed delivery onto the
+    // next turn. Claimed or already delivered input must never be copied.
+    for (const wait of task.waitsFor) {
+      const answer = wait.kind === "question" && this.answers.get(wait.id);
+      if (answer) this.withdraw(answer);
+    }
     this.clearStart(attempt.id);
     task.status = "waiting";
     attempt.phase = "parked";
@@ -230,10 +253,12 @@ class Transition {
     const attempt = task.current ? get(this.attempts, task.current) : undefined;
     if (!attempt) {
       task.status = "cancelled";
+      delete task.dependencyFailed;
       return;
     }
     if (attempt.stopRequested) return;
     attempt.stopRequested = true;
+    delete task.dependencyFailed;
     // Only descend into work created by this attempt, never shared prerequisites.
     for (const child of this.tasks.values()) {
       if (child.parentAttempt === attempt.id) this.stop(child);
@@ -263,6 +288,20 @@ class Transition {
     }
   }
 
+  // Cancelling a ready dispatch returns its grant. For a claimed dispatch
+  // stop() keeps ownership until the worker's exit has been confirmed.
+  /** @param {Mail} m */
+  withdraw(m) {
+    for (const a of this.pending.values()) {
+      if (a.state === "ready" && a.intent.kind === "deliver" && a.intent.message === m.id) {
+        this.remove(a.id);
+      }
+    }
+    for (const task of this.tasks.values()) {
+      if (task.question === m.id || task.notice === m.id) this.stop(task);
+    }
+  }
+
   /** @param {Task} task @param {Id} owner */
   handoff(task, owner) {
     id(owner, "new owner");
@@ -272,6 +311,7 @@ class Transition {
     for (const m of this.mail.values()) {
       if (m.kind !== "question" || !m.followOwner || this.answers.has(m.id) ||
           m.attempt !== task.current) continue;
+      this.withdraw(m);
       m.to = owner;
       if (m.delivery === "accepted") m.delivery = "pending";
     }
@@ -309,7 +349,8 @@ class Transition {
       return;
     }
     for (const m of this.mail.values()) {
-      if (m.kind === "result" && m.attempt === old.id && m.delivery === "pending") {
+      if (m.kind !== "note" && m.attempt === old.id && m.delivery !== "accepted") {
+        this.withdraw(m);
         m.delivery = "suppressed";
       }
     }
@@ -393,7 +434,7 @@ class Transition {
       if (!attempt.stopRequested) task.status = "active";
       if (fact.session !== undefined) attempt.session = fact.session;
       if (fact.run !== undefined) attempt.run = fact.run;
-      for (const mid of intent.messageIds) get(this.mail, mid).delivery = "accepted";
+      this.consumed(intent.messageIds);
     }
   }
 
@@ -431,9 +472,7 @@ class Transition {
     }
   }
 
-  // A response to a parked worker belongs to its resume, not to a
-  // separately scheduled prompt. Plain notes never start a model turn.
-  route() {
+  reservedMessages() {
     const scheduled = new Set();
     for (const a of this.pending.values()) {
       const intent = a.intent;
@@ -442,9 +481,23 @@ class Transition {
         for (const mid of intent.messageIds) scheduled.add(mid);
       }
     }
+    return scheduled;
+  }
+
+  // A response to a parked worker belongs to its resume, not to a
+  // separately scheduled prompt. Plain notes never start a model turn.
+  route() {
+    const scheduled = this.reservedMessages();
     for (const t of this.tasks.values()) {
-      if (t.question) scheduled.add(t.question);
-      if (t.notice) scheduled.add(t.notice);
+      if (t.question) {
+        const q = get(this.mail, t.question);
+        if (terminal(t) && q.to !== t.target) {
+          // The old question worker has stopped after an ownership transfer.
+          // It can no longer answer, and the new owner may now receive it.
+          delete t.question;
+        } else scheduled.add(t.question);
+      }
+      if (t.notice && !terminal(t)) scheduled.add(t.notice);
     }
     for (const m of this.mail.values()) {
       if (m.delivery !== "pending" || scheduled.has(m.id)) continue;
@@ -473,16 +526,13 @@ class Transition {
     if (!task.current && task.question) ids.push(task.question);
     if (!task.current && task.notice) ids.push(task.notice);
     const children = new Set();
+    const reserved = this.reservedMessages();
     for (const wait of task.waitsFor) {
-      if (wait.kind === "question") ids.push(get(this.answers, wait.id).id);
-      else children.add(get(this.tasks, wait.id).current);
-    }
-    const reserved = new Set();
-    for (const a of this.pending.values()) {
-      const x = a.intent;
-      if (x.kind === "deliver") reserved.add(x.message);
-      if (x.kind === "start" || x.kind === "resume") {
-        for (const mid of x.messageIds) reserved.add(mid);
+      if (wait.kind === "question") {
+        const answer = get(this.answers, wait.id);
+        if (answer.delivery === "pending" && !reserved.has(answer.id)) ids.push(answer.id);
+      } else {
+        children.add(get(this.tasks, wait.id).current);
       }
     }
     for (const m of this.mail.values()) {
@@ -494,8 +544,9 @@ class Transition {
 
   dispatch() {
     const admit = this.event.fact.kind === "admit" ? this.event.fact : undefined;
-    const task = choose(this.tasks.values(), this.attempts.values(), this.context,
-      this.lastLane, admit?.task, (subject, code) => this.reason(subject, code));
+    const { selected: task, laneOrder } = choose(this.tasks.values(), this.attempts.values(),
+      this.context, this, admit?.task, (subject, code) => this.reason(subject, code));
+    this.laneOrder = laneOrder;
     if (!task) return;
     const grant = admit?.grant ?? this.key("grant");
     if ([...this.attempts.values()].some(a => a.grant === grant)) throw new Error("Grant already in use");
@@ -544,6 +595,7 @@ export function plan(snapshot, event, context) {
   const next = { ...snapshot, revision: snapshot.revision + 1,
     tasks: [...tx.tasks.values()], attempts: [...tx.attempts.values()],
     mail: [...tx.mail.values()], pending: [...tx.pending.values()],
-    ...(tx.lastLane === undefined ? {} : { lastLane: tx.lastLane }) };
+    ...(tx.lastLane === undefined ? {} : { lastLane: tx.lastLane }),
+    ...(tx.laneOrder === undefined ? {} : { laneOrder: tx.laneOrder }) };
   return { expectedRevision: snapshot.revision, next, actions: tx.actions, reasons: tx.reasons };
 }

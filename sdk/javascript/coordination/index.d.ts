@@ -25,7 +25,15 @@ export type TurnResult =
   | { kind: "done"; text: string }
   | { kind: "ask"; to: AgentId; questionId: Id; text: string }
   | { kind: "join"; children: Readonly<Record<Id, Job>> }
-export type Worker = (turn: Turn) => Promise<TurnResult>
+export type Worker = (turn: Turn) => TurnResult | PromiseLike<TurnResult>
+export interface CallerQuestion {
+  id: Id
+  from: AgentId
+  text: string
+  taskId: Id
+  attemptId: Id
+  rootTaskId: Id
+}
 export interface ResultError extends Error {
   taskId: Id
   code: "failed" | "cancelled" | "dependency_failed" | "uncertain" | "wait_aborted"
@@ -38,7 +46,7 @@ export interface Handle {
 export interface Team {
   delegate(job: Job): Promise<Handle>
   send(message: { to: AgentId; text: string }): Promise<Id>
-  inbox(): readonly { id: Id; from: AgentId; text: string }[]
+  inbox(): readonly CallerQuestion[]
   reply(replyTo: Id, text: string): Promise<void>
   status(taskId: Id): Status
 }
@@ -117,6 +125,8 @@ export interface Snapshot {
   mail: readonly Mail[]
   pending: readonly Action[]
   lastLane?: Id
+  /** Active lane rotation, so a new lane cannot pass an older waiting lane. */
+  laneOrder?: readonly Id[]
 }
 export interface Context {
   nowMs: number

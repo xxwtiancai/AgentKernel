@@ -341,3 +341,142 @@ test("a team needs a positive integer capacity", options, () => {
     assert.throws(() => createTeam({ agents, concurrency }));
   }
 });
+
+test("identical nested questions identify the asking turn and the original delegate", options, async () => {
+  const holdA = gate();
+  const asking = new Map();
+  const team = createTeam({
+    concurrency: 2,
+    agents: {
+      lead: async t => t.answers.child === undefined
+        ? { kind: "join", children: { child: { to: "child", input: t.input } } }
+        : done(t.answers.child),
+      child: async t => t.answers.review === undefined
+        ? { kind: "ask", to: "reviewer", questionId: "review", text: t.input }
+        : done(t.answers.review),
+      reviewer: async t => {
+        if (t.answers.confirm !== undefined) return done(t.input + " " + t.answers.confirm);
+        if (t.input === "A") await holdA.promise;
+        asking.set(t.input, { taskId: t.taskId, attemptId: t.attemptId });
+        return { kind: "ask", to: "@caller", questionId: "confirm", text: "Proceed?" };
+      },
+    },
+  });
+  const [a, b] = await Promise.all(["A", "B"].map(input => team.delegate({ to: "lead", input })));
+  const [early] = await questions(team, 1);
+  assert.equal(early.rootTaskId, b.id);
+  holdA.release();
+  const inbox = await questions(team, 2);
+  for (const [input, task] of [["A", a], ["B", b]]) {
+    const question = inbox.find(q => q.rootTaskId === task.id);
+    assert.ok(question);
+    assert.equal(question.text, "Proceed?");
+    assert.equal(question.from, "reviewer");
+    assert.deepEqual({ taskId: question.taskId, attemptId: question.attemptId }, asking.get(input));
+    await team.reply(question.id, input === "A" ? "yes" : "no");
+  }
+  assert.deepEqual(await Promise.all([a.result(), b.result()]), ["A yes", "B no"]);
+});
+
+test("an invalid wait signal cannot break another waiter or strand the next task", options, async () => {
+  const finish = gate();
+  const team = createTeam({
+    concurrency: 1,
+    agents: { worker: async t => { await finish.promise; return done(t.input); } },
+  });
+  const first = await team.delegate({ to: "worker", input: "first" });
+  await assert.rejects(async () => first.result({ signal: {} }), TypeError);
+  const other = first.result();
+  const next = await team.delegate({ to: "worker", input: "next" });
+  finish.release();
+  assert.deepEqual(await Promise.all([other, next.result()]), ["first", "next"]);
+});
+
+test("a note waits for a turn and is consumed once even when a task resumes", options, async () => {
+  const seen = [];
+  const team = createTeam({
+    concurrency: 1,
+    agents: {
+      worker: async t => {
+        seen.push(t.notes);
+        return t.answers.q === undefined
+          ? { kind: "ask", to: "@caller", questionId: "q", text: "continue" }
+          : done(t.answers.q);
+      },
+    },
+  });
+  await team.send({ to: "worker", text: "before" });
+  await nextTurn();
+  assert.deepEqual(seen, []);
+  const task = await team.delegate({ to: "worker", input: "work" });
+  const [q] = await questions(team, 1);
+  await team.send({ to: "worker", text: "during" });
+  await team.reply(q.id, "ok");
+  assert.equal(await task.result(), "ok");
+  assert.deepEqual(seen, [["before"], ["during"]]);
+});
+
+test("empty answers and earlier child results survive later questions without replaying work", options, async () => {
+  const inputs = [];
+  const team = createTeam({
+    concurrency: 1,
+    agents: {
+      lead: async t => {
+        if (t.answers.empty === undefined) {
+          return { kind: "ask", to: "@caller", questionId: "empty", text: "" };
+        }
+        if (t.answers.patch === undefined) {
+          return { kind: "join", children: { patch: { to: "worker", input: t.answers.empty } } };
+        }
+        if (t.answers.verdict === undefined) {
+          return { kind: "ask", to: "worker", questionId: "verdict", text: t.answers.patch };
+        }
+        return done([t.answers.empty, t.answers.patch, t.answers.verdict].join("/"));
+      },
+      worker: async t => { inputs.push(t.input); return done(t.question ? "" : "patch"); },
+    },
+  });
+  const task = await team.delegate({ to: "lead", input: "" });
+  const [q] = await questions(team, 1);
+  assert.equal(q.rootTaskId, task.id);
+  assert.equal(q.taskId, task.id);
+  await team.reply(q.id, "");
+  assert.equal(await task.result(), "/patch/");
+  assert.deepEqual(inputs, ["", "patch"]);
+});
+
+test("cancelling a parked parent withdraws its child's question and rejects a late reply", options, async () => {
+  let turns = 0;
+  const team = createTeam({
+    concurrency: 1,
+    agents: {
+      lead: async () => ({ kind: "join", children: { child: { to: "child", input: "request" } } }),
+      child: async () => {
+        turns++;
+        return { kind: "ask", to: "@caller", questionId: "q", text: "approve" };
+      },
+    },
+  });
+  const task = await team.delegate({ to: "lead", input: "work" });
+  const [q] = await questions(team, 1);
+  await task.cancel();
+  await assert.rejects(task.result(), { code: "cancelled", taskId: task.id });
+  assert.equal(team.status(q.taskId), "cancelled");
+  assert.deepEqual(team.inbox(), []);
+  await assert.rejects(team.reply(q.id, "yes"));
+  await nextTurn();
+  assert.equal(turns, 1);
+});
+
+test("after a failed prerequisite, explicit cancellation is visible to late waiters", options, async () => {
+  const team = createTeam({
+    concurrency: 1,
+    agents: { broken: async () => { throw new Error("failed"); } },
+  });
+  const first = await team.delegate({ to: "broken", input: "first" });
+  const after = await team.delegate({ to: "broken", input: "after", after: [first.id] });
+  await assert.rejects(after.result(), { code: "dependency_failed", taskId: after.id });
+  assert.equal(await after.cancel(), "cancelled");
+  assert.equal(team.status(after.id), "cancelled");
+  await assert.rejects(after.result(), { code: "cancelled", taskId: after.id });
+});

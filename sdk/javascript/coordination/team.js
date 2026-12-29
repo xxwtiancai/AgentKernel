@@ -73,15 +73,18 @@ export function createTeam({ agents, concurrency }) {
   /** @param {Id} taskId @param {AbortSignal} [signal] @returns {Promise<string>} */
   function result(taskId, signal) {
     return new Promise((resolve, reject) => {
+      if (signal !== undefined && !(signal instanceof AbortSignal)) {
+        throw new TypeError("Expected an AbortSignal");
+      }
       const listeners = waiters.get(taskId) ?? new Set();
       function settle() {
         const task = lookup(taskId);
         if (signal?.aborted) reject(failure(taskId, "wait_aborted"));
-        else if (task.dependencyFailed) reject(failure(taskId, "dependency_failed"));
         else if (task.status === "succeeded") resolve(task.result ?? "");
         else if (task.status === "cancelled" || task.status === "failed" || task.status === "uncertain") {
           reject(failure(taskId, task.status, errors.get(taskId)));
-        } else return;
+        } else if (task.dependencyFailed) reject(failure(taskId, "dependency_failed"));
+        else return;
         signal?.removeEventListener("abort", settle);
         listeners.delete(settle);
         if (!listeners.size) waiters.delete(taskId);
@@ -219,8 +222,12 @@ export function createTeam({ agents, concurrency }) {
     },
 
     inbox() {
-      return state.mail.filter(m => m.kind === "question" && m.to === CALLER && m.delivery === "pending")
-        .map(m => ({ id: m.id, from: m.from, text: m.body }));
+      return state.mail.flatMap(m => {
+        if (m.kind !== "question" || m.to !== CALLER || m.delivery !== "pending") return [];
+        // The driver assigns a distinct lane per root and children inherit it.
+        return [{ id: m.id, from: m.from, text: m.body, taskId: m.task,
+          attemptId: m.attempt, rootTaskId: lookup(m.task).lane }];
+      });
     },
 
     async reply(replyTo, body) {
