@@ -116,12 +116,17 @@ func auto(args []string) int {
 		if err != nil && !legacy {
 			return fail(1, err)
 		}
+		links, err := autorun.Connected(root, cfg)
+		if err != nil {
+			return fail(1, err)
+		}
 		b := currentBudget(cfg.Slots)
 		if asJSON {
 			result := map[string]any{
 				"installed": true, "shell": cfg.Shell, "tools": append([]string{}, cfg.Tools...),
 				"slots": cfg.Slots, "busy": busy, "adaptive": !legacy,
 			}
+			result["launchers"], result["launcher_shell"] = links.Paths(root), links.Shell
 			if !legacy {
 				result["waiting"], result["limit"], result["policy"] = pending, b.Limit, b.Reason
 				result["workers"], result["max_workers"] = b.Workers, max(b.Workers, b.QuietWorkers)
@@ -129,10 +134,11 @@ func auto(args []string) int {
 			return emit(result)
 		}
 		if cfg.Shell == "none" {
-			fmt.Println("Private queue for ak agent and ak exec. Startup files unchanged.")
+			fmt.Println("Local queue without native agent hooks.")
 		} else {
 			fmt.Printf("Installed for Codex (%s) and Claude Code\n", cfg.Shell)
 		}
+		printLaunchers(root, links)
 		fmt.Printf("Local slots: %d/%d busy\nTools: %s\n", busy, cfg.Slots, strings.Join(cfg.Tools, ", "))
 		if legacy {
 			fmt.Println("Legacy fixed installation. Reinstall to enable adaptive scheduling.")
@@ -142,7 +148,9 @@ func auto(args []string) int {
 		fmt.Printf("Adaptive budget: %d slot(s), %d to %d worker(s) per eligible tool, %s\n",
 			b.Limit, b.Workers, max(b.Workers, b.QuietWorkers), b.Reason)
 		who, _ := agentSession()
-		if who == "" && cfg.Shell == "none" {
+		if who == "" && len(links.Targets) > 0 {
+			fmt.Println("Use a connected launcher to route its supported tools.")
+		} else if who == "" && cfg.Shell == "none" {
 			fmt.Println("Use ak agent --session NAME -- agent-cli or ak exec -- command.")
 		} else if who == "" {
 			fmt.Println("Outside an agent shell. Run builds in a new Codex or Claude Code session to use the queue.")
@@ -173,13 +181,16 @@ func agentSession() (string, string) {
 // Remove all copies of this directory before PATH lookup. A login shell and
 // a session hook may both have added it. Never run a shell to interpret argv.
 func stripShims(root string) error {
-	dir := filepath.Join(root, "shims")
+	return stripDirectory(filepath.Join(root, "shims"))
+}
+
+func stripDirectory(dir string) error {
 	parts := filepath.SplitList(os.Getenv("PATH"))
 	left := slices.DeleteFunc(parts, func(p string) bool {
 		if filepath.Clean(p) == dir {
 			return true
 		}
-		if filepath.Base(p) != "shims" {
+		if filepath.Base(p) != filepath.Base(dir) {
 			return false
 		}
 		info, err := os.Stat(p)

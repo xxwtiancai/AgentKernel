@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"crypto/rand"
 	"errors"
 	"flag"
 	"fmt"
@@ -22,7 +23,7 @@ func localCommand(action string, args []string) int {
 	f.Usage = func() {
 		fmt.Fprintf(f.Output(), "Usage: ak %s [--session KEY] [--background] -- program [args...]\n", action)
 		fmt.Fprintln(f.Output(), "Use ak auto install --no-hooks for a private local queue.")
-		fmt.Fprintln(f.Output(), "ak agent requires a session key or AK_SESSION. Only its supported child tools queue.")
+		fmt.Fprintln(f.Output(), "ak agent creates a session key unless --session or AK_SESSION is set. Only supported children queue.")
 		fmt.Fprintln(f.Output(), "ak exec queues the command itself. Nested tasks reuse their parent's slot.")
 	}
 	background := f.Bool("background", os.Getenv("AK_LOCAL_BACKGROUND") == "1", "lower priority of scheduled children")
@@ -45,7 +46,10 @@ func localCommand(action string, args []string) int {
 			explicit = true
 		}
 	})
-	if *session != "" || action == "agent" || explicit {
+	if action == "agent" && !explicit && *session == "" {
+		*session = rand.Text()
+	}
+	if *session != "" || explicit {
 		if strings.TrimSpace(*session) == "" {
 			return fail(2, errors.New("a session key must be nonempty"))
 		}
@@ -59,6 +63,9 @@ func localCommand(action string, args []string) int {
 		return fail(1, err)
 	}
 	if err := stripShims(root); err != nil {
+		return fail(1, err)
+	}
+	if err := stripDirectory(filepath.Join(root, "launchers")); err != nil {
 		return fail(1, err)
 	}
 	if os.Getenv("AK_AUTO_ACTIVE") != "" || adapter.Inherited(os.Environ()) {

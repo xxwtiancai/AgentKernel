@@ -21,9 +21,13 @@ import (
 
 const usage = `AgentKernel • share local capacity across agents and commands
 
+Connect several agents in one step
+  ak connect [agent ...]                create launchers for detected or named agent CLIs
+  ak disconnect [agent ...]             remove selected launchers or all of them
+
 Local scheduling (no server or pool required)
   ak auto install --no-hooks            prepare a private queue without changing startup files
-  ak agent --session KEY -- agent-cli   route supported tools launched by this agent
+  ak agent [--session KEY] -- agent-cli   route supported tools launched by this agent
   ak exec [--session KEY] -- cmd [args] schedule one command, including custom tools
 
 Automatic mode for Codex and Claude Code
@@ -66,6 +70,10 @@ func Main(args []string, version string) int {
 		return 0
 	case "auto":
 		return auto(args[1:])
+	case "connect", "disconnect":
+		return connect(args[0], args[1:])
+	case "_launch":
+		return launchConnected(args[1:])
 	case "agent", "exec":
 		return localCommand(args[0], args[1:])
 	case "_auto":
