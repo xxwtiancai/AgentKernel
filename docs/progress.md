@@ -6,6 +6,17 @@
 current implementation. Version names in the evidence identify local
 builds. The project has not issued a stable release.
 
+## Multi-agent connections · 2026-12-29
+
+[First client replay](https://github.com/xxwtiancai/AgentKernel/actions/runs/52450368486)
+found that macOS login Bash could reorder PATH ahead of the installed Make
+shim. Gemini's automatic model routing also consumed an extra replay event.
+We scoped the Bash startup guard to launched clients and selected an explicit
+model in the fixture. [Both pairs passed](https://github.com/xxwtiancai/AgentKernel/actions/runs/52450696000)
+with real CLI processes, local responses and a shared single slot. The
+[connection guide](agents.md#connect-multiple-agents) distinguishes
+detected command names from tested clients.
+
 ## General local scheduling · 2026-12-29
 
 One queue now serves [scoped launchers and direct commands](agents.md#private-queue).

@@ -18,7 +18,8 @@ const connectUsage = `Usage: ak connect [--dry-run] [--shell zsh|bash | --no-hoo
        ak disconnect [agent ...]
 
 Detect codex, claude, gemini, opencode, copilot and cursor-agent on PATH,
-or name the CLIs to add. New terminals use their ordinary commands.
+or name the CLIs to add. New Bash or Zsh terminals use their usual commands.
+Updates .bashrc or .zshrc and, when needed, the Zsh login profile.
 --no-hooks creates only private launchers for an IDE's Command field.
 Use ak auto status --json for the launcher paths. Disconnect removes
 launchers, keeping the local queue. ak auto uninstall removes both.

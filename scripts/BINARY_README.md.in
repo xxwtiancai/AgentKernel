@@ -10,6 +10,18 @@ includes all three programs. The smaller `ak_` package contains just the
 CLI and a build recipe for the optional pool. Both include operating
 instructions and offline traces.
 
+## Connect installed CLIs together
+
+Run `./ak connect --dry-run` to see the detected clients. To connect
+all of them run `./ak connect`, or choose names such as
+`./ak connect codex claude gemini`. New interactive terminals can use
+the usual agent commands. Each launch gets its own session automatically.
+Bash uses `~/.bashrc`. Zsh uses `~/.zshrc` and a scoped login guard in
+`~/.zprofile` when needed. Use `./ak connect --no-hooks` for IDE launcher
+paths without shell edits. See `./ak auto status --json` for paths.
+`./ak disconnect` removes launchers. `./ak auto uninstall` removes the
+whole integration. Restart old terminals after cleanup.
+
 ## Private setup for any launcher
 
 Choose this or the automatic integration below. Private setup writes
@@ -115,6 +127,11 @@ See [operations](docs/operations.md), [adapters](docs/adapters.md),
 
 先用可信来源提供的 SHA256SUMS 校验下载文件，再解压到可信目录。
 两种压缩包都支持本地调度。新安装时，4 核及以上最多同时跑 3 条，较小的机器最多 2 条。
+
+使用 `./ak connect --dry-run` 预览自动检测结果。运行 `./ak connect` 一次接入多个 Agent，
+或用 `./ak connect codex claude gemini` 指定要接入的客户端。新开终端后按原来的命令启动即可。
+使用 `./ak connect --no-hooks` 可只生成 IDE 入口，完全不改启动文件。
+运行 `./ak disconnect` 移除入口，`./ak auto uninstall` 完整卸载。
 
 只使用私有队列时，运行 `./ak auto install --no-hooks`，无需修改启动配置。
 用 `./ak agent --session review -- sh -c 'make -C examples check'` 验证后，可将 `sh -c ...` 换成自己的 Agent 启动命令。单条工具命令用 `./ak exec -- 命令`。完成后运行 `./ak auto uninstall`。

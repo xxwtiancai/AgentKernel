@@ -81,6 +81,21 @@ def exercise(ak, backend, home, optimized, *, bundled=False):
             state = json.loads(invoke("auto", "status", "--json"))
             if state["shell"] != "none" or state["busy"] or state["waiting"] or state["slots"] != 1:
                 raise ValueError("packaged private queue is not idle")
+            agent = home / "sample-agent"
+            agent.write_text('#!/bin/sh\nexec make -C "$1" check\n')
+            agent.chmod(0o700)
+            env["PATH"] = str(home) + os.pathsep + os.defpath
+            invoke("connect", "--no-hooks", "sample-agent")
+            launch = json.loads(invoke("auto", "status", "--json"))["launchers"]["sample-agent"]
+            probe = subprocess.check_output([launch, str(ak.parent / "examples")], env=env,
+                                            cwd=home, timeout=15)
+            if b"AgentKernel active (local)" not in probe.splitlines():
+                raise ValueError("packaged connection did not route make")
+            invoke("disconnect", "sample-agent")
+            if Path(launch).exists():
+                raise ValueError("disconnected launcher left behind")
+            agent.unlink()
+            env["PATH"] = os.defpath
             output = invoke("agent", "--session", "review", "--", "sh", "-c",
                             'make -C "$1" check', "sh", str(ak.parent / "examples"))
             if b"AgentKernel active (local)" not in output.splitlines():

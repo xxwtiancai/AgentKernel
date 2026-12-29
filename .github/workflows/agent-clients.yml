@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   replay:
-    name: Claude Code + ${{ matrix.client }}
+    name: Claude Code + ${{ matrix.client }} / ${{ matrix.mode }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     strategy:
@@ -28,9 +28,15 @@ jobs:
       matrix:
         include:
           - client: codex
+            mode: bash
+            package: '@openai/codex@0.180.0'
+            os: macos-26
+          - client: codex
+            mode: zsh
             package: '@openai/codex@0.180.0'
             os: macos-26
           - client: gemini
+            mode: private
             package: '@google/gemini-cli@0.74.1'
             os: ubuntu-24.04
     steps:
@@ -54,4 +60,5 @@ jobs:
       - name: Check a replayed tool call while the only slot is busy
         env:
           CLIENT: ${{ matrix.client }}
-        run: python3 integration/client_replay.py "$CLIENT" "$RUNNER_TEMP/client/node_modules/.bin"
+          MODE: ${{ matrix.mode }}
+        run: python3 integration/client_replay.py "$CLIENT" "$RUNNER_TEMP/client/node_modules/.bin" "$MODE"

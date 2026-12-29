@@ -83,6 +83,25 @@ class FirstRunTests(unittest.TestCase):
             self.assertFalse((home / ".local/share/agentkernel/auto").exists())
             self.assertEqual({p: p.read_bytes() for p in original}, original)
 
+            # Use normal client names after the README one-step setup.
+            tools = work / "agents"
+            tools.mkdir()
+            for name in ("claude", "codex"):
+                exe = tools / name
+                exe.write_text("#!/bin/sh\nexec make -C examples check\n")
+                exe.chmod(0o700)
+            clients = dict(env, PATH=f"{tools}:{env['PATH']}")
+            run(["make", "connect"], clients)
+            connected = json.loads(run([ak, "auto", "status", "--json"]))
+            self.assertTrue({"claude", "codex"}.issubset(connected["launchers"]))
+            for name in ("claude", "codex"):
+                output = run(["/bin/sh", "-c", '. "$HOME/.zshrc"; exec "$1"', "shell", name], clients)
+                self.assertIn("AgentKernel active (local)", output)
+            run(["make", "auto-uninstall"], clients)
+            self.assertFalse((home / ".zshrc").exists())
+            self.assertFalse((home / ".local/share/agentkernel/auto").exists())
+            self.assertEqual({p: p.read_bytes() for p in original}, original)
+
             # Bash receives BASH_ENV from the generated Codex settings. Check
             # that a pre-existing config survives setup, use and removal.
             bash = dict(env, SHELL="/bin/bash")
@@ -104,7 +123,7 @@ class FirstRunTests(unittest.TestCase):
         for name in ("README.md", "README.zh-CN.md", "docs/agents.md", "docs/agents.zh-CN.md"):
             with self.subTest(document=name):
                 text = (ROOT / name).read_text(encoding="utf-8")
-                for command in ("make auto-install", " ".join(PROBE), "make auto-uninstall",
+                for command in ("make connect", "make auto-install", " ".join(PROBE), "make auto-uninstall",
                                 "AgentKernel active (local)", "./bin/ak auto install --no-hooks",
                                 "./bin/ak agent --session review", "./bin/ak exec --session tests",
                                 "./bin/ak auto status --json"):

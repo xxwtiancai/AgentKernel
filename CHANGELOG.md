@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Run `make connect` once to share the queue across installed agent CLIs.
+  Use `ak connect --no-hooks` for per-agent executable paths in IDEs and
+  `ak disconnect` for selective removal. `ak agent` can generate its own
+  session key. [Connection guide](docs/agents.md#connect-multiple-agents).
+
 - Connect another CLI with `ak agent` or schedule one command with `ak exec`.
   `ak auto install --no-hooks` prepares a private queue without changing
   startup settings. `ak auto status --json` reports queue occupancy and

@@ -27,7 +27,7 @@ Connect several agents in one step
 
 Local scheduling (no server or pool required)
   ak auto install --no-hooks            prepare a private queue without changing startup files
-  ak agent [--session KEY] -- agent-cli   route supported tools launched by this agent
+  ak agent [--session KEY] -- agent-cli route supported tools launched by this agent
   ak exec [--session KEY] -- cmd [args] schedule one command, including custom tools
 
 Automatic mode for Codex and Claude Code

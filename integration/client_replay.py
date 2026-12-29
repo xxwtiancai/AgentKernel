@@ -126,7 +126,7 @@ def stop(proc):
         proc.kill()
 
 
-def run(client, binaries, base, home):
+def run(client, binaries, base, home, mode):
     clients = ("claude", client)
     env = dict(HOME=str(home), PATH=os.pathsep.join([binaries, str(Path(shutil.which("node")).parent),
                                                     os.defpath]), SHELL="/bin/bash", CI="true",
@@ -136,8 +136,10 @@ def run(client, binaries, base, home):
         return subprocess.check_output([AK, *args], env=env, cwd=home, timeout=15, text=True)
 
     ak("auto", "install", "--no-hooks", "--slots", "1")
-    terminal = client == "codex"
-    ak("connect", *(["--shell", "bash"] if terminal else ["--no-hooks"]), *clients)
+    terminal = mode in ("bash", "zsh")
+    if terminal:
+        env["SHELL"] = "/bin/" + mode
+    ak("connect", *(["--shell", mode] if terminal else ["--no-hooks"]), *clients)
     launchers = json.loads(ak("auto", "status", "--json"))["launchers"]
     calls = []
     for name in clients:
@@ -149,7 +151,8 @@ def run(client, binaries, base, home):
         print("client", name, subprocess.check_output([launchers[name], "--version"], env=isolated,
                                                       cwd=work, timeout=30, text=True).strip(), flush=True)
         if terminal:
-            command = ["/bin/bash", "-c", '. "$HOME/.bashrc"; exec "$@"', "shell", *command]
+            rc = str(home / f".{mode}rc")
+            command = [env["SHELL"], "-c", '. "$1"; shift; exec "$@"', "shell", rc, *command]
         else:
             command[0] = launchers[name]
         calls.append((command, isolated, work))
@@ -192,7 +195,7 @@ def run(client, binaries, base, home):
         if len(keys) != len(clients):
             raise RuntimeError("independent launches shared one session")
     ak("auto", "uninstall")
-    if (home / ".local/share/agentkernel/auto").exists() or (home / ".bashrc").exists():
+    if any((home / p).exists() for p in (".local/share/agentkernel/auto", ".bashrc", ".zshrc", ".zprofile")):
         raise RuntimeError("queue or shell activation left behind")
     print(f"PASS {clients}: two unique sessions, one make each, clean uninstall")
 
@@ -201,6 +204,6 @@ if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", 0), Model) as server, tempfile.TemporaryDirectory() as tmp:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
-            run(sys.argv[1], sys.argv[2], f"http://127.0.0.1:{server.server_port}", Path(tmp))
+            run(sys.argv[1], sys.argv[2], f"http://127.0.0.1:{server.server_port}", Path(tmp), sys.argv[3])
         finally:
             server.shutdown()
