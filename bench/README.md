@@ -11,6 +11,51 @@ measures real subprocesses and a separate foreground probe. The payloads are
 synthetic. They cannot establish IDE responsiveness, performance on a project,
 or the value of the offline scheduling policies.
 
+## Comparing local schedulers
+
+[Local scheduler comparison](../.github/workflows/local-schedulers.yml) uses
+[the same incremental build and test burst](#installed-automatic-scheduling)
+for five routes. All commands start under a clean allowlisted environment
+with separate temporary homes. Go's dependency cache is primed and shared.
+Each program receives the same tool arguments, two simulated session
+identities and the same +80 ms deadline for the late request. No editor,
+account, real assistant or LLM is launched.
+
+| Route | Policy |
+| --- | --- |
+| `direct` | Unwrapped Go |
+| `hostslot` | [v0.11.1](https://github.com/ryusenkei-inc/hostslot/tree/91c979692809865b356482dd8b160a56bb85ae55), `run --priority background` with default machine limits, source and stable command labels |
+| `ripsaw` | [v0.5.7](https://github.com/shreeve/ripsaw/tree/c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6), two CPUs, two live jobs, session accounting, 200 ms sampling, host idle off, separate project keys for the sessions |
+| `ak` | A fresh private queue with the normal CPU-dependent ceiling and `ak exec` |
+| `background` | Same private configuration with `ak exec --background` |
+
+These are distinct configurations. They do not have identical resource
+caps. The runner excludes installation, server startup, teardown and
+verification from the timer. Both external daemons start fresh per trial.
+This covers a cold job history, including any learning **within** the
+burst. No `CI`, inherited worker limits or scheduler bypass flags are
+in the workload environment. AgentKernel trace checks stay enabled.
+Both AgentKernel arms require all nine local routes, with a positive
+priority result required on each background command. The runner records
+sanitized receipts for both external clients and rejects missing admissions
+or service replacement. The explicit Hostslot command bypasses editor
+hook setup. This study cannot establish compatibility inside an IDE sandbox.
+
+For these five routes the memory sampler traverses parent-child relationships
+from client and daemon PIDs, counting each process once. This includes
+server-owned work even if it changes process groups. Sampling can miss
+short-lived or reparented processes and RSS can double-count shared pages.
+All other endpoints follow the definitions below.
+
+Each ten-block sequence balances position and the immediately preceding
+route. Each block runs all five routes, with no retries of failed work.
+Intervals resample complete pairs on a single runner. The [driver](local_schedulers.py)
+can replay an artifact with `python3 bench/local_schedulers.py --report raw.jsonl`.
+The published experiment used seed 184953. Subsequent CI checks use 784123
+as a separate replication and do not replace the published observations.
+See [the study](../docs/scheduler-comparison.md) for the recorded configuration,
+per-trial observations and limitations.
+
 ## Installed automatic scheduling
 
 The [real-project workflow](../.github/workflows/auto-projects.yml) runs on

@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <strong>Queue builds from Codex and Claude Code.</strong><br>
+  <strong>One local queue for coding agents and build scripts.</strong><br>
   Heavy builds share capacity. A new session gets a turn.
 </p>
 
@@ -25,7 +25,7 @@ Codex starts eight builds. You ask Claude Code for one quick test. **AgentKernel
 
 **1. Get the code**
 
-Use a regular terminal on macOS or Linux with Zsh or Bash, Go 1.24+ and Make.
+Use a regular terminal on macOS or Linux with Go 1.24+ and Make. Automatic startup integration also needs Zsh or Bash.
 
 ```sh
 git clone https://github.com/xxwtiancai/AgentKernel.git
@@ -36,7 +36,26 @@ Or [download the ZIP](https://github.com/xxwtiancai/AgentKernel/archive/refs/hea
 
 **Just exploring?** Run `make demo` with Python 3.9+ for the two-slot example above. `3/3 done` means the demo finished. Your settings stay unchanged.
 
-**2. Enable once in your regular terminal**
+**2. Choose how to connect**
+
+| You want to… | Use |
+| --- | --- |
+| Start an agent or a script without changing startup settings | [Private queue](#private-queue) |
+| Route Codex and Claude Code builds automatically across restarts | [Automatic setup](#automatic-setup) |
+
+### Private queue
+
+```sh
+make build
+./bin/ak auto install --no-hooks
+./bin/ak agent --session review -- sh -c 'make -C examples check'
+./bin/ak exec --session tests -- go test ./internal/replay
+./bin/ak auto status --json
+```
+
+Look for **`AgentKernel active (local)`**. Replace `sh -c 'make -C examples check'` with your agent's launch command. `ak agent` only queues supported tools the agent finds on PATH. Use `ak exec` to schedule any single command. [Session keys, background jobs and cleanup](docs/agents.md#private-queue)
+
+### Automatic setup
 
 Run this from the AgentKernel directory. It builds the client, updates your shell or Codex settings and adds a Claude Code startup hook. [View changes](docs/agents.md#settings-and-rollback).
 
@@ -44,7 +63,7 @@ Run this from the AgentKernel directory. It builds the client, updates your shel
 make auto-install
 ```
 
-**3. Verify inside your agent**
+**Check automatic setup inside your agent**
 
 Restart Codex or Claude Code, open the **AgentKernel** folder and send this message in a new session.
 
@@ -63,7 +82,7 @@ A normal terminal skips the queue. Check in a new agent session, with `AK_AUTO=0
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/terminal.svg" alt="" width="35" height="28" align="absmiddle">Codex and Claude Code
 
-**Return to your project and use the same commands.** Builds and tests keep their sandbox. No `ak run` prefix or background server is required.
+**Inside a connected agent, use your usual commands.** Builds and tests keep their sandbox. No `ak run` prefix or background server is required.
 
 | Ask the agent to run | What happens |
 | --- | --- |
@@ -76,6 +95,8 @@ Fresh installs allow up to three commands on 4+ CPUs and two on smaller hosts. U
 **Uninstall** · Let jobs finish, run `make auto-uninstall` in the AgentKernel directory, then restart your clients.
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" alt="" width="35" height="28" align="absmiddle">Benchmarks
+
+[Compare explicit commands with Hostslot, Ripsaw and direct execution](docs/scheduler-comparison.md) · [Experiment code](bench/local_schedulers.py)
 
 **What if another session asks for a test during a build?** Eight incremental build and test jobs started together. A second session requested a short test 80 ms later. These are its median completion times across 18 paired blocks per OS.
 

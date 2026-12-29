@@ -78,10 +78,16 @@ jobs:
       - name: Run balanced mixed workloads and replay the report
         shell: bash
         run: |
-          python3 -u adaptive/bench/local_schedulers.py --root . --blocks 10 --output results/raw.jsonl | tee results/observed.txt
+          python3 -u adaptive/bench/local_schedulers.py --root . --blocks 10 --seed 784123 --output results/raw.jsonl | tee results/observed.txt
           python3 adaptive/bench/local_schedulers.py --report results/raw.jsonl > results/report.txt
           grep '^SCHEDULERS ' results/observed.txt | diff -u - results/report.txt
-          cat results/report.txt >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### Mixed scheduler comparison on $RUNNER_OS"
+            echo "Ten balanced blocks. Metrics include a late test, foreground probe, batch elapsed time and peaks."
+            echo '~~~json'
+            cat results/report.txt
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ !cancelled() }}
         with:

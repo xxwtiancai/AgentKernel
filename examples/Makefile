@@ -10,6 +10,8 @@ check:
 		echo "AgentKernel inactive for this command."; \
 		if [ "$$AK_AUTO" = 0 ]; then \
 			echo "AK_AUTO=0 bypassed the queue."; \
+		elif [ -n "$$AK_AGENT_SESSION" ]; then \
+			echo "Check the launcher PATH and verify make appears in ak auto status."; \
 		elif [ -z "$$CODEX_THREAD_ID$$CODEX_SESSION_ID$$CLAUDE_CODE_SESSION_ID$$CLAUDECODE" ]; then \
 			echo "Open this folder in Codex or Claude Code and run the check there."; \
 		else \

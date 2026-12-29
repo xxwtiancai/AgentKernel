@@ -65,6 +65,24 @@ class FirstRunTests(unittest.TestCase):
             self.assertEqual({p: p.read_bytes() for p in original}, original)
             self.assertIn("AgentKernel inactive", run(PROBE, success=False))
 
+            # The private setup shown in both READMEs works without either
+            # native agent. Exercise real Make, Go and Python processes.
+            ak = "./bin/ak"
+            run([ak, "auto", "install", "--no-hooks"])
+            self.assertIn("AgentKernel active (local)", run(
+                [ak, "agent", "--session", "review", "--", "sh", "-c", "make -C examples check"]))
+            self.assertIn("agentkernel/internal/replay", run(
+                [ak, "exec", "--session", "tests", "--", "go", "test", "./internal/replay"]))
+            result = run([ak, "exec", "--session", "tools", "--", "python3", "-c",
+                          'import os; print(os.environ["AK_AUTO_ACTIVE"])'])
+            self.assertEqual(result.strip(), "1")
+            state = json.loads(run([ak, "auto", "status", "--json"]))
+            self.assertTrue(state["adaptive"])
+            self.assertEqual((state["shell"], state["busy"], state["waiting"]), ("none", 0, 0))
+            run([ak, "auto", "uninstall"])
+            self.assertFalse((home / ".local/share/agentkernel/auto").exists())
+            self.assertEqual({p: p.read_bytes() for p in original}, original)
+
             # Bash receives BASH_ENV from the generated Codex settings. Check
             # that a pre-existing config survives setup, use and removal.
             bash = dict(env, SHELL="/bin/bash")
@@ -87,5 +105,7 @@ class FirstRunTests(unittest.TestCase):
             with self.subTest(document=name):
                 text = (ROOT / name).read_text(encoding="utf-8")
                 for command in ("make auto-install", " ".join(PROBE), "make auto-uninstall",
-                                "AgentKernel active (local)"):
+                                "AgentKernel active (local)", "./bin/ak auto install --no-hooks",
+                                "./bin/ak agent --session review", "./bin/ak exec --session tests",
+                                "./bin/ak auto status --json"):
                     self.assertIn(command, text)

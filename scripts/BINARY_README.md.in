@@ -1,14 +1,31 @@
 # AgentKernel
 
-Use AgentKernel to queue builds and tests started by Codex and Claude Code.
-It allows two supported commands at once by default. Both archive types
-support automatic queuing without building or starting a server.
+Share one local queue across agent sessions and foreground commands.
+Fresh installs allow up to three commands on 4+ CPUs and two on smaller
+hosts. Both archives support local scheduling without a server.
 
 Verify the archive against the accompanying SHA256SUMS from a trusted
 source and extract into a trusted directory. The `AgentKernel_` runtime
 includes all three programs. The smaller `ak_` package contains just the
 CLI and a build recipe for the optional pool. Both include operating
 instructions and offline traces.
+
+## Private setup for any launcher
+
+Choose this or the automatic integration below. Private setup writes
+queue files under your home directory and leaves startup settings alone.
+
+```sh
+./ak auto install --no-hooks
+./ak agent --session review -- sh -c 'make -C examples check'
+./ak exec --session tools -- printf '%s\n' ready
+./ak auto status --json
+./ak auto uninstall
+```
+
+Replace the shell after `--` with your agent CLI to route its supported
+child commands. Use `exec` for individual commands. Add `--background`
+before `--` to request lower child priority.
 
 ## Enable once
 
@@ -97,7 +114,12 @@ See [operations](docs/operations.md), [adapters](docs/adapters.md),
 ## 简体中文
 
 先用可信来源提供的 SHA256SUMS 校验下载文件，再解压到可信目录。
-两种压缩包都能使用自动排队，默认同时运行两个任务。
+两种压缩包都支持本地调度。新安装时，4 核及以上最多同时跑 3 条，较小的机器最多 2 条。
+
+只使用私有队列时，运行 `./ak auto install --no-hooks`，无需修改启动配置。
+用 `./ak agent --session review -- sh -c 'make -C examples check'` 验证后，可将 `sh -c ...` 换成自己的 Agent 启动命令。单条工具命令用 `./ak exec -- 命令`。完成后运行 `./ak auto uninstall`。
+
+如果选择 Codex 和 Claude Code 的自动接入，请改用以下步骤。
 
 1. 在普通终端进入解压目录，运行 `./ak auto install`。它会更新 Shell 或 Codex 配置并添加 Claude Code 启动钩子。
 2. 重启客户端，在新会话里打开解压目录。电脑上有 Make 时，让 Agent 运行 `make -C examples check`。

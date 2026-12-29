@@ -76,6 +76,22 @@ def exercise(ak, backend, home, optimized, *, bundled=False):
         if (home / ".zshenv").exists() or (home / ".local/share/agentkernel/auto").exists():
             raise ValueError("packaged check left an installation behind")
         print("Verified automatic routing from the unpacked", "runtime" if bundled else "CLI")
+        invoke("auto", "install", "--no-hooks", "--slots", "1")
+        try:
+            state = json.loads(invoke("auto", "status", "--json"))
+            if state["shell"] != "none" or state["busy"] or state["waiting"] or state["slots"] != 1:
+                raise ValueError("packaged private queue is not idle")
+            output = invoke("agent", "--session", "review", "--", "sh", "-c",
+                            'make -C "$1" check', "sh", str(ak.parent / "examples"))
+            if b"AgentKernel active (local)" not in output.splitlines():
+                raise ValueError("packaged launcher did not route make")
+            if invoke("exec", "--session", "tools", "--", "printf", "%s", "a b") != b"a b":
+                raise ValueError("packaged command changed argv")
+        finally:
+            invoke("auto", "uninstall")
+        if any((home / name).exists() for name in (".local", ".zshenv", ".zprofile", ".claude", ".codex")):
+            raise ValueError("private queue left settings or installation files")
+        print("Verified private launchers and clean teardown")
 
     doctor = json.loads(invoke("doctor", "--json"))
     if (not doctor["ready"] or doctor["pool"]["running"]

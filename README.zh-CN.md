@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <strong>Codex 和 Claude Code 共用一条构建队列。</strong><br>
+  <strong>让多个编程 Agent 和构建脚本共用一条本地队列。</strong><br>
   根据资源压力调整并发，让不同会话轮流启动任务。
 </p>
 
@@ -25,7 +25,7 @@ Codex 一次提交了 8 个构建，你让 Claude Code 跑一条测试。**Agent
 
 **1. 获取源码**
 
-需要 macOS 或 Linux、Zsh 或 Bash、Go 1.24+ 和 Make。在普通终端运行以下命令。
+需要 macOS 或 Linux、Go 1.24+ 和 Make。自动启动接入还需要 Zsh 或 Bash。在普通终端运行以下命令。
 
 ```sh
 git clone https://github.com/xxwtiancai/AgentKernel.git
@@ -36,7 +36,26 @@ cd AgentKernel
 
 **只想试用？** 有 Python 3.9+ 就能运行 `make demo`，复现上图的双槽示例。`3/3 done` 表示演示完成，个人设置没有改变。
 
-**2. 在普通终端启用一次**
+**2. 选择一种接入方式**
+
+| 你希望怎么用 | 选择 |
+| --- | --- |
+| 启动任意命令行 Agent 或脚本，保留原有启动配置 | [私有队列](#私有队列) |
+| Codex 和 Claude Code 每次启动后自动接管构建和测试 | [自动接入](#自动接入) |
+
+### 私有队列
+
+```sh
+make build
+./bin/ak auto install --no-hooks
+./bin/ak agent --session review -- sh -c 'make -C examples check'
+./bin/ak exec --session tests -- go test ./internal/replay
+./bin/ak auto status --json
+```
+
+看到 **`AgentKernel active (local)`** 表示检查通过。把 `sh -c 'make -C examples check'` 换成你的 Agent 启动命令即可。`ak agent` 只调度通过 PATH 找到的受支持子命令。`ak exec` 可以单独调度任意命令。[会话标识、后台任务与卸载](docs/agents.zh-CN.md#私有队列)
+
+### 自动接入
 
 在 AgentKernel 目录运行下面这条命令。它会自动构建客户端、更新 Shell 或 Codex 配置，并添加 Claude Code 启动钩子。[查看配置改动](docs/agents.zh-CN.md#配置位置和撤销)
 
@@ -44,7 +63,7 @@ cd AgentKernel
 make auto-install
 ```
 
-**3. 在 Agent 里确认生效**
+**在 Agent 里确认自动接入已生效**
 
 重启 Codex 或 Claude Code，在客户端里打开 **AgentKernel** 文件夹。新建会话，发一句话。
 
@@ -76,6 +95,8 @@ make auto-install
 **卸载** · 等任务结束，在普通终端的 AgentKernel 目录运行 `make auto-uninstall`，再重启客户端。
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" alt="" width="35" height="28" align="absmiddle">性能实测
+
+[查看单条命令与 Hostslot、Ripsaw、直接执行的对照结果](docs/scheduler-comparison.zh-CN.md) · [实验代码](bench/local_schedulers.py)
 
 **构建正忙，另一个会话要等多久？** 我们同时启动 8 条增量构建和测试命令，80 毫秒后从第二个会话提交一条短测试。下表是这条测试从请求到完成的中位耗时，每个平台做了 18 组配对。
 

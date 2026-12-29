@@ -1,8 +1,10 @@
 """Regression checks for explicit scheduler comparisons."""
 
 import collections
+import csv
 import itertools
 import unittest
+from pathlib import Path
 
 import auto_projects
 import local_schedulers as schedulers
@@ -43,6 +45,31 @@ class SchedulerTests(unittest.TestCase):
                            ("receipts", proof["receipts"][:-1])):
             with self.assertRaises(ValueError):
                 schedulers.audit("hostslot", {**proof, key: value})
+
+    def test_published_observations(self):
+        root = Path(__file__).resolve().parents[1]
+        expected = []
+        for platform in ("linux", "macos"):
+            path = root / "bench" / "results" / "schedulers" / f"{platform}.csv"
+            with path.open(encoding="utf-8") as stream:
+                records = list(csv.DictReader(stream))
+            self.assertEqual([(int(r["block"]), r["arm"]) for r in records],
+                             list(schedulers.schedule(10, 184953)))
+            for metric in auto_projects.METRICS:
+                values = {a: [float(r[metric]) for r in records if r["arm"] == a]
+                          for a in schedulers.ARMS}
+                normal = auto_projects.paired_metric(values, 184953, 10, candidate="ak")
+                background = auto_projects.paired_metric(values, 184953, 10, candidate="background")
+                cells = [f"{normal[a]:.3f}" for a in schedulers.ARMS]
+                for source, control in ((normal, "hostslot"), (normal, "ripsaw"), (background, "ak")):
+                    delta, lo, hi = source["vs_" + control]
+                    cells.append(f"{delta:.2f}% [{lo:.2f}, {hi:.2f}]")
+                expected.append(cells)
+        for name in ("scheduler-comparison.md", "scheduler-comparison.zh-CN.md"):
+            lines = (root / "docs" / name).read_text(encoding="utf-8").splitlines()
+            observed = [line.removesuffix(" |").split(" | ")[1:] for line in lines
+                        if line.startswith("| ") and "% [" in line]
+            self.assertEqual(observed, expected)
 
     def test_paired_metrics_keep_each_control(self):
         values = dict(direct=[10, 20], hostslot=[20, 40], ripsaw=[2, 4], ak=[8, 16])
