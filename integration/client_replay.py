@@ -1,5 +1,6 @@
 """Run installed agent CLIs with local model fixtures and a real one-slot queue."""
 
+from contextlib import ExitStack
 import json
 import os
 import select
@@ -15,7 +16,7 @@ from pathlib import Path
 AK = str(Path(__file__).resolve().parents[1] / "bin" / "ak")
 PROMPT = "Run make check exactly once in the current directory."
 RECIPE = r"""check:
-	@printf 'routed=%s\n' "$$AK_AUTO_ACTIVE" >> actual.txt
+	@printf '%s:%s\n' "$$AK_AUTO_ACTIVE" "$$AK_AGENT_SESSION" >> actual.txt
 """
 
 
@@ -77,6 +78,7 @@ class Model(BaseHTTPRequestHandler):
 
 def invocation(client, base, env, home):
     if client == "codex":
+        (home / ".codex").mkdir(exist_ok=True)
         env["CODEX_HOME"] = str(home / ".codex")
         return ["codex", "exec", "--skip-git-repo-check", "--sandbox", "workspace-write",
                 "-c", 'model_provider="fixture"', "-c", 'model_providers.fixture.name="Fixture"',
@@ -113,59 +115,85 @@ priority = 90
             candidate = {"content": {"parts": [part], "role": "model"}, "finishReason": "STOP", "index": 0}
             print(json.dumps({"method": "generateContentStream", "response": [{"candidates": [candidate]}]}),
                   file=stream)
-    return ["gemini", "-e", "none", "--approval-mode", "default", "--policy", str(policy),
+    # Trust only this newly created, disposable fixture for this invocation.
+    return ["gemini", "--skip-trust", "-e", "none", "--approval-mode", "default", "--policy", str(policy),
             "--fake-responses", str(fake), "-p", PROMPT]
 
 
+def stop(proc):
+    if proc.poll() is None:
+        proc.kill()
+
+
 def run(client, binaries, base, home):
-    work = home / "fixture"
-    work.mkdir()
-    (work / "Makefile").write_text(RECIPE)
-    receipt = work / "actual.txt"
+    clients = ("claude", client)
     env = dict(HOME=str(home), PATH=os.pathsep.join([binaries, str(Path(shutil.which("node")).parent),
-                                                  os.defpath]), SHELL="/bin/bash", CI="true",
+                                                    os.defpath]), SHELL="/bin/bash", CI="true",
                TERM="dumb", NO_COLOR="1")
 
     def ak(*args):
-        return subprocess.check_output([AK, *args], env=env, cwd=work, timeout=15, text=True)
+        return subprocess.check_output([AK, *args], env=env, cwd=home, timeout=15, text=True)
 
     ak("auto", "install", "--no-hooks", "--slots", "1")
-    ak("connect", "--no-hooks", client)
-    launch = json.loads(ak("auto", "status", "--json"))["launchers"][client]
-    command = invocation(client, base, env, home)
-    command[0] = launch
-    print("client", client, subprocess.check_output([launch, "--version"], env=env, cwd=work,
-                                                    timeout=30, text=True).strip(), flush=True)
-    with subprocess.Popen([AK, "exec", "--", "/bin/sh", "-c", "echo ready; read -r release"],
-                          cwd=work, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as holder:
-        try:
-            if not select.select([holder.stdout], [], [], 8)[0] or holder.stdout.readline() != b"ready\n":
-                raise RuntimeError("the first task did not hold a slot")
-            with subprocess.Popen(command, cwd=work, env=env, stdin=subprocess.DEVNULL) as proc:
-                try:
-                    deadline = time.monotonic() + 60
-                    while proc.poll() is None and time.monotonic() < deadline:
-                        if receipt.exists():
-                            raise RuntimeError("the client ran make while the slot was busy")
-                        status = json.loads(ak("auto", "status", "--json"))
-                        if status["waiting"] == 1 and status["busy"] == 1:
-                            break
-                        time.sleep(.08)
-                    else:
-                        raise RuntimeError(f"no queued tool call, client exit={proc.poll()}")
-                    holder.communicate(b"release\n", timeout=5)
-                    if proc.wait(timeout=45) or receipt.read_text() != "routed=1\n":
-                        raise RuntimeError("expected one routed Make invocation")
-                finally:
-                    if proc.poll() is None:
-                        proc.kill()
-        finally:
-            if holder.poll() is None:
-                holder.communicate(b"release\n", timeout=5)
+    terminal = client == "codex"
+    ak("connect", *(["--shell", "bash"] if terminal else ["--no-hooks"]), *clients)
+    launchers = json.loads(ak("auto", "status", "--json"))["launchers"]
+    calls = []
+    for name in clients:
+        work = home / (name + "-fixture")
+        work.mkdir()
+        (work / "Makefile").write_text(RECIPE)
+        isolated = env.copy()
+        command = invocation(name, base, isolated, home)
+        print("client", name, subprocess.check_output([launchers[name], "--version"], env=isolated,
+                                                      cwd=work, timeout=30, text=True).strip(), flush=True)
+        if terminal:
+            command = ["/bin/bash", "-c", '. "$HOME/.bashrc"; exec "$@"', "shell", *command]
+        else:
+            command[0] = launchers[name]
+        calls.append((command, isolated, work))
+
+    with ExitStack() as stack:
+        def spawn(cmd, **options):
+            proc = stack.enter_context(subprocess.Popen(cmd, **options))
+            stack.callback(stop, proc)
+            return proc
+
+        holder = spawn([AK, "exec", "--", "/bin/sh", "-c", "echo ready; read -r release"],
+                       cwd=home, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        if not select.select([holder.stdout], [], [], 8)[0] or holder.stdout.readline() != b"ready\n":
+            raise RuntimeError("the first task did not hold a slot")
+        running = {work: spawn(cmd, cwd=work, env=variables, stdin=subprocess.DEVNULL)
+                   for cmd, variables, work in calls}
+        deadline = time.monotonic() + 70
+        while time.monotonic() < deadline:
+            for work, proc in running.items():
+                if (work / "actual.txt").exists():
+                    raise RuntimeError(f"{work.name} bypassed the occupied slot")
+                if proc.poll() is not None:
+                    raise RuntimeError(f"{work.name} exited before admission with {proc.returncode}")
+            state = json.loads(ak("auto", "status", "--json"))
+            if state["waiting"] == len(clients) and state["busy"] == 1:
+                break
+            time.sleep(.1)
+        else:
+            raise RuntimeError("two tool calls did not reach the same queue")
+        print("observed both clients waiting behind one occupied slot", flush=True)
+        holder.communicate(b"release\n", timeout=5)
+        keys = set()
+        for work, proc in running.items():
+            if proc.wait(timeout=55):
+                raise RuntimeError(f"{work.name} failed with {proc.returncode}")
+            lines = (work / "actual.txt").read_text().splitlines()
+            if len(lines) != 1 or not lines[0].startswith("1:") or not lines[0][2:]:
+                raise RuntimeError("expected one routed Make invocation with a session")
+            keys.add(lines[0][2:])
+        if len(keys) != len(clients):
+            raise RuntimeError("independent launches shared one session")
     ak("auto", "uninstall")
-    if (home / ".local/share/agentkernel/auto").exists():
-        raise RuntimeError("queue left behind")
-    print(f"PASS {client} waited for capacity, ran make once and uninstalled")
+    if (home / ".local/share/agentkernel/auto").exists() or (home / ".bashrc").exists():
+        raise RuntimeError("queue or shell activation left behind")
+    print(f"PASS {clients}: two unique sessions, one make each, clean uninstall")
 
 
 if __name__ == "__main__":

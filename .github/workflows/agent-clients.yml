@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   replay:
-    name: Real CLI / ${{ matrix.client }}
+    name: Claude Code + ${{ matrix.client }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     strategy:
@@ -30,9 +30,6 @@ jobs:
           - client: codex
             package: '@openai/codex@0.180.0'
             os: macos-26
-          - client: claude
-            package: '@anthropic-ai/claude-code@2.1.150'
-            os: ubuntu-24.04
           - client: gemini
             package: '@google/gemini-cli@0.74.1'
             os: ubuntu-24.04
@@ -53,7 +50,7 @@ jobs:
           PACKAGE: ${{ matrix.package }}
         run: |
           make build
-          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/client" "$PACKAGE"
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/client" '@anthropic-ai/claude-code@2.1.150' "$PACKAGE"
       - name: Check a replayed tool call while the only slot is busy
         env:
           CLIENT: ${{ matrix.client }}
