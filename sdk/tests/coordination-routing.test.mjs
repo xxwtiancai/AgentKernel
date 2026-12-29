@@ -155,3 +155,83 @@ for (const consumed of [false, true]) {
     assert.equal(h.state.pending.filter(carries("answer")).length, consumed ? 0 : 1);
   });
 }
+
+test("a rejected notification start does not manufacture endless wake-up tasks", () => {
+  const h = host();
+  const task = h.running();
+  h.apply("worker", report(task.attempt, "verified"));
+  h.release(task.grant);
+  const notice = h.state.tasks.find(t => t.notice);
+  const [start] = h.tick(notice.id).actions;
+  h.receipt(start, "rejected");
+  for (let i = 0; i < 3; i++) {
+    assert.deepEqual(h.tick(...h.state.tasks.map(t => t.id)).actions, []);
+  }
+  assert.equal(h.state.tasks.filter(t => t.notice).length, 1);
+  assert.equal(h.state.mail.find(m => m.id === notice.notice).delivery, "rejected");
+  assert.equal(h.state.tasks.find(t => t.id === "job").result, "verified");
+});
+
+test("notification-only turns never turn a receipt into an automatic conversation", () => {
+  const h = host();
+  const task = h.running();
+  h.apply("worker", report(task.attempt, "verified"));
+  h.release(task.grant);
+  const notice = h.state.tasks.find(t => t.notice);
+  const [start] = h.tick(notice.id).actions;
+  h.receipt(start, "accepted");
+  h.apply("lead", report(start.intent.attempt, "thanks"));
+  h.release(start.intent.grant);
+  assert.equal(h.state.mail.length, 1);
+  assert.equal(h.state.tasks.length, 2);
+  assert.deepEqual(h.tick(...h.state.tasks.map(t => t.id)).actions, []);
+});
+
+test("a task cannot awaken a second responder after an out-of-band reply", () => {
+  const h = host();
+  const task = h.running();
+  h.park(task);
+  const responder = h.state.tasks.find(t => t.question === "q");
+  h.apply("lead", { kind: "post", mail: { id: "manual", kind: "answer", from: "lead",
+    to: "worker", task: "job", attempt: task.attempt, body: "answered", replyTo: "q" } });
+  assert.equal(h.state.tasks.find(t => t.id === responder.id).status, "cancelled");
+  const resume = h.tick(responder.id, "job").actions.find(starts);
+  assert.equal(resume.intent.kind, "resume");
+  assert.deepEqual(resume.intent.messageIds, ["manual"]);
+});
+
+test("network replay needs a live dedup key and reuses the exact original delivery", () => {
+  const h = host();
+  h.targets.other = endpoint("busy", ["queue"]);
+  const [delivery] = h.apply("worker", { kind: "post",
+    mail: { id: "msg", kind: "note", from: "worker", to: "other", body: "ref" } }).actions;
+  h.receipt(delivery, "unknown");
+  const retried = { kind: "redeliver", action: delivery.id, validUntilMs: 100 };
+  assert.throws(() => h.apply("worker", retried));
+  assert.deepEqual(h.apply("@host", retried).actions, []);
+  h.targets.other.caps.dedup = true;
+  assert.deepEqual(h.apply("@host", { ...retried, validUntilMs: 1 }).actions, []);
+  h.targets.other.state = "held";
+  assert.deepEqual(h.apply("@host", retried).actions, []);
+  h.targets.other.state = "busy";
+  const decision = h.apply("@host", retried);
+  assert.deepEqual(decision.actions, [{ ...delivery, redeliveryUntilMs: 100 }]);
+  assert.deepEqual(h.state.pending, decision.actions);
+  assert.deepEqual(h.apply("@host", retried).actions, []);
+  h.receipt(delivery, "accepted");
+  assert.equal(h.state.mail.length, 1);
+  assert.equal(h.state.mail[0].delivery, "accepted");
+});
+
+test("a lost role-addressed message cannot be replayed to its former owner", () => {
+  const h = host();
+  h.targets.lead = endpoint("busy", ["queue"]);
+  h.targets.lead.caps.dedup = true;
+  const task = h.running();
+  const [delivery] = h.park(task).actions;
+  h.receipt(delivery, "unknown");
+  h.apply("lead", { ...control("handoff"), to: "next" });
+  const retry = h.apply("@host", { kind: "redeliver", action: delivery.id, validUntilMs: 200 });
+  assert.deepEqual(retry.actions, []);
+  assert.equal(h.state.pending.find(a => a.id === delivery.id).state, "unknown");
+});

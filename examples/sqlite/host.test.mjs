@@ -180,3 +180,20 @@ test("a saved result survives a crash but a held recipient cannot be notified", 
   assert.equal(restored.claim(delivery.id, () => false), undefined);
   assert.equal(restored.claim(delivery.id, allowed).id, delivery.id);
 });
+
+test("a message replay cannot be claimed after the provider deduplication key expires", t => {
+  const { ctx, connect, reopen } = fixture(t);
+  ctx.targets.lead = { state: "busy", caps: { ...caps, dedup: true } };
+  const first = connect();
+  commit(first, event("notify", "worker", { kind: "post", mail: {
+    id: "q", kind: "note", from: "worker", to: "lead", body: "ref/notice",
+  } }));
+  const [mail] = first.read().pending;
+  first.claim(mail.id, allowed);
+  commit(first, receipt("lost", mail, "unknown"));
+  commit(first, event("retry", "@host", { kind: "redeliver", action: mail.id, validUntilMs: 200 }));
+  const restored = reopen(first);
+  ctx.nowMs = 200;
+  assert.equal(restored.claim(mail.id, allowed), undefined);
+  assert.equal(restored.read().mail.length, 1);
+});

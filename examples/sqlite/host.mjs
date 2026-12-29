@@ -68,7 +68,7 @@ export function openHost(path, scope, context) {
       const action = state.pending.find(a => a.id === id);
       if (!action || action.state !== "ready") return;
       const { intent, guard } = action;
-      const { targets } = context(state);
+      const { targets, nowMs } = context(state);
       if (!Object.hasOwn(targets, intent.target)) return;
       const target = targets[intent.target];
       if (!target || target.state === "offline") return;
@@ -82,6 +82,8 @@ export function openHost(path, scope, context) {
             attempt.stopRequested || attempt.grant !== intent.grant) return;
       }
       if (intent.kind === "deliver") {
+        if (action.redeliveryUntilMs !== undefined &&
+            (!target.caps.dedup || !Number.isFinite(nowMs) || nowMs >= action.redeliveryUntilMs)) return;
         if (target.state === "held" || !target.caps.routes.includes(intent.route)) return;
         if (intent.route === "wake" && target.state !== "idle") return;
         if (intent.route === "steer" && target.state !== "busy") return;

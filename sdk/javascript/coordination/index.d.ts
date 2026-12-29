@@ -87,6 +87,8 @@ export interface Attempt {
   grant?: Id
   /** Remains available for correlating a report after release. */
   turnGrant?: Id
+  /** Reports must include the grant of a resumed turn. */
+  resumed?: boolean
   session?: Id
   run?: Id
   stopRequested: boolean
@@ -129,6 +131,8 @@ export interface Snapshot {
   lastLane?: Id
   /** Active lane rotation, so a new lane cannot pass an older waiting lane. */
   laneOrder?: readonly Id[]
+  /** Unique grants issued by an external admission authority. */
+  hostGrants?: readonly Id[]
 }
 export interface Context {
   nowMs: number
@@ -149,6 +153,8 @@ export type Fact =
   | { kind: "admit"; task: Id; grant: Id }
   | { kind: "park"; attempt: Id; grant: Id; open: readonly WaitingItem[]; waitFor: readonly Wait[] }
   | { kind: "release"; grant: Id }
+  /** Reuse an unexpired downstream idempotency key for a message only. */
+  | { kind: "redeliver"; action: Id; validUntilMs: number }
   | { kind: "report"; attempt: Id; grant?: Id; result: Ref; outcome: "succeeded" | "failed" }
   | { kind: "stopped"; attempt: Id; grant: Id }
   | { kind: "receipt"; action: Id; evidence: "accepted" | "rejected" | "unknown" | "stopped"; session?: Id; run?: Id }
@@ -172,6 +178,7 @@ type Guard = { task: Id; epoch: number; attempt?: Id }
 export type Action = {
   id: Id
   state: "ready" | "inflight" | "unknown"
+  redeliveryUntilMs?: number
 } & (
   | { intent: PlannedIntent; guard: Guard }
   | { intent: PassiveIntent; guard?: Guard }

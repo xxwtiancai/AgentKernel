@@ -1,4 +1,4 @@
-// Real SQLite transactions and Paseo tool registration, simulated transport.
+// Real SQLite transactions and Paseo SDK, scripted session and daemon responses.
 // A and B run on the same reviewer. B answers first. A waits for an owner
 // who changes between turns, then a restart interrupts result delivery.
 import test from "node:test";
@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { openHost } from "../sqlite/host.mjs";
 import { queueTurn } from "./adapter.mjs";
 import { attachReports } from "./report-tool.mts";
+import { sdkFixture } from "./sdk-fixture.mts";
 
 test("a handoff and a restart preserve both answers without another provider send", async t => {
   const dir = mkdtempSync(join(tmpdir(), "ak-paseo-"));
@@ -29,25 +30,15 @@ test("a handoff and a restart preserve both answers without another provider sen
   function commit(actor, fact) {
     host.apply({ schema: 1, id: "input-" + ++seq, scope: "repo", actor, fact }, host.read().revision);
   }
-  const sent = [];
-  const paseo = { agents: { ref: target => ({
-    async send(raw, opts) {
-      assert.equal(target, "reviewer");
-      assert.equal(opts.activeTurnBehavior, "queue");
-      sent.push(JSON.parse(raw));
-    },
-  }) } };
-  let onOpen;
-  const detach = attachReports({
-    addHook(_name, hook) { onOpen = hook; return () => { onOpen = undefined; }; },
-  }, () => true, async (agent, report, build) => {
+  const sdk = sdkFixture(t);
+  const detach = attachReports(sdk.server, s => s.agentId === "reviewer", async (agent, report, build) => {
     assert.equal(agent.id, "reviewer");
     assert.ok(["ref/A", "ref/B"].includes(report.result));
     const state = host.read();
     host.apply(build(state), state.revision);
   });
   t.after(detach);
-  const { tools: [tool] } = await onOpen({
+  const { tools: [tool] } = await sdk.open({
     request: { purpose: "interactive", agentId: "reviewer", tools: [],
       capabilities: { tools: true, disabledTools: [] } },
   });
@@ -60,8 +51,14 @@ test("a handoff and a restart preserve both answers without another provider sen
     const action = host.read().pending.find(a => a.intent.grant === grant);
     const claimed = host.claim(action.id, a => a.intent.target === "reviewer");
     const approved = { messageId: "msg-" + grant, text: attached.length ? "Continue: approved" : "Review", attached };
-    assert.equal(await queueTurn(paseo, claimed, approved), undefined);
-    return sent.at(-1);
+    assert.equal(await queueTurn(sdk.paseo, claimed, approved), undefined);
+    const [target, raw, options] = sdk.send.mock.calls.at(-1).arguments;
+    assert.equal(target, "reviewer");
+    assert.deepEqual(options, { activeTurnBehavior: "queue", messageId: approved.messageId });
+    const envelope = JSON.parse(raw);
+    assert.equal(envelope.instruction, approved.text);
+    assert.equal(envelope.reportTool, tool.name);
+    return envelope;
   }
 
   for (const task of ["A", "B"]) {
@@ -102,5 +99,7 @@ test("a handoff and a restart preserve both answers without another provider sen
   targets.next.state = "busy";
   assert.equal(host.claim(wake.id, () => true).id, wake.id);
   assert.equal(host.claim(wake.id, () => true), undefined);
-  assert.deepEqual(sent.map(s => [s.task, s.grant]), [["A", "G1"], ["B", "G2"], ["A", "G3"]]);
+  assert.equal(sdk.send.mock.callCount(), 3);
+  assert.deepEqual([first, second, resumed].map(s => [s.task, s.grant]),
+    [["A", "G1"], ["B", "G2"], ["A", "G3"]]);
 });

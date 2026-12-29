@@ -1,8 +1,8 @@
 # 平台如何接入
 
-[架构首页](README.md) · [类型草案](contract.d.ts) · [故障语义](semantics.md)
+[架构首页](README.md) · [类型定义](../../sdk/javascript/coordination/index.d.ts) · [故障语义](semantics.md)
 
-下列示例按拟议接口编写。示例中的 `declare` 表示平台已经提供的对象，仅演示类型和调用次序。没有发布安装命令，也没有声称这些平台已经安装或采用 AgentKernel。
+下列示例使用开发版 SDK。`declare` 表示应用自己提供的对象。可直接试用[内存示例](../../examples/coordination.mjs)或检查[SQLite 与 Paseo 串联测试](../../examples/paseo/recovery.test.mts)。列出的平台接入点仍需平台方授权和适配。
 
 ## 选最薄的入口
 
@@ -18,7 +18,7 @@
 [首页示例](README.md)适合一次调用就返回最终结果的 Agent。以下演示真正需要协作的地方。**只有一个执行位**，协调者要请审查者检查代码，又必须留出执行位给对方。
 
 ```ts
-import { createTeam } from "./contract.js"
+import { createTeam } from "agentkernel-scheduler/coordination"
 
 declare function inspectVersion(ref: string, signal: AbortSignal): Promise<string>
 
@@ -46,7 +46,7 @@ const reports = await Promise.all([first.result(), second.result()])
 ```
 
 - `ask` 结束当前轮次，驱动记录问题并交还名额。接收者通过 `turn.question` 知道这是有答复义务的任务，完成文本自动关联原问题。原 Worker 以带答案的 Turn 再次进入，调用方必须在重复外部操作前检查已取得的答案。
-- `review` 是本次尝试内的局部名称。驱动将它与 taskId 和 attemptId 组合生成稳定问题 ID，所以两个请求不会串答。`join` 同样以局部名关联多个子任务，全部成功后才再入。局部名在本次尝试内不可重复。
+- `review` 是本次尝试内的局部名称。驱动给每个问题分配独立编号，并将其绑定到原任务与尝试。`join` 同样以局部名关联多个子任务，全部成功后才再入。局部名在本次尝试内不可重复。
 - 保留目标 `@caller` 用于向应用提问。只有应用从 `team.inbox()` 获得的待答问题可以用 `team.reply(id, text)` 回答。普通 Agent 消息无权完成用户审批。
 - `send` 返回登记编号。普通提醒进入收件人的 `notes`，默认留到下一轮，不自动唤醒空闲会话。要请求工作请用委派或提问。
 - `result({signal})` 中止的是本次等待，`cancel()` 才请求停止工作。成功返回文本。等待被打断、失败、取消、必要前置或孩子失败、证据不足时，分别以带 taskId 的 ResultError 拒绝，code 为 wait_aborted、failed、cancelled、dependency_failed 或 uncertain。内存模式不自动重试，应用可另行提交新任务。内存模式退出即丢失状态。
@@ -55,7 +55,7 @@ const reports = await Promise.all([first.result(), second.result()])
 ### 2. 先在现有平台做只读比较
 
 ```ts
-import { plan, type Snapshot, type Event, type Context } from "./contract.js"
+import { plan, type Snapshot, type Event, type Context } from "agentkernel-scheduler/coordination"
 
 export function preview(state: Snapshot, event: Event, context: Context) {
   const { actions, reasons } = plan(state, event, context)
@@ -68,7 +68,7 @@ export function preview(state: Snapshot, event: Event, context: Context) {
 ### 3. 复用宿主的事务与发件箱
 
 ```ts
-import { plan, type Snapshot, type Event, type Context, type Decision } from "./contract.js"
+import { plan, type Snapshot, type Event, type Context, type Decision } from "agentkernel-scheduler/coordination"
 
 interface HostTx {
   // 已处理返回原回执。键相同而业务内容不同则报冲突。

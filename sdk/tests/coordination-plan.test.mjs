@@ -168,7 +168,7 @@ test("a single slot can descend two levels and returns to the original attempts"
   assert.notEqual(resumed.grant, branch.grant);
   h.release(branch.grant);
   assert.equal(h.attempt(branch.attempt).grant, resumed.grant);
-  h.apply("w2", report(branch.attempt, "child-done"));
+  h.apply("w2", { ...report(branch.attempt, "child-done"), grant: resumed.grant });
   h.release(resumed.grant);
   const last = running(h, "parent");
   assert.equal(last.kind, "resume");
@@ -515,4 +515,35 @@ test("a stopped attempt without provider cancellation can settle only with host 
   h.apply("@host", confirmed);
   assert.equal(h.task("a").status, "cancelled");
   assert.equal(h.attempt(a.attempt).grant, undefined);
+});
+
+test("a host grant is a unique turn identity, not a recyclable slot label", () => {
+  const h = host({ admission: "host" });
+  h.apply("lead", submit("a"));
+  h.apply("lead", submit("b"));
+  const grant = (task, grant) => h.apply("@host", { kind: "admit", task, grant }, [task]);
+  const [first] = starts(grant("a", "one"));
+  assert.throws(() => h.release("one"));
+  assert.throws(() => h.apply("w1", report(first.intent.attempt, "premature")));
+  h.receipt(first, "accepted");
+  h.apply("w1", report(first.intent.attempt, "actual"));
+  h.release("one");
+  assert.throws(() => grant("b", "one"));
+  const [second] = starts(grant("b", "two"));
+  h.release("one");
+  assert.equal(h.attempt(second.intent.attempt).grant, "two");
+});
+
+test("late reports are also fenced if a multi-turn adapter omitted the grant", () => {
+  const h = host();
+  h.apply("lead", submit("p"));
+  const p = running(h, "p");
+  h.apply("w1", park(p, child("c", "w2")));
+  const c = running(h, "c");
+  h.apply("w2", report(c.attempt, "ok"));
+  h.release(c.grant);
+  const current = running(h, "p");
+  const unsafe = h.apply("w1", report(current.attempt, "unattributable"));
+  assert.ok(unsafe.reasons.some(r => r.code === "stale"));
+  assert.equal(h.task("p").status, "active");
 });

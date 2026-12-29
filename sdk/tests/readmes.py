@@ -20,3 +20,11 @@ for language, command, expected in (
     output = subprocess.check_output([*command, samples[0]], text=True, timeout=10)
     assert output.strip() == expected, output
     print(language, output.strip())
+
+for name in ("README.md", "README.zh-CN.md"):
+    text = (root / "sdk" / name).read_text(encoding="utf-8")
+    samples = re.findall(r"```js\n(.*?)\n```", text, re.DOTALL)
+    for source, expected in zip(samples[:2], ("request tests | tests included", "start A"), strict=True):
+        output = subprocess.check_output(["node", "--input-type=module", "--eval", source],
+                                         text=True, timeout=10)
+        assert output.strip() == expected, output

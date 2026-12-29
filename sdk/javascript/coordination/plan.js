@@ -48,6 +48,7 @@ class Transition {
     this.pending = index(state.pending);
     this.lastLane = state.lastLane;
     this.laneOrder = state.laneOrder;
+    this.hostGrants = state.hostGrants;
     for (const message of this.mail.values()) {
       if (message.kind === "answer") this.answers.set(message.replyTo, message);
     }
@@ -236,7 +237,8 @@ class Transition {
     const attempt = get(this.attempts, fact.attempt);
     const task = get(this.tasks, attempt.task);
     if (this.event.actor !== task.target) throw new Error("Wrong worker");
-    if (fact.kind === "report" && fact.grant !== undefined && fact.grant !== (attempt.turnGrant ?? attempt.grant)) {
+    if (fact.kind === "report" && (attempt.resumed || fact.grant !== undefined) &&
+        (!fact.grant || fact.grant !== (attempt.turnGrant ?? attempt.grant))) {
       this.reason(task.id, "stale");
       return;
     }
@@ -247,8 +249,15 @@ class Transition {
       return;
     }
     if (attempt.phase === "parked") throw new Error("Cannot settle a parked turn");
+    if (this.unclaimed(attempt.id)) throw new Error("Cannot settle an unclaimed turn");
     if (fact.kind === "park") this.park(fact, task, attempt);
     else this.finish(task, attempt, fact.outcome, fact.result);
+  }
+
+  /** @param {Id} attempt */
+  unclaimed(attempt) {
+    return [...this.pending.values()].some(a => a.state === "ready" &&
+      startsTurn(a.intent) && a.guard?.attempt === attempt);
   }
 
   /** @param {Task} task */
@@ -446,6 +455,12 @@ class Transition {
       task.status = "uncertain";
     } else if (evidence === "rejected") {
       delete attempt.grant;
+      // A refused notification must not schedule itself again on every tick.
+      const origin = task.notice ?? task.question;
+      if (origin) {
+        const m = get(this.mail, origin);
+        if (m.delivery === "pending" && m.to === task.target) m.delivery = "rejected";
+      }
       this.finish(task, attempt, "failed", "dispatch_rejected");
     } else {
       attempt.phase = "running";
@@ -456,9 +471,43 @@ class Transition {
     }
   }
 
+  // Only the host knows the transport's actual idempotency window.
+  // Never recreate work or grant another permit to retransmit a message.
+  /** @param {Extract<Fact, {kind: "redeliver"}>} fact */
+  redeliver(fact) {
+    const a = this.pending.get(fact.action);
+    if (!a || a.state !== "unknown" || a.intent.kind !== "deliver") {
+      this.reason(fact.action, "stale");
+      return;
+    }
+    const { target: recipient, route, message } = a.intent;
+    const endpoint = target(this.context, recipient);
+    const m = get(this.mail, message);
+    const task = a.guard && get(this.tasks, a.guard.task);
+    if (m.to !== recipient || m.delivery !== "unknown" ||
+        (task && (task.epoch !== a.guard?.epoch || task.current !== a.guard?.attempt))) {
+      this.reason(a.id, "stale");
+      return;
+    }
+    if (!endpoint?.caps.dedup || !endpoint.caps.routes.includes(route) ||
+        !Number.isSafeInteger(fact.validUntilMs) || fact.validUntilMs <= this.context.nowMs ||
+        endpoint.state === "held" || endpoint.state === "offline" ||
+        (route === "steer" && endpoint.state !== "busy") ||
+        (route === "wake" && endpoint.state !== "idle")) {
+      this.reason(a.id, "unknown");
+      return;
+    }
+    this.remove(a.id);
+    a.state = "ready";
+    a.redeliveryUntilMs = fact.validUntilMs;
+    this.pending.set(a.id, a);
+    this.actions.push(a);
+    m.delivery = "pending";
+  }
+
   apply() {
     const { fact, actor } = this.event;
-    if (["receipt", "tick", "release", "admit", "stopped"].includes(fact.kind) && actor !== "@host") {
+    if (["receipt", "tick", "release", "admit", "stopped", "redeliver"].includes(fact.kind) && actor !== "@host") {
       throw new Error("Host evidence required");
     }
     switch (fact.kind) {
@@ -467,6 +516,7 @@ class Transition {
           target: fact.to, input: fact.input, after: fact.after });
         break;
       case "post": this.post(fact.mail); break;
+      case "redeliver": this.redeliver(fact); break;
       case "park":
       case "report": this.worker(fact); break;
       case "stop":
@@ -485,6 +535,7 @@ class Transition {
         id(fact.grant, "grant");
         const attempt = [...this.attempts.values()].find(t => t.grant === fact.grant);
         if (!attempt) this.reason(fact.grant, "stale");
+        else if (this.unclaimed(attempt.id)) throw new Error("Cannot release an unclaimed turn");
         else delete attempt.grant;
         break;
       }
@@ -576,6 +627,10 @@ class Transition {
     this.laneOrder = laneOrder;
     if (!task) return;
     const grant = admit?.grant ?? this.key("grant");
+    if (admit) {
+      if (this.hostGrants?.includes(grant)) throw new Error("Reused host grant");
+      this.hostGrants = [...(this.hostGrants ?? []), grant];
+    }
     if ([...this.attempts.values()].some(a => a.grant === grant)) throw new Error("Grant already in use");
     const messageIds = this.messages(task);
     const resume = task.current !== undefined;
@@ -585,6 +640,7 @@ class Transition {
       if (existing.phase !== "parked" || existing.grant) throw new Error("Attempt is not parked");
       existing.grant = grant;
       existing.turnGrant = grant;
+      existing.resumed = true;
       existing.phase = "dispatching";
     } else {
       if (this.attempts.has(attempt)) throw new Error("Attempt id collision");
@@ -625,6 +681,7 @@ export function plan(snapshot, event, context) {
     tasks: [...tx.tasks.values()], attempts: [...tx.attempts.values()],
     mail: [...tx.mail.values()], pending: [...tx.pending.values()],
     ...(tx.lastLane === undefined ? {} : { lastLane: tx.lastLane }),
-    ...(tx.laneOrder === undefined ? {} : { laneOrder: tx.laneOrder }) };
+    ...(tx.laneOrder === undefined ? {} : { laneOrder: tx.laneOrder }),
+    ...(tx.hostGrants === undefined ? {} : { hostGrants: tx.hostGrants }) };
   return { expectedRevision: snapshot.revision, next, actions: tx.actions, reasons: tx.reasons };
 }

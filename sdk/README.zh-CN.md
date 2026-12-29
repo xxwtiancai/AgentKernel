@@ -16,6 +16,74 @@ python -m pip install https://github.com/xxwtiancai/AgentKernel/archive/refs/hea
 npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.tar.gz
 ```
 
+## 多 Agent 协作
+
+在包含本功能的源码目录，用 Node 18+ 运行 `node examples/coordination.mjs`。其他应用可以安装本次提交的 **Embedded SDKs → sdk-packages** 产物中的 tgz，或者从应用目录执行 `npm install /path/to/AgentKernel`。请使用含 coordination 子路径的版本，原有 Scheduler 仍从包根目录导入。
+
+### 进程内的团队
+
+```js
+import { createTeam } from "agentkernel-scheduler/coordination";
+
+const team = createTeam({
+  concurrency: 1,
+  agents: {
+    lead: async ({ input, answers }) => answers.review === undefined
+      ? { kind: "ask", to: "reviewer", questionId: "review", text: input }
+      : { kind: "done", text: answers.review },
+    reviewer: async ({ input }) => ({
+      kind: "done",
+      text: input.includes("test/") ? "tests included" : "request tests"
+    })
+  }
+});
+
+const a = await team.delegate({ to: "lead", input: "src/export.js" });
+const b = await team.delegate({ to: "lead", input: "src/login.js test/login.js" });
+console.log(await a.result(), "|", await b.result());
+```
+
+两个请求都用了问题名 `review`。工作者提问后让出名额，答复按尝试分别关联。输出为 `request tests | tests included`。
+
+| 操作 | 约定 |
+| --- | --- |
+| `await team.delegate({to, input, after})` | 返回任务句柄。可选的 after 为前置任务编号数组。 |
+| `await handle.result({signal})` | 在工作者外部等待。中止等待不会停止任务。拒绝时返回含 taskId 和 code 的错误。 |
+| `await handle.cancel()` | 请求停止。工作者应配合取消信号，退出前仍保留自己的名额。 |
+| `team.status(id)` | 读取任务状态，不消费消息。 |
+| `await team.send({to, text})` | 给接收者下一轮附上提醒，不主动唤醒。 |
+| `team.inbox()`、`await team.reply(id, text)` | 给 `@caller` 的提问带有发问任务、执行尝试和原始委派的 rootTaskId。 |
+
+只有真正拿到结果才返回 `{kind: "done", text}`。需要子任务时可返回 `{kind: "join", children: {build: {to: "builder", input: "..."}}}`。同一次尝试在下一轮取得 `answers.build`。用 undefined 判断是否已有答案，防止恢复时重复执行。不要在持有名额的工作者里直接等待同队子任务句柄。同一函数可能并发处理不同任务。团队在内存中保留本批状态，用完后释放实例。
+
+### 嵌入已有平台
+
+`plan` 只返回下一状态、新增动作和判断原因，不做 I/O。下面的示例输出 `start A`，不会真的启动 Agent。
+
+```js
+import { initialSnapshot, plan } from "agentkernel-scheduler/coordination";
+
+const state = initialSnapshot("workspace");
+const context = {
+  admission: "kernel", capacity: 1, nowMs: 0, eligible: [],
+  targets: { review: {
+    state: "idle", caps: { routes: ["queue"], lookup: true, dedup: false, cancel: true }
+  } }
+};
+const job = plan(state, {
+  schema: 1, scope: state.scope, actor: "lead", id: "request-1",
+  fact: { kind: "submit", task: "A", lane: "lead", to: "review", input: "patch/42", after: [] }
+}, context);
+const batch = plan(job.next, {
+  schema: 1, scope: state.scope, actor: "@host", id: "tick-1", fact: { kind: "tick" }
+}, { ...context, eligible: ["A"] });
+console.log(batch.actions[0].intent.kind, batch.actions[0].intent.task);
+```
+
+由宿主认证事件，正文使用受控引用。按作用域、调用者和事件 ID 去重。检查 expectedRevision，在同一事务保存新状态、授权、回执和待执行动作。每次启动前重新计算资格，提交后再认领和复核授权。设置 `admission: "host"` 后，只有显式的 admit 才能启动。接收回执、任务结果和名额归还分开处理。发送后失联时提交 unknown 证据，先核对原动作再决定是否重投。
+
+[类型定义](javascript/coordination/index.d.ts) · [SQLite 崩溃恢复](../examples/sqlite/README.md) · [Paseo 服务端插件](../examples/paseo/README.md) · [平台接入规范](../docs/coordination/integration.md)
+
 ## Python
 
 ```python

@@ -100,6 +100,15 @@ jobs:
           ./node_modules/.bin/tsc --noEmit --allowJs --strict --skipLibCheck \
             --module NodeNext --target ES2022 examples/paseo/report-tool.mts
           node --test examples/paseo/*.test.mts
+      - name: Exercise a Pi extension in a separate consumer with an empty home
+        run: |
+          mkdir -p "$RUNNER_TEMP/pi-consumer/examples" "$RUNNER_TEMP/pi-home"
+          cp -R examples/pi "$RUNNER_TEMP/pi-consumer/examples/"
+          cd "$RUNNER_TEMP/pi-consumer"
+          npm install --no-save --ignore-scripts --no-audit --no-fund \
+            "$RUNNER_TEMP"/hosts/*.tgz @earendil-works/pi-coding-agent@1.12.0
+          HOME="$RUNNER_TEMP/pi-home" PI_CODING_AGENT_DIR="$RUNNER_TEMP/pi-home/agent" \
+            node --test examples/pi/extension.test.mjs
 
   source:
     name: GitHub source installation
