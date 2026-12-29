@@ -48,12 +48,12 @@ jobs:
           python -m venv env
           env/bin/python -m pip install --no-index --no-deps ../packages/*.whl
           npm install --ignore-scripts --no-audit --no-fund ../packages/*.tgz
-          cp "$GITHUB_WORKSPACE"/sdk/tests/{test_scheduler.py,scheduler.test.mjs,types.mts} .
+          cp "$GITHUB_WORKSPACE"/sdk/tests/{test_scheduler.py,*.test.mjs,types.mts} .
           cp "$GITHUB_WORKSPACE"/examples/{embed.py,embed.mjs} .
           cp "$GITHUB_WORKSPACE/examples/quickstart.ipynb" .
           env/bin/python -I "$GITHUB_WORKSPACE/sdk/tests/notebook.py"
           env/bin/python -m unittest -v test_scheduler
-          node --test scheduler.test.mjs
+          node --test *.test.mjs
           npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext types.mts
           mkdir home
           HOME="$PWD/home" env/bin/python -I "$GITHUB_WORKSPACE/sdk/tests/readmes.py"
