@@ -20,6 +20,13 @@ type capacity struct {
 	warning   bool
 }
 
+func defaultSlots() int {
+	if hostCapacity(runtime.NumCPU()).cpus >= 4 {
+		return 3
+	}
+	return 2
+}
+
 func budget(c capacity, maximum int) autorun.Budget {
 	cores := max(1, c.cpus)
 	n := min(cores, maximum)
@@ -34,8 +41,10 @@ func budget(c capacity, maximum int) autorun.Budget {
 		// serialize two independent roots on that historical signal.
 		n, reason = min(n, 2), "cpu"
 	}
-	workers := max(1, (cores-1)/n)
-	if reason != "balanced" {
+	workers := max(1, (cores+n/2)/n)
+	if reason == "cpu" {
+		workers = min(workers, 2)
+	} else if reason != "balanced" {
 		workers = 1
 	}
 	return autorun.Budget{Limit: n, Workers: workers, Reason: reason}

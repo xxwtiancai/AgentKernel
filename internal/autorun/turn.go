@@ -107,22 +107,19 @@ func (t *turn) join(session string, maximum int) error {
 		round := (key &^ running) / stride
 		if key&running != 0 {
 			active++
+			floor = max(floor, round)
 		} else if waiting == -1 || round < waiting {
 			waiting = round
-		}
-		if floor == -1 || round < floor {
-			floor = round
 		}
 		if key%stride == family {
 			sibling = max(sibling, round)
 		}
 		stack = append(stack, span{s.lo, key}, span{key + 1, s.hi})
 	}
-	// A new root joins the oldest outstanding round. A sibling gets a
-	// later turn. Empty rounds never hold capacity idle.
-	// A newly idle slot already belongs to a waiting round. A newcomer
-	// after release cannot displace the leader during the handoff gap.
-	if active < maximum && waiting >= 0 {
+	// A new session joins the latest round in service, so a straggler
+	// cannot reset the queue. Preserve the lead of an older pending round,
+	// especially in the gap between a release and its handoff.
+	if waiting >= 0 && (active < maximum || waiting < floor) {
 		floor = waiting
 	}
 	round := max(floor, sibling+1)
@@ -141,12 +138,12 @@ func (t *turn) earlier() (bool, error) {
 // Check again at the instant of admission, including after a blocking wait.
 // Completing the transition under the registration mutex prevents a sibling
 // from losing sight of its running predecessor.
-func (t *turn) promote() (bool, error) {
+func (t *turn) promote(aged bool) (bool, error) {
 	if _, err := take(t.mutex, syscall.LOCK_EX); err != nil {
 		return false, err
 	}
 	defer syscall.Flock(int(t.mutex.Fd()), syscall.LOCK_UN)
-	if prior, err := t.earlier(); err != nil || prior {
+	if prior, err := t.earlier(); err != nil || prior && !aged {
 		return false, err
 	}
 	if err := t.mark(t.key|running, syscall.F_RDLCK); err != nil {

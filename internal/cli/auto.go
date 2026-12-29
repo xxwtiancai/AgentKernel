@@ -16,7 +16,7 @@ import (
 	"agentkernel/internal/autorun"
 )
 
-const autoUsage = `Usage: ak auto install [--slots 2] [--shell zsh|bash]
+const autoUsage = `Usage: ak auto install [--slots N] [--shell zsh|bash]
        ak auto status
        ak auto uninstall
 
@@ -24,6 +24,8 @@ Install once from a regular terminal, then restart Codex or Claude Code.
 Installation edits the user's shell or Codex settings and adds one Claude
 Code startup hook. Supported builds keep their sandbox. No server needed.
 Run ak auto status for the tool list. Ordinary terminals stay outside the queue.
+The default ceiling is 3 on 4+ CPUs and 2 on smaller hosts. Use AK_AUTO=fixed
+for the configured ceiling without pressure control or session turns.
 Set AK_AUTO=0 to bypass, or AK_AUTO_TRACE=1 to report routing on stderr.
 Use AK_AUTO=pool with AK_TRUST_POOL=1 only for identically trusted callers.
 `
@@ -36,7 +38,7 @@ func auto(args []string) int {
 	if args[0] == "install" {
 		f := flag.NewFlagSet("ak auto install", flag.ContinueOnError)
 		f.Usage = func() { fmt.Fprint(f.Output(), autoUsage) }
-		slots := f.Int("slots", 2, "shared local command slots")
+		slots := f.Int("slots", defaultSlots(), "maximum shared local command slots")
 		shell := f.String("shell", filepath.Base(os.Getenv("SHELL")), "agent shell")
 		if err := f.Parse(args[1:]); err != nil {
 			return flagExit(err)

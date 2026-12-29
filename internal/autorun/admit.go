@@ -19,6 +19,7 @@ type Grant struct {
 	turn   *turn
 	sample func() Budget
 	Yields int
+	aged   bool
 }
 
 func (g *Grant) Close() {
@@ -42,7 +43,7 @@ func (g *Grant) confirm(dir string, maximum int) error {
 			return errPressure
 		}
 	}
-	ok, err := g.turn.promote()
+	ok, err := g.turn.promote(g.aged)
 	if err != nil {
 		return err
 	}
@@ -55,19 +56,38 @@ func (g *Grant) confirm(dir string, maximum int) error {
 // Admit runs entirely in the caller. The physical slots are still the hard
 // bound, even if another participant is a fixed-mode client.
 func Admit(dir string, maximum int, session string, sample func() Budget) (*Grant, error) {
-	t, err := register(dir, session, maximum)
+	t, err := register(dir, session, sample().Limit)
 	if err != nil {
 		return nil, err
 	}
 	g := &Grant{turn: t, sample: sample}
 	delay := time.Millisecond
+	check := time.Now().Add(time.Second)
+	idle := 0
 	for {
 		var prior bool
 		prior, err = t.earlier()
 		if err != nil {
 			break
 		}
-		if prior {
+		if prior && !g.aged {
+			// Don't turn a long build into a reason to skip another
+			// session. Age only after two idle checks or two handoffs
+			// where this waiter actually stepped aside.
+			if time.Now().After(check) {
+				var busy int
+				busy, err = Busy(dir, maximum)
+				if err != nil {
+					break
+				}
+				if busy < sample().Limit {
+					idle++
+				} else {
+					idle = 0
+				}
+				g.aged = idle >= 2
+				check = time.Now().Add(time.Second)
+			}
 			time.Sleep(delay)
 			delay = min(2*delay, 5*time.Millisecond)
 			continue
@@ -84,6 +104,7 @@ func Admit(dir string, maximum int, session string, sample func() Budget) (*Gran
 			break
 		}
 		g.Yields++
+		g.aged = g.Yields >= 2
 	}
 	t.close()
 	return nil, err
