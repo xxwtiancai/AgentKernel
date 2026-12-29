@@ -20,11 +20,16 @@ type slotEvents interface {
 
 var watchReleases func([]*os.File) slotEvents
 
-// Acquire serializes admission, not execution. The lifecycle lease held by
-// dispatch pins enabled.json until the child exits. Its independent lock
-// keeps newcomers from racing the current waiter when a slot becomes free.
-// flock does not specify the order among processes waiting for this gate.
+// Acquire takes a fixed slot without a session or pressure policy.
 func Acquire(dir string, limit int) (*os.File, error) {
+	return acquire(dir, limit, nil)
+}
+
+// Each admission attempt is serialized. The lifecycle lease held by
+// dispatch pins enabled.json until the child exits. Its independent lock
+// protects the current waiter against races with peers in the same round.
+// A less-served session can still precede a backlogged sibling.
+func acquire(dir string, limit int, grant *Grant) (*os.File, error) {
 	if limit < 1 || limit > 32 {
 		return nil, errNoSlots
 	}
@@ -68,6 +73,11 @@ func Acquire(dir string, limit int) (*os.File, error) {
 				return nil, err
 			}
 			if ok {
+				if grant != nil {
+					if err := grant.confirm(dir, limit); err != nil {
+						return nil, err
+					}
+				}
 				winner := slots[i]
 				slots[i] = nil
 				return winner, nil

@@ -72,7 +72,7 @@ fmt:
 	$(GOFMT) -w cmd internal integration pool
 
 lint:
-	@files="$$($(GOFMT) -l cmd internal integration pool)" && test -z "$$files" || { echo "Run make fmt"; echo "$$files"; exit 1; }
+	@files="$$($(GOFMT) -l cmd internal integration pool)" && test -z "$$files" || { echo "Run make fmt"; $(GOFMT) -d cmd internal integration pool; exit 1; }
 	$(GO) mod tidy -diff
 	$(GO) vet -tags=integration ./...
 	$(GO) mod verify

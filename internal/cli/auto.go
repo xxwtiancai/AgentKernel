@@ -194,24 +194,42 @@ func dispatch(args []string) int {
 		return run(append(append(prefix, "--"), args...))
 	}
 	start := time.Now()
-	slot, err := autorun.Acquire(root, cfg.Slots)
-	if err != nil {
-		return fail(1, err)
+	policy, setting := "fixed", ""
+	limit, yields := cfg.Slots, 0
+	if mode == "fixed" {
+		slot, err := autorun.Acquire(root, cfg.Slots)
+		if err != nil {
+			return fail(1, err)
+		}
+		defer slot.Close()
+	} else {
+		grant, err := autorun.Admit(root, cfg.Slots, who+"\x00"+id, func() autorun.Budget {
+			return currentBudget(cfg.Slots)
+		})
+		if err != nil {
+			return fail(1, err)
+		}
+		defer grant.Close()
+		limit, policy, yields = grant.Limit, grant.Reason, grant.Yields
+		setting = workerSetting(args, grant.Workers)
 	}
-	defer slot.Close()
 	if trace {
-		fmt.Fprintf(os.Stderr, "ak auto: agent=%s tool=%s mode=local waited_ms=%d\n", who, args[0], time.Since(start).Milliseconds())
+		fmt.Fprintf(os.Stderr, "ak auto: agent=%s tool=%s mode=local waited_ms=%d policy=%s limit=%d yields=%d %s\n",
+			who, args[0], time.Since(start).Milliseconds(), policy, limit, yields, setting)
 	}
-	return runLocal(path, args)
+	return runLocal(path, args, setting)
 }
 
 // Hold the lease only in the parent. A build daemon must not retain a slot
 // after its launcher exits. The child shares the original process group.
-func runLocal(path string, args []string) int {
+func runLocal(path string, args []string, setting string) int {
 	cmd := exec.Command(path)
 	cmd.Args = args
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.Env = append(os.Environ(), "AK_AUTO_ACTIVE=1")
+	if setting != "" {
+		cmd.Env = append(cmd.Env, setting)
+	}
 	signals := make(chan os.Signal, 4)
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
 	defer signal.Stop(signals)

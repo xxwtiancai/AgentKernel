@@ -51,7 +51,9 @@ def finish(proc):
 def demo(home):
     # A closed environment keeps agent config roots, shell hooks and Make
     # settings from the invoking terminal out of this disposable installation.
-    env = {"HOME": str(home), "TMPDIR": str(home), "PATH": os.defpath}
+    # This demonstration deliberately holds both seats until stdin is
+    # released. Force a two-slot control even on a memory-pressured host.
+    env = {"HOME": str(home), "TMPDIR": str(home), "PATH": os.defpath, "AK_AUTO": "fixed"}
     (home / "Makefile").write_text(RECIPE, encoding="utf-8")
     subprocess.run([AK, "auto", "install", "--shell", "zsh"], cwd=home, env=env,
                    check=True, stdout=subprocess.DEVNULL, timeout=10)

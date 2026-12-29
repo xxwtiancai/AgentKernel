@@ -220,7 +220,7 @@ def measure(args):
     tools = {a: (root / a / "bin/ak").resolve() for a in ("current", "adaptive")}
     path = str(Path(shutil.which("go")).parent) + os.pathsep + os.defpath
     ticks = host_ticks()
-    with tempfile.TemporaryDirectory(prefix="ak-compare-") as tmp:
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="ak-compare-") as tmp:
         shared = {"PATH": path, "GOCACHE": str(Path(tmp) / "go-cache"), "SHELL": "/bin/zsh",
                   "GOWORK": "off", "GOTOOLCHAIN": "local", "GOPATH": str(Path(tmp) / "go"),
                   "GOFLAGS": "", "GOPROXY": "off", "AK_AUTO_TRACE": "1", "LC_ALL": "C"}
@@ -228,7 +228,7 @@ def measure(args):
         for arm in ARMS:
             home = Path(tmp) / arm
             home.mkdir(mode=0o700)
-            env = dict(shared, HOME=str(home))
+            env = dict(shared, HOME=str(home), RIPSAW_HOME=str(home))
             if arm != "direct":
                 subprocess.run([tools[arm], "auto", "install", "--shell", "zsh"], cwd=home, env=env,
                                timeout=10, check=True, stdout=subprocess.DEVNULL)
