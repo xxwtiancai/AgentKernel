@@ -1,0 +1,111 @@
+name: Embedded SDKs
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: embed-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  packages:
+    name: Clean install / Python ${{ matrix.python }} and Node ${{ matrix.node }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: '3.10'
+            node: '18'
+          - python: '3.13'
+            node: '24'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Build and consume the published files outside the source tree
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir packages consumer
+          python -m pip wheel "$GITHUB_WORKSPACE" --no-deps --wheel-dir packages
+          npm pack "$GITHUB_WORKSPACE" --pack-destination packages
+          cd consumer
+          python -m venv env
+          env/bin/python -m pip install --no-index --no-deps ../packages/*.whl
+          npm install --ignore-scripts --no-audit --no-fund ../packages/*.tgz
+          cp "$GITHUB_WORKSPACE"/sdk/tests/{test_scheduler.py,scheduler.test.mjs,types.mts} .
+          cp "$GITHUB_WORKSPACE"/examples/{embed.py,embed.mjs} .
+          env/bin/python -m unittest -v test_scheduler
+          node --test scheduler.test.mjs
+          npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext types.mts
+          mkdir home
+          HOME="$PWD/home" env/bin/python -I embed.py
+          HOME="$PWD/home" node embed.mjs
+          test -z "$(ls -A home)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.node == '24'
+        with:
+          name: sdk-packages
+          path: ${{ runner.temp }}/packages/
+          if-no-files-found: error
+
+  commands:
+    name: OpenSandbox / ${{ matrix.lang }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [python, node]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Exercise the public SDK against a local OpenSandbox command service
+        shell: bash
+        env:
+          LANG_SDK: ${{ matrix.lang }}
+        run: |
+          cd "$RUNNER_TEMP"
+          mkdir client
+          cd client
+          cp "$GITHUB_WORKSPACE"/examples/opensandbox/*_demo.* .
+          if [[ "$LANG_SDK" == python ]]; then
+            python -m pip install "$GITHUB_WORKSPACE" opensandbox==1.3.1
+            cmd=(python python_demo.py)
+          else
+            npm pack "$GITHUB_WORKSPACE" --silent
+            npm install --ignore-scripts --no-audit --no-fund ./*.tgz @alibaba-group/opensandbox@1.3.1
+            cmd=(node node_demo.mjs)
+          fi
+          export EXECD_ACCESS_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(24))')"
+          echo "::add-mask::$EXECD_ACCESS_TOKEN"
+          cid=$(docker run -d --rm -e EXECD_ACCESS_TOKEN -p 127.0.0.1::44772 --pids-limit 64 --memory 256m --cpus 1 \
+            docker.io/opensandbox/execd@sha256:773e18fdef801f446f084bda3ed38271731e79549abf27e505a3e8cc8915cda8)
+          trap 'docker rm -f "$cid" >/dev/null || true' EXIT
+          addr=$(docker port "$cid" 44772/tcp)
+          export EXECD_PORT="${addr##*:}"
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 -H "X-EXECD-ACCESS-TOKEN: $EXECD_ACCESS_TOKEN" "http://$addr/ping"
+          python "$GITHUB_WORKSPACE/sdk/tests/endpoint_fixture.py" "${cmd[@]}"
