@@ -55,7 +55,7 @@ func (g *Grant) confirm(dir string, maximum int) error {
 // Admit runs entirely in the caller. The physical slots are still the hard
 // bound, even if another participant is a fixed-mode client.
 func Admit(dir string, maximum int, session string, sample func() Budget) (*Grant, error) {
-	t, err := register(dir, session)
+	t, err := register(dir, session, maximum)
 	if err != nil {
 		return nil, err
 	}

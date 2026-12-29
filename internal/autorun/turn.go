@@ -62,7 +62,7 @@ func (t *turn) find(lo, hi int64) (int64, bool, error) {
 	return lock.Start, true, nil
 }
 
-func register(dir, session string) (*turn, error) {
+func register(dir, session string, maximum int) (*turn, error) {
 	book, err := openRegular(filepath.Join(dir, "sessions"))
 	if err != nil {
 		return nil, err
@@ -73,21 +73,22 @@ func register(dir, session string) (*turn, error) {
 		return nil, err
 	}
 	t := &turn{book: book, mutex: mutex}
-	if err := t.join(session); err != nil {
+	if err := t.join(session, maximum); err != nil {
 		t.close()
 		return nil, err
 	}
 	return t, nil
 }
 
-func (t *turn) join(session string) error {
+func (t *turn) join(session string, maximum int) error {
 	if _, err := take(t.mutex, syscall.LOCK_EX); err != nil {
 		return err
 	}
 	defer syscall.Flock(int(t.mutex.Fd()), syscall.LOCK_UN)
 	hash := sha256.Sum256([]byte(session))
 	family := int64(binary.BigEndian.Uint32(hash[:4]))
-	floor, sibling := int64(-1), int64(-1)
+	floor, sibling, waiting := int64(-1), int64(-1), int64(-1)
+	active := 0
 	type span struct{ lo, hi int64 }
 	stack := []span{{0, 2 * running}}
 	for count := 0; len(stack) > 0; count++ {
@@ -104,6 +105,11 @@ func (t *turn) join(session string) error {
 			continue
 		}
 		round := (key &^ running) / stride
+		if key&running != 0 {
+			active++
+		} else if waiting == -1 || round < waiting {
+			waiting = round
+		}
 		if floor == -1 || round < floor {
 			floor = round
 		}
@@ -114,6 +120,11 @@ func (t *turn) join(session string) error {
 	}
 	// A new root joins the oldest outstanding round. A sibling gets a
 	// later turn. Empty rounds never hold capacity idle.
+	// A newly idle slot already belongs to a waiting round. A newcomer
+	// after release cannot displace the leader during the handoff gap.
+	if active < maximum && waiting >= 0 {
+		floor = waiting
+	}
 	round := max(floor, sibling+1)
 	if round >= running/stride {
 		return errors.New("local session round overflow")

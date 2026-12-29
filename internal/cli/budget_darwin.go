@@ -8,7 +8,8 @@ import (
 func hostCapacity(cpus int) capacity {
 	c := capacity{cpus: cpus}
 	if level, err := syscall.SysctlUint32("kern.memorystatus_vm_pressure_level"); err == nil {
-		c.memoryLow = level >= 2
+		c.memoryLow = level >= 4
+		c.warning = level == 2
 	}
 	// Darwin loadavg contains three 32-bit fixed-point samples and a
 	// naturally aligned long scale. Sysctl can strip a trailing zero.

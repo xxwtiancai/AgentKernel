@@ -42,5 +42,6 @@ func hostCapacity(cpus int) capacity {
 		avg, _ := strconv.ParseFloat(load[0], 64)
 		c.cpuBusy = avg > 2*float64(cpus)
 	}
+	c.warning = c.available > 0 && c.available < 1024<<20
 	return c
 }

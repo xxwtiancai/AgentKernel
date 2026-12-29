@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from statistics import median
@@ -186,7 +187,10 @@ def compare(rows, n, seed):
     report = {}
     for case in CASES:
         stats = {arm: [metrics(rows[b, case, arm]) for b in range(n)] for arm in ARMS}
-        report[case] = {}
+        decisions = Counter(entry.split("policy=")[-1].split()[0]
+                            for b in range(n) for job in rows[b, case, "adaptive"]["jobs"]
+                            for entry in job["trace"] if "policy=" in entry)
+        report[case] = {"admissions": dict(decisions)}
         for metric in METRICS:
             values = {a: [s[metric] for s in stats[a]] for a in ARMS}
             result = {a: round(median(v), 3) for a, v in values.items()}

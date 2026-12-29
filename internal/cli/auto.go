@@ -84,6 +84,8 @@ func auto(args []string) int {
 			return fail(1, err)
 		}
 		fmt.Printf("Installed for Codex (%s) and Claude Code\nLocal slots: %d/%d busy\nTools: %s\n", cfg.Shell, busy, cfg.Slots, strings.Join(cfg.Tools, ", "))
+		b := currentBudget(cfg.Slots)
+		fmt.Printf("Adaptive budget: %d slot(s), %d worker(s) per eligible tool, %s\n", b.Limit, b.Workers, b.Reason)
 		who, _ := agentSession()
 		if who == "" {
 			fmt.Println("Outside an agent shell. Run builds in a new Codex or Claude Code session to use the queue.")

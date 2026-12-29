@@ -1,12 +1,12 @@
 package cli
 
 import (
-	"fmt"
 	"os"
 	"runtime"
 	"strconv"
 	"strings"
 
+	"agentkernel/internal/adapter"
 	"agentkernel/internal/autorun"
 )
 
@@ -17,6 +17,7 @@ type capacity struct {
 	available uint64
 	memoryLow bool
 	cpuBusy   bool
+	warning   bool
 }
 
 func budget(c capacity, maximum int) autorun.Budget {
@@ -26,10 +27,14 @@ func budget(c capacity, maximum int) autorun.Budget {
 	switch {
 	case c.memoryLow || c.available > 0 && c.available < 512<<20:
 		n, reason = 1, "memory"
+	case c.warning:
+		n, reason = min(n, 2), "warning"
 	case c.cpuBusy || cores == 1:
-		n, reason = 1, "cpu"
+		// One-minute load can stay high after a build finishes. Do not
+		// serialize two independent roots on that historical signal.
+		n, reason = min(n, 2), "cpu"
 	}
-	workers := max(1, (cores-1+n-1)/n)
+	workers := max(1, (cores-1)/n)
 	if reason != "balanced" {
 		workers = 1
 	}
@@ -60,17 +65,10 @@ func workerSetting(args []string, workers int) string {
 		}
 		return "GOMAXPROCS=" + strconv.Itoa(workers)
 	case "cargo":
-		for _, k := range []string{"CARGO_BUILD_JOBS", "MAKEFLAGS", "CARGO_MAKEFLAGS", "MFLAGS"} {
-			if os.Getenv(k) != "" {
-				return ""
-			}
+		dir, err := os.Getwd()
+		if err == nil && adapter.LocalCargoLimit(args, dir, os.Environ()) {
+			return "CARGO_BUILD_JOBS=" + strconv.Itoa(workers)
 		}
-		for _, arg := range args[1:] {
-			if strings.HasPrefix(arg, "-j") || strings.HasPrefix(arg, "--jobs") {
-				return ""
-			}
-		}
-		return fmt.Sprintf("CARGO_BUILD_JOBS=%d", workers)
 	}
 	return ""
 }

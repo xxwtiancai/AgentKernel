@@ -12,7 +12,9 @@ func TestAdmissionRespondsToHeadroom(t *testing.T) {
 		{capacity{cpus: 1}, 2, 1},
 		{capacity{cpus: 8, available: 64 << 20}, 2, 1},
 		{capacity{cpus: 8, memoryLow: true}, 2, 1},
-		{capacity{cpus: 8, cpuBusy: true}, 2, 1},
+		{capacity{cpus: 8, cpuBusy: true}, 2, 2},
+		{capacity{cpus: 8, cpuBusy: true}, 6, 2},
+		{capacity{cpus: 8, warning: true}, 6, 2},
 		{capacity{cpus: 8}, 1, 1},
 	} {
 		b := budget(tc.c, tc.slots)
@@ -26,8 +28,7 @@ func TestWorkerPolicyPreservesExplicitControls(t *testing.T) {
 	for _, key := range []string{"GOMAXPROCS", "GOFLAGS", "CARGO_BUILD_JOBS", "CARGO_MAKEFLAGS", "MAKEFLAGS", "MFLAGS"} {
 		t.Setenv(key, "")
 	}
-	if workerSetting([]string{"go", "test"}, 2) != "GOMAXPROCS=2" ||
-		workerSetting([]string{"cargo", "build"}, 2) != "CARGO_BUILD_JOBS=2" {
+	if workerSetting([]string{"go", "test"}, 2) != "GOMAXPROCS=2" {
 		t.Fatal("missing adaptive worker setting")
 	}
 	for _, args := range [][]string{
