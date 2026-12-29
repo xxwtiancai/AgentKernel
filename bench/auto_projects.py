@@ -193,6 +193,8 @@ def execute(case, i, root, env, directory, start, groups, started, route):
     messages = [l for l in errors.decode().splitlines() if l.startswith("ak auto: ")]
     row = {"task": i, "project": project, "dispatched_ms": round((launched - start) / 1e6, 3), "offset_ms": offset,
            "exited_ms": round((exited - start) / 1e6, 3), "trace": messages}
+    if route:
+        row["background"] = b"ak priority: background=true" in errors.splitlines()
     return row, data, output
 
 

@@ -10,14 +10,14 @@ import local_schedulers as schedulers
 
 class SchedulerTests(unittest.TestCase):
     def test_all_orderings_are_balanced(self):
-        schedule = list(schedulers.schedule(12, 184953))
-        orders = [[arm for b, arm in schedule if b == i] for i in range(12)]
+        schedule = list(schedulers.schedule(10, 184953))
+        orders = [[arm for b, arm in schedule if b == i] for i in range(10)]
         for order in orders:
             self.assertCountEqual(order, schedulers.ARMS)
         for position in zip(*orders):
-            self.assertCountEqual(position, schedulers.ARMS * 3)
+            self.assertCountEqual(position, schedulers.ARMS * 2)
         adjacent = collections.Counter(pair for order in orders for pair in zip(order, order[1:]))
-        self.assertEqual(adjacent, {k: 3 for k in itertools.permutations(schedulers.ARMS, 2)})
+        self.assertEqual(adjacent, {k: 2 for k in itertools.permutations(schedulers.ARMS, 2)})
 
     def test_server_descendants_and_client_counted_once(self):
         listing = b"10 1 7\n11 10 12\n12 11 100\n20 1 25\n21 20 4\n40 1 800\n"
@@ -33,6 +33,16 @@ class SchedulerTests(unittest.TestCase):
                 if arm == "hostslot":
                     self.assertIn("background", cmd)
                     self.assertIn("claude" if i == 8 else "codex", cmd)
+
+    def test_receipts_must_correspond_to_the_actual_client(self):
+        proof = {"client": "hostslot", "same_server": True, "mode": "daemon", "receipts": [
+            dict(source="claude" if i == 8 else "codex", outcome="ok", exitCode=0) for i in range(9)
+        ]}
+        schedulers.audit("hostslot", proof)
+        for key, value in (("mode", "fallback"), ("client", "direct"), ("same_server", False),
+                           ("receipts", proof["receipts"][:-1])):
+            with self.assertRaises(ValueError):
+                schedulers.audit("hostslot", {**proof, key: value})
 
     def test_paired_metrics_keep_each_control(self):
         values = dict(direct=[10, 20], hostslot=[20, 40], ripsaw=[2, 4], ak=[8, 16])

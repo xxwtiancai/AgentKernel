@@ -38,6 +38,11 @@ func (c Config) validateReceipt() error {
 	}
 	files := c.Receipt.Files
 	expected := []string{"ak"}
+	if c.Shell == "none" {
+		expected = append(expected, "no-hooks")
+	} else if files["no-hooks"] != "" {
+		return errors.New("conflicting hook mode in installation receipt")
+	}
 	if c.Receipt.Adaptive || files["sessions"] != "" || files["session-gate"] != "" {
 		expected = append(expected, "sessions", "session-gate")
 	}

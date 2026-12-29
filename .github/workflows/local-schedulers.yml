@@ -70,7 +70,7 @@ jobs:
           make -C adaptive build
           cp adaptive/bin/ak bin/ak
           for tool in hostslot ripsaw; do
-            (cd "$tool" && CGO_ENABLED=0 go build -trimpath -buildvcs=true -o "../bin/$tool" "./cmd/$tool")
+            (cd "$tool" && go build -trimpath -buildvcs=true -o "../bin/$tool" "./cmd/$tool")
             go version -m "bin/$tool" > "results/$tool.txt"
             grep -F "vcs.revision=$(git -C "$tool" rev-parse HEAD)" "results/$tool.txt"
             grep -F 'vcs.modified=false' "results/$tool.txt"
@@ -78,7 +78,7 @@ jobs:
       - name: Run balanced mixed workloads and replay the report
         shell: bash
         run: |
-          python3 -u adaptive/bench/local_schedulers.py --root . --blocks 4 --output results/raw.jsonl | tee results/observed.txt
+          python3 -u adaptive/bench/local_schedulers.py --root . --blocks 10 --output results/raw.jsonl | tee results/observed.txt
           python3 adaptive/bench/local_schedulers.py --report results/raw.jsonl > results/report.txt
           grep '^SCHEDULERS ' results/observed.txt | diff -u - results/report.txt
           cat results/report.txt >> "$GITHUB_STEP_SUMMARY"

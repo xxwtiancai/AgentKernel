@@ -239,7 +239,9 @@ func dispatch(args []string) int {
 		return fail(1, err)
 	}
 	trace := os.Getenv("AK_AUTO_TRACE") == "1"
-	if !slices.Contains(cfg.Tools, args[0]) {
+	// An old shell can retain the shim directory across uninstall and
+	// reinstall. A private queue must not reactivate that shell.
+	if cfg.Shell == "none" && who != "custom" || !slices.Contains(cfg.Tools, args[0]) {
 		return execute(args)
 	}
 	if mode == "pool" {
@@ -255,11 +257,11 @@ func dispatch(args []string) int {
 		}
 		return run(append(append(prefix, "--"), args...))
 	}
-	return scheduleLocal(root, cfg.Slots, who, id, path, args, mode == "fixed")
+	return scheduleLocal(root, cfg.Slots, who, id, path, args, mode == "fixed", os.Getenv("AK_LOCAL_BACKGROUND") == "1")
 }
 
 // Both shims and explicit commands enter this path under the same installation lease.
-func scheduleLocal(root string, slots int, who, id, path string, args []string, fixed bool) int {
+func scheduleLocal(root string, slots int, who, id, path string, args []string, fixed, background bool) int {
 	start := time.Now()
 	policy, setting := "fixed", ""
 	limit, yields := slots, 0
@@ -290,12 +292,12 @@ func scheduleLocal(root string, slots int, who, id, path string, args []string, 
 		fmt.Fprintf(os.Stderr, "ak auto: agent=%s tool=%s mode=local waited_ms=%d policy=%s limit=%d yields=%d %s\n",
 			who, tool, time.Since(start).Milliseconds(), policy, limit, yields, setting)
 	}
-	return runLocal(path, args, setting)
+	return runLocal(path, args, setting, background)
 }
 
 // Hold the lease only in the parent. A build daemon must not retain a slot
 // after its launcher exits. The child shares the original process group.
-func runLocal(path string, args []string, setting string) int {
+func runLocal(path string, args []string, setting string, background bool) int {
 	cmd := exec.Command(path)
 	cmd.Args = args
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
@@ -308,6 +310,12 @@ func runLocal(path string, args []string, setting string) int {
 	defer signal.Stop(signals)
 	if err := cmd.Start(); err != nil {
 		return lookupError(err)
+	}
+	if background {
+		err := backgroundPriority(cmd.Process.Pid)
+		if os.Getenv("AK_AUTO_TRACE") == "1" {
+			fmt.Fprintf(os.Stderr, "ak priority: background=%t\n", err == nil)
+		}
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()

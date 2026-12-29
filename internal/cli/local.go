@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -19,11 +20,12 @@ import (
 func localCommand(action string, args []string) int {
 	f := flag.NewFlagSet("ak "+action, flag.ContinueOnError)
 	f.Usage = func() {
-		fmt.Fprintf(f.Output(), "Usage: ak %s [--session KEY] -- program [args...]\n", action)
+		fmt.Fprintf(f.Output(), "Usage: ak %s [--session KEY] [--background] -- program [args...]\n", action)
 		fmt.Fprintln(f.Output(), "Use ak auto install --no-hooks for a private local queue.")
 		fmt.Fprintln(f.Output(), "ak agent requires a session key or AK_SESSION. Only its supported child tools queue.")
 		fmt.Fprintln(f.Output(), "ak exec queues the command itself. Nested tasks reuse their parent's slot.")
 	}
+	background := f.Bool("background", os.Getenv("AK_LOCAL_BACKGROUND") == "1", "lower priority of scheduled children")
 	session := f.String("session", "", "stable session key")
 	*session = os.Getenv("AK_SESSION")
 	prefix, argv := args, []string(nil)
@@ -37,7 +39,13 @@ func localCommand(action string, args []string) int {
 		return fail(2, errors.New("expected -- followed by a program"))
 	}
 	who, id := agentSession()
-	if *session != "" || action == "agent" || f.NFlag() != 0 {
+	explicit := false
+	f.Visit(func(option *flag.Flag) {
+		if option.Name == "session" {
+			explicit = true
+		}
+	})
+	if *session != "" || action == "agent" || explicit {
 		if strings.TrimSpace(*session) == "" {
 			return fail(2, errors.New("a session key must be nonempty"))
 		}
@@ -77,7 +85,7 @@ func localCommand(action string, args []string) int {
 		return lookupError(err)
 	}
 	if action == "exec" {
-		return scheduleLocal(root, cfg.Slots, who, id, path, argv, false)
+		return scheduleLocal(root, cfg.Slots, who, id, path, argv, false, *background)
 	}
 	if mode := os.Getenv("AK_AUTO"); mode == "pool" || mode == "0" {
 		return fail(1, errors.New("unset AK_AUTO to start a locally scheduled agent"))
@@ -92,12 +100,40 @@ func localCommand(action string, args []string) int {
 	if err := os.Setenv("PATH", search); err != nil {
 		return fail(1, err)
 	}
+	if *background {
+		err = os.Setenv("AK_LOCAL_BACKGROUND", "1")
+	} else {
+		err = os.Unsetenv("AK_LOCAL_BACKGROUND")
+	}
+	if err != nil {
+		return fail(1, err)
+	}
+	if err := os.Setenv("AK_SESSION", id); err != nil {
+		return fail(1, err)
+	}
 	if err := os.Setenv("AK_AGENT_SESSION", id); err != nil {
 		return fail(1, err)
 	}
 	// The close-on-exec lease covers setup only. An idle agent must not
 	// hold a slot or prevent uninstall. Each child takes its own lease.
 	return fail(126, syscall.Exec(path, argv, os.Environ()))
+}
+
+// Only lower priority. The child is still our unreaped process, so its
+// PID cannot be reused by an unrelated job. The OS may deny this hint.
+func backgroundPriority(pid int) error {
+	current, err := syscall.Getpriority(syscall.PRIO_PROCESS, pid)
+	if err != nil {
+		return err
+	}
+	if runtime.GOOS == "linux" {
+		// Linux's raw syscall encodes nice as 20 minus the value.
+		current = 20 - current
+	}
+	if current >= 8 {
+		return nil
+	}
+	return syscall.Setpriority(syscall.PRIO_PROCESS, pid, 8)
 }
 
 func localSetupError(err error) int {

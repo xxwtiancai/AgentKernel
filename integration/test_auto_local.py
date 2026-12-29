@@ -1,9 +1,11 @@
 """Drive the public local queue through real, isolated executables."""
 
 import json
+import os
 import select
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -48,6 +50,27 @@ class LocalQueueTests(unittest.TestCase):
         self.call("auto", "uninstall")
         self.assertFalse((self.home / ".local").exists())
         self.assertEqual(before, {p: p.read_bytes() for p in self.home.rglob("*") if p.is_file()})
+
+    def test_missing_manifest_does_not_guess_private_installation_is_zsh(self):
+        self.install()
+        (self.home / ".local/share/agentkernel/auto/enabled.json").unlink()
+        settings = self.home / ".claude/settings.json"
+        settings.parent.mkdir()
+        settings.write_text("invalid and unrelated")
+        self.call("auto", "uninstall")
+        self.assertEqual(settings.read_text(), "invalid and unrelated")
+        self.assertFalse((self.home / ".local/share/agentkernel/auto").exists())
+
+    def test_old_agent_path_does_not_reactivate_after_private_install(self):
+        self.call("auto", "install", "--shell", "zsh")
+        shims = self.home / ".local/share/agentkernel/auto/shims"
+        stale = dict(self.env, CODEX_THREAD_ID="old", PATH=f"{shims}:{self.env['PATH']}")
+        self.call("auto", "uninstall")
+        self.install()
+        self.assertEqual(subprocess.check_output(["go", "test"], env=stale), b"0\n")
+        scoped = self.call("agent", "--session", "fresh", "--", "sh", "-c",
+                           'test "$AK_SESSION" = fresh && go test', env=dict(stale, AK_SESSION="outer"))
+        self.assertEqual(scoped.stdout, "1\n")
 
     def test_launch_scopes_only_its_own_children(self):
         self.install()
@@ -97,6 +120,29 @@ class LocalQueueTests(unittest.TestCase):
         self.assertEqual(result.stderr.count("mode=local"), 1)
         self.call("exec", "--", "missing-tool-38511", code=127)
         self.assertEqual(self.status()["busy"], 0)
+
+    def test_background_only_changes_the_scheduled_child(self):
+        self.install()
+        parent = os.getpriority(os.PRIO_PROCESS, 0)
+        for arguments in (["exec", "--background", "--"], ["exec", "--"]):
+            with subprocess.Popen([AK, *arguments, "/bin/sh", "-c", "echo $$; read -r release"],
+                                  cwd=self.home, env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True) as proc:
+                try:
+                    self.assertTrue(select.select([proc.stdout], [], [], 5)[0])
+                    pid = int(proc.stdout.readline())
+                    if "--background" in arguments:
+                        end = time.monotonic() + 3
+                        while os.getpriority(os.PRIO_PROCESS, pid) < 8 and time.monotonic() < end:
+                            time.sleep(.01)
+                        self.assertEqual(os.getpriority(os.PRIO_PROCESS, pid), max(parent, 8))
+                    else:
+                        self.assertEqual(os.getpriority(os.PRIO_PROCESS, pid), parent)
+                    self.assertEqual(os.getpriority(os.PRIO_PROCESS, proc.pid), parent)
+                finally:
+                    _, trace = proc.communicate("release\n", timeout=5)
+                if "--background" in arguments:
+                    self.assertIn("ak priority: background=true", trace)
 
     def test_refuse_unconfigured_or_ambiguous_commands(self):
         self.call("exec", "--", "touch", "bad", code=1)
