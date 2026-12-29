@@ -24,12 +24,14 @@ try {
   await writeFile(join(cwd, "cart.cjs"), "exports.total = xs => xs.reduce((a,b) => a+b, 0);");
   await writeFile(join(cwd, "cart.test.cjs"),
     "require('node:assert').equal(require('./cart.cjs').total([2,3]), 5);");
-  await Promise.all([
+  const results = await Promise.allSettled([
     queue.run("build", check("compile", "--check", "cart.cjs")),
     queue.run("build", check("full suite", "--test", "cart.test.cjs")),
     queue.run("review", check("quick check", "-e",
       "require('node:assert').equal(require('./cart.cjs').total([]), 0);")),
   ]);
+  const error = results.find(result => result.status === "rejected");
+  if (error) throw error.reason;
   assert.deepEqual(started, ["compile", "quick check", "full suite"]);
   console.log("All checks passed.", queue.status());
 } finally {

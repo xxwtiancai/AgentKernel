@@ -64,6 +64,42 @@ jobs:
           path: ${{ runner.temp }}/packages/
           if-no-files-found: error
 
+  playground:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check the live demo and its offline export
+        shell: bash
+        run: |
+          work="$RUNNER_TEMP/playground"
+          mkdir "$work"
+          node examples/playground/server.mjs --build "$work/playground.html"
+          node examples/playground/server.mjs &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:3000/ | cmp - "$work/playground.html"
+          cd "$work"
+          node "$GITHUB_WORKSPACE/sdk/tests/playground.mjs"
+          echo '::group::Rendered preview'
+          for width in 1152 390; do
+            cat preview-$width.png | base64 -w 3000 | sed "s/^/RENDER-$width /"
+          done
+          echo '::endgroup::'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: queue-lab
+          path: |
+            ${{ runner.temp }}/playground/playground.html
+            ${{ runner.temp }}/playground/preview-*.png
+          if-no-files-found: error
+
   commands:
     name: OpenSandbox / ${{ matrix.lang }}
     runs-on: ubuntu-24.04

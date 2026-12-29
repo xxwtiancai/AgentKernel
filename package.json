@@ -22,6 +22,7 @@
     "node": ">=18"
   },
   "scripts": {
+    "start": "node examples/playground/server.mjs",
     "demo": "node examples/embed.mjs",
     "test": "node --test sdk/tests/scheduler.test.mjs"
   }

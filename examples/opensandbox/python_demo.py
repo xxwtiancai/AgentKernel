@@ -21,7 +21,11 @@ async def check(sandbox: Sandbox) -> None:
         queue.run("build", tool, "prepare", ["/bin/echo", "prepare"]),
         queue.run("build", tool, "suite", ["/bin/echo", "suite"]),
         queue.run("review", tool, "review", ["/bin/echo", "review"]),
+        return_exceptions=True,
     )
+    for result in results:
+        if isinstance(result, BaseException):
+            raise result
     assert started == ["prepare", "review", "suite"]
     assert [r.exit_code for r in results] == [0, 0, 0]
     assert [r.logs.stdout[0].text.strip() for r in results] == ["prepare", "suite", "review"]

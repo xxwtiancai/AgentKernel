@@ -12,11 +12,15 @@ async function check(sandbox) {
       return sandbox.commands.run(["/bin/echo", label]);
     };
   }
-  const results = await Promise.all([
+  const settled = await Promise.allSettled([
     queue.run("build", tool("prepare")),
     queue.run("build", tool("suite")),
     queue.run("review", tool("review")),
   ]);
+  const results = settled.map(result => {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
+  });
   assert.deepEqual(started, ["prepare", "review", "suite"]);
   assert.deepEqual(results.map(r => r.exitCode), [0, 0, 0]);
   assert.deepEqual(results.map(r => r.logs.stdout[0].text.trim()), ["prepare", "suite", "review"]);

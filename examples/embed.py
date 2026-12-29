@@ -36,11 +36,15 @@ async def main():
             if code:
                 raise RuntimeError(f"{name} failed")
 
-        await asyncio.gather(
+        results = await asyncio.gather(
             queue.run("build", check, "compile", "-m", "py_compile", "cart.py"),
             queue.run("build", check, "full suite", "-m", "unittest"),
             queue.run("review", check, "quick check", "-c", "import cart; assert cart.total([]) == 0"),
+            return_exceptions=True,
         )
+        for result in results:
+            if isinstance(result, BaseException):
+                raise result
     assert started == ["compile", "quick check", "full suite"]
     print("All checks passed.", queue.status())
 
