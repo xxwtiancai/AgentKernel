@@ -38,6 +38,11 @@ func (c Config) validateReceipt() error {
 	}
 	files := c.Receipt.Files
 	expected := []string{"ak"}
+	if c.Shell == "none" {
+		expected = append(expected, "no-hooks")
+	} else if files["no-hooks"] != "" {
+		return errors.New("conflicting hook mode in installation receipt")
+	}
 	if c.Receipt.Adaptive || files["sessions"] != "" || files["session-gate"] != "" {
 		expected = append(expected, "sessions", "session-gate")
 	}
@@ -171,7 +176,7 @@ func update(cfg Config, install, preserve bool) (Config, error) {
 			cfg.Slots = old.Slots
 		}
 		if install && old.Shell != cfg.Shell {
-			return cfg, errors.New("uninstall the current shell integration before changing shells")
+			return cfg, errors.New("uninstall the current integration before changing its shell or hook mode")
 		}
 	}
 	if !install {
@@ -205,7 +210,7 @@ func update(cfg Config, install, preserve bool) (Config, error) {
 		}
 	}
 	var edits []edit
-	if cfg.Shell != "" {
+	if cfg.Shell != "" && cfg.Shell != "none" {
 		edits, err = planProfiles(cfg, install)
 		if err != nil {
 			return cfg, err

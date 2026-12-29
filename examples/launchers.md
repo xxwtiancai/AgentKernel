@@ -11,6 +11,37 @@ Keep approval, sandbox selection, cwd and command construction in the
 original launcher. AgentKernel only needs an argument vector, stable group
 keys and any resource declarations the project has authorized.
 
+## Share the local queue
+
+Use `ak auto install --no-hooks` once to prepare a private queue. Existing
+automatic installations can use the same commands without reinstalling.
+Give each independent agent process a stable session key and preserve its
+environment and PATH for tools. For example, from a source checkout, try
+
+```sh
+./bin/ak agent --session reviewer -- sh -c 'make -C examples check'
+```
+
+Replace the shell and its arguments with the actual agent command in
+your launcher. For a client that constructs its own PATH, integrate at
+the point where it dispatches approved tools. Pass an argument vector
+directly and propagate the tool's exit code.
+
+```python
+import subprocess
+
+
+def run_approved(ak, session, argv, cwd):
+    return subprocess.run([ak, "exec", "--session", session, "--", *argv], cwd=cwd).returncode
+```
+
+Use a trusted absolute path for `ak`. Keep the agent's existing sandbox
+and make the approval decision before invoking the wrapper. A long-lived
+agent or server launched with `exec` would occupy a slot until it exits.
+Use `agent` for the launcher itself. See [setup and teardown](../docs/agents.md#private-queue).
+
+The remaining examples use the optional Ripsaw pool.
+
 ## Preflight
 
 1. From each launcher, run `ak doctor --json`. Compare the pool IDs. When

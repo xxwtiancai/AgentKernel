@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Connect another CLI with `ak agent` or schedule one command with `ak exec`.
+  `ak auto install --no-hooks` prepares a private queue without changing
+  startup settings. `ak auto status --json` reports queue occupancy and
+  resource hints. `--background` requests lower priority on the scheduled
+  child. [Local launchers](examples/launchers.md#share-the-local-queue).
+
 - Give agent sessions turns by default and recheck CPU and memory pressure
   before each launch. Fresh installs use a ceiling of three commands on
   4+ CPUs and two elsewhere. Reinstalls keep the configured limit. Go and

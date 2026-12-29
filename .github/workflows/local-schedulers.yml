@@ -1,0 +1,97 @@
+name: Local scheduler comparison
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - internal/cli/local.go
+      - bench/local_schedulers.py
+      - bench/test_local_schedulers.py
+      - .github/workflows/local-schedulers.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: local-schedulers-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Mixed commands / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26]
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: adaptive
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: kernel
+          ref: bf8920464e9c8c59e456f054c3cd262ec996d3aa
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: shreeve/ripsaw
+          ref: c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6
+          path: ripsaw
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: golang/sync
+          ref: 1f920df1e8fcf601d1aaf0f2ea500e1d2ccce105
+          path: sync
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ryusenkei-inc/hostslot
+          ref: 91c979692809865b356482dd8b160a56bb85ae55
+          path: hostslot
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: stable
+          cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Build clients from clean pinned checkouts
+        shell: bash
+        run: |
+          mkdir bin results
+          make -C adaptive build
+          cp adaptive/bin/ak bin/ak
+          for tool in hostslot ripsaw; do
+            (cd "$tool" && go build -trimpath -buildvcs=true -o "../bin/$tool" "./cmd/$tool")
+            go version -m "bin/$tool" > "results/$tool.txt"
+            grep -F "vcs.revision=$(git -C "$tool" rev-parse HEAD)" "results/$tool.txt"
+            grep -F 'vcs.modified=false' "results/$tool.txt"
+          done
+      - name: Run balanced mixed workloads and replay the report
+        shell: bash
+        run: |
+          python3 -u adaptive/bench/local_schedulers.py --root . --blocks 10 --seed 784123 --output results/raw.jsonl | tee results/observed.txt
+          python3 adaptive/bench/local_schedulers.py --report results/raw.jsonl > results/report.txt
+          grep '^SCHEDULERS ' results/observed.txt | diff -u - results/report.txt
+          {
+            echo "### Mixed scheduler comparison on $RUNNER_OS"
+            echo "Ten balanced blocks. Metrics include a late test, foreground probe, batch elapsed time and peaks."
+            echo '~~~json'
+            cat results/report.txt
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with:
+          name: schedulers-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 30

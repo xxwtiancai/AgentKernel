@@ -7,6 +7,19 @@ automatic local path has a separate, process-local execution boundary.
 
 ## Automatic local admission
 
+The [launcher](../internal/cli/local.go) has two distinct lifetimes.
+`ak agent` sets a scoped PATH and session key and replaces the launcher
+process without taking a slot. A supported child found through that PATH
+uses the normal shim. `ak exec` submits one complete argument vector,
+including tools outside the shim list, to the same local queue. It
+preserves nested tool calls without taking another slot. Neither requires
+a socket or a change to the caller's approval policy.
+
+A private installation records the `none` mode and a separate identifying
+file. If the manifest disappears, recovery can still distinguish this
+mode from an old Zsh installation. Stale agent paths with only built-in
+Codex or Claude markers cannot activate a new private installation.
+
 The [local wrapper](../internal/autorun/slots.go) holds the shared installation
 lease while waiting and running. This keeps the files used for locking stable
 and prevents reconfiguration or uninstall from splitting a live queue.

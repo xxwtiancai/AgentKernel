@@ -23,6 +23,7 @@ func digest(content []byte) string {
 func assetNames() map[string][]byte {
 	names := map[string][]byte{"ak": nil, "bash-env.sh": []byte(activation)}
 	names["sessions"], names["session-gate"] = []byte{}, []byte{}
+	names["no-hooks"] = []byte("AgentKernel private queue v1\n")
 	for _, tool := range Tools() {
 		names[filepath.Join("shims", tool)] = shim(tool)
 	}
@@ -62,6 +63,12 @@ func recoverLegacy(root string, cfg *Config) error {
 	}
 	// An interrupted teardown may have lost the manifest before the
 	// managed entries were removed. Only recover after identifying ak.
+	if r.Files["no-hooks"] != "" {
+		if cfg.Shell != "" && cfg.Shell != "none" || r.Files["bash-env.sh"] != "" {
+			return errors.New("conflicting startup settings in private queue")
+		}
+		cfg.Shell = "none"
+	}
 	if cfg.Shell == "" {
 		cfg.Shell = "zsh"
 		if r.Files["bash-env.sh"] != "" {
@@ -71,6 +78,12 @@ func recoverLegacy(root string, cfg *Config) error {
 			return err
 		}
 	}
+	for _, path := range []string{filepath.Dir(root), root, filepath.Join(root, "shims")} {
+		r.Dirs[path] = true
+	}
+	if cfg.Shell == "none" {
+		return nil
+	}
 	r.Profiles[cfg.ClaudeSettings] = profileOrigin{}
 	if cfg.Shell == "bash" {
 		r.Profiles[cfg.CodexConfig] = profileOrigin{}
@@ -79,9 +92,6 @@ func recoverLegacy(root string, cfg *Config) error {
 		for _, name := range []string{".zshenv", ".zprofile"} {
 			r.Profiles[filepath.Join(home, name)] = profileOrigin{}
 		}
-	}
-	for _, path := range []string{filepath.Dir(root), root, filepath.Join(root, "shims")} {
-		r.Dirs[path] = true
 	}
 	return nil
 }
@@ -106,6 +116,9 @@ func planAssets(root string, cfg Config, install bool) ([]edit, error) {
 		wanted["ak"], err = os.ReadFile(self)
 		if err != nil {
 			return nil, err
+		}
+		if cfg.Shell == "none" {
+			wanted["no-hooks"] = names["no-hooks"]
 		}
 		if cfg.Shell == "bash" {
 			wanted["bash-env.sh"] = names["bash-env.sh"]

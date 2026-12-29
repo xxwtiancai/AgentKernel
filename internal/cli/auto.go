@@ -16,13 +16,14 @@ import (
 	"agentkernel/internal/autorun"
 )
 
-const autoUsage = `Usage: ak auto install [--slots N] [--shell zsh|bash]
-       ak auto status
+const autoUsage = `Usage: ak auto install [--slots N] [--shell zsh|bash | --no-hooks]
+       ak auto status [--json]
        ak auto uninstall
 
 Install once from a regular terminal, then restart Codex or Claude Code.
-Installation edits the user's shell or Codex settings and adds one Claude
-Code startup hook. Supported builds keep their sandbox. No server needed.
+Use --no-hooks for ak agent and ak exec without editing shell or agent settings.
+Otherwise installation edits the user's shell or Codex settings and adds one
+Claude Code startup hook. Supported builds keep their sandbox. No server needed.
 Run ak auto status for the tool list. Ordinary terminals stay outside the queue.
 Fresh installs use 3 slots on 4+ CPUs and 2 otherwise. Upgrades keep the limit.
 Use AK_AUTO=fixed for the ceiling without pressure control or session turns.
@@ -38,6 +39,7 @@ func auto(args []string) int {
 	if args[0] == "install" {
 		f := flag.NewFlagSet("ak auto install", flag.ContinueOnError)
 		f.Usage = func() { fmt.Fprint(f.Output(), autoUsage) }
+		private := f.Bool("no-hooks", false, "install only private queue files and tool shims")
 		slots := f.Int("slots", defaultSlots(), "maximum shared local command slots")
 		shell := f.String("shell", filepath.Base(os.Getenv("SHELL")), "agent shell")
 		if err := f.Parse(args[1:]); err != nil {
@@ -52,19 +54,34 @@ func auto(args []string) int {
 			}
 		}
 		install := autorun.InstallDefault
+		shellSet := false
 		f.Visit(func(option *flag.Flag) {
+			if option.Name == "shell" {
+				shellSet = true
+			}
 			if option.Name == "slots" {
 				install = autorun.Install
 			}
 		})
+		if *private {
+			if shellSet {
+				return fail(2, errors.New("choose --no-hooks or --shell"))
+			}
+			*shell = "none"
+		}
 		cfg, err := install(*shell, *slots)
 		if err != nil {
 			return fail(1, err)
 		}
+		if cfg.Shell == "none" {
+			fmt.Printf("Private queue ready for ak agent and ak exec. Startup files unchanged.\nLocal slots: %d\nTools: %s\n", cfg.Slots, strings.Join(cfg.Tools, ", "))
+			return 0
+		}
 		fmt.Printf("Installed for Codex (%s) and Claude Code. Restart both agents.\nLocal slots: %d\nTools: %s\n", cfg.Shell, cfg.Slots, strings.Join(cfg.Tools, ", "))
 		return 0
 	}
-	if len(args) != 1 {
+	asJSON := len(args) == 2 && args[0] == "status" && args[1] == "--json"
+	if len(args) != 1 && !asJSON {
 		return fail(2, errors.New(autoUsage))
 	}
 	switch args[0] {
@@ -81,6 +98,9 @@ func auto(args []string) int {
 		}
 		cfg, err := autorun.Load(root)
 		if errors.Is(err, os.ErrNotExist) {
+			if asJSON {
+				return emit(map[string]bool{"installed": false})
+			}
 			fmt.Println("AgentKernel auto is not installed.")
 			return 0
 		}
@@ -91,21 +111,40 @@ func auto(args []string) int {
 		if err != nil {
 			return fail(1, err)
 		}
-		fmt.Printf("Installed for Codex (%s) and Claude Code\nLocal slots: %d/%d busy\nTools: %s\n", cfg.Shell, busy, cfg.Slots, strings.Join(cfg.Tools, ", "))
 		pending, err := autorun.Waiting(root)
-		if errors.Is(err, os.ErrNotExist) {
+		legacy := errors.Is(err, os.ErrNotExist) && (cfg.Receipt == nil || !cfg.Receipt.Adaptive)
+		if err != nil && !legacy {
+			return fail(1, err)
+		}
+		b := currentBudget(cfg.Slots)
+		if asJSON {
+			result := map[string]any{
+				"installed": true, "shell": cfg.Shell, "tools": append([]string{}, cfg.Tools...),
+				"slots": cfg.Slots, "busy": busy, "adaptive": !legacy,
+			}
+			if !legacy {
+				result["waiting"], result["limit"], result["policy"] = pending, b.Limit, b.Reason
+				result["workers"], result["max_workers"] = b.Workers, max(b.Workers, b.QuietWorkers)
+			}
+			return emit(result)
+		}
+		if cfg.Shell == "none" {
+			fmt.Println("Private queue for ak agent and ak exec. Startup files unchanged.")
+		} else {
+			fmt.Printf("Installed for Codex (%s) and Claude Code\n", cfg.Shell)
+		}
+		fmt.Printf("Local slots: %d/%d busy\nTools: %s\n", busy, cfg.Slots, strings.Join(cfg.Tools, ", "))
+		if legacy {
 			fmt.Println("Legacy fixed installation. Reinstall to enable adaptive scheduling.")
 			return 0
 		}
-		if err != nil {
-			return fail(1, err)
-		}
 		fmt.Printf("Adaptive queue: %d waiting\n", pending)
-		b := currentBudget(cfg.Slots)
 		fmt.Printf("Adaptive budget: %d slot(s), %d to %d worker(s) per eligible tool, %s\n",
 			b.Limit, b.Workers, max(b.Workers, b.QuietWorkers), b.Reason)
 		who, _ := agentSession()
-		if who == "" {
+		if who == "" && cfg.Shell == "none" {
+			fmt.Println("Use ak agent --session NAME -- agent-cli or ak exec -- command.")
+		} else if who == "" {
 			fmt.Println("Outside an agent shell. Run builds in a new Codex or Claude Code session to use the queue.")
 		} else {
 			fmt.Printf("Current agent: %s, shims on PATH: %t\n", who, slices.Contains(filepath.SplitList(os.Getenv("PATH")), filepath.Join(root, "shims")))
@@ -117,6 +156,9 @@ func auto(args []string) int {
 }
 
 func agentSession() (string, string) {
+	if id := os.Getenv("AK_AGENT_SESSION"); id != "" {
+		return "custom", id
+	}
 	if id := os.Getenv("CLAUDE_CODE_SESSION_ID"); id != "" || os.Getenv("CLAUDECODE") != "" {
 		return "claude", id
 	}
@@ -197,7 +239,9 @@ func dispatch(args []string) int {
 		return fail(1, err)
 	}
 	trace := os.Getenv("AK_AUTO_TRACE") == "1"
-	if !slices.Contains(cfg.Tools, args[0]) {
+	// An old shell can retain the shim directory across uninstall and
+	// reinstall. A private queue must not reactivate that shell.
+	if cfg.Shell == "none" && who != "custom" || !slices.Contains(cfg.Tools, args[0]) {
 		return execute(args)
 	}
 	if mode == "pool" {
@@ -213,36 +257,47 @@ func dispatch(args []string) int {
 		}
 		return run(append(append(prefix, "--"), args...))
 	}
+	return scheduleLocal(root, cfg.Slots, who, id, path, args, mode == "fixed", os.Getenv("AK_LOCAL_BACKGROUND") == "1")
+}
+
+// Both shims and explicit commands enter this path under the same installation lease.
+func scheduleLocal(root string, slots int, who, id, path string, args []string, fixed, background bool) int {
 	start := time.Now()
 	policy, setting := "fixed", ""
-	limit, yields := cfg.Slots, 0
-	if mode == "fixed" {
-		slot, err := autorun.Acquire(root, cfg.Slots)
+	limit, yields := slots, 0
+	if fixed {
+		slot, err := autorun.Acquire(root, slots)
 		if err != nil {
 			return fail(1, err)
 		}
 		defer slot.Close()
 	} else {
-		grant, err := autorun.Admit(root, cfg.Slots, who+"\x00"+id, func() autorun.Budget {
-			return currentBudget(cfg.Slots)
+		grant, err := autorun.Admit(root, slots, who+"\x00"+id, func() autorun.Budget {
+			return currentBudget(slots)
 		})
 		if err != nil {
 			return fail(1, err)
 		}
 		defer grant.Close()
 		limit, policy, yields = grant.Limit, grant.Reason, grant.Yields
-		setting = workerSetting(args, launchWorkers(args, grant.Budget))
+		if autorun.Match(args[0], args[1:]) {
+			setting = workerSetting(args, launchWorkers(args, grant.Budget))
+		}
 	}
-	if trace {
+	if os.Getenv("AK_AUTO_TRACE") == "1" {
+		tool := args[0]
+		if !slices.Contains(autorun.Tools(), tool) {
+			tool = "external"
+		}
 		fmt.Fprintf(os.Stderr, "ak auto: agent=%s tool=%s mode=local waited_ms=%d policy=%s limit=%d yields=%d %s\n",
-			who, args[0], time.Since(start).Milliseconds(), policy, limit, yields, setting)
+			who, tool, time.Since(start).Milliseconds(), policy, limit, yields, setting)
 	}
-	return runLocal(path, args, setting)
+	return runLocal(path, args, setting, background)
 }
 
 // Hold the lease only in the parent. A build daemon must not retain a slot
 // after its launcher exits. The child shares the original process group.
-func runLocal(path string, args []string, setting string) int {
+func runLocal(path string, args []string, setting string, background bool) int {
 	cmd := exec.Command(path)
 	cmd.Args = args
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
@@ -255,6 +310,12 @@ func runLocal(path string, args []string, setting string) int {
 	defer signal.Stop(signals)
 	if err := cmd.Start(); err != nil {
 		return lookupError(err)
+	}
+	if background {
+		err := backgroundPriority(cmd.Process.Pid)
+		if os.Getenv("AK_AUTO_TRACE") == "1" {
+			fmt.Fprintf(os.Stderr, "ak priority: background=%t\n", err == nil)
+		}
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()

@@ -4,6 +4,10 @@
 
 **开发预览 · 2026-12-29。** 当前实现可从源码构建。实测报告中的版本号用于识别当时的本地构建，项目尚未发布稳定版。
 
+## 通用本地调度 · 2026-12-29
+
+[命令行 Agent 和单条命令](agents.zh-CN.md#私有队列)可以共享同一条本地队列，私有安装不改启动配置。[集成测试](../integration/test_auto_local.py)覆盖旧 Shell、配置文件异常或丢失、嵌套命令、优先级、跨入口竞争和卸载。后台模式只尝试降低已放行命令的调度优先级。[托管对照实验](scheduler-comparison.zh-CN.md)包含默认和后台两种模式、直接执行、Hostslot 和原版 Ripsaw。命令级实测不能证明所有 IDE 都能自动接入。
+
 ## 默认调度 · 2026-12-29
 
 [旧版失败记录](https://github.com/xxwtiancai/AgentKernel/actions/runs/52430462434)显示，同一会话的第二条命令会抢在另一个会话的第一条命令前启动。现在的[安装后集成测试](../integration/test_auto.py)让 Codex 和 Claude Code 使用相同的原始 ID，逐个放行真实进程，检查四轮竞争中的启动次数差。还覆盖旧版升级、卸载凭据损坏和保留原配置。[压力恢复测试](../internal/autorun/admit_test.go)用可控读数验证放行前收紧上限、退回空位和恢复并发。

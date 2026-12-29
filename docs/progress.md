@@ -6,6 +6,16 @@
 current implementation. Version names in the evidence identify local
 builds. The project has not issued a stable release.
 
+## General local scheduling · 2026-12-29
+
+One queue now serves [scoped launchers and direct commands](agents.md#private-queue).
+A clean private installation writes no startup settings. [Integration tests](../integration/test_auto_local.py)
+cover stale shells, corrupted or missing settings, nested commands, priority,
+concurrent launchers and uninstall. The optional background policy targets
+only the admitted command. The [hosted comparison](scheduler-comparison.md)
+tracks both modes, unwrapped execution, Hostslot and stock Ripsaw.
+Tool-level measurements do not establish compatibility with every IDE.
+
 ## Default scheduling · 2026-12-29
 
 The [cross-session regression](https://github.com/xxwtiancai/AgentKernel/actions/runs/52430462434)

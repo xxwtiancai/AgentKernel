@@ -1,4 +1,4 @@
-# Queue builds from Codex and Claude Code
+# Share a local queue across coding agents
 
 [简体中文](agents.zh-CN.md) · [Project home](../README.md) · [Manual submission and locks](usage.md)
 
@@ -6,6 +6,46 @@ When one agent builds while another runs tests, each tool can independently
 try to use all your CPU time. With automatic setup you can keep asking for
 `npm test`. Matching commands wait for a slot and then run in their original
 working directory and sandbox.
+
+## Private queue
+
+Choose this setup for an agent launcher, task runner or CI-style script
+that should leave your profiles and agent settings alone. Use it from a
+trusted checkout. The automatic setup below is a separate option.
+
+```sh
+make build
+./bin/ak auto install --no-hooks
+./bin/ak agent --session review -- sh -c 'make -C examples check'
+./bin/ak exec --session tests -- go test ./internal/replay
+./bin/ak auto status --json
+```
+
+- `ak agent --session review -- your-agent` replaces itself with the launcher.
+  Matchable builds and tests queue when the launcher passes its PATH and
+  environment through. A login shell, absolute tool paths, a filtered
+  environment or a remote machine can bypass that route. Use a trace to check.
+  An idle launcher holds no slot.
+- `ak exec --session review -- python3 custom_check.py` admits the exact
+  foreground command. Use this for tools outside the automatic list. Both
+  routes work with an existing automatic install. Keep the approval decision,
+  sandbox, current directory and argument vector under the caller's control.
+- Give each independent session a stable key via `--session` or `AK_SESSION`.
+  Reuse it across tasks. Without either, `exec` uses a detected agent ID
+  or a common manual account. Nested scheduled calls inherit their parent.
+- Add `--background` before `--` for nonurgent work. After launch the wrapper
+  requests a nice value of at least 8 on the child, leaving the launcher
+  alone. This is best effort. A program may have spawned threads already.
+  The command still runs if the OS declines. Use `AK_AUTO_TRACE=1` to see
+  the outcome. Omit the flag to keep normal priority.
+- `ak auto status --json` reports the physical ceiling, busy slots, pending
+  adaptive commands and the current worker and admission budget. It reveals
+  no command arguments or session keys. The snapshot can change immediately.
+
+The private installation stores a client, shims, lock files, a mode marker
+and a receipt under `~/.local/share/agentkernel/auto`. Run
+`./bin/ak auto uninstall` after jobs drain to remove them. Restart old
+agent shells to discard stale paths. Uninstall before switching setup modes.
 
 ## Set up once
 

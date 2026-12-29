@@ -1,8 +1,28 @@
-# 让 Codex 和 Claude Code 自动排队
+# 让多个编程 Agent 共用一条本地队列
 
 [English](agents.md) · [中文首页](../README.zh-CN.md) · [手动提交与具名锁](usage.zh-CN.md)
 
 如果你同时开着 Codex 和 Claude Code，一个在编译，另一个在跑测试，两个工具各自选择的并发度可能把机器占满。自动接入后，你仍然可以直接说「跑一下 `npm test`」。匹配的命令先等一个空位，然后在原来的工作目录和沙箱里执行。
+
+## 私有队列
+
+如果你用自定义 Agent 启动器、任务执行器或构建脚本，希望保持个人启动配置不变，可以在可信源码目录使用以下方式。它和下方自动接入二选一。
+
+```sh
+make build
+./bin/ak auto install --no-hooks
+./bin/ak agent --session review -- sh -c 'make -C examples check'
+./bin/ak exec --session tests -- go test ./internal/replay
+./bin/ak auto status --json
+```
+
+- `ak agent --session review -- 你的启动命令` 直接启动 Agent，本身不占执行槽。Agent 保留 PATH 和环境变量时，它调用的受支持构建与测试才会进入队列。登录 Shell、经过滤的环境、绝对路径或远程执行都可能绕过入口，请用跟踪信息确认。
+- `ak exec --session review -- python3 custom_check.py` 直接调度指定的前台命令，适合支持列表之外的工具。两个入口都能复用现有的自动安装。调用方仍负责审批、沙箱、工作目录和参数。
+- 给每个独立会话一个稳定标识，通过 `--session` 或 `AK_SESSION` 设置，同一会话的任务重复使用。未指定时，`exec` 使用检测到的 Agent 身份，没有身份则共用手动任务分组。嵌套调用复用父任务的执行机会。
+- 非紧急任务可在 `--` 前加 `--background`。包装器在启动后尝试将子进程的 nice 值调到至少 8，启动器自身优先级不变。此时子进程可能已经创建其他线程。系统拒绝调整时任务仍会继续。设置 `AK_AUTO_TRACE=1` 可查看结果。默认保留正常优先级。
+- `ak auto status --json` 显示并发上限、槽位占用、等待命令数，以及当前预算。快照不包含命令参数或会话标识，实际放行时会再次检查。
+
+私有安装在 `~/.local/share/agentkernel/auto` 中保存客户端、命令入口、锁文件、模式标记和安装清单。等任务结束后执行 `./bin/ak auto uninstall` 清理，重启旧会话以清除路径缓存。切换接入模式前需要卸载原模式。
 
 ## 配置一次
 
