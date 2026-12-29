@@ -1,5 +1,4 @@
 // @ts-check
-import { plan } from "agentkernel-scheduler/coordination";
 
 /** @typedef {import("@getpaseo/plugin/server").AgentToolContext} ToolContext */
 
@@ -8,17 +7,23 @@ import { plan } from "agentkernel-scheduler/coordination";
  * target and saves a Paseo message ID before calling this function once.
  * @param {ToolContext["paseo"]} paseo
  * @param {import("agentkernel-scheduler/coordination").Action} action
- * @param {{ text: string, messageId: string }} approved
+ * @param {{ text: string, messageId: string, attached?: readonly string[] }} approved
  * @returns {Promise<{ kind: "receipt", action: string, evidence: "unknown" } | undefined>}
  */
-export async function queueStart(paseo, action, approved) {
+export async function queueTurn(paseo, action, approved) {
   const { intent } = action;
-  if (action.state !== "inflight" || intent.kind !== "start" || intent.messageIds.length) {
-    throw new Error("Expected a claimed start without attached messages");
+  if (action.state !== "inflight" || (intent.kind !== "start" && intent.kind !== "resume")) {
+    throw new Error("Expected a claimed turn");
+  }
+  // The host must resolve and authorize exactly this turn's inputs.
+  const attached = approved.attached ?? [];
+  if (intent.messageIds.length !== attached.length || intent.messageIds.some((id, i) => id !== attached[i])) {
+    throw new Error("The approved inputs do not match this turn");
   }
   if (!approved.messageId || !approved.text) throw new Error("Missing approved dispatch");
   const envelope = JSON.stringify({
-    task: intent.task, attempt: intent.attempt, instruction: approved.text, reportTool: "ak_report",
+    task: intent.task, attempt: intent.attempt, grant: intent.grant,
+    instruction: approved.text, reportTool: "ak_report",
   });
   try {
     await paseo.agents.ref(intent.target).send(envelope, {
@@ -33,24 +38,27 @@ export async function queueStart(paseo, action, approved) {
 }
 
 /**
- * Called inside the host's authorized transaction. The agent cannot choose
- * the scope, sender, task, event ID or owner in its tool input.
+ * The host supplies the authenticated caller and an authorized projection.
+ * A delayed answer to the PREVIOUS turn of this same attempt is not current.
  * @param {import("agentkernel-scheduler/coordination").Snapshot} snapshot
- * @param {import("agentkernel-scheduler/coordination").Context} context
  * @param {Pick<ToolContext, "agent">} caller
- * @param {{ attempt: string, result: string, outcome: "succeeded" | "failed" }} report
- * @param {string} eventId
+ * @param {{ attempt: string, grant: string, result: string, outcome: "succeeded" | "failed" }} report
+ * @returns {import("agentkernel-scheduler/coordination").Event}
  */
-export function previewReport(snapshot, context, caller, report, eventId) {
-  const { attempt, result, outcome } = report;
+export function reportEvent(snapshot, caller, report) {
+  const { attempt, grant, result, outcome } = report;
   const task = snapshot.tasks.find(t => t.current === attempt);
-  if (!attempt || !task || task.target !== caller.agent.id || snapshot.pending.some(
-    a => a.state === "ready" && a.intent.kind === "start" && a.intent.attempt === attempt,
-  )) {
-    throw new Error("Report does not match this agent's current attempt");
+  const execution = snapshot.attempts.find(a => a.id === attempt);
+  if (!attempt || !grant || !task || task.target !== caller.agent.id || !execution ||
+      execution.stopRequested || execution.phase === "parked" ||
+      (execution.turnGrant ?? execution.grant) !== grant ||
+      (execution.phase === "ended" && (task.result !== result || task.status !== outcome)) ||
+      snapshot.pending.some(a => a.state === "ready" &&
+        (a.intent.kind === "start" || a.intent.kind === "resume") && a.intent.attempt === attempt)) {
+    throw new Error("Report does not match this agent's claimed turn");
   }
-  return plan(snapshot, {
-    schema: 1, scope: snapshot.scope, id: eventId, actor: caller.agent.id,
-    fact: { kind: "report", attempt, result, outcome },
-  }, context);
+  return {
+    schema: 1, scope: snapshot.scope, id: JSON.stringify(["report", attempt, grant]), actor: caller.agent.id,
+    fact: { kind: "report", attempt, grant, result, outcome },
+  };
 }

@@ -447,3 +447,72 @@ test("cross-scope input, unknown schemas, and forged senders cannot submit actio
   }));
   assert.deepEqual(h.state, empty());
 });
+
+test("a late report from an earlier turn cannot finish a resumed attempt", () => {
+  const h = host();
+  h.apply("lead", submit("parent"));
+  const parent = running(h, "parent");
+  h.apply("w1", park(parent, child("child", "w2")));
+  const sub = running(h, "child");
+  h.apply("w2", report(sub.attempt, "child done"));
+  h.release(sub.grant);
+  const current = running(h, "parent");
+  const early = h.apply("w1", { ...report(parent.attempt, "too early"), grant: parent.grant });
+  assert.ok(early.reasons.some(r => r.code === "stale"));
+  assert.equal(h.task("parent").status, "active");
+  h.release(current.grant);
+  h.apply("w1", { ...report(current.attempt, "valid"), grant: current.grant });
+  assert.equal(h.task("parent").result, "valid");
+});
+
+test("a claimed handoff never accepts the former owner's answer and waits for stop evidence", () => {
+  const h = host();
+  h.ctx.targets.lead = target("idle", ["wake"]);
+  h.ctx.targets.next = target("idle", ["wake"]);
+  h.apply("lead", submit("parent"));
+  const parent = running(h, "parent");
+  h.apply("w1", park(parent, { kind: "question", id: "q", to: "lead", body: "status", followOwner: true }));
+  const responder = h.state.tasks.find(t => t.question === "q");
+  const [oldAction] = starts(h.tick(responder.id));
+  h.state.pending.find(a => a.id === oldAction.id).state = "inflight";
+  const change = h.apply("lead", { kind: "handoff", task: "parent", epoch: 0, to: "next" });
+  assert.deepEqual(starts(change), []);
+  const cancel = change.actions.find(a => a.intent.kind === "cancel");
+  h.receipt(oldAction, "accepted");
+  h.apply("lead", report(oldAction.intent.attempt, "obsolete"));
+  assert.equal(h.state.mail.some(m => m.kind === "answer"), false);
+  h.receipt(cancel, "stopped");
+  const [replacement] = starts(h.tick(...h.state.tasks.map(t => t.id)));
+  assert.equal(replacement.intent.target, "next");
+  assert.deepEqual(replacement.intent.messageIds, ["q"]);
+});
+
+test("a rejected old delivery is never re-queued after stop", () => {
+  const h = host();
+  h.ctx.targets.lead = target("busy", ["steer", "queue"]);
+  h.apply("lead", submit("a"));
+  const a = running(h, "a");
+  const sent = h.apply("w1", park(a, { kind: "question", id: "q", to: "lead", body: "Review?" }));
+  const d = sent.actions.find(a => a.intent.kind === "deliver");
+  h.receipt(d, "unknown");
+  h.apply("lead", { kind: "stop", task: "a", epoch: 0 });
+  const after = h.receipt(d, "rejected");
+  assert.equal(h.task("a").status, "cancelled");
+  assert.ok(!after.actions.some(a => a.intent.kind === "deliver"));
+  assert.equal(h.state.mail.find(m => m.id === "q").delivery, "suppressed");
+});
+
+test("a stopped attempt without provider cancellation can settle only with host evidence", () => {
+  const h = host();
+  h.ctx.targets.w1.caps.cancel = false;
+  h.apply("lead", submit("a"));
+  const a = running(h, "a");
+  h.apply("lead", { kind: "stop", task: "a", epoch: 0 });
+  const confirmed = { kind: "stopped", attempt: a.attempt, grant: a.grant };
+  assert.throws(() => h.apply("w1", confirmed));
+  h.apply("@host", { ...confirmed, grant: "not-this-turn" });
+  assert.equal(h.task("a").status, "uncertain");
+  h.apply("@host", confirmed);
+  assert.equal(h.task("a").status, "cancelled");
+  assert.equal(h.attempt(a.attempt).grant, undefined);
+});

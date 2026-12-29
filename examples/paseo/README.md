@@ -19,10 +19,11 @@ install a plugin, start a daemon, open sessions or change provider settings.
    host's grant, then claim the start in the host transaction. Check the
    current attempt, owner epoch, stop flag and authorization. Save a unique
    [Paseo message ID](https://github.com/getpaseo/paseo/blob/v0.22.4/packages/client/src/daemon-client-core.ts#L719-L731)
-   for this action. The sample supports plain starts only.
+   for this action. Resolve the exact message IDs attached to this start or
+   resume, authorize their content and include it in the instruction.
 
    ```js
-   const fact = await queueStart(paseo, claimed, { messageId, text: approvedInstruction });
+   const fact = await queueTurn(paseo, claimed, { messageId, text: approvedInstruction, attached });
    if (fact) await host.recordReceipt(fact);
    ```
 
@@ -30,12 +31,12 @@ install a plugin, start a daemon, open sessions or change provider settings.
    resolves to void. Keep the action in flight until further evidence arrives.
    On transport failure, commit the unknown receipt as the host. Never assume
    the work was rejected or send it again on a timer.
-3. The reviewer calls `ak_report` with the supplied attempt ID, outcome and
-   an immutable result reference. In `recordReport(agent, report, decide)`,
+3. The reviewer calls `ak_report` with the supplied attempt ID, grant ID,
+   outcome and immutable result reference. In `recordReport(agent, report, build)`,
    authorize the [calling agent](https://github.com/getpaseo/paseo/blob/v0.22.4/packages/plugin/src/server/agent-tools.ts#L6-L36),
-   scope, attempt and result reference. Check duplicates before calling
-   `decide(snapshot, context, eventId)`. Use a stable event ID and commit the
-   decision atomically. Resolve only after commit or a verified duplicate.
+   scope, attempt and result reference. Call `build(snapshot)` to produce the
+   event for this turn. Check its stable ID and commit the decision atomically.
+   Resolve only after commit or a verified duplicate.
    A separate `release` needs evidence that the turn ended.
 4. To disable, stop dispatching and reconcile outstanding attempts. Call the
    cleanup function and refresh sessions already opened with the tool.
@@ -46,12 +47,13 @@ plugin authority over provider-internal subagents.
 
 ## Isolated checks
 
-The scripted port tests use only the AgentKernel package. The peer test
+The [recovery test](recovery.test.mts) uses the [SQLite host](../sqlite/README.md)
+to exercise a lost response, handoff and restart. The peer test
 additionally loads the real Paseo tool factory and schema validator. Session
 hooks, agent identity, storage and network delivery are scripted in both tests.
 
-In a disposable Node 24 consumer with this directory copied to
-`examples/paseo`, set `AGENTKERNEL_TGZ` to the AgentKernel package archive.
+In a disposable Node 24 consumer with both `examples/paseo` and `examples/sqlite`
+copied over, set `AGENTKERNEL_TGZ` to the AgentKernel package archive.
 The install needs registry access. The tests need no credentials or service.
 
 ```sh

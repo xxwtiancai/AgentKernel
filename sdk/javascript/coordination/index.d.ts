@@ -85,6 +85,8 @@ export interface Attempt {
   phase: "dispatching" | "running" | "parked" | "unknown" | "ended"
   /** A resumed attempt acquires a different grant for each turn. */
   grant?: Id
+  /** Remains available for correlating a report after release. */
+  turnGrant?: Id
   session?: Id
   run?: Id
   stopRequested: boolean
@@ -147,7 +149,8 @@ export type Fact =
   | { kind: "admit"; task: Id; grant: Id }
   | { kind: "park"; attempt: Id; grant: Id; open: readonly WaitingItem[]; waitFor: readonly Wait[] }
   | { kind: "release"; grant: Id }
-  | { kind: "report"; attempt: Id; result: Ref; outcome: "succeeded" | "failed" }
+  | { kind: "report"; attempt: Id; grant?: Id; result: Ref; outcome: "succeeded" | "failed" }
+  | { kind: "stopped"; attempt: Id; grant: Id }
   | { kind: "receipt"; action: Id; evidence: "accepted" | "rejected" | "unknown" | "stopped"; session?: Id; run?: Id }
   | { kind: "handoff"; task: Id; epoch: number; to: AgentId }
   | { kind: "retry" | "stop"; task: Id; epoch: number }

@@ -1,8 +1,8 @@
 <h1 align="center">AgentKernel</h1>
 
 <p align="center">
-  <strong>Schedule tool calls across agent sessions.</strong><br>
-  A quick check can start while another agent still has a backlog of builds.
+  <strong>Delegate work between agents in your application.</strong><br>
+  Track each answer through waits, handoffs and retries. Keep your own agent clients and storage.
 </p>
 
 <p align="center">
@@ -22,7 +22,38 @@
 
 [Install for Python](#python) · [Install for Node](#node-and-typescript) · [OpenSandbox example](examples/opensandbox/README.md)
 
-**Building an agent app?** Wrap the async tool call you already have. The Python and Node SDKs run inside your app with no runtime dependencies, Go installation, service or profile edits.
+## Two reviews, one slot
+
+With Node.js 18+ run `node examples/coordination.mjs` in this checkout. No build, model key or background service is needed. Each request asks a reviewer a question called `review`. The lead releases the slot while it waits. The reviewer can run, and each answer returns to its own task.
+
+```js
+import { createTeam } from "agentkernel-scheduler/coordination";
+
+const team = createTeam({
+  concurrency: 1,
+  agents: {
+    lead: async ({ input, answers }) => answers.review === undefined
+      ? { kind: "ask", to: "reviewer", questionId: "review", text: input }
+      : { kind: "done", text: answers.review },
+    reviewer: async ({ input }) => ({
+      kind: "done",
+      text: input.includes("test/") ? "tests included" : "request tests"
+    })
+  }
+});
+
+const a = await team.delegate({ to: "lead", input: "src/export.js" });
+const b = await team.delegate({ to: "lead", input: "src/login.js test/login.js" });
+console.log(await a.result(), "|", await b.result());
+```
+
+The result is `request tests | tests included`. Replace these two deterministic workers with your own functions. `createTeam` keeps state in memory. Use `plan` to integrate with an existing database and outbox.
+
+[JS and TypeScript API](sdk/README.md#coordinate-agents) · [SQLite recovery](examples/sqlite/README.md) · [Paseo plugin example](examples/paseo/README.md) · [Architecture (中文)](docs/coordination/README.md)
+
+## Schedule individual tools
+
+**Python and Node.** Wrap the async tool call you already have. Both SDKs run inside your app with no runtime dependencies, Go installation, service or profile edits.
 
 ```python
 from agentkernel_scheduler import Scheduler

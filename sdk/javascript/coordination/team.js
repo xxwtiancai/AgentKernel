@@ -161,11 +161,13 @@ export function createTeam({ agents, concurrency }) {
         return;
       }
       text(outcome.text);
-      commit(turn.target, { kind: "report", attempt: turn.attempt, result: outcome.text, outcome: "succeeded" });
+      commit(turn.target, { kind: "report", attempt: turn.attempt, grant: turn.grant,
+        result: outcome.text, outcome: "succeeded" });
     } catch (error) {
       if (!controller.signal.aborted) {
         errors.set(turn.task, error);
-        commit(turn.target, { kind: "report", attempt: turn.attempt, result: "worker_failed", outcome: "failed" });
+        commit(turn.target, { kind: "report", attempt: turn.attempt, grant: turn.grant,
+          result: "worker_failed", outcome: "failed" });
       }
     } finally {
       active.delete(turn.attempt);

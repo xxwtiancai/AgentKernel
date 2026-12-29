@@ -83,11 +83,11 @@ class Transition {
     }
   }
 
-  /** @param {readonly Id[]} ids */
-  consumed(ids) {
+  /** @param {readonly Id[]} ids @param {Id} recipient */
+  consumed(ids, recipient) {
     for (const mid of ids) {
       const m = get(this.mail, mid);
-      if (m.delivery !== "suppressed") m.delivery = "accepted";
+      if (m.delivery !== "suppressed" && m.to === recipient) m.delivery = "accepted";
     }
   }
 
@@ -97,7 +97,7 @@ class Transition {
     for (const a of this.pending.values()) {
       if (a.guard?.attempt !== attempt) continue;
       if (a.intent.kind === "start" || a.intent.kind === "resume") {
-        this.consumed(a.intent.messageIds);
+        this.consumed(a.intent.messageIds, a.intent.target);
         this.remove(a.id);
       }
     }
@@ -236,6 +236,10 @@ class Transition {
     const attempt = get(this.attempts, fact.attempt);
     const task = get(this.tasks, attempt.task);
     if (this.event.actor !== task.target) throw new Error("Wrong worker");
+    if (fact.kind === "report" && fact.grant !== undefined && fact.grant !== (attempt.turnGrant ?? attempt.grant)) {
+      this.reason(task.id, "stale");
+      return;
+    }
     if (task.current !== attempt.id || attempt.stopRequested || attempt.phase === "ended") {
       const conflict = task.current === attempt.id && fact.kind === "report" && !attempt.stopRequested &&
         (task.result !== fact.result || task.status !== fact.outcome);
@@ -264,7 +268,7 @@ class Transition {
       if (child.parentAttempt === attempt.id) this.stop(child);
     }
     for (const m of this.mail.values()) {
-      if (m.kind !== "note" && m.attempt === attempt.id && m.delivery === "pending") {
+      if (m.kind !== "note" && m.attempt === attempt.id && m.delivery !== "accepted") {
         m.delivery = "suppressed";
       }
     }
@@ -275,9 +279,7 @@ class Transition {
       if (a.intent.kind !== "inspect") this.remove(a.id);
     }
     if (unclaimed || attempt.phase === "parked") {
-      task.status = "cancelled";
-      attempt.phase = "ended";
-      delete attempt.grant;
+      this.stopped(task, attempt);
     } else if (target(this.context, task.target)?.caps.cancel) {
       task.status = "stopping";
       this.enqueue({ kind: "cancel", attempt: attempt.id, target: task.target }, task);
@@ -285,6 +287,25 @@ class Transition {
       attempt.phase = "unknown";
       task.status = "uncertain";
       this.reason(task.id, "unknown");
+    }
+  }
+
+  /** @param {Task} task @param {Attempt} attempt */
+  stopped(task, attempt) {
+    attempt.phase = "ended";
+    delete attempt.grant;
+    task.status = "cancelled";
+    for (const action of this.pending.values()) {
+      if (action.guard?.attempt !== attempt.id) continue;
+      const intent = action.intent;
+      // A claimed start may already have consumed its attached notes.
+      if (action.state !== "ready" && (intent.kind === "start" || intent.kind === "resume")) {
+        for (const mid of intent.messageIds) {
+          const message = get(this.mail, mid);
+          if (message.to === intent.target && message.delivery === "pending") message.delivery = "unknown";
+        }
+      }
+      this.remove(action.id);
     }
   }
 
@@ -339,7 +360,9 @@ class Transition {
     if (task.owner !== this.event.actor) throw new Error("Wrong owner");
     if (fact.kind === "stop") return this.stop(task);
     if (fact.kind === "handoff") {
-      if (!terminal(task) && task.status !== "stopping") this.handoff(task, fact.to);
+      if (!terminal(task) && !(task.current && get(this.attempts, task.current).stopRequested)) {
+        this.handoff(task, fact.to);
+      }
       else this.reason(task.id, "stale");
       return;
     }
@@ -406,12 +429,7 @@ class Transition {
       return;
     }
     if (evidence === "stopped" || (attempt.stopRequested && evidence === "rejected" && startsTurn(intent))) {
-      attempt.phase = "ended";
-      delete attempt.grant;
-      task.status = "cancelled";
-      for (const other of this.pending.values()) {
-        if (other.guard?.attempt === attempt.id) this.remove(other.id);
-      }
+      this.stopped(task, attempt);
     } else if (intent.kind === "cancel") {
       // Acknowledging a cancellation request is not proof of a stopped worker.
       if (evidence === "accepted") {
@@ -434,13 +452,13 @@ class Transition {
       if (!attempt.stopRequested) task.status = "active";
       if (fact.session !== undefined) attempt.session = fact.session;
       if (fact.run !== undefined) attempt.run = fact.run;
-      this.consumed(intent.messageIds);
+      this.consumed(intent.messageIds, intent.target);
     }
   }
 
   apply() {
     const { fact, actor } = this.event;
-    if (["receipt", "tick", "release", "admit"].includes(fact.kind) && actor !== "@host") {
+    if (["receipt", "tick", "release", "admit", "stopped"].includes(fact.kind) && actor !== "@host") {
       throw new Error("Host evidence required");
     }
     switch (fact.kind) {
@@ -454,6 +472,15 @@ class Transition {
       case "stop":
       case "retry":
       case "handoff": this.control(fact); break;
+      case "stopped": {
+        id(fact.grant, "grant");
+        const a = get(this.attempts, fact.attempt);
+        const task = get(this.tasks, a.task);
+        if (task.current !== a.id || !a.stopRequested || a.phase === "ended" ||
+            fact.grant !== (a.turnGrant ?? a.grant)) this.reason(a.id, "stale");
+        else this.stopped(task, a);
+        break;
+      }
       case "release": {
         id(fact.grant, "grant");
         const attempt = [...this.attempts.values()].find(t => t.grant === fact.grant);
@@ -557,10 +584,12 @@ class Transition {
       const existing = get(this.attempts, attempt);
       if (existing.phase !== "parked" || existing.grant) throw new Error("Attempt is not parked");
       existing.grant = grant;
+      existing.turnGrant = grant;
       existing.phase = "dispatching";
     } else {
       if (this.attempts.has(attempt)) throw new Error("Attempt id collision");
-      this.attempts.set(attempt, { id: attempt, task: task.id, phase: "dispatching", grant, stopRequested: false });
+      this.attempts.set(attempt, { id: attempt, task: task.id, phase: "dispatching", grant,
+        turnGrant: grant, stopRequested: false });
     }
     task.status = "active";
     task.current = attempt;

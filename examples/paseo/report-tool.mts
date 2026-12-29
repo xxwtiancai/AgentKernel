@@ -1,21 +1,22 @@
 import { defineAgentTool, type PluginHookAgent, type PluginServerContext,
   type PluginSessionOpenRequest } from "@getpaseo/plugin/server";
-import type { Context, Decision, Snapshot } from "agentkernel-scheduler/coordination";
+import type { Event, Snapshot } from "agentkernel-scheduler/coordination";
 import { z } from "zod";
-import { previewReport } from "./adapter.mjs";
+import { reportEvent } from "./adapter.mjs";
 
 const input = z.strictObject({
   attempt: z.string().min(1),
+  grant: z.string().min(1),
   result: z.string().min(1).describe("Immutable result reference issued by this host"),
   outcome: z.enum(["succeeded", "failed"]),
 });
 
 // Authorize the attempt and result reference, check for duplicates, then
-// call decide with a fresh projection and commit its decision atomically.
+// build the event from a fresh projection and commit the decision atomically.
 type RecordReport = (
   agent: PluginHookAgent,
   report: z.infer<typeof input>,
-  decide: (snapshot: Snapshot, context: Context, eventId: string) => Decision,
+  build: (snapshot: Snapshot) => Event,
 ) => Promise<void>;
 
 export function attachReports(
@@ -25,12 +26,11 @@ export function attachReports(
 ) {
   const tool = defineAgentTool({
     name: "ak_report",
-    description: "Report the result of one AgentKernel attempt using its exact attempt ID.",
+    description: "Report the result of one AgentKernel attempt with its exact attempt and grant IDs.",
     input,
     async execute(report, caller) {
       try {
-        await recordReport(caller.agent, report, (snapshot, context, eventId) =>
-          previewReport(snapshot, context, caller, report, eventId));
+        await recordReport(caller.agent, report, snapshot => reportEvent(snapshot, caller, report));
         return { text: "Report recorded." };
       } catch {
         return { isError: true, text: "Report unconfirmed. Check with the host before resending." };

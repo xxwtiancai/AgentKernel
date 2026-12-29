@@ -1,8 +1,8 @@
 <h1 align="center">AgentKernel</h1>
 
 <p align="center">
-  <strong>在应用里调度多个 Agent 的工具调用</strong><br>
-  当一个会话排了十个构建，另一个会话也有机会先跑一条检查。
+  <strong>在自己的应用里，让多个 Agent 分工、提问并交回结果。</strong><br>
+  即使发生等待、交接和重试，也能按任务核对答复。沿用现有的 Agent 客户端和存储。
 </p>
 
 <p align="center">
@@ -22,7 +22,38 @@
 
 [安装 Python 包](#python) · [安装 Node 包](#node-与-typescript) · [OpenSandbox 示例](examples/opensandbox/README.md)
 
-**开发 Agent 应用**时，在已有的工具执行函数外加一层调度。Python 和 Node SDK 都在应用进程内运行，没有运行时依赖，无需安装 Go、启动服务或修改任何 Agent 配置。
+## 两份审查，一个执行位
+
+在这份源码目录用 Node.js 18+ 运行 `node examples/coordination.mjs`。不用构建、模型密钥或后台服务。两个任务都用 `review` 作为问题名。协调者等待时交出执行位，审查者就能运行，两份答复各自回到原任务。
+
+```js
+import { createTeam } from "agentkernel-scheduler/coordination";
+
+const team = createTeam({
+  concurrency: 1,
+  agents: {
+    lead: async ({ input, answers }) => answers.review === undefined
+      ? { kind: "ask", to: "reviewer", questionId: "review", text: input }
+      : { kind: "done", text: answers.review },
+    reviewer: async ({ input }) => ({
+      kind: "done",
+      text: input.includes("test/") ? "tests included" : "request tests"
+    })
+  }
+});
+
+const a = await team.delegate({ to: "lead", input: "src/export.js" });
+const b = await team.delegate({ to: "lead", input: "src/login.js test/login.js" });
+console.log(await a.result(), "|", await b.result());
+```
+
+输出为 `request tests | tests included`。示例使用确定性的函数，可自行接入已有 Agent。`createTeam` 在内存中协作，`plan` 可以接入平台已有的数据库和发件箱。
+
+[JS 与 TypeScript 接口](sdk/README.zh-CN.md#多-agent-协作) · [SQLite 恢复](examples/sqlite/README.md) · [Paseo 插件示例](examples/paseo/README.md) · [核心架构](docs/coordination/README.md)
+
+## 单个工具调用的调度
+
+**Python 和 Node** 都可以在已有的工具执行函数外加一层调度。SDK 在应用进程内运行，没有运行时依赖，无需安装 Go、启动服务或修改任何 Agent 配置。
 
 ```python
 from agentkernel_scheduler import Scheduler

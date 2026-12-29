@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { plan } from "agentkernel-scheduler/coordination";
 import { attachReports } from "./report-tool.mts";
 import { fixture } from "./fixture.mjs";
 
@@ -13,10 +14,10 @@ test("real Paseo tool factory, scripted session open and authenticated report", 
       return () => { open = undefined; };
     },
   };
-  const detach = attachReports(server, s => s.agentId === "reviewer", async (agent, report, decide) => {
+  const detach = attachReports(server, s => s.agentId === "reviewer", async (agent, report, build) => {
     assert.equal(agent.id, "reviewer");
     assert.equal(report.result, "artifact/1");
-    committed = decide(state, context, "r2").next;
+    committed = plan(state, build(state), context).next;
   });
   const request = {
     agentId: "reviewer", purpose: "interactive", tools: [],
@@ -31,7 +32,8 @@ test("real Paseo tool factory, scripted session open and authenticated report", 
   const [tool] = attached.tools;
   assert.equal(tool.name, "ak_report");
   assert.equal(await open({ request: attached }), undefined);
-  const report = { attempt: starts[1].intent.attempt, result: "artifact/1", outcome: "succeeded" };
+  const report = { attempt: starts[1].intent.attempt, grant: starts[1].intent.grant,
+    result: "artifact/1", outcome: "succeeded" };
   assert.equal(tool.input.safeParse({ ...report, actor: "reviewer" }).success, false);
   const rejected = await tool.execute(report, { agent: { id: "lead" } });
   assert.equal(rejected.isError, true);
