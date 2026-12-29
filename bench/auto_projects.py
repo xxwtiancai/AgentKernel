@@ -57,16 +57,38 @@ def host_ticks():
     return read
 
 
-def monitor(groups, stop, start, ticks):
+def tree_rss(listing, roots):
+    """Include server-owned processes even after they start new sessions."""
+    children = {}
+    rss = {}
+    for line in listing.splitlines():
+        pid, parent, size = map(int, line.split())
+        children.setdefault(parent, []).append(pid)
+        rss[pid] = size
+    pending = list(roots)
+    seen = set()
+    while pending:
+        pid = pending.pop()
+        if pid not in seen:
+            seen.add(pid)
+            pending.extend(children.get(pid, ()))
+    return sum(rss.get(pid, 0) for pid in seen)
+
+
+def monitor(groups, stop, start, ticks, servers=None):
     samples = []
     stop.wait(max(0, (start - clock()) / 1e9))
     while not stop.is_set():
         before = clock()
         total, idle = ticks()
-        listing = subprocess.check_output(["ps", "-axo", "pgid=,rss="], timeout=4)
-        live = groups.copy()
-        rss = sum(int(v) for line in listing.splitlines() if len(line.split()) == 2
-                  for pid, v in [line.split()] if int(pid) in live)
+        if servers is not None:
+            listing = subprocess.check_output(["ps", "-axo", "pid=,ppid=,rss="], timeout=4)
+            rss = tree_rss(listing, groups.copy().union(servers))
+        else:
+            listing = subprocess.check_output(["ps", "-axo", "pgid=,rss="], timeout=4)
+            live = groups.copy()
+            rss = sum(int(v) for line in listing.splitlines() if len(line.split()) == 2
+                      for pid, v in [line.split()] if int(pid) in live)
         samples.append((round((before - start) / 1e6, 3), total, idle, rss))
         stop.wait(max(0, .05 - (clock() - before) / 1e9))
     return samples
@@ -142,16 +164,17 @@ def verify(case, i, output, data, env):
     return [name, passed]
 
 
-def execute(case, i, root, env, directory, start, groups, started):
+def execute(case, i, root, env, directory, start, groups, started, route):
     offset = 80 if i == 8 else 0
     user = "CLAUDE_CODE_SESSION_ID" if i == 8 else "CODEX_THREAD_ID"
     output = directory / f"output-{i}"
     project, args = task(case, i, output)
+    command = route(i, args) if route else ["go", *args]
     if i == 8 and not started.wait(timeout=15):
         raise RuntimeError("initial burst did not launch")
     time.sleep(max(0, (start - clock()) / 1e9 + offset / 1000))
     launched = clock()
-    with subprocess.Popen(["go", *args], cwd=root / project, env={**env, user: "session"},
+    with subprocess.Popen(command, cwd=root / project, env={**env, user: "session"},
                           start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE) as proc:
         groups.add(proc.pid)
@@ -165,6 +188,8 @@ def execute(case, i, root, env, directory, start, groups, started):
         exited = clock()
         if proc.returncode:
             raise RuntimeError(f"{project} job {i} exit {proc.returncode}: {errors[-400:]!r}")
+    if route and b"lock fallback" in errors.lower():
+        raise RuntimeError("unexpected scheduler fallback")
     messages = [l for l in errors.decode().splitlines() if l.startswith("ak auto: ")]
     row = {"task": i, "project": project, "dispatched_ms": round((launched - start) / 1e6, 3), "offset_ms": offset,
            "exited_ms": round((exited - start) / 1e6, 3), "trace": messages}
@@ -185,7 +210,7 @@ def prepare_edits(root, directory):
         Path(f"{output}.json").write_text(json.dumps({"Replace": {str(source): str(edited)}}))
 
 
-def trial(root, env, case, arm, ticks):
+def trial(root, env, case, arm, ticks, *, route=None, servers=None):
     groups = set()
     stop = threading.Event()
     results = []
@@ -199,9 +224,9 @@ def trial(root, env, case, arm, ticks):
             # submitted last even on a heavily loaded runner. Its latency
             # includes dispatch delay against the original deadline.
             started = threading.Event()
-            observing = pool.submit(monitor, groups, stop, start, ticks)
+            observing = pool.submit(monitor, groups, stop, start, ticks, servers)
             try:
-                futures = [pool.submit(execute, case, i, root, env, Path(folder), start, groups, started)
+                futures = [pool.submit(execute, case, i, root, env, Path(folder), start, groups, started, route)
                            for i in range(9)]
                 results.extend(f.result() for f in futures)
             finally:
@@ -268,11 +293,13 @@ def schedule(n, seed):
                 yield block, case, arm
 
 
-def paired_metric(values, seed, per_runner):
-    n = len(values["adaptive"])
+def paired_metric(values, seed, per_runner, candidate="adaptive"):
+    n = len(values[candidate])
     result = {a: round(median(v), 3) for a, v in values.items()}
-    for arm in ("direct", "current"):
-        diffs = [(new / old - 1) * 100 for new, old in zip(values["adaptive"], values[arm])]
+    for arm in values:
+        if arm == candidate:
+            continue
+        diffs = [(new / old - 1) * 100 for new, old in zip(values[candidate], values[arm])]
         rng = random.Random(seed)
         groups = [diffs[i:i + per_runner] for i in range(0, n, per_runner)]
         resamples = [median(x for group in groups for x in rng.choices(group, k=per_runner))
