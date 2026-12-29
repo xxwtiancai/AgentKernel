@@ -16,7 +16,7 @@ import (
 	"agentkernel/internal/autorun"
 )
 
-const autoUsage = `Usage: ak auto install [--slots 2] [--shell zsh|bash]
+const autoUsage = `Usage: ak auto install [--slots N] [--shell zsh|bash]
        ak auto status
        ak auto uninstall
 
@@ -24,6 +24,8 @@ Install once from a regular terminal, then restart Codex or Claude Code.
 Installation edits the user's shell or Codex settings and adds one Claude
 Code startup hook. Supported builds keep their sandbox. No server needed.
 Run ak auto status for the tool list. Ordinary terminals stay outside the queue.
+Fresh installs use 3 slots on 4+ CPUs and 2 otherwise. Upgrades keep the limit.
+Use AK_AUTO=fixed for the ceiling without pressure control or session turns.
 Set AK_AUTO=0 to bypass, or AK_AUTO_TRACE=1 to report routing on stderr.
 Use AK_AUTO=pool with AK_TRUST_POOL=1 only for identically trusted callers.
 `
@@ -36,7 +38,7 @@ func auto(args []string) int {
 	if args[0] == "install" {
 		f := flag.NewFlagSet("ak auto install", flag.ContinueOnError)
 		f.Usage = func() { fmt.Fprint(f.Output(), autoUsage) }
-		slots := f.Int("slots", 2, "shared local command slots")
+		slots := f.Int("slots", defaultSlots(), "maximum shared local command slots")
 		shell := f.String("shell", filepath.Base(os.Getenv("SHELL")), "agent shell")
 		if err := f.Parse(args[1:]); err != nil {
 			return flagExit(err)
@@ -49,7 +51,13 @@ func auto(args []string) int {
 				return fail(1, err)
 			}
 		}
-		cfg, err := autorun.Install(*shell, *slots)
+		install := autorun.InstallDefault
+		f.Visit(func(option *flag.Flag) {
+			if option.Name == "slots" {
+				install = autorun.Install
+			}
+		})
+		cfg, err := install(*shell, *slots)
 		if err != nil {
 			return fail(1, err)
 		}
@@ -84,6 +92,18 @@ func auto(args []string) int {
 			return fail(1, err)
 		}
 		fmt.Printf("Installed for Codex (%s) and Claude Code\nLocal slots: %d/%d busy\nTools: %s\n", cfg.Shell, busy, cfg.Slots, strings.Join(cfg.Tools, ", "))
+		pending, err := autorun.Waiting(root)
+		if errors.Is(err, os.ErrNotExist) {
+			fmt.Println("Legacy fixed installation. Reinstall to enable adaptive scheduling.")
+			return 0
+		}
+		if err != nil {
+			return fail(1, err)
+		}
+		fmt.Printf("Adaptive queue: %d waiting\n", pending)
+		b := currentBudget(cfg.Slots)
+		fmt.Printf("Adaptive budget: %d slot(s), %d to %d worker(s) per eligible tool, %s\n",
+			b.Limit, b.Workers, max(b.Workers, b.QuietWorkers), b.Reason)
 		who, _ := agentSession()
 		if who == "" {
 			fmt.Println("Outside an agent shell. Run builds in a new Codex or Claude Code session to use the queue.")
@@ -194,24 +214,42 @@ func dispatch(args []string) int {
 		return run(append(append(prefix, "--"), args...))
 	}
 	start := time.Now()
-	slot, err := autorun.Acquire(root, cfg.Slots)
-	if err != nil {
-		return fail(1, err)
+	policy, setting := "fixed", ""
+	limit, yields := cfg.Slots, 0
+	if mode == "fixed" {
+		slot, err := autorun.Acquire(root, cfg.Slots)
+		if err != nil {
+			return fail(1, err)
+		}
+		defer slot.Close()
+	} else {
+		grant, err := autorun.Admit(root, cfg.Slots, who+"\x00"+id, func() autorun.Budget {
+			return currentBudget(cfg.Slots)
+		})
+		if err != nil {
+			return fail(1, err)
+		}
+		defer grant.Close()
+		limit, policy, yields = grant.Limit, grant.Reason, grant.Yields
+		setting = workerSetting(args, launchWorkers(args, grant.Budget))
 	}
-	defer slot.Close()
 	if trace {
-		fmt.Fprintf(os.Stderr, "ak auto: agent=%s tool=%s mode=local waited_ms=%d\n", who, args[0], time.Since(start).Milliseconds())
+		fmt.Fprintf(os.Stderr, "ak auto: agent=%s tool=%s mode=local waited_ms=%d policy=%s limit=%d yields=%d %s\n",
+			who, args[0], time.Since(start).Milliseconds(), policy, limit, yields, setting)
 	}
-	return runLocal(path, args)
+	return runLocal(path, args, setting)
 }
 
 // Hold the lease only in the parent. A build daemon must not retain a slot
 // after its launcher exits. The child shares the original process group.
-func runLocal(path string, args []string) int {
+func runLocal(path string, args []string, setting string) int {
 	cmd := exec.Command(path)
 	cmd.Args = args
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.Env = append(os.Environ(), "AK_AUTO_ACTIVE=1")
+	if setting != "" {
+		cmd.Env = append(cmd.Env, setting)
+	}
 	signals := make(chan os.Signal, 4)
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
 	defer signal.Stop(signals)

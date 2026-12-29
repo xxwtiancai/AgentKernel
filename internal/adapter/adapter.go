@@ -94,6 +94,26 @@ func Plan(argv []string, opts Options) (Decision, error) {
 	return d, nil
 }
 
+// LocalCargoLimit uses Cargo's native environment setting rather than a
+// jobserver. Reuse the conservative CLI and project-configuration checks.
+func LocalCargoLimit(argv []string, dir string, entries []string) bool {
+	if len(argv) < 2 || argv[0] != "cargo" {
+		return false
+	}
+	switch argv[1] {
+	case "build", "check", "test":
+	default:
+		return false
+	}
+	env := environment(entries)
+	if nested, parent := inherited(env); nested || parent {
+		return false
+	}
+	d := Decision{}
+	d.planCargo(argv[2:], env, Options{})
+	return d.Reason == "no_limit" && !cargoConfigured(dir, env)
+}
+
 func (d *Decision) planCargo(args []string, env map[string]string, opts Options) {
 	for _, arg := range args {
 		switch {

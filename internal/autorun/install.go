@@ -178,6 +178,15 @@ func planProfiles(cfg Config, install bool) ([]edit, error) {
 // Install keeps the first install's ownership information across upgrades.
 // The receipt contains no copies of user settings.
 func Install(shell string, slots int) (Config, error) {
+	return install(shell, slots, false)
+}
+
+// InstallDefault applies the suggested ceiling to a fresh install only.
+func InstallDefault(shell string, slots int) (Config, error) {
+	return install(shell, slots, true)
+}
+
+func install(shell string, slots int, preserve bool) (Config, error) {
 	cfg := Config{Shell: shell, Slots: slots}
 	if slots < 1 || slots > 32 {
 		return cfg, errors.New("use 1 to 32 slots")
@@ -196,10 +205,10 @@ func Install(shell string, slots int) (Config, error) {
 	if len(cfg.Tools) == 0 {
 		return cfg, errors.New("no supported build or test tools found on PATH")
 	}
-	return update(cfg, true)
+	return update(cfg, true, preserve)
 }
 
 func Uninstall() error {
-	_, err := update(Config{}, false)
+	_, err := update(Config{}, false, false)
 	return err
 }

@@ -22,6 +22,7 @@ func digest(content []byte) string {
 // Use a closed set of names, even for old installations and corrupt receipts.
 func assetNames() map[string][]byte {
 	names := map[string][]byte{"ak": nil, "bash-env.sh": []byte(activation)}
+	names["sessions"], names["session-gate"] = []byte{}, []byte{}
 	for _, tool := range Tools() {
 		names[filepath.Join("shims", tool)] = shim(tool)
 	}
@@ -101,6 +102,7 @@ func planAssets(root string, cfg Config, install bool) ([]edit, error) {
 		if err != nil {
 			return nil, err
 		}
+		wanted["sessions"], wanted["session-gate"] = []byte{}, []byte{}
 		wanted["ak"], err = os.ReadFile(self)
 		if err != nil {
 			return nil, err

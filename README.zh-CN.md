@@ -9,7 +9,7 @@
 
 <p align="center">
   <strong>Codex 和 Claude Code 共用一条构建队列。</strong><br>
-  默认同时跑两个任务，第三个自动排队。
+  根据资源压力调整并发，让不同会话轮流启动任务。
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="35" height="28" align="absmiddle">快速开始
 
-Codex 在编译，Claude Code 在跑测试。此时你再说「跑一下 `npm test`」，**AgentKernel** 就会让这条命令等到有空位再启动。这个上限在同一台电脑的多个项目间共享。
+Codex 一次提交了 8 个构建，你让 Claude Code 跑一条测试。**AgentKernel** 能把下一个空位让给这条测试，省去等整批构建结束的时间。机器繁忙时，调度器还会根据 CPU 和内存压力收紧并发。
 
 **1. 获取源码**
 
@@ -34,7 +34,7 @@ cd AgentKernel
 
 也可以[下载 ZIP](https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip)，解压后进入 `AgentKernel-main` 目录。
 
-**只想试用？** 有 Python 3.9+ 就可以运行 `make demo`，到这里停下即可。`3/3 done` 表示演示完成，个人设置没有改变。
+**只想试用？** 有 Python 3.9+ 就能运行 `make demo`，复现上图的双槽示例。`3/3 done` 表示演示完成，个人设置没有改变。
 
 **2. 在普通终端启用一次**
 
@@ -71,11 +71,25 @@ make auto-install
 | `git status`、`npm install` | 直接运行 |
 | `AK_AUTO=0 npm test` | 仅这次跳过排队 |
 
-限制只针对命令条数，工具内部的线程和模型请求不在此列。[支持的工具](docs/agents.zh-CN.md#哪些命令会排队) · [调整并发数](docs/agents.zh-CN.md#管理队列)
+新安装时，4 核及以上最多同时跑 3 条命令，较小的机器最多 2 条，升级保留原上限。符合条件的 Go 和 Cargo 命令还会调整工具内部并发。[支持的工具](docs/agents.zh-CN.md#哪些命令会排队) · [调整并发数](docs/agents.zh-CN.md#管理队列)
 
 **卸载** · 等任务结束，在普通终端的 AgentKernel 目录运行 `make auto-uninstall`，再重启客户端。
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" alt="" width="35" height="28" align="absmiddle">性能实测
+
+**构建正忙，另一个会话要等多久？** 我们同时启动 8 条增量构建和测试命令，80 毫秒后从第二个会话提交一条短测试。下表是这条测试从请求到完成的中位耗时，每个平台做了 18 组配对。
+
+| 运行器 | 未安装 | 旧版双槽 | 新版默认 |
+| --- | ---: | ---: | ---: |
+| Linux · 4 核 | 616 ms | 2,052 ms | **447 ms** |
+| macOS · 3 核 | 1,456 ms | 4,540 ms | **640 ms** |
+
+与旧版相比，Linux 整批任务耗时缩短 5.11%，峰值 RSS 增加 27.20%。macOS 整批耗时的变化没有定论。与未安装相比，两边的整批耗时都更长，前台延迟和采样内存峰值都更低。实验使用 GitHub 托管运行器上的真实 Go 进程，模拟两个会话的身份。
+
+[查看三个场景、CPU、内存和 95% 区间](docs/auto-performance.zh-CN.md) · [GitHub Actions 原始记录](https://github.com/xxwtiancai/AgentKernel/actions/runs/52434705436)
+
+<details>
+<summary><strong>历史双槽交接实验 · 2026-12-27</strong></summary>
 
 **空出位置后，下一条命令多久能启动？** 我们让两个任务同时运行，记录其中一个结束到下一个开始的时间。每个平台在同一台机器上做了 60 组新旧版本对比。
 
@@ -91,6 +105,8 @@ make auto-install
 12 个 Git 检查的总耗时中位数在 **Linux 上缩短 32%**，在 **macOS 上缩短 17.74%**。这项测试只衡量本机命令的执行时间。
 
 [数据与置信区间](docs/progress.zh-CN.md) · [测量方法](bench/README.md#local-agent-handoff) · [运行记录](https://github.com/xxwtiancai/AgentKernel/actions/runs/52129652384)
+
+</details>
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" alt="" width="35" height="28" align="absmiddle"> 进阶用法
 

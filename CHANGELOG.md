@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Give agent sessions turns by default and recheck CPU and memory pressure
+  before each launch. Fresh installs use a ceiling of three commands on
+  4+ CPUs and two elsewhere. Reinstalls keep the configured limit. Go and
+  Cargo get worker hints when eligible. Use `AK_AUTO=fixed` for static
+  admission. [Configuration and limitations](docs/agents.md#manage-the-queue).
+
 - Start from a clean checkout with `make auto-install`. Use
   `make -C examples check` in an agent session to check routing without
   running a project suite, and `make auto-uninstall` for removal.

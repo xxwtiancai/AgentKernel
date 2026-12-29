@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - internal/autorun/slots.go
+      - internal/autorun/admit.go
+      - internal/autorun/turn.go
+      - internal/cli/budget*.go
       - internal/autorun/wake_*.go
       - integration/test_auto.py
       - internal/cli/auto.go

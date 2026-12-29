@@ -9,7 +9,7 @@
 
 <p align="center">
   <strong>Queue builds from Codex and Claude Code.</strong><br>
-  Two jobs run at once. A third waits.
+  Heavy builds share capacity. A new session gets a turn.
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="35" height="28" align="absmiddle">Quick start
 
-Codex starts a build. Claude Code runs tests. Ask for another `npm test` and **AgentKernel** waits for one to finish. The limit is shared across your projects on this machine.
+Codex starts eight builds. You ask Claude Code for one quick test. **AgentKernel** can give that test the next opening, even when the builds arrived first. It adjusts concurrency as CPU and memory pressure change.
 
 **1. Get the code**
 
@@ -34,7 +34,7 @@ cd AgentKernel
 
 Or [download the ZIP](https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip), extract it and enter `AgentKernel-main`.
 
-**Just exploring?** Run `make demo` with Python 3.9+ and stop here. `3/3 done` means the demo finished. Your settings stay unchanged.
+**Just exploring?** Run `make demo` with Python 3.9+ for the two-slot example above. `3/3 done` means the demo finished. Your settings stay unchanged.
 
 **2. Enable once in your regular terminal**
 
@@ -71,11 +71,25 @@ A normal terminal skips the queue. Check in a new agent session, with `AK_AUTO=0
 | `git status`, `npm install` | Run directly |
 | `AK_AUTO=0 npm test` | Skip the queue once |
 
-The limit counts commands, not their internal threads or model calls. [Supported tools](docs/agents.md#coverage) · [Change the limit](docs/agents.md#manage-the-queue)
+Fresh installs allow up to three commands on 4+ CPUs and two on smaller hosts. Upgrades keep your ceiling. Eligible Go and Cargo commands also get worker limits. [Supported tools](docs/agents.md#coverage) · [Change the limit](docs/agents.md#manage-the-queue)
 
 **Uninstall** · Let jobs finish, run `make auto-uninstall` in the AgentKernel directory, then restart your clients.
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" alt="" width="35" height="28" align="absmiddle">Benchmarks
+
+**What if another session asks for a test during a build?** Eight incremental build and test jobs started together. A second session requested a short test 80 ms later. These are its median completion times across 18 paired blocks per OS.
+
+| Runner | Direct | Previous two-slot client | New default |
+| --- | ---: | ---: | ---: |
+| Linux · 4 CPUs | 616 ms | 2,052 ms | **447 ms** |
+| macOS · 3 CPUs | 1,456 ms | 4,540 ms | **640 ms** |
+
+Against the previous client, Linux batch time fell 5.11% and peak RSS rose 27.20%. The macOS batch time change was inconclusive. Compared with direct execution, both batches took longer, with lower foreground delay and sampled memory. These are Go processes on hosted runners with simulated agent identities.
+
+[All three workloads, CPU, memory and 95% intervals](docs/auto-performance.md) · [GitHub Actions](https://github.com/xxwtiancai/AgentKernel/actions/runs/52434705436)
+
+<details>
+<summary><strong>Earlier two-slot benchmark · 2026-12-27</strong></summary>
 
 **How soon does the next job start?** We timed the gap from releasing one of two busy slots to the next Make task starting. Each platform ran 60 paired comparisons of the old and new schedulers.
 
@@ -91,6 +105,8 @@ The limit counts commands, not their internal threads or model calls. [Supported
 For a batch of 12 Git checks, median time fell **32% on Linux** and **17.74% on macOS**. The timings cover local commands only.
 
 [Full results](docs/progress.md) · [Method](bench/README.md#local-agent-handoff) · [CI run](https://github.com/xxwtiancai/AgentKernel/actions/runs/52129652384)
+
+</details>
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" alt="" width="35" height="28" align="absmiddle"> Optional pool
 

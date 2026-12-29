@@ -16,6 +16,7 @@ type profileOrigin struct {
 }
 
 type receipt struct {
+	Adaptive bool                     `json:"adaptive,omitempty"`
 	Profiles map[string]profileOrigin `json:"profiles"`
 	Files    map[string]string        `json:"files"`
 	Dirs     map[string]bool          `json:"dirs"`
@@ -37,6 +38,9 @@ func (c Config) validateReceipt() error {
 	}
 	files := c.Receipt.Files
 	expected := []string{"ak"}
+	if c.Receipt.Adaptive || files["sessions"] != "" || files["session-gate"] != "" {
+		expected = append(expected, "sessions", "session-gate")
+	}
 	if c.Shell == "bash" {
 		expected = append(expected, "bash-env.sh")
 	}
@@ -120,7 +124,7 @@ func prepare(path string, private, install bool, made map[string]bool) error {
 	return nil
 }
 
-func update(cfg Config, install bool) (Config, error) {
+func update(cfg Config, install, preserve bool) (Config, error) {
 	root, err := Root()
 	if err != nil {
 		return cfg, err
@@ -162,6 +166,9 @@ func update(cfg Config, install bool) (Config, error) {
 		}
 		if err := old.locations(); err != nil {
 			return cfg, err
+		}
+		if install && preserve {
+			cfg.Slots = old.Slots
 		}
 		if install && old.Shell != cfg.Shell {
 			return cfg, errors.New("uninstall the current shell integration before changing shells")
@@ -209,6 +216,7 @@ func update(cfg Config, install bool) (Config, error) {
 		return cfg, err
 	}
 	if install {
+		cfg.Receipt.Adaptive = true
 		data, err := json.Marshal(cfg)
 		if err != nil {
 			return cfg, err

@@ -20,17 +20,48 @@ can wake it sooner. After registering it scans again to catch a release
 during setup. Events only trigger a fresh lock attempt. Missing events
 or a denied subscription leave the bounded timer in effect.
 
-Only one waiter scans. The others sleep on the admission lock. A newly
-arriving command cannot take a slot from the current waiter. A paused
-gate holder can delay other contenders until it resumes or exits. Kernel
-lock ordering among the remaining contenders is unspecified.
+**Session turns.** The [registration code](../internal/autorun/turn.go)
+uses a second, short lock on `session-gate`. A wrapper holds one shared
+POSIX byte-range lock on the empty `sessions` file. Its offset encodes a
+32-bit fingerprint of the agent family and session ID, a virtual round
+and a running bit. Shell commands and session IDs never go into the file.
+A missing Claude ID groups marked Claude clients together. A fingerprint
+collision merges turns and grants no extra capacity or permission.
 
-The wrapper releases the admission lock before starting work and holds
-just the granted slot and installation lease until the child exits. This
-keeps free slots usable concurrently. Closing a queued process releases
-its locks without persisting a ticket. Status reads bypass admission.
-The slot limit applies across agent sessions sharing this installation.
-See the [handoff measurement](../bench/README.md#local-agent-handoff).
+A sibling takes the next round after its last pending or running command.
+A new root joins the latest active round, respecting older pending rounds
+and a vacancy already owed to a waiter. Earlier pending rounds go first.
+Running jobs need no further grant. Only one wrapper scans physical slots,
+and it checks the order again at handoff. A waiter can stop yielding after
+two actual handoffs or two one-second checks with unused capacity. An
+already paused gate holder can still stall the queue. There is no strict
+FIFO, starvation bound, preemption, or CPU-time accounting here.
+
+**Resource budget.** The [policy](../internal/cli/budget.go) samples at
+registration and again at admission. Linux uses CPU count, available RAM,
+one-minute load and visible cgroup v2 limits up to the mounted root.
+macOS uses CPU count, one-minute load and VM pressure. A high load
+(above twice the CPU count) or memory warning permits at most two new
+concurrent jobs. Low available RAM (under 512 MiB), critical VM pressure
+or low cgroup headroom (under 10% or 256 MiB) limits admission to one.
+Existing work continues. Missing readings leave the other checks in place.
+A rejected grant drops its slot before retrying after 50 ms.
+
+The default ceiling is three on hosts with at least four CPUs and two
+otherwise, further limited by available CPUs at launch. A configured
+ceiling survives upgrades. Eligible Go and Cargo children receive a
+per-command worker hint. Quiet queues may round up their share. When a balanced Go build would
+otherwise get one worker and the split has a remainder, it can use two.
+The aggregate worker count can exceed the CPU count. Explicit user
+controls take precedence. The wrapper sets no hard OS resource quota.
+
+The admission lock is released before launch. The wrapper keeps its
+physical slot, running ticket and installation lease until the child exits.
+Kernel locks disappear with the wrapper. Only status processes may reopen
+the session file because closing a second descriptor drops that process's
+record locks. `AK_AUTO=fixed` shares the same physical slots but skips
+adaptive budgets and turns. See [agent setup](agents.md#manage-the-queue)
+and the earlier [handoff measurement](../bench/README.md#local-agent-handoff).
 
 ## Live pool path
 

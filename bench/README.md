@@ -11,6 +11,80 @@ measures real subprocesses and a separate foreground probe. The payloads are
 synthetic. They cannot establish IDE responsiveness, performance on a project,
 or the value of the offline scheduling policies.
 
+## Installed automatic scheduling
+
+The [real-project workflow](../.github/workflows/auto-projects.yml) runs on
+GitHub-hosted Linux and macOS machines. A pull request checks six blocks per OS. Manual runs use three
+independent jobs per OS and combine 18 blocks. [The driver](auto_projects.py)
+uses CPython 3.13 and the Go toolchain recorded in each campaign. No server
+or external model is involved.
+
+| Arm | Execution |
+| --- | --- |
+| `direct` | Go on a clean PATH in a home without AgentKernel |
+| `current` | Fresh default install of [bf89204](https://github.com/xxwtiancai/AgentKernel/commit/bf8920464e9c8c59e456f054c3cd262ec996d3aa), two fixed slots |
+| `adaptive` | Fresh default install from the recorded candidate, including session turns and worker policy |
+
+Both clients are built on the runner. The driver prepends only the installed
+shim directory in each managed arm, sets agent identity variables and
+captures routing traces. Shell startup, model calls and IDE rendering
+are outside the timer. Each arm starts eight Codex jobs together. A second
+session with a Claude Code marker requests the [x/sync](https://github.com/golang/sync/tree/1f920df1e8fcf601d1aaf0f2ea500e1d2ccce105/singleflight)
+`TestDo` check at +80 ms. Its launcher waits for all eight initial
+processes to start. A delayed dispatch still counts against the original
+deadline. These are real processes with simulated session arrivals.
+
+| Case | First eight jobs |
+| --- | --- |
+| `build` | Four AgentKernel and four [Ripsaw](https://github.com/shreeve/ripsaw/tree/c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6) builds with a warm object cache and fresh linked executables |
+| `fanout` | Eight uncached Go test runs, each requiring five passes of AgentKernel's `TestFiniteQueuesDrain` |
+| `mixed` | Four incremental builds, two per project, interleaved with four of those test runs. A unique source comment via Go's file overlay invalidates the main package for each build. |
+
+All arms use the same workload revisions, including bf89204 as the
+AgentKernel build target. The driver warms the shared cache before timing,
+uses unique outputs, disables Go proxy downloads, requires successful exit
+and checks every expected test pass or executable path and version command.
+Verification happens outside the measured interval.
+
+**Endpoints**
+
+- `wall_ms` runs from the scheduled burst until the last observed exit.
+- `small_ms` runs from +80 ms through completion of the second session,
+  including launch delay. `short_queue_ms` is the installed client's traced
+  wait in integer milliseconds. Direct execution has no admission queue.
+- `foreground_p95_ms` uses an independent [probe](probe.py) every 2 ms.
+  It times a small compression round trip from its original deadline,
+  including lateness, until the last job exits. It approximates sensitivity
+  to CPU contention. It cannot establish UI or model response time.
+- `cpu_peak_pct` is peak whole-host busy time over rolling windows of at
+  least 200 ms. It includes the probe and runner services. Linux counts
+  idle and I/O wait as idle time. macOS uses Mach CPU ticks.
+- `rss_peak_mib` is the largest sampled sum of RSS across workload process
+  groups, including wrappers. Sampling aims for 50 ms. Long gaps can miss
+  a peak, shared pages may count more than once and detached processes
+  can leave the measured groups. Treat it as a sampled footprint of these process groups.
+
+**Pairing and replay**
+
+Each six-block campaign uses every ordering of the three arms once and
+shuffles case order. The combined report checks revisions, binary hashes,
+host class, toolchain, distinct seeds and the complete expected order of
+each independently randomized schedule. Each arm is summarized by its median. The change is
+the median of `100 × (adaptive / control − 1)` within paired blocks.
+The 95% percentile interval uses 2,000 bootstrap draws with replacement
+within each runner. Intervals describe these runners and workloads.
+They do not model the full variation across machines or control for
+multiple comparisons. A zero-crossing interval is inconclusive.
+
+Each artifact holds `raw.jsonl`, the observed trial metrics, candidate
+revision and replayed report for 30 days. The workflow checks that direct
+and replayed reports agree. The combined report accepts one or more
+compatible raw files in seed order.
+
+```sh
+python3 bench/auto_projects.py --report first/raw.jsonl second/raw.jsonl third/raw.jsonl
+```
+
 ## Local agent handoff
 
 The [handoff workflow](../.github/workflows/local-handoff.yml) compares the
