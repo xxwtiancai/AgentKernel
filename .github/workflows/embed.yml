@@ -49,7 +49,7 @@ jobs:
           env/bin/python -m pip install --no-index --no-deps ../packages/*.whl
           npm install --ignore-scripts --no-audit --no-fund ../packages/*.tgz
           cp "$GITHUB_WORKSPACE"/sdk/tests/{test_scheduler.py,*.test.mjs,types.mts} .
-          cp "$GITHUB_WORKSPACE"/examples/{embed.py,embed.mjs} .
+          cp "$GITHUB_WORKSPACE"/examples/{embed.py,embed.mjs,coordination.mjs} .
           cp "$GITHUB_WORKSPACE/examples/quickstart.ipynb" .
           env/bin/python -I "$GITHUB_WORKSPACE/sdk/tests/notebook.py"
           env/bin/python -m unittest -v test_scheduler
@@ -61,6 +61,8 @@ jobs:
           HOME="$PWD/home" env/bin/python -I "$GITHUB_WORKSPACE/sdk/tests/readmes.py"
           HOME="$PWD/home" env/bin/python -I embed.py
           HOME="$PWD/home" node embed.mjs
+          HOME="$PWD/home" node coordination.mjs > result.txt
+          grep -Fx 'request tests | tests included' result.txt
           test -z "$(ls -A home)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: matrix.node == '24'

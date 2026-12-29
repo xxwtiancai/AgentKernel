@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Coordinate multi-turn work through `agentkernel-scheduler/coordination`.
+  In-memory teams can ask questions or wait for children without holding
+  a turn. Platforms can call the same planner with their own state, grants
+  and delivery receipts. See the [single-slot example](examples/coordination.mjs),
+  [SQLite host](examples/sqlite/README.md) and [Paseo adapter](examples/paseo/README.md).
+
 - Embed the session scheduler in an existing Python or Node application.
   Both SDKs support weighted admission, resizing and queue snapshots
   without a CLI or service. [SDK guide](sdk/README.md) ·
