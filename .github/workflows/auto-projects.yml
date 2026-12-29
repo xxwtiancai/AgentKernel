@@ -28,7 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-26]
-        seed: [817019, 817020, 817021]
+        seed: [912701, 912702, 912703]
     env:
       GOTOOLCHAIN: local
     steps:
@@ -111,7 +111,7 @@ jobs:
         run: |
           for platform in ubuntu-24.04 macos-26; do
             paths=()
-            for seed in 817019 817020 817021; do
+            for seed in 912701 912702 912703; do
               runs=(campaigns/projects-"$platform"-"$seed"-*/raw.jsonl)
               paths+=("${runs[-1]}")
             done

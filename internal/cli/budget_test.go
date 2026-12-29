@@ -45,6 +45,20 @@ func TestWorkerBudgets(t *testing.T) {
 	}
 }
 
+func TestCompileShareRespectsPressure(t *testing.T) {
+	b := budget(capacity{cpus: 4}, 3)
+	if launchWorkers([]string{"go", "build"}, b) != 2 ||
+		launchWorkers([]string{"go", "-C", "src", "build"}, b) != 2 ||
+		launchWorkers([]string{"go", "test"}, b) != 1 ||
+		launchWorkers([]string{"cargo", "build"}, b) != 1 {
+		t.Fatal("unexpected worker split")
+	}
+	b = budget(capacity{cpus: 4, warning: true}, 3)
+	if launchWorkers([]string{"go", "build"}, b) != 1 {
+		t.Fatal("compilation bypassed memory warning")
+	}
+}
+
 func TestWorkerPolicyPreservesExplicitControls(t *testing.T) {
 	for _, key := range []string{"GOMAXPROCS", "GOFLAGS", "CARGO_BUILD_JOBS", "CARGO_MAKEFLAGS", "MAKEFLAGS", "MFLAGS"} {
 		t.Setenv(key, "")

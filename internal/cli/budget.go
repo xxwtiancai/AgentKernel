@@ -61,6 +61,24 @@ func budget(c capacity, maximum int) autorun.Budget {
 	return b
 }
 
+// The Go compiler and its garbage collector share GOMAXPROCS. Leaving
+// a healthy build with one worker can stall an incremental rebuild even
+// while other commands wait on I/O. Use the rounded share for compilation
+// only when the host has spare capacity. Never relax pressure limits.
+func launchWorkers(args []string, b autorun.Budget) int {
+	if b.Reason == "balanced" && b.Workers == 1 && b.QuietWorkers > 1 &&
+		len(args) > 1 && args[0] == "go" {
+		rest := args[1:]
+		if len(rest) >= 2 && rest[0] == "-C" {
+			rest = rest[2:]
+		}
+		if len(rest) > 0 && rest[0] == "build" {
+			return 2
+		}
+	}
+	return b.Workers
+}
+
 func currentBudget(maximum int) autorun.Budget {
 	return budget(hostCapacity(runtime.NumCPU()), maximum)
 }

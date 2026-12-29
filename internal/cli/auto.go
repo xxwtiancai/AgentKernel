@@ -231,7 +231,7 @@ func dispatch(args []string) int {
 		}
 		defer grant.Close()
 		limit, policy, yields = grant.Limit, grant.Reason, grant.Yields
-		setting = workerSetting(args, grant.Workers)
+		setting = workerSetting(args, launchWorkers(args, grant.Budget))
 	}
 	if trace {
 		fmt.Fprintf(os.Stderr, "ak auto: agent=%s tool=%s mode=local waited_ms=%d policy=%s limit=%d yields=%d %s\n",
