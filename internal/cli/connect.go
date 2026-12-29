@@ -157,6 +157,10 @@ func launchConnected(args []string) int {
 		}
 		return execute(argv)
 	}
-	prefix := []string{"--session", rand.Text(), "--"}
+	session := os.Getenv("AK_AGENT_SESSION")
+	if session == "" {
+		session = rand.Text()
+	}
+	prefix := []string{"--session", session, "--"}
 	return localCommand("agent", append(prefix, argv...))
 }

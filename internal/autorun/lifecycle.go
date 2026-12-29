@@ -135,6 +135,23 @@ func update(cfg Config, install, preserve bool, change *Change) (Config, error) 
 	if err != nil {
 		return cfg, err
 	}
+	if change != nil && change.Add != nil {
+		// A writable ancestor would let another user replace an entire
+		// directory that we are about to advertise on PATH.
+		home, _ := os.UserHomeDir()
+		for path := filepath.Dir(root); path != filepath.Clean(home); path = filepath.Dir(path) {
+			info, err := os.Lstat(path)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return cfg, err
+			}
+			if !info.IsDir() || info.Mode().Perm()&0022 != 0 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
+				return cfg, fmt.Errorf("unsafe launcher parent %s", path)
+			}
+		}
+	}
 	if change != nil && change.Add == nil {
 		if _, err := os.Lstat(filepath.Join(root, "agents.json")); errors.Is(err, os.ErrNotExist) {
 			return cfg, errors.New("no agents connected")

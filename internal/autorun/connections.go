@@ -17,7 +17,7 @@ import (
 // launchers belong on an interactive user's PATH.
 const launchBlock = `
 # >>> AgentKernel launchers >>>
-if [ -f "$HOME/.local/share/agentkernel/auto/agents.json" ]; then
+if [ -z "${AK_AGENT_SESSION:-}" ] && [ -f "$HOME/.local/share/agentkernel/auto/agents.json" ]; then
     case ":${PATH:-}:" in
         *":$HOME/.local/share/agentkernel/auto/launchers:"*) ;;
         *) export PATH="$HOME/.local/share/agentkernel/auto/launchers${PATH:+:$PATH}" ;;
@@ -103,7 +103,7 @@ func Configure(change Change, slots int) (Config, error) {
 	return update(cfg, true, true, &change)
 }
 
-func profileEdit(c *Connections, enable bool) (edit, error) {
+func profileEdit(c *Connections, enable, owned bool) (edit, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return edit{}, err
@@ -117,6 +117,9 @@ func profileEdit(c *Connections, enable bool) (edit, error) {
 		return e, err
 	}
 	left, right, found := strings.Cut(string(e.before), launchBlock)
+	if found && !owned {
+		return e, fmt.Errorf("unowned launcher block in %s", path)
+	}
 	clean := joinLines(left, right)
 	if strings.Contains(clean, "# >>> AgentKernel launchers >>>") || strings.Contains(clean, "# <<< AgentKernel launchers <<<") {
 		return e, fmt.Errorf("edited or duplicate launcher block in %s", path)
@@ -142,8 +145,24 @@ func planConnections(root string, r *receipt, change *Change, install, recovery 
 	if err != nil {
 		return nil, err
 	}
+	dir := filepath.Join(root, "launchers")
 	if recovery && len(c.Targets) > 0 {
-		r.Dirs[filepath.Join(root, "launchers")] = true
+		if r.Files["ak"] == "" {
+			return nil, errors.New("cannot recover agent registry without an identified private client")
+		}
+		r.Dirs[dir] = true
+	}
+	if change != nil && change.Add != nil {
+		// A directory added to PATH must not contain unrelated commands.
+		items, err := os.ReadDir(dir)
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range items {
+			if c.Targets[item.Name()] == "" {
+				return nil, fmt.Errorf("unmanaged file in launcher directory: %s", item.Name())
+			}
+		}
 	}
 	old := maps.Clone(c.Targets)
 	if !install {
@@ -190,6 +209,9 @@ func planConnections(root string, r *receipt, change *Change, install, recovery 
 			return nil, err
 		}
 		body := launcher(name)
+		if recovery && e.before == nil {
+			return nil, fmt.Errorf("missing launcher %s, cannot recover its ownership", name)
+		}
 		if e.before != nil && (old[name] == "" || !bytes.Equal(e.before, body)) {
 			return nil, fmt.Errorf("modified or unmanaged launcher %s", name)
 		}
@@ -204,7 +226,7 @@ func planConnections(root string, r *receipt, change *Change, install, recovery 
 		}
 	}
 	if c.Shell == "bash" || c.Shell == "zsh" {
-		e, err := profileEdit(&c, len(c.Targets) > 0)
+		e, err := profileEdit(&c, len(c.Targets) > 0, len(old) != 0)
 		if err != nil {
 			return nil, err
 		}

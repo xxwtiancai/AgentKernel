@@ -162,6 +162,30 @@ class ConnectTests(unittest.TestCase):
         self.assertEqual(rc.read_bytes(), original)
         self.assertEqual(path.read_text(), "# user replacement\n")
 
+    def test_connect_never_adopts_a_foreign_file_or_block(self):
+        self.call("connect", "codex")
+        rc = self.home / ".bashrc"
+        block = rc.read_bytes()
+        other = self.root / "launchers/git"
+        other.write_text("# not a launcher\n")
+        self.call("connect", "gemini", code=1)
+        self.assertFalse((self.root / "launchers/gemini").exists())
+        self.call("auto", "uninstall")
+        self.assertEqual(other.read_text(), "# not a launcher\n")
+        other.unlink()
+        rc.write_bytes(block)
+        self.call("connect", "codex", code=1)
+        self.assertEqual(rc.read_bytes(), block)
+        self.assertFalse((self.root / "agents.json").exists())
+
+    def test_no_writable_launcher_ancestor(self):
+        directory = self.home / ".local"
+        directory.mkdir()
+        directory.chmod(0o777)
+        self.call("connect", "codex", code=1)
+        self.assertFalse((self.home / ".bashrc").exists())
+        self.assertEqual(directory.stat().st_mode & 0o777, 0o777)
+
     def test_recovery_and_one_off_launch(self):
         self.call("connect", "claude")
         self.assertIn("1\n", self.call("agent", "--", "other-cli"))
