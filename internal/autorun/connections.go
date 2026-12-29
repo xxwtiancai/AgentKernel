@@ -13,6 +13,18 @@ import (
 	"strings"
 )
 
+// Login shells can reorder PATH after the launcher set it. Reassert
+// only the scoped agent's build shims, never in an ordinary terminal.
+const agentEnv = `if [ -n "${AK_AGENT_SESSION:-}" ] && [ "${AK_AUTO:-1}" != 0 ] &&
+   [ -z "${AK_AUTO_ACTIVE:-}${AK_ACTIVE:-}${RIPSAW_ACTIVE:-}" ] &&
+   [ -f "$HOME/.local/share/agentkernel/auto/enabled.json" ]; then
+    case "$PATH" in
+        "$HOME/.local/share/agentkernel/auto/shims:"*) ;;
+        *) export PATH="$HOME/.local/share/agentkernel/auto/shims:$PATH" ;;
+    esac
+fi
+`
+
 // Agent launchers and build shims live in different directories. Only
 // launchers belong on an interactive user's PATH.
 const launchBlock = `
@@ -26,10 +38,16 @@ fi
 # <<< AgentKernel launchers <<<
 `
 
+const loginBlock = `
+# >>> AgentKernel login >>>
+` + agentEnv + `# <<< AgentKernel login <<<
+`
+
 type Connections struct {
-	Shell   string            `json:"shell"`
-	Created bool              `json:"created,omitempty"`
-	Targets map[string]string `json:"targets"`
+	Shell        string            `json:"shell"`
+	Created      bool              `json:"created,omitempty"`
+	LoginCreated bool              `json:"login_created,omitempty"`
+	Targets      map[string]string `json:"targets"`
 }
 
 type Change struct {
@@ -103,7 +121,7 @@ func Configure(change Change, slots int) (Config, error) {
 	return update(cfg, true, true, &change)
 }
 
-func profileEdit(c *Connections, enable, owned bool) (edit, error) {
+func profileEdit(c *Connections, enable, owned, login bool) (edit, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return edit{}, err
@@ -112,24 +130,29 @@ func profileEdit(c *Connections, enable, owned bool) (edit, error) {
 		return edit{}, errors.New("custom ZDOTDIR, use connect --no-hooks")
 	}
 	path := filepath.Join(home, "."+c.Shell+"rc")
+	block, label, created := launchBlock, "launchers", &c.Created
+	if login {
+		path = filepath.Join(home, ".zprofile")
+		block, label, created = loginBlock, "login", &c.LoginCreated
+	}
 	e, err := snapshot(path)
 	if err != nil {
 		return e, err
 	}
-	left, right, found := strings.Cut(string(e.before), launchBlock)
+	left, right, found := strings.Cut(string(e.before), block)
 	if found && !owned {
 		return e, fmt.Errorf("unowned launcher block in %s", path)
 	}
 	clean := joinLines(left, right)
-	if strings.Contains(clean, "# >>> AgentKernel launchers >>>") || strings.Contains(clean, "# <<< AgentKernel launchers <<<") {
+	if strings.Contains(clean, "# >>> AgentKernel "+label+" >>>") || strings.Contains(clean, "# <<< AgentKernel "+label+" <<<") {
 		return e, fmt.Errorf("edited or duplicate launcher block in %s", path)
 	}
 	switch {
 	case enable && !found:
-		c.Created = e.before == nil
-		e.after = append(bytes.Clone(e.before), launchBlock...)
+		*created = e.before == nil
+		e.after = append(bytes.Clone(e.before), block...)
 	case !enable && found:
-		if clean != "" || !c.Created {
+		if clean != "" || !*created {
 			e.after = []byte(clean)
 		}
 	default:
@@ -225,8 +248,13 @@ func planConnections(root string, r *receipt, change *Change, install, recovery 
 			edits = append(edits, e)
 		}
 	}
-	if c.Shell == "bash" || c.Shell == "zsh" {
-		e, err := profileEdit(&c, len(c.Targets) > 0, len(old) != 0)
+	home, _ := os.UserHomeDir()
+	_, nativeZsh := r.Profiles[filepath.Join(home, ".zprofile")]
+	for _, login := range []bool{false, true} {
+		if c.Shell == "none" || c.Shell == "" || login && (c.Shell != "zsh" || nativeZsh) {
+			continue
+		}
+		e, err := profileEdit(&c, len(c.Targets) > 0, len(old) != 0, login)
 		if err != nil {
 			return nil, err
 		}

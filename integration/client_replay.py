@@ -116,7 +116,8 @@ priority = 90
             print(json.dumps({"method": "generateContentStream", "response": [{"candidates": [candidate]}]}),
                   file=stream)
     # Trust only this newly created, disposable fixture for this invocation.
-    return ["gemini", "--skip-trust", "-e", "none", "--approval-mode", "default", "--policy", str(policy),
+    return ["gemini", "--skip-trust", "-e", "none", "--model", "gemini-2.5-flash",
+            "--approval-mode", "default", "--policy", str(policy),
             "--fake-responses", str(fake), "-p", PROMPT]
 
 

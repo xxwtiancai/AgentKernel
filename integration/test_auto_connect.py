@@ -162,6 +162,30 @@ class ConnectTests(unittest.TestCase):
         self.assertEqual(rc.read_bytes(), original)
         self.assertEqual(path.read_text(), "# user replacement\n")
 
+    def test_scoped_login_path_and_existing_bash_env(self):
+        self.call("connect", "--shell", "zsh", "codex")
+        # Model a login shell placing system tools before the shims.
+        command = 'PATH="$1"; export PATH; exec /bin/bash -c "go test"'
+        args = ["agent", "--", "/bin/sh", "-c", command, "sh", self.env["PATH"]]
+        self.assertEqual(self.call(*args), "1\n")
+        marker = self.home / "user startup"
+        marker.write_text("echo user-startup\n")
+        output = self.call(*args, env=dict(self.env, BASH_ENV=str(marker)))
+        self.assertEqual(output, "user-startup\noutside\n")
+        self.call("auto", "uninstall")
+        self.assertFalse((self.home / ".zprofile").exists())
+        self.assertFalse((self.home / ".zshrc").exists())
+
+    def test_zsh_native_and_launcher_rollback_are_compatible(self):
+        zprofile = self.home / ".zprofile"
+        zprofile.write_bytes(b"# existing profile")
+        self.call("auto", "install", "--shell", "zsh")
+        before = zprofile.read_bytes()
+        self.call("connect", "--shell", "zsh", "gemini")
+        self.assertEqual(zprofile.read_bytes(), before)
+        self.call("auto", "uninstall")
+        self.assertEqual(zprofile.read_bytes(), b"# existing profile")
+
     def test_connect_never_adopts_a_foreign_file_or_block(self):
         self.call("connect", "codex")
         rc = self.home / ".bashrc"

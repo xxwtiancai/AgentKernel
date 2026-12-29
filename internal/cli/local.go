@@ -115,6 +115,13 @@ func localCommand(action string, args []string) int {
 	if err != nil {
 		return fail(1, err)
 	}
+	// Non-interactive Bash reads BASH_ENV after its login profile. A
+	// literal HOME reference avoids interpreting characters in the path.
+	if _, set := os.LookupEnv("BASH_ENV"); !set && cfg.Receipt.Files["agent-env.sh"] != "" {
+		if err := os.Setenv("BASH_ENV", "$HOME/.local/share/agentkernel/auto/agent-env.sh"); err != nil {
+			return fail(1, err)
+		}
+	}
 	if err := os.Setenv("AK_SESSION", id); err != nil {
 		return fail(1, err)
 	}
