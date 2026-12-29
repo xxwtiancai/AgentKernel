@@ -5,6 +5,9 @@ on:
     paths:
       - internal/autorun/**
       - internal/cli/auto.go
+      - internal/cli/budget*.go
+      - internal/adapter/**
+      - bench/test_auto_projects.py
       - bench/auto_projects.py
       - .github/workflows/auto-projects.yml
   workflow_dispatch:
@@ -30,6 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           path: adaptive
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -64,10 +68,18 @@ jobs:
           make -C adaptive build
           git -C adaptive rev-parse HEAD > results/candidate.txt
       - name: Interleave unwrapped, reference and candidate trials
+        shell: bash
         run: |
-          python3 -u adaptive/bench/auto_projects.py --root . --blocks 6 --seed 3117 --output results/raw.jsonl
+          python3 -u adaptive/bench/auto_projects.py --root . --blocks 6 --seed 3117 --output results/raw.jsonl | tee results/observed.txt
           python3 adaptive/bench/auto_projects.py --report results/raw.jsonl > results/report.txt
-          cat results/report.txt >> "$GITHUB_STEP_SUMMARY"
+          grep '^RESULT ' results/observed.txt | diff -u - results/report.txt
+          {
+            echo "### Three-way comparison on $RUNNER_OS"
+            echo 'Median paired changes with 95% bootstrap intervals. See the artifact for all samples.'
+            echo '~~~json'
+            cat results/report.txt
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Keep raw samples including partial runs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

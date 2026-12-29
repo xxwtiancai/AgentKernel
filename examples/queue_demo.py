@@ -55,7 +55,7 @@ def demo(home):
     # released. Force a two-slot control even on a memory-pressured host.
     env = {"HOME": str(home), "TMPDIR": str(home), "PATH": os.defpath, "AK_AUTO": "fixed"}
     (home / "Makefile").write_text(RECIPE, encoding="utf-8")
-    subprocess.run([AK, "auto", "install", "--shell", "zsh"], cwd=home, env=env,
+    subprocess.run([AK, "auto", "install", "--shell", "zsh", "--slots", "2"], cwd=home, env=env,
                    check=True, stdout=subprocess.DEVNULL, timeout=10)
     root = home / ".local/share/agentkernel/auto"
     env["PATH"] = str(root / "shims") + os.pathsep + env["PATH"]

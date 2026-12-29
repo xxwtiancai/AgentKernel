@@ -299,6 +299,30 @@ class AutoTests(unittest.TestCase):
         self.assertEqual(self.profile.read_text(), "# existing profile\n")
         self.assertEqual(json.loads(self.settings.read_text()), self.original)
 
+    def test_upgrade_from_static_slots_and_detect_missing_receipts(self):
+        manifest = self.root / "enabled.json"
+        config = json.loads(manifest.read_text())
+        del config["receipt"]["adaptive"]
+        for name in ("sessions", "session-gate"):
+            del config["receipt"]["files"][name]
+            (self.root / name).unlink()
+        manifest.write_text(json.dumps(config))
+        self.assertIn("Legacy fixed installation", self.auto("status"))
+        self.auto("install", "--shell", "zsh", "--slots", "2")
+        self.wait_for_queue(0)
+        original = manifest.read_bytes()
+        partial = json.loads(original)
+        del partial["receipt"]["files"]["sessions"]
+        manifest.write_text(json.dumps(partial))
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.auto("uninstall")
+        self.assertTrue((self.root / "sessions").is_file())
+        manifest.write_bytes(original)
+        self.auto("uninstall")
+        self.assertFalse(self.root.exists())
+        self.assertEqual(self.profile.read_text(), "# existing profile\n")
+        self.assertEqual(json.loads(self.settings.read_text()), self.original)
+
     def test_truncated_receipt_aborts_before_any_write(self):
         manifest = self.root / "enabled.json"
         broken = json.loads(manifest.read_text())
@@ -310,6 +334,14 @@ class AutoTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         for path, content in before.items():
             self.assertEqual(path.read_bytes(), content)
+
+    def wait_for_queue(self, count):
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            if f"Adaptive queue: {count} waiting" in self.auto("status"):
+                return
+            time.sleep(.01)
+        self.fail(f"missing {count} registered waiters")
 
     def test_another_session_precedes_the_running_sessions_backlog(self):
         pipes = dict(cwd=self.home, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
@@ -328,12 +360,34 @@ class AutoTests(unittest.TestCase):
             first = launch(self.codex)
             self.assertTrue(select.select([first.stdout], [], [], 5)[0])
             self.assertEqual(first.stdout.readline(), "1\n")
-            sibling = launch(self.codex)
-            self.wait_for_leader(sibling)
-            other = launch(self.claude)
-            self.assertFalse(select.select([sibling.stdout, other.stdout], [], [], .25)[0])
+            siblings = [launch(self.codex) for _ in range(3)]
+            self.wait_for_leader(siblings[0])
+            self.wait_for_queue(3)
+            # Even equal raw IDs must be distinct across agent families.
+            newcomers = [launch(dict(self.claude, CLAUDE_CODE_SESSION_ID="codex-test"))
+                         for _ in range(4)]
+            self.wait_for_queue(7)
             first.communicate("release\n", timeout=5)
-            self.assertEqual(select.select([sibling.stdout, other.stdout], [], [], 5)[0], [other.stdout])
-            other.communicate("release\n", timeout=5)
-            self.assertEqual(sibling.communicate("release\n", timeout=5)[0], "1\ntest\0")
-            self.assertEqual([p.returncode for p in (first, sibling, other)], [0, 0, 0])
+            self.assertEqual(first.returncode, 0)
+            served = [1, 0]
+            pending = {p.stdout: p for p in siblings + newcomers}
+            while pending:
+                ready = select.select(list(pending), [], [], 5)[0]
+                self.assertEqual(len(ready), 1)
+                proc = pending.pop(ready[0])
+                served[int(proc in newcomers)] += 1
+                self.assertLessEqual(abs(served[0] - served[1]), 1, served)
+                self.assertEqual(proc.communicate("release\n", timeout=5)[0], "1\ntest\0")
+                self.assertEqual(proc.returncode, 0)
+            self.wait_for_queue(0)
+
+    def test_fixed_override_and_worker_precedence(self):
+        for extra, expected in (({}, "GOMAXPROCS="), ({"GOMAXPROCS": "7"}, ""),
+                                ({"AK_AUTO": "fixed"}, "policy=fixed")):
+            result = subprocess.run(["go", "build"], check=True, cwd=self.home, timeout=5,
+                                    env=dict(self.codex, AK_AUTO_TRACE="1", **extra),
+                                    text=True, capture_output=True)
+            self.assertEqual(result.stdout, "1\nbuild\0")
+            self.assertIn(expected, result.stderr)
+            if extra:
+                self.assertNotIn("GOMAXPROCS=", result.stderr)

@@ -5,6 +5,7 @@ import ctypes
 import hashlib
 import itertools
 import json
+import math
 import os
 import platform
 import random
@@ -23,7 +24,7 @@ from compare import with_probe, probe_stats
 from report import quantile
 
 ARMS = ("direct", "current", "adaptive")
-CASES = ("build", "fanout")
+CASES = ("build", "fanout", "mixed")
 PROJECTS = {
     "kernel": "bf8920464e9c8c59e456f054c3cd262ec996d3aa",
     "ripsaw": "c0cacf92e9b8cca47098b88aabc1c2e9d7bbf2c6",
@@ -58,6 +59,7 @@ def host_ticks():
 
 def monitor(groups, stop, start, ticks):
     samples = []
+    stop.wait(max(0, (start - clock()) / 1e9))
     while not stop.is_set():
         before = clock()
         total, idle = ticks()
@@ -68,6 +70,19 @@ def monitor(groups, stop, start, ticks):
         samples.append((round((before - start) / 1e6, 3), total, idle, rss))
         stop.wait(max(0, .05 - (clock() - before) / 1e9))
     return samples
+
+
+def validate_samples(samples, wall):
+    if len(samples) < 3 or samples[-1][0] < wall:
+        raise ValueError("incomplete host sampling")
+    previous = (0, 0, 0)
+    for ms, total, idle, rss in samples:
+        if not all(math.isfinite(v) and v >= 0 for v in (ms, total, idle, rss)):
+            raise ValueError("invalid host sample")
+        t, ticks, waiting = previous
+        if ms < t or not 0 <= idle - waiting <= total - ticks:
+            raise ValueError("non-monotone host samples")
+        previous = ms, total, idle
 
 
 def peaks(samples):
@@ -85,28 +100,46 @@ def peaks(samples):
     return round(max(windows), 3), round(max(s[3] for s in samples) / 1024, 3)
 
 
+def is_build(case, i):
+    return i < 8 and (case == "build" or case == "mixed" and i % 4 < 2)
+
+
 def task(case, i, out):
     if i == 8:
         return "sync", ["test", "-json", "-count=1", "-run", "^TestDo$", "./singleflight"]
-    if case == "build":
+    if is_build(case, i):
         project = "kernel" if i % 2 == 0 else "ripsaw"
         package = "./cmd/ak" if project == "kernel" else "./cmd/ripsaw"
-        return project, ["build", "-buildvcs=false", "-o", str(out), package]
+        edit = ["-overlay", f"{out}.json"] if case == "mixed" else []
+        return project, ["build", "-buildvcs=false", *edit, "-o", str(out), package]
     return "kernel", ["test", "-json", "-count=5", "-run", "^TestFiniteQueuesDrain$", "./internal/replay"]
 
 
+def expected(case, i):
+    if i == 8:
+        return "TestDo", 1
+    if not is_build(case, i):
+        return "TestFiniteQueuesDrain", 5
+    return ("agentkernel/cmd/ak" if i % 2 == 0 else "github.com/shreeve/ripsaw/cmd/ripsaw"), 1
+
+
 def verify(case, i, output, data, env):
-    if case == "build" and i != 8:
+    name, count = expected(case, i)
+    if is_build(case, i):
         if not output.is_file() or not os.access(output, os.X_OK):
             raise RuntimeError("missing fresh executable")
         subprocess.run([output, "version"], env=env, cwd=output.parent, stdout=subprocess.DEVNULL,
                        check=True, timeout=10)
-        return
-    name, count = ("TestDo", 1) if i == 8 else ("TestFiniteQueuesDrain", 5)
+        info = subprocess.check_output(["go", "version", "-m", output], env=env, cwd=output.parent,
+                                       text=True, timeout=10)
+        if ["path", name] not in [line.split() for line in info.splitlines()]:
+            raise RuntimeError(f"wrong executable for {name}")
+        return [name, 1]
     events = [json.loads(line) for line in data.splitlines()]
     passed = sum(e.get("Test") == name and e["Action"] == "pass" for e in events)
     if passed != count or not events or events[-1]["Action"] != "pass":
         raise RuntimeError(f"wrong result for {name}: {passed}/{count}")
+    return [name, passed]
 
 
 def execute(case, i, root, env, directory, start, groups):
@@ -129,9 +162,23 @@ def execute(case, i, root, env, directory, start, groups):
         if proc.returncode:
             raise RuntimeError(f"{project} job {i} exit {proc.returncode}: {errors[-400:]!r}")
     messages = [l for l in errors.decode().splitlines() if l.startswith("ak auto: ")]
-    row = {"dispatched_ms": round((launched - start) / 1e6, 3), "offset_ms": offset,
+    row = {"task": i, "project": project, "dispatched_ms": round((launched - start) / 1e6, 3), "offset_ms": offset,
            "exited_ms": round((exited - start) / 1e6, 3), "trace": messages}
     return row, data, output
+
+
+def prepare_edits(root, directory):
+    # Invalidate only the command package in each worktree. The unique
+    # source comment changes its input hash without changing its behavior.
+    for i in range(8):
+        if not is_build("mixed", i):
+            continue
+        output = directory / f"output-{i}"
+        project, args = task("mixed", i, output)
+        source = root / project / args[-1] / "main.go"
+        edited = directory / f"edit-{i}.go"
+        edited.write_bytes(source.read_bytes() + f"\n// {directory.name}-{i}\n".encode())
+        Path(f"{output}.json").write_text(json.dumps({"Replace": {str(source): str(edited)}}))
 
 
 def trial(root, env, case, arm, ticks):
@@ -139,6 +186,9 @@ def trial(root, env, case, arm, ticks):
     stop = threading.Event()
     results = []
     with tempfile.TemporaryDirectory(dir=env["HOME"]) as folder, ThreadPoolExecutor(10) as pool:
+        if case == "mixed":
+            prepare_edits(root, Path(folder))
+
         def launch(start):
             nonlocal samples
             observing = pool.submit(monitor, groups, stop, start, ticks)
@@ -148,23 +198,50 @@ def trial(root, env, case, arm, ticks):
                 results.extend(f.result() for f in futures)
             finally:
                 stop.set()
-                samples = observing.result()
+                end = (round((clock() - start) / 1e6, 3), *ticks(), 0)
+                samples = [s for s in observing.result() if s[0] < end[0]]
+                samples.append(end)
             return [r[0] for r in results]
 
         samples = []
         data = with_probe(PERIOD, env, launch, lead_ms=40, timeout=15)
         for i, (row, stdout, output) in enumerate(results):
-            verify(case, i, output, stdout, env)
-            routed = [msg for msg in row["trace"] if "tool=go mode=local" in msg]
-            if len(routed) != int(arm != "direct"):
-                raise RuntimeError(f"unexpected route {arm} {row}")
+            row["verified"] = verify(case, i, output, stdout, env)
+            validate_job(case, arm, i, row)
     data["resources"] = samples
     return data
+
+
+def validate_job(case, arm, i, row):
+    project, _ = task(case, i, "")
+    due = 80 if i == 8 else 0
+    if (row["task"] != i or row["project"] != project or row["offset_ms"] != due
+            or row["verified"] != list(expected(case, i))
+            or not due <= row["dispatched_ms"] < row["exited_ms"] < math.inf):
+        raise ValueError("wrong workload, outcome or timing")
+    if arm == "direct":
+        if row["trace"]:
+            raise ValueError("unexpected wrapper")
+        return {}
+    who = "claude" if i == 8 else "codex"
+    if len(row["trace"]) != 1:
+        raise ValueError("missing or duplicate wrapper trace")
+    route = dict(field.split("=", 1) for field in row["trace"][0].split() if "=" in field)
+    if (route.get("tool") != "go" or route.get("mode") != "local" or route.get("agent") != who
+            or not 0 <= int(route["waited_ms"]) <= row["exited_ms"] - row["dispatched_ms"]):
+        raise ValueError("unexpected client route")
+    if arm == "adaptive" and (route.get("policy") not in {"cpu", "balanced", "memory", "warning"}
+                              or int(route["limit"]) < 1 or int(route["GOMAXPROCS"]) < 1):
+        raise ValueError("missing adaptive decision")
+    if arm == "current" and "policy" in route:
+        raise ValueError("unexpected reference policy")
+    return route
 
 
 def metrics(data):
     rows = data["jobs"]
     probe = probe_stats(rows, data["probe_ms"], PERIOD)
+    validate_samples(data["resources"], max(j["exited_ms"] for j in rows))
     cpu, rss = peaks(data["resources"])
     return dict(wall_ms=max(j["exited_ms"] for j in rows), foreground_p95_ms=probe["full_p95_ms"],
                 cpu_peak_pct=cpu, rss_peak_mib=rss, small_ms=round(rows[8]["exited_ms"] - 80, 3))
@@ -187,10 +264,29 @@ def compare(rows, n, seed):
     report = {}
     for case in CASES:
         stats = {arm: [metrics(rows[b, case, arm]) for b in range(n)] for arm in ARMS}
-        decisions = Counter(entry.split("policy=")[-1].split()[0]
-                            for b in range(n) for job in rows[b, case, "adaptive"]["jobs"]
-                            for entry in job["trace"] if "policy=" in entry)
-        report[case] = {"admissions": dict(decisions)}
+        decisions = Counter()
+        checks = {}
+        for arm in ARMS:
+            waits = []
+            last = early = 0
+            gaps = []
+            for b in range(n):
+                run = rows[b, case, arm]
+                jobs = run["jobs"]
+                samples = run["resources"]
+                gaps.extend(v[0] - u[0] for u, v in zip(samples, samples[1:]))
+                last += jobs[8]["dispatched_ms"] >= max(j["dispatched_ms"] for j in jobs[:8])
+                early += jobs[8]["exited_ms"] < max(j["exited_ms"] for j in jobs[:8])
+                for i, job in enumerate(jobs):
+                    route = validate_job(case, arm, i, job)
+                    if route and i == 8:
+                        waits.append(int(route["waited_ms"]))
+                    if arm == "adaptive":
+                        decisions["/".join(route[k] for k in ("policy", "limit", "GOMAXPROCS"))] += 1
+            checks[arm] = dict(submitted_last=last, finished_before_batch=early,
+                               short_queue_ms=median(waits) if waits else None,
+                               max_sample_gap_ms=round(max(gaps), 3))
+        report[case] = {"admissions": dict(decisions), "checks": checks}
         for metric in METRICS:
             values = {a: [s[metric] for s in stats[a]] for a in ARMS}
             result = {a: round(median(v), 3) for a, v in values.items()}
@@ -207,6 +303,9 @@ def compare(rows, n, seed):
 def load(path):
     with path.open(encoding="utf-8") as stream:
         meta = json.loads(next(stream))
+        if (meta["projects"] != PROJECTS or meta["blocks"] not in range(6, 61, 6)
+                or meta["clients"]["adaptive"] == meta["clients"]["current"]):
+            raise ValueError("unexpected projects, clients or block count")
         rows = {}
         for line in stream:
             record = json.loads(line)
@@ -239,6 +338,8 @@ def measure(args):
                 env["PATH"] = str(home / ".local/share/agentkernel/auto/shims") + os.pathsep + path
             envs[arm] = env
         meta = {"blocks": args.blocks, "seed": args.seed, "projects": PROJECTS,
+                "candidate": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root / "adaptive",
+                                                     text=True).strip(),
                 "go": subprocess.check_output(["go", "version"], text=True).strip(),
                 "host": [platform.system(), platform.machine(), os.cpu_count()],
                 "clients": {k: hashlib.sha256(v.read_bytes()).hexdigest() for k, v in tools.items()}}
@@ -258,7 +359,9 @@ def measure(args):
             for b, case, arm in schedule(args.blocks, args.seed):
                 row = trial(root, envs[arm], case, arm, ticks)
                 print(json.dumps(dict(row, block=b, case=case, arm=arm)), file=stream, flush=True)
-                print(b, case, arm, json.dumps(metrics(row)), flush=True)
+                stats = metrics(row)
+                wait = validate_job(case, arm, 8, row["jobs"][8]).get("waited_ms", "")
+                print("BLOCK", ",".join(map(str, [b, case, arm, *stats.values(), wait])), flush=True)
 
 
 def main():
@@ -270,8 +373,8 @@ def main():
     p.add_argument("--report", type=Path)
     args = p.parse_args()
     if not args.report:
-        if not args.root or not args.output or not 1 <= args.blocks <= 60:
-            p.error("specify --root and --output with 1 to 60 blocks")
+        if not args.root or not args.output or args.blocks not in range(6, 61, 6):
+            p.error("specify --root and --output with 6 to 60 blocks in multiples of six")
         measure(args)
     result = load(args.report or args.output)
     for case in CASES:

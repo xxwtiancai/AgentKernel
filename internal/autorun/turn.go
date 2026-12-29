@@ -80,17 +80,23 @@ func register(dir, session string, maximum int) (*turn, error) {
 	return t, nil
 }
 
-func (t *turn) join(session string, maximum int) error {
-	if _, err := take(t.mutex, syscall.LOCK_EX); err != nil {
-		return err
+// Waiting reports pending adaptive commands. Only call it from a separate
+// status process: closing this descriptor releases this process's locks.
+func Waiting(dir string) (int, error) {
+	book, err := openRegular(filepath.Join(dir, "sessions"))
+	if err != nil {
+		return 0, err
 	}
-	defer syscall.Flock(int(t.mutex.Fd()), syscall.LOCK_UN)
-	hash := sha256.Sum256([]byte(session))
-	family := int64(binary.BigEndian.Uint32(hash[:4]))
-	floor, sibling, waiting := int64(-1), int64(-1), int64(-1)
-	active := 0
+	defer book.Close()
+	t := turn{book: book}
+	count := 0
+	err = t.scan(running, func(int64) { count++ })
+	return count, err
+}
+
+func (t *turn) scan(end int64, visit func(int64)) error {
 	type span struct{ lo, hi int64 }
-	stack := []span{{0, 2 * running}}
+	stack := []span{{0, end}}
 	for count := 0; len(stack) > 0; count++ {
 		if count > 4096 {
 			return errors.New("local session table too large")
@@ -104,6 +110,22 @@ func (t *turn) join(session string, maximum int) error {
 		if !found {
 			continue
 		}
+		visit(key)
+		stack = append(stack, span{s.lo, key}, span{key + 1, s.hi})
+	}
+	return nil
+}
+
+func (t *turn) join(session string, maximum int) error {
+	if _, err := take(t.mutex, syscall.LOCK_EX); err != nil {
+		return err
+	}
+	defer syscall.Flock(int(t.mutex.Fd()), syscall.LOCK_UN)
+	hash := sha256.Sum256([]byte(session))
+	family := int64(binary.BigEndian.Uint32(hash[:4]))
+	floor, sibling, waiting := int64(-1), int64(-1), int64(-1)
+	active := 0
+	err := t.scan(2*running, func(key int64) {
 		round := (key &^ running) / stride
 		if key&running != 0 {
 			active++
@@ -114,7 +136,9 @@ func (t *turn) join(session string, maximum int) error {
 		if key%stride == family {
 			sibling = max(sibling, round)
 		}
-		stack = append(stack, span{s.lo, key}, span{key + 1, s.hi})
+	})
+	if err != nil {
+		return err
 	}
 	// A new session joins the latest round in service, so a straggler
 	// cannot reset the queue. Preserve the lead of an older pending round,

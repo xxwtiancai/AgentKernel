@@ -86,6 +86,15 @@ func auto(args []string) int {
 			return fail(1, err)
 		}
 		fmt.Printf("Installed for Codex (%s) and Claude Code\nLocal slots: %d/%d busy\nTools: %s\n", cfg.Shell, busy, cfg.Slots, strings.Join(cfg.Tools, ", "))
+		pending, err := autorun.Waiting(root)
+		if errors.Is(err, os.ErrNotExist) {
+			fmt.Println("Legacy fixed installation. Reinstall to enable adaptive scheduling.")
+			return 0
+		}
+		if err != nil {
+			return fail(1, err)
+		}
+		fmt.Printf("Adaptive queue: %d waiting\n", pending)
 		b := currentBudget(cfg.Slots)
 		fmt.Printf("Adaptive budget: %d slot(s), %d worker(s) per eligible tool, %s\n", b.Limit, b.Workers, b.Reason)
 		who, _ := agentSession()
