@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Embed the session scheduler in an existing Python or Node application.
+  Both SDKs support weighted admission, resizing and queue snapshots
+  without a CLI or service. [SDK guide](sdk/README.md) ·
+  [OpenSandbox examples](examples/opensandbox/README.md) ·
+  [Interactive lab](examples/README.md).
+
 - Run `make connect` once to share the queue across installed agent CLIs.
   Use `ak connect --no-hooks` for per-agent executable paths in IDEs and
   `ak disconnect` for selective removal. `ak agent` can generate its own

@@ -1,25 +1,123 @@
+<h1 align="center">AgentKernel</h1>
+
 <p align="center">
-  <a href="#快速开始">
-    <picture>
-      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@b23760fc71c3be8835bbf465618c5b6409f5b327/docs/assets/queue.svg">
-      <img src="docs/assets/queue.svg" width="100%" alt="AgentKernel 演示。Codex 在构建，Claude Code 在测试。第三条命令等到构建结束再启动。">
-    </picture>
-  </a>
+  <strong>在应用里调度多个 Agent 的工具调用</strong><br>
+  当一个会话排了十个构建，另一个会话也有机会先跑一条检查。
 </p>
 
 <p align="center">
-  <strong>一次接入多个编程 Agent，照常用原来的命令。</strong><br>
-  根据资源压力调整并发，让不同会话轮流启动任务。
-</p>
-
-<p align="center">
-  <a href="#快速开始"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="20" height="16" align="absmiddle">接入</a> &nbsp;
-  <a href="docs/agents.zh-CN.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" alt="" width="20" height="16" align="absmiddle"> 指南</a> &nbsp;
-  <a href="#性能实测"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" alt="" width="20" height="16" align="absmiddle">实测</a> &nbsp;
+  <a href="https://stackblitz.com/github/xxwtiancai/AgentKernel?file=examples%2Fplayground%2Findex.html&amp;startScript=start&amp;view=preview"><b>交互演示 ↗</b></a> &nbsp;·&nbsp;
+  <a href="https://colab.research.google.com/github/xxwtiancai/AgentKernel/blob/main/examples/quickstart.ipynb">Python 笔记本 ↗</a> &nbsp;·&nbsp;
+  <a href="sdk/README.zh-CN.md">SDK 文档</a> &nbsp;·&nbsp;
+  <a href="#连接命令行-agent">命令行接入</a> &nbsp;·&nbsp;
   <a href="README.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/globe.svg" alt="" width="20" height="16" align="absmiddle"> English</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/xxwtiancai/AgentKernel/actions/workflows/embed.yml"><img src="https://github.com/xxwtiancai/AgentKernel/actions/workflows/embed.yml/badge.svg?branch=main" alt="Embedded SDKs"></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-315F85?logo=python&amp;logoColor=white" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/Node-18%2B-276749?logo=nodedotjs&amp;logoColor=white" alt="Node 18+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-59636b" alt="MIT"></a>
+</p>
+
+[安装 Python 包](#python) · [安装 Node 包](#node-与-typescript) · [OpenSandbox 示例](examples/opensandbox/README.md)
+
+**开发 Agent 应用**时，在已有的工具执行函数外加一层调度。Python 和 Node SDK 都在应用进程内运行，没有运行时依赖，无需安装 Go、启动服务或修改任何 Agent 配置。
+
+```python
+from agentkernel_scheduler import Scheduler
+
+queue = Scheduler(limit=2)
+
+async def run_tool(session_id, sandbox, argv):
+    return await queue.run(session_id, sandbox.commands.run, argv)
+```
+
+上例沿用应用已有的异步沙箱客户端。一个调度器供所有会话共用，每个会话传入稳定的标识。调度器决定什么时候调用函数，沙箱仍由应用管理。
+
+**日常同时用多个 CLI**，直接看[一次接入 Codex、Claude Code 等客户端](#连接命令行-agent)。
+
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/rocket.svg" alt="" width="35" height="28" align="absmiddle">快速开始
+
+一个空位、两个会话。构建会话先提交编译和完整测试，审查会话最后提交快速检查。点 [**打开交互演示**](https://stackblitz.com/github/xxwtiancai/AgentKernel?file=examples%2Fplayground%2Findex.html&startScript=start&view=preview)，完成第一项任务，就能看到审查会话取得下一个空位。你也可以取消任务或改变并发上限。
+
+<p align="center">
+  <a href="https://stackblitz.com/github/xxwtiancai/AgentKernel?file=examples%2Fplayground%2Findex.html&amp;startScript=start&amp;view=preview"><img src="docs/assets/queue-lab.png" alt="交互队列示例。A1 完成后，B1 在 A2 和 A3 之前启动。" width="810"></a>
+</p>
+
+演示使用 SDK 的 JavaScript 调度核心，任务时长由你控制。也可以在源码目录运行 `npm start`。
+
+### Python
+
+```sh
+python -m pip install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip
+```
+
+<details>
+<summary><strong>复制运行 · 无需沙箱或 API 密钥</strong></summary>
+
+```python
+import asyncio
+from agentkernel_scheduler import Scheduler
+
+async def main():
+    queue = Scheduler(limit=1)
+    started = []
+
+    async def check(name):
+        started.append(name)
+        await asyncio.sleep(0)
+
+    await asyncio.gather(
+        queue.run("build", check, "compile"),
+        queue.run("build", check, "full suite"),
+        queue.run("review", check, "quick check"),
+    )
+    print(" -> ".join(started))
+
+asyncio.run(main())
+```
+
+</details>
+
+### Node 与 TypeScript
+
+```sh
+npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.tar.gz
+```
+
+<details>
+<summary><strong>复制运行 · 保存为 example.mjs</strong></summary>
+
+```javascript
+import { Scheduler } from "agentkernel-scheduler";
+
+const queue = new Scheduler(1);
+const started = [];
+const check = name => async () => { started.push(name); };
+
+await Promise.all([
+  queue.run("build", check("compile")),
+  queue.run("build", check("full suite")),
+  queue.run("review", check("quick check")),
+]);
+console.log(started.join(" -> "));
+```
+
+</details>
+
+两个示例都会输出 `compile -> quick check -> full suite`。以上命令从 GitHub 主分支安装开发版。
+
+| 你的目标 | 可以直接用的示例 |
+| --- | --- |
+| 在浏览器里逐步观察会话轮转 | [Python 笔记本](https://colab.research.google.com/github/xxwtiancai/AgentKernel/blob/main/examples/quickstart.ipynb) · [交互演示](https://stackblitz.com/github/xxwtiancai/AgentKernel?file=examples%2Fplayground%2Findex.html&startScript=start&view=preview) |
+| 调度实际编译和测试进程 | [Python](examples/embed.py) · [Node.js](examples/embed.mjs) |
+| 接入已有的 OpenSandbox | [完整示例和验证范围](examples/opensandbox/README.md) · [Python](examples/opensandbox/python_demo.py) · [Node.js](examples/opensandbox/node_demo.mjs) |
+| 设置任务权重、取消等待或动态调整上限 | [SDK 接口](sdk/README.zh-CN.md) |
+
+SDK 的并发预算仅作用于共享该实例的调用。它不会跨进程协调，也不提供安全隔离。下面的 CLI 适用于同机多个独立进程。
+
+## 连接命令行 Agent
 
 Codex 一次提交了 8 个构建，你让 Claude Code 跑一条测试。**AgentKernel** 能把下一个空位让给这条测试，省去等整批构建结束的时间。机器繁忙时，调度器还会根据 CPU 和内存压力收紧并发。
 
@@ -33,6 +131,15 @@ cd AgentKernel
 ```
 
 也可以[下载 ZIP](https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip)，解压后进入 `AgentKernel-main` 目录。
+
+<p align="center">
+  <a href="#连接命令行-agent">
+    <picture>
+      <source type="image/svg+xml" srcset="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@b23760fc71c3be8835bbf465618c5b6409f5b327/docs/assets/queue.svg">
+      <img src="docs/assets/queue.svg" width="100%" alt="AgentKernel 演示。Codex 在构建，Claude Code 在测试。第三条命令等到构建结束再启动。">
+    </picture>
+  </a>
+</p>
 
 **只想试用？** 有 Python 3.9+ 就能运行 `make demo`，复现上图的双槽示例。`3/3 done` 表示演示完成，个人设置没有改变。
 
@@ -111,6 +218,8 @@ make auto-install
 **卸载** · 等任务结束，在普通终端的 AgentKernel 目录运行 `make auto-uninstall`，再重启客户端。
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/chart.svg" alt="" width="35" height="28" align="absmiddle">性能实测
+
+本节数据测量独立进程使用的 CLI。进程内 SDK 尚未进行同类性能对比。
 
 [查看单条命令与 Hostslot、Ripsaw、直接执行的对照结果](docs/scheduler-comparison.zh-CN.md) · [实验代码](bench/local_schedulers.py)
 

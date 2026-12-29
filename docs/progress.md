@@ -6,6 +6,21 @@
 current implementation. Version names in the evidence identify local
 builds. The project has not issued a stable release.
 
+## Embedded scheduling · 2026-12-29
+
+Python and Node hosts now have [native SDKs](../sdk/README.md) for calls
+that share an event loop. They use explicit, resizable capacity. Separate
+processes continue to use the CLI and its local pressure policy. Neither
+mode grants permission to execute a tool.
+
+[Hosted checks](https://github.com/xxwtiancai/AgentKernel/actions/runs/52546560112)
+installed a wheel and npm archive in isolated consumers, executed the
+notebook and exercised the browser controls at 390 and 1152 pixels.
+The two [OpenSandbox clients](../examples/opensandbox/README.md) called a
+real execd container with fixture endpoint discovery and preserved exit 7.
+There is no registry release, full sandbox lifecycle test or SDK performance
+claim.
+
 ## Multi-agent connections · 2026-12-29
 
 [First client replay](https://github.com/xxwtiancai/AgentKernel/actions/runs/52450368486)

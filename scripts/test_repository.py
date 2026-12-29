@@ -29,7 +29,7 @@ class InlineLinks(HTMLParser):
 class RepositoryTests(unittest.TestCase):
     def test_all_documentation_links_resolve(self):
         paths = set(ROOT.glob("*.md"))
-        for directory in ("docs", "examples", "bench", "pool", ".github"):
+        for directory in ("docs", "examples", "bench", "pool", "sdk", ".github"):
             paths.update((ROOT / directory).rglob("*.md"))
         for doc in sorted(paths):
             body = doc.read_text(encoding="utf-8")
@@ -46,8 +46,8 @@ class RepositoryTests(unittest.TestCase):
                     self.assertTrue(path.exists())
 
     def test_translations_share_runnable_examples(self):
-        blocks = re.compile(r"```(sh|python)\n(.*?)\n```", re.DOTALL)
-        for doc in ("README", "docs/usage", "docs/agents"):
+        blocks = re.compile(r"```(sh|python|js|javascript)\n(.*?)\n```", re.DOTALL)
+        for doc in ("README", "docs/usage", "docs/agents", "sdk/README"):
             with self.subTest(doc=doc):
                 english, chinese = [
                     blocks.findall((ROOT / f"{doc}{suffix}.md").read_text(encoding="utf-8"))
@@ -60,7 +60,7 @@ class RepositoryTests(unittest.TestCase):
                         compile(source, doc, "exec")
 
     def test_readmes_link_to_localized_charts_and_icons(self):
-        shared = ["queue.svg", "lock-demo.svg"]
+        shared = ["queue.svg", "lock-demo.svg", "queue-lab.png"]
         shared += [f"icons/{name}.svg" for name in ("rocket", "book", "chart", "globe", "terminal", "flag")]
         for suffix in ("", ".zh-CN"):
             html = InlineLinks()

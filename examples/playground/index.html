@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentKernel · Queue lab</title>
+<style>
+:root{--ink:#132522;--soft:#546864;--line:#dce5e0;--mint:#006c50;--paper:#f5f8f5;--mono:ui-monospace,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 system-ui,-apple-system,sans-serif}
+main{max-width:1100px;margin:auto;padding:0 36px 36px}
+nav,.actions,.row,.controls,.brand,.counter,.label,footer{display:flex;align-items:center}
+nav,footer,.controls,.row{justify-content:space-between}
+nav{height:78px;border-bottom:1px solid var(--line)}
+.brand{gap:12px;font-size:20px;letter-spacing:-.8px;font-weight:760}
+.brand span{padding-left:14px;border-left:1px solid #ced8d4;font-size:15px;color:var(--soft);font-weight:500;letter-spacing:0}
+.actions{gap:8px}
+button,a{font-family:inherit;font-size:14px;line-height:1.4;font-weight:600;cursor:pointer}
+button{color:var(--ink);border:1px solid #cbd9d1;background:white;border-radius:9px;padding:9px 14px}
+button:hover{background:#edf6f1}
+button:focus-visible,a:focus-visible{outline:3px solid #228fea;outline-offset:3px}
+button:disabled{opacity:.38;cursor:default}
+#lang,.cancel,#reset{border:0;background:transparent;color:var(--soft)}
+#lang{padding:7px}
+a{color:var(--mint);text-decoration:none}
+a:hover,.cancel:hover,#reset:hover{text-decoration:underline}
+h1{margin:0;font-size:clamp(32px,5vw,52px);letter-spacing:-2.5px;line-height:1.12}
+p{margin:0;color:var(--soft)}
+header{padding:32px 0 26px}
+header p{margin-top:11px;font-size:16px}
+.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:18px}
+.card{background:white;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 4px 12px #24383006}
+.controls{min-height:78px;border-bottom:1px solid var(--line);gap:12px;padding:18px 22px}
+h2{font-size:18px;letter-spacing:-.55px;margin:0}
+.label{gap:12px;color:var(--soft);font-size:13px}
+.steps{display:flex;background:#edf2ef;padding:3px;gap:2px;border-radius:9px}
+.steps button{font:600 14px var(--mono);padding:7px 10px;border:0;background:transparent;border-radius:6px}
+.steps [aria-pressed=true]{background:white;box-shadow:0 1px 4px #11312628;color:var(--mint)}
+.row{min-height:76px;padding:12px 22px;gap:14px;border-bottom:1px solid #e9eeea}
+.row[data-state=running]{background:#eefaf3;box-shadow:inset 4px 0 #00a875}
+.tag{background:#e7eeff;color:#2549a6;border-radius:11px;display:grid;place-items:center;font:700 15px var(--mono);width:38px;height:38px;flex:none}
+.tag.b{color:#813fb1;background:#f1e7ff}
+.job{flex:1;min-width:0}
+.job b{font-size:15px;font-weight:650}
+small{font-size:12px;color:var(--soft);display:block}
+.badge{color:#62716e;font-size:12px;font-weight:550;white-space:nowrap}
+[data-state=running] .badge{color:#03734e}
+.badge:before,.live:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:7px;vertical-align:1px}
+[data-state=done] .job,[data-state=canceled] .job{opacity:.57}
+.tail{width:76px;display:flex;justify-content:end}
+.tail button{font-size:13px;padding:8px 11px}
+.finish{background:var(--mint);border-color:var(--mint);color:white}
+.finish:hover{background:#005941}
+.bottom{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;gap:10px}
+#add{color:var(--mint)}
+.counter{gap:5px;font-size:13px;color:var(--soft)}
+
+.dark{display:flex;flex-direction:column;background:#132b29;color:#f0fbf4;padding:23px 24px;min-width:0;border-color:#16302d}
+.live{color:#7deac2;font-size:12px;font-weight:600}
+.dark h2{font-size:21px;margin-top:5px}
+.dark p{color:#c3d9d3;font-size:14px;min-height:66px}
+#order{display:flex;gap:6px;flex-wrap:wrap;margin:20px 0 17px;align-items:center}
+#order span{font:600 13px var(--mono);padding:6px 9px;border:1px solid #476572;border-radius:7px;color:#ccdaff;background:#263c58}
+#order .b{background:#463853;color:#edc7ff;border-color:#69537a}
+#order i{color:#8dafa7;font-style:normal}
+pre{font:13px/1.75 var(--mono);color:#d9e9e7;margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.code{margin-top:auto;border-top:1px solid #35524e;padding-top:18px}
+.code small{color:#9abbb4;font:12px var(--mono)}
+em{color:#79e3bd;font-style:normal}
+strong{color:#d6b8fa;font-weight:500}
+footer{color:var(--soft);font-size:13px;gap:14px;margin-top:18px;align-items:start}
+footer a{white-space:nowrap;font-size:13px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.dark p{min-height:48px}main{padding:0 20px 24px}nav{height:62px}}
+@media(max-width:520px){main{padding:0 12px 20px}.brand{font-size:17px;gap:8px}.brand span{font-size:12px;padding-left:8px}.controls,.row,.bottom{padding:14px 12px;gap:8px}.row{flex-wrap:wrap}.tag{width:30px;height:33px;font-size:13px}.job b{font-size:13px}.tail{width:auto}.badge{font-size:11px}.tail button,#add,#reset{padding:8px;font-size:12px}.bottom,footer{flex-wrap:wrap}.label{gap:7px}h1{letter-spacing:-1.5px}header{padding:24px 0 20px}header p{font-size:14px}.counter{font-size:12px}.dark{padding:20px}pre{font-size:12px}}
+</style>
+<main>
+  <nav>
+    <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#006c50"/><path d="M7 23 15 8h3l7 15h-5l-4-10-5 10Z" fill="#eefff6"/><path d="M14 23h4l-2-5Z" fill="#67efc0"/></svg>AgentKernel <span data-t="lab"></span></div>
+    <div class="actions"><button id="lang" aria-label="Switch language / 切换语言"></button><button id="reset" data-t="reset"></button></div>
+  </nav>
+  <header><h1 data-t="title"></h1><p data-t="intro"></p></header>
+  <div class="grid">
+    <section class="card">
+      <div class="controls"><h2 data-t="calls"></h2><div class="label"><span data-t="limit"></span><div class="steps" role="group" id="limits"></div></div></div>
+      <div id="jobs"></div>
+      <div class="bottom"><button id="add" data-t="add"></button><div class="counter" id="counts"></div></div>
+    </section>
+    <section class="card dark">
+      <div class="live" data-t="live"></div><h2 data-t="order"></h2>
+      <div id="order"></div><p id="note" aria-live="polite"></p>
+      <div class="code"><small>JavaScript · example</small><pre id="code"></pre></div>
+    </section>
+  </div>
+  <footer><span data-t="foot"></span><a href="https://github.com/xxwtiancai/AgentKernel/blob/main/sdk/README.md" target="_blank" rel="noreferrer" data-t="guide"></a></footer>
+</main>
+<script type="module">
+import { Scheduler } from "../../sdk/javascript/scheduler.js";
+
+const byId = id => document.getElementById(id);
+const strings = {
+  lab: ["Queue lab", "队列实验室"], reset: ["↻ Reset", "↻ 重置"],
+  title: ["Who gets the next slot?", "下一个空位给谁？"],
+  intro: ["Build submitted three tasks. Review came last. Finish a running task to see who goes next.",
+    "构建会话先提交了三条任务，审查会话最后加入。点「完成」，看看下一个空位给谁。"],
+  calls: ["Tool calls", "工具调用"], limit: ["Capacity", "并发上限"], live: ["Live scheduler", "实时调度"],
+  order: ["Actual start order", "实际启动顺序"], add: ["+ Add review", "+ 添加审查任务"],
+  finish: ["Finish", "完成"], cancel: ["Cancel", "取消"], running: ["Running", "运行中"],
+  waiting: ["Waiting", "等待中"], done: ["Done", "已完成"], canceled: ["Canceled", "已取消"],
+  build: ["Build session", "构建会话"], review: ["Review session", "审查会话"],
+  compile: ["Compile cart", "编译购物车模块"], tests: ["Run full suite", "运行完整测试"],
+  package: ["Package app", "应用打包"], check: ["Quick check", "快速检查"],
+  next: ["Each session gets a turn. A running task keeps its slot until you finish it.", "会话轮流获得启动机会。任务一旦开始，就会占用空位直到你点完成。"],
+  turn: ["Review got a turn before the build backlog drained. Jobs in each session keep their original order.", "审查任务在积压的构建任务结束前启动了。同一会话内仍保持提交顺序。"],
+  drain: ["The smaller limit applies to future starts. Existing tasks keep running.", "下调的上限只影响后续任务，已经开始的任务会继续运行。"],
+  empty: ["All slots are free. Add a review or reset the example.", "当前没有任务。可以添加审查任务，或重置示例。"],
+  foot: ["The JavaScript scheduler is real. You control simulated task durations. No shell commands run here.", "使用真实 JavaScript 调度器。你控制模拟任务的时长，页面不会执行 Shell 命令。"],
+  guide: ["SDK guide ↗", "SDK 指南 ↗"]
+};
+let language = navigator.language.startsWith("zh") ? 1 : 0;
+const t = key => strings[key][language];
+let queue, jobs, started, generation = 0;
+const el = (tag, text, style) => {
+  const item = document.createElement(tag);
+  item.className = style || "";
+  item.textContent = text || "";
+  return item;
+};
+function submit(type, key) {
+  const tag = type + (jobs.filter(j => j.type === type).length + 1);
+  const job = { type, key, tag, state: "waiting", abort: new AbortController() };
+  const version = generation;
+  jobs.push(job);
+  job.promise = queue.run(type, () => new Promise(resolve => {
+    job.state = "running";
+    job.finish = resolve;
+    if (version !== generation) return resolve();
+    started.push(job);
+    draw();
+  }), { signal: job.abort.signal }).then(() => {
+    job.state = "done";
+  }, error => {
+    if (error.name !== "AbortError") throw error;
+    job.state = "canceled";
+  }).finally(() => { if (version === generation) draw(); });
+}
+function reset() {
+  generation++;
+  for (const job of jobs || []) {
+    if (job.finish) job.finish();
+    else job.abort.abort();
+  }
+  queue = new Scheduler(1);
+  jobs = [];
+  started = [];
+  for (const name of ["compile", "tests", "package"]) submit("A", name);
+  submit("B", "check");
+  draw();
+}
+function draw() {
+  const { limit, running, waiting } = queue.status();
+  document.documentElement.lang = language ? "zh-CN" : "en";
+  byId("lang").textContent = language ? "EN" : "ZH";
+  for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
+  byId("limits").replaceChildren(...[1, 2, 3].map(n => {
+    const button = el("button", String(n));
+    button.setAttribute("aria-pressed", n === limit);
+    button.setAttribute("aria-label", t("limit") + " " + n);
+    button.onclick = () => { queue.resize(n); draw(); };
+    return button;
+  }));
+  byId("jobs").replaceChildren(...jobs.map(job => {
+    const row = el("div", "", "row");
+    row.dataset.state = job.state;
+    row.dataset.tag = job.tag;
+    const name = el("div", "", "job");
+    name.append(el("b", t(job.key)), el("small", t(job.type === "A" ? "build" : "review")));
+    const actions = el("div", "", "tail");
+    const active = job.state === "running";
+    if (active || job.state === "waiting") {
+      const button = el("button", t(active ? "finish" : "cancel"), active ? "finish" : "cancel");
+      button.setAttribute("aria-label", button.textContent + " " + job.tag);
+      button.onclick = () => {
+        button.disabled = true;
+        if (active) job.finish();
+        else job.abort.abort();
+      };
+      actions.append(button);
+    }
+    row.append(el("span", job.tag, "tag " + job.type.toLowerCase()), name, el("span", t(job.state), "badge"), actions);
+    return row;
+  }));
+  byId("add").disabled = jobs.length >= 12;
+  byId("counts").textContent = running + " " + t("running") + "   ·   " + waiting + " " + t("waiting");
+  const order = byId("order");
+  order.replaceChildren();
+  for (const job of started) {
+    if (order.childElementCount) order.append(el("i", "→"));
+    order.append(el("span", job.tag, job.type.toLowerCase()));
+  }
+  const cut = started.findIndex(j => j.type === "B");
+  const ahead = cut >= 0 && jobs.some(j => j.type === "A" &&
+    (j.state === "waiting" || started.indexOf(j) > cut));
+  byId("note").textContent = t(!running && !waiting ? "empty" : running > limit ? "drain" : ahead ? "turn" : "next");
+  byId("code").innerHTML = 'const q = <em>new Scheduler(1)</em>;\n\n' +
+    'q.run(<em>"build"</em>, compile);\nq.run(<em>"build"</em>, test);\nq.run(<em>"build"</em>, pack);\nq.run(<strong>"review"</strong>, check);' +
+    (limit !== 1 ? '\n<em>q.resize(' + limit + ');</em>' : '');
+}
+byId("add").onclick = () => { submit("B", "check"); draw(); };
+byId("lang").onclick = () => { language = 1 - language; draw(); };
+byId("reset").onclick = reset;
+reset();
+</script>
+</html>

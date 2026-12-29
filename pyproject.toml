@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentkernel-scheduler"
+version = "0.1.0.dev0"
+description = "In-process session scheduling for async agent tools"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+readme = "sdk/README.md"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/xxwtiancai/AgentKernel"
+
+[tool.setuptools]
+package-dir = {"" = "sdk/python"}
+packages = ["agentkernel_scheduler"]
+
+[tool.setuptools.package-data]
+agentkernel_scheduler = ["py.typed"]

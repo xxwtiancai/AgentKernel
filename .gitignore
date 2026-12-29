@@ -12,3 +12,8 @@ __pycache__/
 *.pyc
 
 /.ruff_cache/
+
+/build/
+/node_modules/
+/sdk/python/*.egg-info/
+/*.tgz

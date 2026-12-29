@@ -1,0 +1,29 @@
+{
+  "name": "agentkernel-scheduler",
+  "version": "0.1.0-dev.0",
+  "private": true,
+  "description": "In-process session scheduling for async agent tools",
+  "license": "MIT",
+  "repository": "github:xxwtiancai/AgentKernel",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./sdk/javascript/index.d.ts",
+      "node": "./sdk/javascript/node.js"
+    }
+  },
+  "types": "./sdk/javascript/index.d.ts",
+  "files": [
+    "sdk/javascript",
+    "sdk/README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node examples/playground/server.mjs",
+    "demo": "node examples/embed.mjs",
+    "test": "node --test sdk/tests/scheduler.test.mjs"
+  }
+}

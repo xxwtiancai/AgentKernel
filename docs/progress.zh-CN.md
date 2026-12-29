@@ -4,6 +4,12 @@
 
 **开发预览 · 2026-12-29。** 当前实现可从源码构建。实测报告中的版本号用于识别当时的本地构建，项目尚未发布稳定版。
 
+## 应用内调度 · 2026-12-29
+
+[Python 和 Node SDK](../sdk/README.zh-CN.md)供同一事件循环里的工具调用共享调度实例，容量由应用设置并可动态调整。不同进程仍使用 CLI 及其宿主压力策略。工具授权由调用方负责。
+
+[托管验证](https://github.com/xxwtiancai/AgentKernel/actions/runs/52546560112)在独立目录安装了 wheel 和 npm 压缩包，执行笔记本，并在 390 及 1152 像素宽度验证交互页面。[两个 OpenSandbox 官方客户端](../examples/opensandbox/README.md)通过模拟的端点发现连接真实 execd 容器，验证命令及退出码 7。尚未发布包管理器正式版本，没有覆盖完整沙箱生命周期，也没有宣称 SDK 获得 CLI 的性能提升。
+
 ## 多 Agent 一次接入 · 2026-12-29
 
 [首次双客户端回放](https://github.com/xxwtiancai/AgentKernel/actions/runs/52450368486)发现，macOS 登录 Bash 重新排序 PATH 后会绕过 Make 入口。Gemini 的自动模型选择还额外消耗了回放事件。随后在已启动 Agent 的 Bash 子进程中恢复路径顺序，并在 Gemini 测试中指定模型。[两组真实 CLI 均通过复测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52450696000)，使用本地模型回放，共享一个执行槽。[接入指南](agents.zh-CN.md#一次接入多个-agent)列明了实测客户端和仅验证过命令发现的客户端。
