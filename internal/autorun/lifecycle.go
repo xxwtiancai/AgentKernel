@@ -16,10 +16,11 @@ type profileOrigin struct {
 }
 
 type receipt struct {
-	Adaptive bool                     `json:"adaptive,omitempty"`
-	Profiles map[string]profileOrigin `json:"profiles"`
-	Files    map[string]string        `json:"files"`
-	Dirs     map[string]bool          `json:"dirs"`
+	Connections string                   `json:"connections,omitempty"`
+	Adaptive    bool                     `json:"adaptive,omitempty"`
+	Profiles    map[string]profileOrigin `json:"profiles"`
+	Files       map[string]string        `json:"files"`
+	Dirs        map[string]bool          `json:"dirs"`
 }
 
 func newReceipt() *receipt {
@@ -129,10 +130,32 @@ func prepare(path string, private, install bool, made map[string]bool) error {
 	return nil
 }
 
-func update(cfg Config, install, preserve bool) (Config, error) {
+func update(cfg Config, install, preserve bool, change *Change) (Config, error) {
 	root, err := Root()
 	if err != nil {
 		return cfg, err
+	}
+	if change != nil && change.Add != nil {
+		// A writable ancestor would let another user replace an entire
+		// directory that we are about to advertise on PATH.
+		home, _ := os.UserHomeDir()
+		for path := filepath.Dir(root); path != filepath.Clean(home); path = filepath.Dir(path) {
+			info, err := os.Lstat(path)
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return cfg, err
+			}
+			if !info.IsDir() || info.Mode().Perm()&0022 != 0 || info.Sys().(*syscall.Stat_t).Uid != uint32(os.Geteuid()) {
+				return cfg, fmt.Errorf("unsafe launcher parent %s", path)
+			}
+		}
+	}
+	if change != nil && change.Add == nil {
+		if _, err := os.Lstat(filepath.Join(root, "agents.json")); errors.Is(err, os.ErrNotExist) {
+			return cfg, errors.New("no agents connected")
+		}
 	}
 	paths := directories(root, cfg)
 	made := make(map[string]bool)
@@ -172,6 +195,16 @@ func update(cfg Config, install, preserve bool) (Config, error) {
 		if err := old.locations(); err != nil {
 			return cfg, err
 		}
+		if change != nil {
+			if old.Receipt == nil || !old.Receipt.Adaptive {
+				return cfg, errors.New("upgrade the existing installation before connecting agents")
+			}
+			tools := cfg.Tools
+			cfg = old
+			if change.Add != nil {
+				cfg.Tools = tools
+			}
+		}
 		if install && preserve {
 			cfg.Slots = old.Slots
 		}
@@ -181,6 +214,9 @@ func update(cfg Config, install, preserve bool) (Config, error) {
 	}
 	if !install {
 		cfg = old
+	}
+	if change != nil && change.Add == nil && manifest.before == nil {
+		return cfg, errors.New("missing installation manifest, use ak auto uninstall for recovery")
 	}
 	cfg.Receipt = old.Receipt
 	if cfg.Receipt == nil {
@@ -210,11 +246,26 @@ func update(cfg Config, install, preserve bool) (Config, error) {
 		}
 	}
 	var edits []edit
-	if cfg.Shell != "" && cfg.Shell != "none" {
+	if change == nil && cfg.Shell != "" && cfg.Shell != "none" {
 		edits, err = planProfiles(cfg, install)
 		if err != nil {
 			return cfg, err
 		}
+	}
+	if change != nil || !install {
+		dir := filepath.Join(root, "launchers")
+		paths = append(paths, dir)
+		if err := prepare(dir, true, change != nil && change.Add != nil, made); err != nil {
+			return cfg, err
+		}
+		if made[dir] {
+			cfg.Receipt.Dirs[dir] = true
+		}
+		links, err := planConnections(root, cfg.Receipt, change, install, legacy)
+		if err != nil {
+			return cfg, err
+		}
+		edits = append(edits, links...)
 	}
 	assets, err := planAssets(root, cfg, install)
 	if err != nil {

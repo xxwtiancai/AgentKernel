@@ -203,18 +203,24 @@ func install(shell string, slots int, preserve bool) (Config, error) {
 	if err := cfg.locations(); err != nil {
 		return cfg, err
 	}
-	for _, tool := range Tools() {
-		if _, err := exec.LookPath(tool); err == nil {
-			cfg.Tools = append(cfg.Tools, tool)
-		}
-	}
+	cfg.Tools = availableTools()
 	if len(cfg.Tools) == 0 && shell != "none" {
 		return cfg, errors.New("no supported build or test tools found on PATH")
 	}
-	return update(cfg, true, preserve)
+	return update(cfg, true, preserve, nil)
+}
+
+func availableTools() []string {
+	var tools []string
+	for _, tool := range Tools() {
+		if _, err := exec.LookPath(tool); err == nil {
+			tools = append(tools, tool)
+		}
+	}
+	return tools
 }
 
 func Uninstall() error {
-	_, err := update(Config{}, false, false)
+	_, err := update(Config{}, false, false, nil)
 	return err
 }

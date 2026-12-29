@@ -1,0 +1,64 @@
+name: Agent clients
+
+on:
+  pull_request:
+    paths:
+      - internal/cli/connect.go
+      - internal/cli/local.go
+      - internal/cli/auto.go
+      - internal/autorun/connections.go
+      - integration/client_replay.py
+      - .github/workflows/agent-clients.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clients-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    name: Claude Code + ${{ matrix.client }} / ${{ matrix.mode }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - client: codex
+            mode: bash
+            package: '@openai/codex@0.180.0'
+            os: macos-26
+          - client: codex
+            mode: zsh
+            package: '@openai/codex@0.180.0'
+            os: macos-26
+          - client: gemini
+            mode: private
+            package: '@google/gemini-cli@0.74.1'
+            os: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: stable
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Prepare isolated test client
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          make build
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/client" '@anthropic-ai/claude-code@2.1.150' "$PACKAGE"
+      - name: Check a replayed tool call while the only slot is busy
+        env:
+          CLIENT: ${{ matrix.client }}
+          MODE: ${{ matrix.mode }}
+        run: python3 integration/client_replay.py "$CLIENT" "$RUNNER_TEMP/client/node_modules/.bin" "$MODE"

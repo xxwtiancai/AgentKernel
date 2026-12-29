@@ -4,6 +4,37 @@
 
 如果你同时开着 Codex 和 Claude Code，一个在编译，另一个在跑测试，两个工具各自选择的并发度可能把机器占满。自动接入后，你仍然可以直接说「跑一下 `npm test`」。匹配的命令先等一个空位，然后在原来的工作目录和沙箱里执行。
 
+## 一次接入多个 Agent
+
+在可信源码目录运行一次 `make connect`。它会构建客户端，从 PATH 中查找 `codex`、`claude`、`gemini`、`opencode`、`copilot` 和 `cursor-agent`，只接入实际找到的命令。**新开终端**，照常输入原来的命令启动各 Agent，让它们在本仓库运行 `make -C examples check`。不同仓库的任务也共享队列。普通终端中直接输入的 `make` 等命令仍然照常执行。
+
+如需先预览，或只接入指定的几个 Agent，可以改用以下步骤。
+
+```sh
+make build
+./bin/ak connect --dry-run
+./bin/ak connect codex claude
+./bin/ak auto status --json
+```
+
+- 显式指定时，所有命令都必须已安装。可以用 `./bin/ak connect my-agent` 追加其他 CLI，只填可执行文件名，参数留到启动时传入。移动程序后重新接入即可，其他已接入程序和槽位上限都会保留。
+- 每次启动自动获得新的会话标识。同一个常驻 Agent 进程中的多段对话可能共用标识。子进程需能访问私有安装目录并继承 PATH 和环境。
+- 启动目录由 `~/.bashrc` 或 `~/.zshrc` 加入 PATH。未由原生集成管理时，Zsh 还会在 `~/.zprofile` 加入仅对已接入 Agent 生效的路径设置。启动后的非交互 Bash 在没有原有 `BASH_ENV` 时使用私有脚本。此模式不会改写 Agent 可执行文件、审批设置或厂商配置。
+- 新开终端执行 `command -v codex`，正常路径以 `agentkernel/auto/launchers/codex` 结尾。已有同名别名、函数或不读取 `~/.bashrc` 的登录 Bash 都可能绕过入口。这时可以使用输出中的绝对路径。还需通过 Agent 实际执行工具确认生效。
+- 用 `./bin/ak disconnect gemini` 移除一个入口，或用 `./bin/ak disconnect` 移除全部入口。两者都保留本地队列。用 `make auto-uninstall` 完整卸载，然后重启旧终端。遇到手动改过的入口文件或无法确认归属的配置，会停止更新。
+
+## Orca 和其他 IDE
+
+如果 IDE 支持自定义 Agent 启动命令，可以只生成私有入口，完全不改 Shell 启动配置。已经接入过的用户可直接使用状态中列出的路径，或先断开已有入口再切换模式。
+
+```sh
+make build
+./bin/ak connect --no-hooks
+./bin/ak auto status --json
+```
+
+在 [Orca 的 Settings → Agents](https://orca.dev/docs/settings) 中，将每个客户端的 **Command** 设为 JSON 中 `launchers` 下对应的绝对路径。保留原有参数、环境和权限模式。远程工作区需要在真正执行工具的主机上配置。重启客户端，再运行一次真实构建确认生效。使用内置工具执行器的 IDE 可能绕过 CLI。卸载前请恢复原 Command。AgentKernel 不会自动改动 Orca 设置。
+
 ## 私有队列
 
 如果你用自定义 Agent 启动器、任务执行器或构建脚本，希望保持个人启动配置不变，可以在可信源码目录使用以下方式。它和下方自动接入二选一。
@@ -18,7 +49,7 @@ make build
 
 - `ak agent --session review -- 你的启动命令` 直接启动 Agent，本身不占执行槽。Agent 保留 PATH 和环境变量时，它调用的受支持构建与测试才会进入队列。登录 Shell、经过滤的环境、绝对路径或远程执行都可能绕过入口，请用跟踪信息确认。
 - `ak exec --session review -- python3 custom_check.py` 直接调度指定的前台命令，适合支持列表之外的工具。两个入口都能复用现有的自动安装。调用方仍负责审批、沙箱、工作目录和参数。
-- 给每个独立会话一个稳定标识，通过 `--session` 或 `AK_SESSION` 设置，同一会话的任务重复使用。未指定时，`exec` 使用检测到的 Agent 身份，没有身份则共用手动任务分组。嵌套调用复用父任务的执行机会。
+- `ak agent` 自动生成新会话标识。需要让多次启动共享同一标识时，可通过 `--session` 或 `AK_SESSION` 指定。未指定时，`exec` 使用检测到的 Agent 身份，没有身份则共用手动任务分组。嵌套调用复用父任务的执行机会。
 - 非紧急任务可在 `--` 前加 `--background`。包装器在启动后尝试将子进程的 nice 值调到至少 8，启动器自身优先级不变。此时子进程可能已经创建其他线程。系统拒绝调整时任务仍会继续。设置 `AK_AUTO_TRACE=1` 可查看结果。默认保留正常优先级。
 - `ak auto status --json` 显示并发上限、槽位占用、等待命令数，以及当前预算。快照不包含命令参数或会话标识，实际放行时会再次检查。
 
@@ -101,6 +132,8 @@ make auto-uninstall
 旧版卸载后如果只剩私有程序和入口，可用新版再次卸载。旧版没有记录哪些空配置文件或 JSON 容器在安装前就存在，所以会保留归属不明的空项。
 
 ## 验证范围
+
+[托管客户端回放](https://github.com/xxwtiancai/AgentKernel/actions/runs/52450696000)同时运行两个真实 CLI。macOS 上的 Codex 0.180.0 与 Claude Code 2.1.150 通过 Bash 启动文件接入。Linux 上的 Gemini CLI 0.74.1 与 Claude Code 通过私有入口绝对路径接入。[测试程序](../integration/client_replay.py)用固定模型回复要求每个客户端执行一个 Make 目标，先占住唯一的执行槽，等两个任务都进入队列后释放。验证两个会话标识不同、每个目标恰好执行一次、卸载后清理干净。没有调用真实模型账号。OpenCode、Copilot 和 Cursor CLI 目前只用替身程序验证接入流程，尚未实际运行 Orca。
 
 [Linux 和 macOS 真实项目对照](auto-performance.zh-CN.md)比较了不安装、旧版和新版。混合负载一节同时列出后来会话完成一条测试需要多久、整批任务何时结束、峰值内存如何变化。实验在 GitHub Actions 上使用会话环境标记。
 

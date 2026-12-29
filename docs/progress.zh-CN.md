@@ -4,6 +4,10 @@
 
 **开发预览 · 2026-12-29。** 当前实现可从源码构建。实测报告中的版本号用于识别当时的本地构建，项目尚未发布稳定版。
 
+## 多 Agent 一次接入 · 2026-12-29
+
+[首次双客户端回放](https://github.com/xxwtiancai/AgentKernel/actions/runs/52450368486)发现，macOS 登录 Bash 重新排序 PATH 后会绕过 Make 入口。Gemini 的自动模型选择还额外消耗了回放事件。随后在已启动 Agent 的 Bash 子进程中恢复路径顺序，并在 Gemini 测试中指定模型。[两组真实 CLI 均通过复测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52450696000)，使用本地模型回放，共享一个执行槽。[接入指南](agents.zh-CN.md#一次接入多个-agent)列明了实测客户端和仅验证过命令发现的客户端。
+
 ## 通用本地调度 · 2026-12-29
 
 [命令行 Agent 和单条命令](agents.zh-CN.md#私有队列)可以共享同一条本地队列，私有安装不改启动配置。[集成测试](../integration/test_auto_local.py)覆盖旧 Shell、配置文件异常或丢失、嵌套命令、优先级、跨入口竞争和卸载。后台模式只尝试降低已放行命令的调度优先级。[托管对照实验](scheduler-comparison.zh-CN.md)包含默认和后台两种模式、直接执行、Hostslot 和原版 Ripsaw。命令级实测不能证明所有 IDE 都能自动接入。

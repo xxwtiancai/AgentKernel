@@ -23,6 +23,7 @@ func digest(content []byte) string {
 func assetNames() map[string][]byte {
 	names := map[string][]byte{"ak": nil, "bash-env.sh": []byte(activation)}
 	names["sessions"], names["session-gate"] = []byte{}, []byte{}
+	names["agent-env.sh"] = []byte(agentEnv)
 	names["no-hooks"] = []byte("AgentKernel private queue v1\n")
 	for _, tool := range Tools() {
 		names[filepath.Join("shims", tool)] = shim(tool)
@@ -113,6 +114,7 @@ func planAssets(root string, cfg Config, install bool) ([]edit, error) {
 			return nil, err
 		}
 		wanted["sessions"], wanted["session-gate"] = []byte{}, []byte{}
+		wanted["agent-env.sh"] = names["agent-env.sh"]
 		wanted["ak"], err = os.ReadFile(self)
 		if err != nil {
 			return nil, err

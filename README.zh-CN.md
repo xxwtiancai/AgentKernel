@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <strong>让多个编程 Agent 和构建脚本共用一条本地队列。</strong><br>
+  <strong>一次接入多个编程 Agent，照常用原来的命令。</strong><br>
   根据资源压力调整并发，让不同会话轮流启动任务。
 </p>
 
@@ -36,12 +36,26 @@ cd AgentKernel
 
 **只想试用？** 有 Python 3.9+ 就能运行 `make demo`，复现上图的双槽示例。`3/3 done` 表示演示完成，个人设置没有改变。
 
-**2. 选择一种接入方式**
+**2. 一次接入已安装的 Agent**
 
-| 你希望怎么用 | 选择 |
-| --- | --- |
-| 启动任意命令行 Agent 或脚本，保留原有启动配置 | [私有队列](#私有队列) |
-| Codex 和 Claude Code 每次启动后自动接管构建和测试 | [自动接入](#自动接入) |
+```sh
+make connect
+```
+
+会构建 AgentKernel，自动查找 PATH 中已有的下列命令，在 `~/.zshrc` 或 `~/.bashrc` 中加入启动入口。Zsh 需要时还会在 `~/.zprofile` 加入仅对已接入 Agent 生效的路径设置。保留各 Agent 原有的设置和可执行文件。
+
+| Codex | Claude Code | Gemini CLI | OpenCode | GitHub Copilot | Cursor CLI |
+| --- | --- | --- | --- | --- | --- |
+| `codex` | `claude` | `gemini` | `opencode` | `copilot` | `cursor-agent` |
+
+**3. 新开终端，像平时一样启动。** 例如一个终端输入 `codex`，另一个输入 `claude`。每次启动自动分配会话。在当前仓库分别让两个 Agent 执行 `make -C examples check`，看到 **`AgentKernel active (local)`** 即表示这条命令已接入。
+
+[只选几个或添加其他 CLI](docs/agents.zh-CN.md#一次接入多个-agent) · [Orca 和其他 IDE](docs/agents.zh-CN.md#orca-和其他-ide) · [排查接入问题](docs/agents.zh-CN.md#确认真的接入了)
+
+<details>
+<summary>其他方式 · 私有队列或 Codex 与 Claude Code 原生配置</summary>
+
+全新安装时，也可以直接选择下面一种方式，无需先运行 `make connect`。
 
 ### 私有队列
 
@@ -77,6 +91,8 @@ make auto-install
 <summary>为什么会显示 inactive？</summary>
 
 在普通终端检查会显示未接入。请在重启后的 Agent 新会话里检查，确认没有设置 `AK_AUTO=0`。用 `./bin/ak auto status` 查看 `Tools` 中是否有 `make`。如果后来才安装工具，请重新接入并重启客户端。[排查步骤](docs/agents.zh-CN.md#确认真的接入了)
+
+</details>
 
 </details>
 

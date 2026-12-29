@@ -7,6 +7,65 @@ try to use all your CPU time. With automatic setup you can keep asking for
 `npm test`. Matching commands wait for a slot and then run in their original
 working directory and sandbox.
 
+## Connect multiple agents
+
+In a trusted checkout, run `make connect` once. It builds the CLI and looks for
+`codex`, `claude`, `gemini`, `opencode`, `copilot` and `cursor-agent` on PATH.
+It only connects programs it finds. Open **new terminals**, launch the agents
+by their original names and ask them to run `make -C examples check` in this
+checkout. Their supported jobs share the queue across repositories. Direct
+commands like `make` in an ordinary terminal stay outside the queue.
+
+To preview discovery or connect a smaller set, use these steps instead.
+
+```sh
+make build
+./bin/ak connect --dry-run
+./bin/ak connect codex claude
+./bin/ak auto status --json
+```
+
+- An explicit list requires every named program to exist. Add another CLI
+  with `./bin/ak connect my-agent`. Use its executable name, without arguments.
+  Reconnect after moving a binary. Unrelated connections and the existing
+  slot ceiling are preserved.
+- Each launch gets a fresh session. A persistent agent hosting several
+  chats may share that session across them. Subprocesses need access to
+  the private installation, PATH and inherited environment.
+- The launcher directory is added to `~/.bashrc` or `~/.zshrc`. Zsh also
+  gets a scoped guard in `~/.zprofile` unless native integration already
+  manages it. Non-interactive Bash in the launched agent uses a private
+  `BASH_ENV` if one was not already set. There are no changes to agent
+  binaries, approval settings or vendor configuration in this setup.
+- Check `command -v codex` in a fresh shell. Expect a path ending in
+  `agentkernel/auto/launchers/codex`. An alias, function or Bash login shell
+  that skips `~/.bashrc` can take another route. In those cases use the
+  printed absolute launcher path. Tool lookup also depends on the client.
+- Run `./bin/ak disconnect gemini` to remove one connected CLI or
+  `./bin/ak disconnect` for all launchers. Both keep the local queue.
+  `make auto-uninstall` removes the entire integration. Restart old shells
+  after removal. A modified launcher or ambiguous profile stops the update.
+
+## Orca and other IDEs
+
+For an IDE that accepts custom agent commands, use private launchers with
+no shell startup edits. On an existing connection, use the paths already
+listed by status or disconnect before switching shell modes.
+
+```sh
+make build
+./bin/ak connect --no-hooks
+./bin/ak auto status --json
+```
+
+In [Orca Settings → Agents](https://orca.dev/docs/settings), set the
+**Command** for each client to its absolute path under `launchers` in
+the JSON result. Preserve its arguments, environment and permission mode.
+For remote workspaces, configure the host that actually runs the tools.
+Restart the client and verify a real build. An IDE with a built-in tool
+runner may bypass the selected CLI. Restore the original Command field
+before uninstalling. AgentKernel never edits Orca's settings.
+
 ## Private queue
 
 Choose this setup for an agent launcher, task runner or CI-style script
@@ -30,7 +89,8 @@ make build
   foreground command. Use this for tools outside the automatic list. Both
   routes work with an existing automatic install. Keep the approval decision,
   sandbox, current directory and argument vector under the caller's control.
-- Give each independent session a stable key via `--session` or `AK_SESSION`.
+- `ak agent` automatically creates a new key. To group multiple launches,
+  specify a stable key via `--session` or `AK_SESSION`.
   Reuse it across tasks. Without either, `exec` uses a detected agent ID
   or a common manual account. Nested scheduled calls inherit their parent.
 - Add `--background` before `--` for nonurgent work. After launch the wrapper
@@ -150,6 +210,16 @@ command again. Older installations did not record the origin of empty user
 profiles or JSON containers, so ambiguous empty settings are preserved.
 
 ## What was verified
+
+[Hosted client replay](https://github.com/xxwtiancai/AgentKernel/actions/runs/52450696000)
+runs two real CLI processes at once. Codex 0.180.0 and Claude Code 2.1.150
+used a Bash startup file on macOS. Gemini CLI 0.74.1 and Claude Code used
+absolute private launchers on Linux. Deterministic responses requested a
+single Make target from each client. The [harness](../integration/client_replay.py)
+held the only slot until both calls were waiting, then checked one execution
+per client, separate session keys and clean removal. No live model account
+was used. Discovery tests for OpenCode, Copilot and Cursor CLI use fixture
+executables. Orca itself was not exercised.
 
 [Linux and macOS project trials](auto-performance.md) compare fresh
 installs with unwrapped commands. See the mixed rows for the time to

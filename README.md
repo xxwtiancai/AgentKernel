@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <strong>One local queue for coding agents and build scripts.</strong><br>
+  <strong>Connect your coding agents once. Keep using their usual commands.</strong><br>
   Heavy builds share capacity. A new session gets a turn.
 </p>
 
@@ -36,12 +36,26 @@ Or [download the ZIP](https://github.com/xxwtiancai/AgentKernel/archive/refs/hea
 
 **Just exploring?** Run `make demo` with Python 3.9+ for the two-slot example above. `3/3 done` means the demo finished. Your settings stay unchanged.
 
-**2. Choose how to connect**
+**2. Connect installed agents**
 
-| You want to… | Use |
-| --- | --- |
-| Start an agent or a script without changing startup settings | [Private queue](#private-queue) |
-| Route Codex and Claude Code builds automatically across restarts | [Automatic setup](#automatic-setup) |
+```sh
+make connect
+```
+
+This builds AgentKernel, detects the following commands on PATH and adds launcher lookup to `~/.zshrc` or `~/.bashrc`. Zsh also gets a scoped login guard in `~/.zprofile` when needed. Agent settings and original executables stay in place.
+
+| Codex | Claude Code | Gemini CLI | OpenCode | GitHub Copilot | Cursor CLI |
+| --- | --- | --- | --- | --- | --- |
+| `codex` | `claude` | `gemini` | `opencode` | `copilot` | `cursor-agent` |
+
+**3. Open new terminals and launch agents as usual.** Start `codex` in one and `claude` in another, or use any detected command. Each launch gets a session automatically. In this checkout, ask each agent to run `make -C examples check`. Look for **`AgentKernel active (local)`**.
+
+[Connect just a few CLIs or another command](docs/agents.md#connect-multiple-agents) · [Orca and IDE launchers](docs/agents.md#orca-and-other-ides) · [Troubleshooting](docs/agents.md#verify-the-route)
+
+<details>
+<summary>Other setups · private queue or native Codex and Claude Code integration</summary>
+
+Choose one of these alternatives instead of running `make connect` for a fresh setup.
 
 ### Private queue
 
@@ -77,6 +91,8 @@ Run make -C examples check and show the output.
 <summary>Why does the check say “inactive”?</summary>
 
 A normal terminal skips the queue. Check in a new agent session, with `AK_AUTO=0` unset. From the checkout use `./bin/ak auto status` to find `make` under `Tools`. Rerun setup after adding tools and restart the client. [Troubleshooting](docs/agents.md#verify-the-route)
+
+</details>
 
 </details>
 

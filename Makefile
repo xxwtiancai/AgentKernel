@@ -20,7 +20,7 @@ BLOCKS ?= 3
 MEASUREMENTS ?= measurements
 DIST ?= dist
 
-.PHONY: all help build demo auto-install auto-uninstall setup backend pool install fmt lint test race check integration verify
+.PHONY: all help build demo connect auto-install auto-uninstall setup backend pool install fmt lint test race check integration verify
 .PHONY: fuzz evidence charts perf release release-check smoke bundle check-tools ci
 
 all: build
@@ -28,13 +28,18 @@ all: build
 help:
 	@echo "First time here? Run these from the AgentKernel directory."
 	@echo "  make demo              Try three tasks in a temporary home (no setup)"
-	@echo "  make auto-install      Build and enable the queue for this user"
+	@echo "  make connect           Connect detected agent CLIs in Bash or Zsh"
+	@echo "  make auto-install      Configure native Codex and Claude Code startup"
 	@echo "  make -C examples check   Verify from a new Codex or Claude Code session"
 	@echo "  make auto-uninstall    Remove the queue and its startup entries"
 	@echo "Use make setup only for the optional Ripsaw pool."
 
 # Discover the user's tools, not a checkout-only toolchain used to build ak.
-auto-install: export PATH := $(AK_CALLER_PATH)
+connect auto-install: export PATH := $(AK_CALLER_PATH)
+connect:
+	@$(MAKE) -s build
+	@./bin/ak connect
+
 auto-install:
 	@$(MAKE) -s build
 	@./bin/ak auto install
