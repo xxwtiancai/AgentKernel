@@ -14,11 +14,12 @@ function failure(taskId, code, cause) {
 /**
  * A team is one isolated, in-memory host. The planner owns all scheduling
  * and wait edges. This driver owns promises, local names and abort signals.
- * @param {{ agents: Readonly<Record<string, Worker>>, concurrency: number }} options
+ * @param {{ agents: Readonly<Record<string, Worker>>, concurrency: number, maxDepth?: number }} options
  * @returns {Team}
  */
-export function createTeam({ agents, concurrency }) {
+export function createTeam({ agents, concurrency, maxDepth = 32 }) {
   if (!Number.isSafeInteger(concurrency) || concurrency < 1) throw new RangeError("Invalid concurrency");
+  if (!Number.isSafeInteger(maxDepth) || maxDepth < 0) throw new RangeError("Invalid maxDepth");
   const workers = new Map(Object.entries(agents));
   /** @type {Context['targets']} */
   const targets = Object.fromEntries([...workers].map(([name, fn]) => {
@@ -98,6 +99,18 @@ export function createTeam({ agents, concurrency }) {
 
   /** @param {Start} turn @param {Exclude<TurnResult, {kind: "done"}>} outcome */
   function suspend(turn, outcome) {
+    // Question workers and join children both consume depth. An application
+    // question just parks a turn, so even a root-only team can ask one.
+    if (outcome.kind !== "ask" || outcome.to !== CALLER) {
+      let task = lookup(turn.task);
+      for (let depth = 0; ; depth++) {
+        if (depth >= maxDepth) throw new RangeError("Maximum delegation depth reached");
+        if (!task.parentAttempt) break;
+        const parent = state.attempts.find(a => a.id === task.parentAttempt);
+        if (!parent) throw new Error("Missing parent attempt");
+        task = lookup(parent.task);
+      }
+    }
     const previous = names.get(turn.task) ?? new Map();
     /** @type {Map<string, WaitingItem>} */
     const items = new Map();

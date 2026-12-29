@@ -81,10 +81,12 @@
 
 ## 5. 事件与授权
 
-- 宿主认证所有 actor，保留 `@host` 供 tick、admit、release、receipt 和 stopped 使用。submit 的 actor 是原始负责人。控制事件由当前负责人带 epoch 提交。由宿主在调用 plan 前校验操作者、转交目的、资源引用与权限。
-- `report.grant` 表示产生报告的轮次。可能出现迟到报告时必须提供，尤其是同一 attempt 多次恢复时。内存驱动与 Paseo 示例始终提供。最后一轮的 `turnGrant` 在 release 后保留，只用于关联，不再占用容量。
+- 宿主认证所有 actor，保留 `@host` 供 tick、admit、release、receipt、redeliver 和 stopped 使用。submit 的 actor 是原始负责人。控制事件由当前负责人带 epoch 提交。由宿主在调用 plan 前校验操作者、转交目的、资源引用与权限。
+- `report.grant` 表示产生报告的轮次。同一 attempt 一经恢复，后续报告必须带本轮 grant，缺失或不匹配会返回 stale。内存驱动与 Paseo 示例始终提供。宿主签发的编号写入 hostGrants，在作用域内不得循环使用同一槽位编号。最后一轮的 `turnGrant` 在 release 后保留，只用于关联，不再占用容量。
 - 取消能力不足时保留 uncertain。只有宿主独立确认退出后才能发 `{kind: "stopped", attempt, grant}`。已确认的工作结果与通知分别保存。墙钟与去重有效期由宿主提供，plan 不会按超时自动重发。
 - 重新打开数据时要带回全部未决动作和当前调度域的队列位置 `laneOrder`。新的组排到既有轮转之后，避免连续新请求使早先等待的子任务一直得不到名额。
+
+- 若一封消息的投递状态未知，且原接收端仍承认同一个幂等键，宿主可提供 `{kind: "redeliver", action, validUntilMs}`。仅限原始 deliver 动作。必须重新核对收件人、版本、路由和有效期，认领时也要检查。该操作不适用于启动工作或重新提交业务。决定中的 actions 包含重新授权的原编号。
 
 ## 6. 故障推演
 

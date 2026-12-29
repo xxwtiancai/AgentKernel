@@ -49,7 +49,7 @@ console.log(await a.result(), "|", await b.result());
 
 输出为 `request tests | tests included`。示例使用确定性的函数，可自行接入已有 Agent。`createTeam` 在内存中协作，`plan` 可以接入平台已有的数据库和发件箱。
 
-[JS 与 TypeScript 接口](sdk/README.zh-CN.md#多-agent-协作) · [SQLite 恢复](examples/sqlite/README.md) · [Paseo 插件示例](examples/paseo/README.md) · [核心架构](docs/coordination/README.md)
+[JS 与 TypeScript 接口](sdk/README.zh-CN.md#多-agent-协作) · [SQLite 恢复](examples/sqlite/README.md) · [Paseo 插件](examples/paseo/README.md) · [Pi 扩展](examples/pi/README.md) · [核心架构](docs/coordination/README.md)
 
 ## 单个工具调用的调度
 
@@ -114,7 +114,7 @@ asyncio.run(main())
 ### Node 与 TypeScript
 
 ```sh
-npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.tar.gz
+npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/coordination-rfc-001.tar.gz
 ```
 
 <details>
@@ -137,7 +137,7 @@ console.log(started.join(" -> "));
 
 </details>
 
-两个示例都会输出 `compile -> quick check -> full suite`。以上命令从 GitHub 主分支安装开发版。
+两个示例都会输出 `compile -> quick check -> full suite`。Python 命令从主分支安装，Node 命令从协作功能的预览分支安装。
 
 | 你的目标 | 可以直接用的示例 |
 | --- | --- |

@@ -53,6 +53,8 @@ export interface Team {
 export declare function createTeam(options: {
   agents: Readonly<Record<AgentId, Worker>>
   concurrency: number
+  /** Maximum child depth. A root has depth zero. Defaults to 32. */
+  maxDepth?: number
 }): Team
 
 /** Host-owned view. Identifiers are local to the scope. Bodies can be opaque references. */

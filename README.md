@@ -49,7 +49,7 @@ console.log(await a.result(), "|", await b.result());
 
 The result is `request tests | tests included`. Replace these two deterministic workers with your own functions. `createTeam` keeps state in memory. Use `plan` to integrate with an existing database and outbox.
 
-[JS and TypeScript API](sdk/README.md#coordinate-agents) · [SQLite recovery](examples/sqlite/README.md) · [Paseo plugin example](examples/paseo/README.md) · [Architecture (中文)](docs/coordination/README.md)
+[JS and TypeScript API](sdk/README.md#coordinate-agents) · [SQLite recovery](examples/sqlite/README.md) · [Paseo plugin](examples/paseo/README.md) · [Pi extension](examples/pi/README.md) · [Architecture (中文)](docs/coordination/README.md)
 
 ## Schedule individual tools
 
@@ -114,7 +114,7 @@ asyncio.run(main())
 ### Node and TypeScript
 
 ```sh
-npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.tar.gz
+npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/coordination-rfc-001.tar.gz
 ```
 
 <details>
@@ -137,7 +137,7 @@ console.log(started.join(" -> "));
 
 </details>
 
-Both examples print `compile -> quick check -> full suite`. These commands install the development version from GitHub.
+Both examples print `compile -> quick check -> full suite`. The Python archive tracks main. The Node archive tracks the coordination preview branch.
 
 | Goal | Working examples |
 | --- | --- |

@@ -6,14 +6,14 @@
 
 ## Install from source
 
-Use Python 3.10+ or Node 18+ with ES modules. Both packages have zero runtime dependencies. These commands install the development version from GitHub. No PyPI or npm registry release is implied. Replace `refs/heads/main` with a reviewed commit hash for a reproducible build.
+Use Python 3.10+ or Node 18+ with ES modules. Both packages have zero runtime dependencies. The Python archive tracks main. The Node archive tracks the coordination preview branch. No PyPI or npm registry release is implied. Replace the branch reference with a reviewed commit hash for a reproducible build.
 
 ```sh
 python -m pip install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip
 ```
 
 ```sh
-npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.tar.gz
+npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/coordination-rfc-001.tar.gz
 ```
 
 ## Coordinate agents
@@ -54,7 +54,7 @@ Both requests ask a question named `review`. Each worker returns its slot when i
 | `await team.send({to, text})` | Attach a note to the recipient's next turn without waking it. |
 | `team.inbox()`, `await team.reply(id, text)` | Questions to `@caller` include the asking task and attempt, and `rootTaskId` for the original delegate. |
 
-Return `{kind: "done", text}` only when you have the result. For nested work, return `{kind: "join", children: {build: {to: "builder", input: "..."}}}`. The next turn of the same attempt sees `answers.build`. Check for `undefined` before starting work on re-entry. Never wait on the team's child handle inside a worker that still holds its slot. A worker function can be called concurrently for distinct tasks. Keep teams scoped to a batch. State is held in memory until the team is discarded.
+Return `{kind: "done", text}` only when you have the result. For nested work, return `{kind: "join", children: {build: {to: "builder", input: "..."}}}`. The next turn of the same attempt sees `answers.build`. Check for `undefined` before starting work on re-entry. Never wait on the team's child handle inside a worker that still holds its slot. A worker function can be called concurrently for distinct tasks. Set `maxDepth` to limit nested workers (default 32, root depth 0). Questions to `@caller` do not create workers. Keep teams scoped to a batch. State is held in memory until the team is discarded.
 
 ### Embed in an existing platform
 
@@ -82,7 +82,7 @@ console.log(batch.actions[0].intent.kind, batch.actions[0].intent.task);
 
 Use authenticated events and opaque references. Deduplicate by scope, actor and event ID. Compare `expectedRevision` and save the next state, grants, receipts and pending actions in one host transaction. Re-evaluate eligibility before each start. Claim and authorize actions after commit. With `admission: "host"` only an explicit `admit` starts work. A provider receipt, a task report and evidence of slot release are separate. Submit `unknown` evidence after an ambiguous send and check the original action before considering retries.
 
-[Types](javascript/coordination/index.d.ts) · [SQLite and crash recovery](../examples/sqlite/README.md) · [Paseo server plugin](../examples/paseo/README.md) · [Host integration specification (中文)](../docs/coordination/integration.md)
+[Types](javascript/coordination/index.d.ts) · [SQLite and crash recovery](../examples/sqlite/README.md) · [Paseo server plugin](../examples/paseo/README.md) · [Pi extension](../examples/pi/README.md) · [Host integration specification (中文)](../docs/coordination/integration.md)
 
 ## Python
 

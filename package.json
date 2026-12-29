@@ -1,6 +1,6 @@
 {
   "name": "agentkernel-scheduler",
-  "version": "0.1.0-dev.0",
+  "version": "0.1.0-dev.1",
   "private": true,
   "description": "Delegate agent tasks, route questions and schedule async tools in your application",
   "license": "MIT",
@@ -20,6 +20,8 @@
   "files": [
     "sdk/javascript",
     "sdk/README.md",
+    "sdk/README.zh-CN.md",
+    "examples/coordination.mjs",
     "LICENSE"
   ],
   "engines": {
@@ -28,6 +30,7 @@
   "scripts": {
     "start": "node examples/playground/server.mjs",
     "demo": "node examples/embed.mjs",
+    "demo:coordination": "node examples/coordination.mjs",
     "test": "node --test sdk/tests/*.test.mjs"
   }
 }

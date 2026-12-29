@@ -4,6 +4,12 @@
 
 **开发预览 · 2026-12-29。** 当前实现可从源码构建。实测报告中的版本号用于识别当时的本地构建，项目尚未发布稳定版。
 
+## 协作功能预览 · 2026-12-29
+
+[Node 协作入口](../sdk/README.zh-CN.md#多-agent-协作)支持在一个进程中运行团队，也允许平台提供状态快照、发件箱和准入策略。原有 Scheduler 入口保持兼容。
+
+[两个宿主首次联合验证](https://github.com/xxwtiancai/AgentKernel/actions/runs/52576852599)在 Node 18 和 24 上测试了安装包。[SQLite 示例](../examples/sqlite/README.md)覆盖竞争、回滚、重放与重启。[Paseo](../examples/paseo/README.md)使用真实客户端句柄和插件注册接口，守护进程响应由测试脚本提供。[Pi](../examples/pi/README.md)加载了补丁审查扩展并对本地样本执行命令。尚未验证厂商线上部署、真实模型调用、生产采用或吞吐提升。
+
 ## 应用内调度 · 2026-12-29
 
 [Python 和 Node SDK](../sdk/README.zh-CN.md)供同一事件循环里的工具调用共享调度实例，容量由应用设置并可动态调整。不同进程仍使用 CLI 及其宿主压力策略。工具授权由调用方负责。

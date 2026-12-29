@@ -48,9 +48,12 @@ plugin authority over provider-internal subagents.
 ## Isolated checks
 
 The [recovery test](recovery.test.mts) uses the [SQLite host](../sqlite/README.md)
-to exercise a lost response, handoff and restart. The peer test
-additionally loads the real Paseo tool factory and schema validator. Session
-hooks, agent identity, storage and network delivery are scripted in both tests.
+to exercise two reviews, handoff and restart. The peer and recovery tests
+load the real client handles, lifecycle registration and tool factory from
+Paseo 0.22.4. Only the [test fixture](sdk-fixture.mts) uses its internal
+exports. The daemon response, session-open event, credentials and identities
+are simulated. The network transport never connects. The separate adapter
+tests use just the AgentKernel package.
 
 In a disposable Node 24 consumer with both `examples/paseo` and `examples/sqlite`
 copied over, set `AGENTKERNEL_TGZ` to the AgentKernel package archive.

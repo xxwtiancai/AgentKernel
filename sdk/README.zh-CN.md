@@ -6,14 +6,14 @@
 
 ## 安装
 
-适用于 Python 3.10+ 或使用 ES 模块的 Node 18+，没有运行时依赖。以下命令从 GitHub 源码安装开发版。尚未发布到 PyPI 或 npm。需要固定版本时可将 `refs/heads/main` 替换为审核过的提交哈希。
+适用于 Python 3.10+ 或使用 ES 模块的 Node 18+，没有运行时依赖。以下命令从 GitHub 源码安装开发版。尚未发布到 PyPI 或 npm。需要固定版本时可将整个分支引用替换为审核过的提交哈希。
 
 ```sh
 python -m pip install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip
 ```
 
 ```sh
-npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.tar.gz
+npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/coordination-rfc-001.tar.gz
 ```
 
 ## 多 Agent 协作
@@ -54,7 +54,7 @@ console.log(await a.result(), "|", await b.result());
 | `await team.send({to, text})` | 给接收者下一轮附上提醒，不主动唤醒。 |
 | `team.inbox()`、`await team.reply(id, text)` | 给 `@caller` 的提问带有发问任务、执行尝试和原始委派的 rootTaskId。 |
 
-只有真正拿到结果才返回 `{kind: "done", text}`。需要子任务时可返回 `{kind: "join", children: {build: {to: "builder", input: "..."}}}`。同一次尝试在下一轮取得 `answers.build`。用 undefined 判断是否已有答案，防止恢复时重复执行。不要在持有名额的工作者里直接等待同队子任务句柄。同一函数可能并发处理不同任务。团队在内存中保留本批状态，用完后释放实例。
+只有真正拿到结果才返回 `{kind: "done", text}`。需要子任务时可返回 `{kind: "join", children: {build: {to: "builder", input: "..."}}}`。同一次尝试在下一轮取得 `answers.build`。用 undefined 判断是否已有答案，防止恢复时重复执行。不要在持有名额的工作者里直接等待同队子任务句柄。同一函数可能并发处理不同任务。maxDepth 限制子任务嵌套深度，默认为 32，根任务深度为 0。向 @caller 提问不创建子任务。团队在内存中保留本批状态，用完后释放实例。
 
 ### 嵌入已有平台
 
@@ -82,7 +82,7 @@ console.log(batch.actions[0].intent.kind, batch.actions[0].intent.task);
 
 由宿主认证事件，正文使用受控引用。按作用域、调用者和事件 ID 去重。检查 expectedRevision，在同一事务保存新状态、授权、回执和待执行动作。每次启动前重新计算资格，提交后再认领和复核授权。设置 `admission: "host"` 后，只有显式的 admit 才能启动。接收回执、任务结果和名额归还分开处理。发送后失联时提交 unknown 证据，先核对原动作再决定是否重投。
 
-[类型定义](javascript/coordination/index.d.ts) · [SQLite 崩溃恢复](../examples/sqlite/README.md) · [Paseo 服务端插件](../examples/paseo/README.md) · [平台接入规范](../docs/coordination/integration.md)
+[类型定义](javascript/coordination/index.d.ts) · [SQLite 崩溃恢复](../examples/sqlite/README.md) · [Paseo 服务端插件](../examples/paseo/README.md) · [Pi 扩展](../examples/pi/README.md) · [平台接入规范](../docs/coordination/integration.md)
 
 ## Python
 

@@ -52,6 +52,8 @@ const reports = await Promise.all([first.result(), second.result()])
 - `result({signal})` 中止的是本次等待，`cancel()` 才请求停止工作。成功返回文本。等待被打断、失败、取消、必要前置或孩子失败、证据不足时，分别以带 taskId 的 ResultError 拒绝，code 为 wait_aborted、failed、cancelled、dependency_failed 或 uncertain。内存模式不自动重试，应用可另行提交新任务。内存模式退出即丢失状态。
 - 对只返回远程作业 ID 的 API 不要塞进 `done`。接收端能够在同一函数内等待最终结果时可封装为 Worker，否则选下面的平台入口。
 
+对于 Pi，参见[单文件扩展](../../examples/pi/README.md)。只用已有的两个检查函数，协调者在单槽内等待并汇总。内存团队的 maxDepth 默认为 32，根深度为 0。它限制嵌套派生，不能代替整轮费用或时长预算。
+
 ### 2. 先在现有平台做只读比较
 
 ```ts

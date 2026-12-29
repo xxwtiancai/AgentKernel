@@ -1,5 +1,14 @@
 # What owns a launch decision?
 
+## Coordinating multi-turn work
+
+The [coordination SDK](../sdk/README.md#coordinate-agents) distinguishes a
+task, an execution attempt, and the temporary grant for a single turn.
+When a worker yields to a child, its grant is released. A resumed attempt
+has a new grant. The host decides when it is safe to mark a remote turn
+released. A message receipt by itself cannot make that decision. See the
+[host example](../examples/sqlite/README.md) and [RFC](coordination/README.md).
+
 ## In-process tool calls
 
 The [Python](../sdk/python/agentkernel_scheduler/__init__.py) and

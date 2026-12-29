@@ -9,7 +9,7 @@ uses its own team and one in-memory snapshot of the patch.
 ## Add to an existing project
 
 1. Use [Pi 1.12.0](https://pi.dev/changelog) on Linux with Node 24. Install the
-   AgentKernel package archive in your project with `npm install ./agentkernel-scheduler-0.1.0-dev.0.tgz`
+   AgentKernel package archive in your project with `npm install ./agentkernel-scheduler-0.1.0-dev.1.tgz`
    (substitute the actual filename from `npm pack` in the AgentKernel checkout).
 2. Copy only [ak-review.ts](ak-review.ts) to `.pi/extensions/ak-review.ts`.
    Review the extension before trusting it. [Pi extensions](https://github.com/earendil-works/pi/blob/d5c6ac060b2949b62a0ff274da7e27fb10ed0cbb/packages/coding-agent/docs/extensions.md#L123-L170)

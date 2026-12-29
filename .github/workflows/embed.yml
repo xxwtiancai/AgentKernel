@@ -54,7 +54,8 @@ jobs:
           env/bin/python -I "$GITHUB_WORKSPACE/sdk/tests/notebook.py"
           env/bin/python -m unittest -v test_scheduler
           node --test *.test.mjs
-          npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext types.mts
+          npx --yes --package=typescript@5.9.3 tsc --strict --noUncheckedIndexedAccess \
+            --exactOptionalPropertyTypes --noEmit --target es2022 --module nodenext types.mts
           npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext \
             --allowJs --checkJs "$GITHUB_WORKSPACE"/sdk/javascript/coordination/*.js
           mkdir home
@@ -63,6 +64,8 @@ jobs:
           HOME="$PWD/home" node embed.mjs
           HOME="$PWD/home" node coordination.mjs > result.txt
           grep -Fx 'request tests | tests included' result.txt
+          HOME="$PWD/home" node node_modules/agentkernel-scheduler/examples/coordination.mjs > packed.txt
+          cmp result.txt packed.txt
           test -z "$(ls -A home)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: matrix.node == '24'
@@ -72,7 +75,7 @@ jobs:
           if-no-files-found: error
 
   adapters:
-    name: Coordination / SQLite and Paseo
+    name: Coordination / SQLite, Paseo and Pi
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:

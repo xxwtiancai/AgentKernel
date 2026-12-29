@@ -6,6 +6,20 @@
 current implementation. Version names in the evidence identify local
 builds. The project has not issued a stable release.
 
+## Coordination preview · 2026-12-29
+
+The optional [Node coordination entry](../sdk/README.md#coordinate-agents)
+lets one process run a team or lets a host supply its own snapshot, outbox
+and admission policy. The root Scheduler API stays available.
+
+[The first integration run with both hosts](https://github.com/xxwtiancai/AgentKernel/actions/runs/52576852599)
+tested the package on Node 18 and 24. The [SQLite host](../examples/sqlite/README.md)
+exercised contention, rollback, replay and restart. [Paseo](../examples/paseo/README.md)
+used real client handles and plugin registration with a scripted daemon.
+[Pi](../examples/pi/README.md) loaded a patch review extension and ran its
+handler against local fixtures. No vendor deployment, live model call,
+production adoption or throughput improvement is claimed.
+
 ## Embedded scheduling · 2026-12-29
 
 Python and Node hosts now have [native SDKs](../sdk/README.md) for calls

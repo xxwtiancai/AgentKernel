@@ -480,3 +480,66 @@ test("after a failed prerequisite, explicit cancellation is visible to late wait
   assert.equal(team.status(after.id), "cancelled");
   await assert.rejects(after.result(), { code: "cancelled", taskId: after.id });
 });
+
+test("recursively delegated work is bounded without starving a separate root", options, async () => {
+  let depth = 0;
+  const team = createTeam({
+    concurrency: 1, maxDepth: 3,
+    agents: {
+      recursive: () => {
+        depth++;
+        return { kind: "ask", questionId: "again", to: "recursive", text: "more" };
+      },
+      separate: () => done("still available"),
+    },
+  });
+  const first = await team.delegate({ to: "recursive", input: "" });
+  const second = await team.delegate({ to: "separate", input: "" });
+  assert.equal(await second.result(), "still available");
+  await assert.rejects(first.result(), { code: "dependency_failed" });
+  assert.equal(depth, 4);
+});
+
+test("a caller question does not require a nested worker", options, async () => {
+  const team = createTeam({ concurrency: 1, maxDepth: 0, agents: {
+    ask: ({ answers }) => answers.q === undefined
+      ? { kind: "ask", to: "@caller", questionId: "q", text: "ready?" } : done(answers.q),
+  } });
+  const job = await team.delegate({ to: "ask", input: "" });
+  const [q] = await questions(team, 1);
+  await team.reply(q.id, "ok");
+  assert.equal(await job.result(), "ok");
+});
+
+test("interleaved roots keep one answer per task across repeated bursts", { timeout: 30000 }, async () => {
+  const starts = new Set();
+  let running = 0;
+  let peak = 0;
+  const team = createTeam({
+    concurrency: 4,
+    agents: {
+      lead: ({ answers, input }) => answers.result === undefined
+        ? { kind: "ask", to: "worker", questionId: "result", text: input }
+        : done(answers.result),
+      worker: async ({ question, input }) => {
+        assert.ok(!starts.has(question.id));
+        starts.add(question.id);
+        peak = Math.max(peak, ++running);
+        await nextTurn();
+        running--;
+        return done(input);
+      },
+    },
+  });
+  const outputs = [];
+  for (let wave = 0; wave < 4; wave++) {
+    const inputs = Array.from({ length: 24 }, (_, i) => String(wave * 24 + i));
+    const jobs = await Promise.all(inputs.map(input => team.delegate({ to: "lead", input })));
+    assert.deepEqual(await Promise.all(jobs.map(job => job.result())), inputs);
+    outputs.push(jobs[0]);
+  }
+  assert.equal(peak, 4);
+  assert.equal(starts.size, 96);
+  assert.equal(running, 0);
+  assert.equal(await outputs[0].result(), "0");
+});
