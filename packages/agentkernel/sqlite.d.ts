@@ -6,7 +6,8 @@ export interface Connection {
   readonly isTransaction: boolean
   exec(sql: string): void
   prepare(sql: string): {
-    get(...args: string[]): unknown
+    get(...args: string[]): Record<string, unknown> | undefined
+    all(...args: string[]): Record<string, unknown>[]
     run(...args: (string | number)[]): { changes: number | bigint }
   }
 }
@@ -15,10 +16,17 @@ export interface DomainStore {
   apply(event: DomainEvent, facts: Facts, expectedRevision?: number): DomainDecision
   claim(actionId: string, facts: Facts): Action | undefined
   recover(facts: Facts): Domain
+  unresolved(facts: Facts): readonly {
+    action: string
+    target: string
+    task?: string
+    reason: "unknown"
+    next: "reconcile"
+  }[]
   history(facts: Facts): readonly { event: DomainEvent; namespace: string; instance: string }[]
   close(): void
 }
 export declare function transaction<T>(db: Pick<Connection, "exec" | "isTransaction">,
-  write: () => T extends PromiseLike<unknown> ? never : T): T
+  write: () => T & (Extract<T, PromiseLike<unknown>> extends never ? unknown : never)): T
 export declare function openStore(source: string | Connection, scope: string): DomainStore
 export declare function sqlite(path: string): TeamStorage

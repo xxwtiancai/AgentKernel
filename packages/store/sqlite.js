@@ -1,23 +1,27 @@
+/** @import { Connection, DomainStore } from "../agentkernel/sqlite.js" */
+/** @import { Domain, DomainEvent, Facts } from "../agentkernel/domain.js" */
+/** @import { Checkpoint, Journal, Storage } from "../runtime/checkpoint.js" */
 import { DatabaseSync } from "node:sqlite";
 import { canClaim, createDomain, decide } from "../core/domain.js";
-import { canonical } from "../core/wire.js";
+import { canonical, decodeEvent } from "../core/wire.js";
 import { transaction } from "./transaction.js";
 export { transaction };
 
+/** @param {string | Connection} source @param {string} scope @param {"host" | "team"} mode */
 function database(source, scope, mode) {
   const initial = createDomain(scope);
   const owned = typeof source === "string";
   const db = owned ? new DatabaseSync(source) : source;
   let closed = false;
   function close() {
-    if (!closed && owned) db.close();
+    if (!closed && owned && db instanceof DatabaseSync) db.close();
     closed = true;
   }
   try {
     if (owned) db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL");
     if (mode === "team") db.exec("PRAGMA locking_mode=EXCLUSIVE; BEGIN EXCLUSIVE; COMMIT");
-    const journal = db.prepare("PRAGMA journal_mode").get().journal_mode;
-    if (!["delete", "memory", "truncate", "persist"].includes(journal)) {
+    const journal = db.prepare("PRAGMA journal_mode").get()?.journal_mode;
+    if (typeof journal !== "string" || !["delete", "memory", "truncate", "persist"].includes(journal)) {
       throw new Error("Expected a verified rollback journal");
     }
     db.exec(`CREATE TABLE IF NOT EXISTS agentkernel_v2 (
@@ -28,17 +32,25 @@ function database(source, scope, mode) {
     db.prepare("INSERT OR IGNORE INTO agentkernel_v2 VALUES (?, 0, ?)").run(scope,
       JSON.stringify({ format: 1, mode, domain: initial }));
 
+    /** @returns {ReturnType<Journal["load"]>} */
     function load() {
       if (closed) throw new Error("Closed store");
       const row = read.get(scope);
+      if (!row || typeof row.data !== "string" ||
+          typeof row.revision !== "number" || !Number.isSafeInteger(row.revision)) {
+        throw new Error("Missing or invalid stored revision");
+      }
+      /** @type {{ format: number; mode: string; domain: Domain; local?: Checkpoint }} */
       const state = JSON.parse(row.data);
-      if (state.format !== 1 || state.mode !== mode || state.domain?.schema !== 2 ||
-          state.domain.graph?.scope !== scope || state.domain.graph.revision !== row.revision) {
+      if (state?.format !== 1 || state.mode !== mode || state.domain?.schema !== 2 ||
+          state.domain.graph?.schema !== 1 || state.domain.graph.scope !== scope ||
+          state.domain.graph.revision !== row.revision || state.domain.graph.revision < 0) {
         throw new Error("Incompatible storage or domain");
       }
       return state;
     }
 
+    /** @param {Domain} domain @param {Checkpoint | undefined} local @param {number} expected */
     function save(domain, local, expected) {
       if (closed) throw new Error("Closed store");
       const data = JSON.stringify({ format: 1, mode, domain, local });
@@ -55,6 +67,7 @@ function database(source, scope, mode) {
   }
 }
 
+/** @param {string | Connection} source @param {string} scope @returns {DomainStore} */
 export function openStore(source, scope) {
   const { db, load, save, close } = database(source, scope, "host");
   const read = () => load().domain;
@@ -64,17 +77,30 @@ export function openStore(source, scope) {
   const late = db.prepare("INSERT OR IGNORE INTO agentkernel_late VALUES (?, ?)");
   const entries = db.prepare("SELECT entry FROM agentkernel_late WHERE scope = ? ORDER BY rowid");
 
+  /** @param {Facts} facts @param {Domain} current */
   function requireHost(facts, current) {
     if (facts.authorized !== true || facts.principal !== "@host" ||
         facts.generation !== current.generation || facts.mode !== "L2" ||
         (facts.roster && facts.roster.scope !== scope)) throw new Error("Host authority required");
   }
 
+  /** @param {Facts} facts */
   function history(facts) {
     requireHost(facts, read());
-    return entries.all(scope).map(row => JSON.parse(row.entry));
+    return entries.all(scope).map(row => {
+      if (typeof row.entry !== "string") throw new Error("Invalid history row");
+      /** @type {{ event: unknown; namespace: unknown; instance: unknown }} */
+      const entry = JSON.parse(row.entry);
+      if (typeof entry?.namespace !== "string" || typeof entry.instance !== "string") {
+        throw new Error("Missing report identity");
+      }
+      const event = decodeEvent(entry.event);
+      if (event.scope !== scope || event.fact.kind !== "report") throw new Error("Invalid late report");
+      return { event, namespace: entry.namespace, instance: entry.instance };
+    });
   }
 
+  /** @param {DomainEvent} event @param {Facts} facts @param {number} [expectedRevision] */
   function apply(event, facts, expectedRevision) {
     return transaction(db, () => {
       const current = read();
@@ -95,6 +121,7 @@ export function openStore(source, scope) {
     });
   }
 
+  /** @param {string} id @param {Facts} facts */
   function claim(id, facts) {
     if (db.isTransaction) throw new Error("Wait for the outermost commit");
     return transaction(db, () => {
@@ -108,6 +135,8 @@ export function openStore(source, scope) {
       return action;
     });
   }
+
+  /** @param {Facts} facts */
   function recover(facts) {
     return transaction(db, () => {
       const current = read();
@@ -121,16 +150,28 @@ export function openStore(source, scope) {
       return read();
     });
   }
-  return { read, apply, claim, recover, history, close };
+  /** @type {DomainStore["unresolved"]} */
+  function unresolved(facts) {
+    const current = read();
+    requireHost(facts, current);
+    return current.graph.pending.filter(a => a.state === "unknown" && a.intent.kind !== "inspect")
+      .map(a => ({ action: a.id, target: a.intent.target, ...(a.guard && { task: a.guard.task }),
+        reason: "unknown", next: "reconcile" }));
+  }
+
+  return { read, apply, claim, recover, history, unresolved, close };
 }
 
+/** @param {string} path @returns {Storage} */
 export function sqlite(path) {
   if (typeof path !== "string" || !path || path === ":memory:") throw new TypeError("Expected a file path");
-  return Object.freeze({
+  /** @type {Storage} */
+  const storage = {
     open(scope) {
       const { db, load, save, close } = database(path, scope, "team");
       return { load, close, save: (domain, local, expected) =>
         transaction(db, () => save(domain, local, expected)) };
     },
-  });
+  };
+  return Object.freeze(storage);
 }

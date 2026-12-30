@@ -707,7 +707,8 @@ function transition(snapshot, event, context, held, canReceive) {
     if (canReceive && event.fact.kind === "stop") {
       const stopped = get(tx.tasks, event.fact.task);
       for (const m of tx.mail.values()) {
-        if (m.kind !== "result" || m.task !== stopped.id || m.delivery !== "pending") continue;
+        if (m.kind !== "result" || m.task !== stopped.id ||
+            (m.delivery !== "pending" && m.delivery !== "unknown")) continue;
         tx.withdraw(m);
         m.delivery = "suppressed";
       }

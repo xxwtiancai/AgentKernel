@@ -106,6 +106,17 @@ jobs:
             console.log(db.prepare("select sqlite_version() as sqlite").get());
             db.close()' | tee "$RUNNER_TEMP/evidence/sqlite-version.txt"
           node --test --test-timeout=30000 store/*.test.mjs | tee "$RUNNER_TEMP/evidence/storage.tap"
+      - name: Check SQLite source and run the typed consumer against the installed archive
+        if: always() && matrix.node == '24.14.0'
+        shell: bash
+        run: |
+          npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext \
+            --allowJs --checkJs tests/store/node-sqlite.d.ts packages/store/*.js
+          cd "$RUNNER_TEMP/app"
+          npx --yes --package=typescript@5.9.3 tsc --strict --noUncheckedIndexedAccess \
+            --exactOptionalPropertyTypes --target es2022 --module nodenext --outDir built-store \
+            store/node-sqlite.d.ts store/types.mts
+          node built-store/types.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
