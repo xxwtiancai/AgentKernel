@@ -37,3 +37,6 @@ ts	phase	decision	why	evidence	result
 2026-12-30T17:08:37Z	G2a	追加原生 beforeDispatch 回执对照	原生能保留未决写入，直接重提是较弱对照	https://github.com/xxwtiancai/AgentKernel/actions/runs/52798612217	2c211d2 原生补强和接入组各写一次，可靠性持平
 2026-12-30T17:09:37Z	G2a	队列与回报使用同一消息键	业务回报不能再次消费投递回执	https://github.com/xxwtiancai/AgentKernel/actions/runs/52798702359	05f4cc8 七项 E2 通过，未拿到提供方工具调用与消息绑定
 2026-12-30T17:11:23Z	G2a	双方显式协商 projectlessWorkspaces	保留原生创建许可和目录实例	https://github.com/xxwtiancai/AgentKernel/actions/runs/52798933066	35e6d83 两组在创建及 Codex 会话建立后中断，均保留同一工作区并返回未知。无模型
+2026-12-30T17:13:34Z	G2a	核对原生工具目录与后代审批边界	终端操作和可见性不能授权具名人工审批	https://github.com/xxwtiancai/AgentKernel/actions/runs/52799540918	29666c4 真实策略与数据库模块通过，身份输入仍为合成
+2026-12-30T17:16:00Z	G2a	验证同一会话内缺输入号、合批、跨轮和工具编号错配	正文回退不能用来证明来源	https://github.com/xxwtiancai/AgentKernel/actions/runs/52800323416	7fd2aaf 缺少 Codex 工具绑定实现
+2026-12-30T17:17:29Z	G2a	只接受一份实际接收输入和同轮工具调用，封存载荷摘要	不同账号或新旧轮次不会因同文而串单	https://github.com/xxwtiancai/AgentKernel/actions/runs/52800525353	1b60e6e 八项 E2 通过，真实提供方正例仍待核对

@@ -1,0 +1,11 @@
+diff --git a/packages/server/src/server/agent/providers/codex-app-server-agent.ts b/packages/server/src/server/agent/providers/codex-app-server-agent.ts
+--- a/packages/server/src/server/agent/providers/codex-app-server-agent.ts
++++ b/packages/server/src/server/agent/providers/codex-app-server-agent.ts
+@@ -5182,6 +5182,7 @@
+     const preset = MODE_PRESETS[this.currentMode] ?? MODE_PRESETS[DEFAULT_CODEX_MODE_ID];
+     const params: Record<string, unknown> = {
+       threadId: this.currentThreadId,
+       input,
++      ...(options?.clientMessageId ? { clientUserMessageId: options.clientMessageId } : {}),
+     };
+     const { approvalPolicy, sandboxPolicyType } = this.applyTurnWorkflowPolicy(params, preset);
