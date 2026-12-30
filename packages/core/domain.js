@@ -5,6 +5,7 @@ import { initialSnapshot, managedPlan } from "./plan.js";
 import { canonical, decodeEvent } from "./wire.js";
 import { active, checkAccess } from "./membership.js";
 import { prepareSubscriptions, recordCompletions, mayNotify } from "./subscriptions.js";
+import { updateInbox } from "./inbox.js";
 
 /** @param {Id} scope @param {number} [generation] @returns {Domain} */
 export function createDomain(scope, generation = 1) {
@@ -141,6 +142,23 @@ export function decide(state, input, ctx) {
     if (prior.instance !== ctx.instance || prior.memberGeneration !== ctx.memberGeneration) return unchanged("stale");
     return unchanged(prior.payload === payload ? "duplicate" : "conflict", prior.decisionId);
   }
+  /** @type {Action[]} */
+  const actions = [];
+  /** @type {Decision["reasons"][number][]} */
+  const reasons = [];
+  /** @returns {DomainDecision} */
+  function applied() {
+    next.receipts = [...state.receipts, { key, payload, decisionId, revision: next.graph.revision,
+      instance: ctx.instance, ...(ctx.memberGeneration !== undefined && { memberGeneration: ctx.memberGeneration }) }];
+    return { next, expectedRevision, outcome: "applied", decisionId, actions, reasons };
+  }
+  if (fact.kind === "inbox") {
+    const update = updateInbox(state, event, ctx);
+    if (typeof update === "string") return unchanged(update);
+    next.inbox = update;
+    next.graph = { ...state.graph, revision: expectedRevision + 1 };
+    return applied();
+  }
   /** @type {Fact} */
   let change;
   switch (fact.kind) {
@@ -232,10 +250,6 @@ export function decide(state, input, ctx) {
     default: change = fact;
   }
 
-  /** @type {Action[]} */
-  const actions = [];
-  /** @type {Decision["reasons"][number][]} */
-  const reasons = [];
   Object.assign(next, prepareSubscriptions(next, event, ctx));
   const plans = new Map(next.plans.map(p => [p.task, p]));
   /** @param {Task} item @param {(id: Id) => void} visit */
@@ -307,9 +321,7 @@ export function decide(state, input, ctx) {
     id(instance, "endpoint instance");
     return { action, instance, ...(member && { generation: member.generation }) };
   });
-  next.receipts = [...state.receipts, { key, payload, decisionId, revision: next.graph.revision,
-    instance: ctx.instance, ...(ctx.memberGeneration !== undefined && { memberGeneration: ctx.memberGeneration }) }];
-  return { next, expectedRevision, outcome: "applied", decisionId, actions, reasons };
+  return applied();
 }
 
 /** @param {Domain} next @param {NonNullable<Facts["roster"]>} roster */

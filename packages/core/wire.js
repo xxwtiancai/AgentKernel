@@ -115,6 +115,7 @@ const mail = tagged({
 const job = { to: id, input: text, after: list(id) };
 const requirement = shape({ task: id, condition: oneOf("verdict", "approved"), version: id });
 const fact = tagged({
+  inbox: { operation: oneOf("read", "confirm", "quarantine", "restore"), revision: count, messages: list(id) },
   subscribe: { id, source: id, mode: oneOf("once", "continuous"),
     outcomes: list(oneOf("succeeded", "failed", "cancelled")), limit: count },
   unsubscribe: { id },
