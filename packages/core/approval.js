@@ -113,10 +113,10 @@ export function updateApproval(state, event, ctx) {
   } else if (old.status !== "pending") return "conflict";
   else if (command.kind === "deny") {
     next = { ...old, status: "denied", decision: record };
-  } else {
+  } else if (command.kind === "allow") {
     const untilMs = Math.min(command.untilMs, proof.validUntilMs, until);
     if (untilMs <= nowMs) return "stale";
     next = { ...old, status: "allowed", decision: record, effective: { duration: "once", untilMs } };
-  }
+  } else return denied();
   return rows.map(row => row === old ? next : row);
 }

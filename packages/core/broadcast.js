@@ -77,7 +77,10 @@ export function prepareBroadcasts(state, event, ctx) {
     action.intent.kind !== "deliver" || !removed.has(action.intent.message)).map(action => {
     const intent = action.intent;
     if (action.state !== "ready" || (intent.kind !== "start" && intent.kind !== "resume")) return action;
-    return { ...action, intent: { ...intent, messageIds: intent.messageIds.filter(id => !removed.has(id)) } };
+    if (!action.guard) throw new Error("Missing broadcast execution guard");
+    return { ...action, guard: action.guard, intent: {
+      ...intent, messageIds: intent.messageIds.filter(id => !removed.has(id)),
+    } };
   });
   return { broadcasts, graph: { ...graph, pending, mail: [...graph.mail.map(m =>
     removed.has(m.id) && m.delivery === "pending" ? { ...m, delivery: /** @type {const} */ ("suppressed") } : m), ...mail] } };
