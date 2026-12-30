@@ -76,7 +76,18 @@ function judgeWire(usage, [first, second], journal) {
   assert.deepEqual(journal, usage.calls.flatMap(phases));
 }
 
-function judge(row, journal) {
+function judge(row, journal, inbox) {
+  assert.equal(row.handoff, true);
+  assert.equal(row.stoppedBeforeDispatch, true);
+  requireDigest(row.recipient);
+  assert.deepEqual(row.interruptions.map(i => i.point), ["before-collection", "after-settlement"]);
+  for (const event of row.interruptions) {
+    assert.equal(event.signal, "SIGKILL");
+    integer(event.before, 1);
+    integer(event.after, 1);
+    assert.notEqual(event.before, event.after);
+  }
+  assert.equal(row.interruptions[0].after, row.interruptions[1].before);
   assert.equal(row.model, model);
   assert.equal(row.isolated, true);
   assert.equal(row.bindingError, undefined);
@@ -90,8 +101,6 @@ function judge(row, journal) {
   }
   assert.equal(row.rejectedSenders, 2);
   assert.equal(row.crossChecks, 4);
-  assert.equal(row.rejectedSenders, 2);
-  assert.equal(row.isolatedReinstall, true);
   assert.deepEqual(row.settled, ["T1", "T0"]);
   assert.equal(row.tools.length, 2);
   const [a, b] = row.tools;
@@ -112,13 +121,22 @@ function judge(row, journal) {
   assert.deepEqual(row.queued, [a.message, b.message]);
   assert.deepEqual(row.tools.map(item => item.artifact), patches.map(digest));
   assert.deepEqual(row.tools.map(item => item.result), ["oak", "lime"].map(digest));
+  assert.equal(inbox.length, 2);
+  assert.notEqual(inbox[0].id, inbox[1].id);
+  for (const [index, notification] of inbox.entries()) {
+    assert.match(notification.id, /^ak2-[a-f0-9]{64}$/);
+    assert.equal(notification.task, "T" + (1 - index));
+    assert.equal(notification.result, row.tools[1 - index].rawResult);
+    assert.equal(notification.recipient, row.recipient);
+  }
   judgeWire(row.usage, row.tools, journal);
 }
 
 if (process.argv[2]) {
   const path = process.argv[2];
   const journal = readFileSync(join(dirname(path), "meter.jsonl"), "utf8").trimEnd().split("\n").map(line => JSON.parse(line));
-  judge(JSON.parse(readFileSync(path, "utf8")), journal);
+  const inbox = readFileSync(join(dirname(path), "inbox.jsonl"), "utf8").trimEnd().split("\n").map(line => JSON.parse(line));
+  judge(JSON.parse(readFileSync(path, "utf8")), journal, inbox);
   console.log("Two measured tool invocations separated by a measured text-only chat on one offline Codex thread, settled in reverse.");
 } else {
   const thread = digest("one");
@@ -134,17 +152,24 @@ if (process.argv[2]) {
       tools: report ? [{ name: "ak_report", call: report.call, result: report.rawResult, normalizedResult: report.result }] : [] };
   });
   const sample = {
+    handoff: true, stoppedBeforeDispatch: true, recipient: digest("owner"),
+    interruptions: [{ point: "before-collection", signal: "SIGKILL", before: 11, after: 12 },
+      { point: "after-settlement", signal: "SIGKILL", before: 12, after: 13 }],
     model, isolated: true, rejected: 0, turns: ["completed", "completed", "completed"], settled: ["T1", "T0"],
     distinctAccounts: true, reopened: true, deniedBoth: true, deniedCollect: true, localProvider: true,
-    rejectedSenders: 2, isolatedReinstall: true,
     rejectedSenders: 2, isolatedReinstall: true,
     crossChecks: 4, chat: { message: "c001fada-52dd-447f-89ac-13e60b6df2bc", thread, turn: digest("chat") },
     queued, tools, steps, denied: [],
     usage: { ok: true, model, requests: 5, completed: 5, inputTokens: 100, outputTokens: 60, calls, violations: [] },
   };
   const journal = calls.flatMap(phases);
-  judge(sample, journal);
+  const inbox = [1, 0].map(index => ({ id: "ak2-" + digest("event-" + index), task: "T" + index,
+    result: tools[index].rawResult, recipient: sample.recipient }));
+  judge(sample, journal, inbox);
   const mutations = [
+    x => { x.handoff = false; }, x => { x.stoppedBeforeDispatch = false; },
+    x => { x.interruptions.pop(); }, x => { x.interruptions[0].signal = "SIGTERM"; },
+    x => { x.interruptions[1].after = 12; },
     x => x.tools.pop(), x => x.queued.reverse(), x => x.settled.reverse(),
     x => { x.tools[1].thread = digest("two"); }, x => { x.tools[1].pid = 2; },
     x => { x.tools[1].artifact = x.tools[0].artifact; }, x => { x.tools[0].result = digest("wrong"); },
@@ -157,7 +182,6 @@ if (process.argv[2]) {
     x => { x.crossChecks--; }, x => { x.distinctAccounts = false; }, x => { x.reopened = false; },
     x => { x.rejectedSenders--; }, x => { x.isolatedReinstall = false; },
     x => { x.deniedBoth = false; }, x => { x.deniedCollect = false; }, x => { x.localProvider = false; },
-    x => { x.rejectedSenders--; }, x => { x.isolatedReinstall = false; },
     x => { x.usage.calls[0].tools[0].normalizedResult = digest("wrong"); },
     x => { x.usage.calls[0].tools[0].result = x.tools[0].result; },
     x => { delete x.tools[0].rawResult; delete x.usage.calls[0].tools[0].result; },
@@ -187,7 +211,7 @@ if (process.argv[2]) {
     const row = structuredClone(sample);
     corrupt(row);
     // A consistent journal must not mask a protocol or ownership violation.
-    assert.throws(() => judge(row, row.usage.calls.flatMap(phases)), assert.AssertionError);
+    assert.throws(() => judge(row, row.usage.calls.flatMap(phases), inbox), assert.AssertionError);
   }
   const badLogs = [
     log => log.pop(), log => log.reverse(), log => log.push(log[0]),
@@ -198,7 +222,14 @@ if (process.argv[2]) {
   for (const corrupt of badLogs) {
     const log = structuredClone(journal);
     corrupt(log);
-    assert.throws(() => judge(sample, log), assert.AssertionError);
+    assert.throws(() => judge(sample, log, inbox), assert.AssertionError);
   }
-  console.log(JSON.stringify({ rejected: mutations.length + badLogs.length, equivalent: true }));
+  const badInbox = [x => x.pop(), x => x.reverse(), x => { x[1].recipient = digest("other"); },
+    x => { x[0].result = x[1].result; }, x => { x[0].id = x[1].id; }];
+  for (const corrupt of badInbox) {
+    const changed = structuredClone(inbox);
+    corrupt(changed);
+    assert.throws(() => judge(sample, journal, changed), assert.AssertionError);
+  }
+  console.log(JSON.stringify({ rejected: mutations.length + badLogs.length + badInbox.length, equivalent: true }));
 }

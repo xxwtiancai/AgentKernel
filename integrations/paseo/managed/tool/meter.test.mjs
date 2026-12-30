@@ -107,6 +107,19 @@ test("HP15 chat requires completed assistant text and cannot hide unknown tools 
   }
 });
 
+test("A tool already streamed to Codex cannot disappear or change in the final output", () => {
+  const item = tool("retained", " Oak ");
+  const done = event("response.output_item.done", { item });
+  const stream = responseUsage();
+  stream.push(Buffer.from(done + complete({ output: [item] })));
+  assert.equal(stream.finish().invalidTool, undefined);
+  for (const output of [[message], [tool("retained", "oak")], [tool("other", " Oak ")]]) {
+    const conflict = responseUsage();
+    conflict.push(Buffer.from(done + complete({ output })));
+    assert.equal(conflict.finish().invalidTool, true);
+  }
+});
+
 for (const [name, raw] of Object.entries({
   empty: "",
   disconnected: event("response.in_progress", { response: { usage } }),

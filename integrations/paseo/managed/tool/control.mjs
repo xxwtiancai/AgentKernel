@@ -3,7 +3,7 @@ import { fork } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createMemoryDeviceKeyStore, generateDeviceKeypair } from "@getpaseo/client";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
@@ -123,6 +123,45 @@ async function shutdown() {
   clearInterval(heartbeat);
 }
 
+async function interrupt(point) {
+  context = undefined;
+  const processId = worker.pid;
+  clearInterval(heartbeat);
+  assert.ok(worker.kill("SIGKILL"));
+  assert.deepEqual(await bounded(exit, "interrupt"), [null, "SIGKILL"]);
+  for (const user of [client, peer, admin]) await user.close();
+  channel.close();
+  channel = openChannel(directory, scope);
+  await launch();
+  assert.notEqual(worker.pid, processId);
+  assert.equal((await admin.invokePluginRpc(plugin, "review.scope", {})).scope, scope);
+  client = await connect(1);
+  peer = await connect(2);
+  await identity(client, sources[0].account);
+  await identity(peer, sources[1].account);
+  (result.interruptions ??= []).push({ point, before: processId, after: worker.pid, signal: "SIGKILL" });
+  save();
+}
+
+async function next(user) {
+  return (await bounded(user.invokePluginRpc(plugin, "review.next", {}), "notification")).item;
+}
+
+async function deliver(index) {
+  assert.equal(await next(client), null);
+  const item = await next(peer);
+  assert.equal(item.task, "T" + index);
+  assert.equal(item.body, calls[index].report.result);
+  assert.match(item.id, /^ak2-[0-9a-f]{64}$/);
+  const proof = { task: item.task, id: item.id, result: digest(item.body), recipient: digest(await identity(peer)) };
+  appendFileSync(join(out, "inbox.jsonl"), JSON.stringify(proof) + "\n", { flush: true, mode: 0o600 });
+  const ack = user => bounded(user.invokePluginRpc(plugin, "review.ack", { id: item.id }), "ack");
+  await assert.rejects(ack(client), /Unavailable notification/);
+  assert.equal((await ack(peer)).status, "applied");
+  assert.equal((await ack(peer)).status, "duplicate");
+  assert.equal(await next(peer), null);
+}
+
 function invoke(user, command) {
   return bounded(user.invokePluginRpc(plugin, "review.control", command), command.op);
 }
@@ -236,7 +275,7 @@ async function settleReports() {
   assert.equal(calls.length, 2);
   const [a, b] = calls;
   const before = channel.store.read();
-  assert.deepEqual(before.graph.tasks.map(t => t.status), ["active", "active"]);
+  assert.deepEqual(before.graph.tasks.map(t => t.status), ["cancelled", "active", "active"]);
   const bad = [
     [a.caller, b.report],
     [{ ...a.caller, artifact: b.caller.artifact }, a.report],
@@ -248,13 +287,7 @@ async function settleReports() {
     assert.deepEqual(channel.store.read(), before);
   }
   result.crossChecks = bad.length;
-  await shutdown();
-  channel.close();
-  channel = openChannel(directory, scope);
-  await launch();
-  assert.equal((await admin.invokePluginRpc(plugin, "review.scope", {})).scope, scope);
-  client = await connect(1);
-  peer = await connect(2);
+  await interrupt("before-collection");
   assert.deepEqual(channel.store.read(), before);
   await identity(client, sources[0].account);
   await identity(peer, sources[1].account);
@@ -265,33 +298,75 @@ async function settleReports() {
   await assert.rejects(invoke(client, collect(0)), { code: "access_denied" });
   assert.deepEqual(channel.store.read(), before);
   result.deniedCollect = true;
+  result.recipient = digest(sources[1].account);
   for (const index of [1, 0]) {
-    const user = index === 1 ? peer : client;
+    const user = peer;
     const { messageId, account } = sources[index];
-    if (index === 0) await admin.updateAccessAccount({ accountId: account, permissions });
-    await identity(user, account);
+    if (index === 0) {
+      await admin.updateAccessAccount({ accountId: account, permissions });
+      await identity(client, account);
+      const successor = await identity(peer, sources[1].account);
+      const move = { op: "handoff", task: "T0", epoch: 0 };
+      await assert.rejects(invoke(client, move), /Unauthorized transfer/);
+      channel.allowHandoff(move.task, move.epoch, account, successor);
+      assert.equal((await invoke(client, move)).status, "applied");
+      await assert.rejects(invoke(client, collect(0)), /Unavailable review/);
+      await assert.rejects(invoke(client, { ...move, op: "stop", epoch: 1 }), /Unavailable review/);
+      result.handoff = true;
+    }
+    await identity(user, sources[1].account);
     const receipt = await invoke(user, collect(index));
     assert.deepEqual(receipt, { message: messageId, status: "applied" });
     const state = channel.store.read();
     const delivered = state.graph.mail.at(-1);
     assert.equal(delivered.body, calls[index].report.result);
-    assert.equal(delivered.to, account);
+    assert.equal(delivered.to, sources[1].account);
     result.settled.push(delivered.task);
     assert.deepEqual(await invoke(user, collect(index)), { message: messageId, status: "duplicate" });
     assert.deepEqual(channel.store.read(), state);
     apply(host, { kind: "release", grant: calls[index].report.grant });
+    if (index === 0) await interrupt("after-settlement");
+    await deliver(index);
     save();
   }
+  const notifications = channel.store.read().graph.mail.filter(m => m.kind === "result");
+  assert.deepEqual(notifications.map(m => [m.task, m.delivery]), [["T1", "accepted"], ["T0", "accepted"]]);
   await admin.reloadPlugin(plugin);
-  assert.equal((await invoke(client, collect(0))).status, "duplicate");
+  assert.equal((await invoke(peer, collect(0))).status, "duplicate");
   await admin.removePlugin(plugin);
   assert.equal((await admin.installDirectoryPlugin(resolve("managed/review"))).status, "running");
-  await assert.rejects(invoke(client, collect(0)), /Inactive installation/);
+  await assert.rejects(invoke(peer, collect(0)), /Inactive installation/);
   await activate(admin, plugin);
   const replacement = await admin.invokePluginRpc(plugin, "review.scope", {});
   assert.notEqual(replacement.scope, scope);
-  await assert.rejects(invoke(client, collect(0)), /Unavailable review/);
+  await assert.rejects(invoke(peer, collect(0)), /Unavailable review/);
   result.isolatedReinstall = true;
+}
+
+async function checkGate([owner, reviewer]) {
+  const task = "held";
+  const question = randomUUID();
+  const gate = { kind: "gate", task, epoch: 0, id: question, to: reviewer };
+  assert.equal(apply(owner, { kind: "submit", task, lane: task, to: agent,
+    input: "Check another document", after: [] }).outcome, "applied");
+  assert.equal(apply(owner, gate).outcome, "applied");
+  assert.deepEqual(apply(host, { kind: "tick" }).actions, []);
+  const answer = { op: "answer", question, body: "Use revision 2" };
+  await assert.rejects(invoke(client, answer), /Unavailable review/);
+  await assert.rejects(invoke(peer, { ...answer, question: randomUUID() }), /Unavailable review/);
+  assert.equal((await invoke(peer, answer)).status, "applied");
+  assert.equal((await invoke(peer, answer)).status, "duplicate");
+  assert.equal((await invoke(peer, { ...answer, body: "Use revision 3" })).status, "conflict");
+  const stop = { op: "stop", task, epoch: 0 };
+  await assert.rejects(invoke(peer, stop), /Unavailable review/);
+  assert.equal((await invoke(client, stop)).status, "applied");
+  assert.equal((await invoke(client, stop)).status, "duplicate");
+  assert.deepEqual(apply(host, { kind: "tick" }).actions, []);
+  const state = channel.store.read();
+  assert.equal(state.graph.tasks[0].status, "cancelled");
+  assert.equal(state.gates[0].answer, answer.body);
+  assert.equal(state.graph.attempts.length, 0);
+  result.stoppedBeforeDispatch = true;
 }
 
 async function revoke(user, item) {
@@ -330,6 +405,7 @@ try {
   }), "workspace");
   assert.equal(workspace.error, null);
   assert.equal(workspace.creation.agentId, agent);
+  await checkGate(accounts);
   const data = offline ? [patches[0], patches[0]] : patches;
   for (const [index, patch] of data.entries()) {
     const [left, right] = patch.split(" | ");

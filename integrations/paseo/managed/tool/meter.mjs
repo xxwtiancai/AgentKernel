@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
+import { isDeepStrictEqual } from "node:util";
 
 const model = "qwen3:4b-instruct-2507-q4_K_M";
 const context = 32_768;
@@ -67,6 +68,9 @@ function outputEvidence(output) {
 
 export function responseUsage(onCompletion) {
   const decoder = new TextDecoder("utf-8", { fatal: true });
+  const streamedTools = [];
+  let sawItem = false;
+  let invalidItem = false;
   let pending = "";
   let counts;
 
@@ -87,6 +91,19 @@ export function responseUsage(onCompletion) {
     if (["response.failed", "response.incomplete", "error"].includes(value.type)) {
       throw new Error("unsuccessful_response");
     }
+    // Codex consumes item.done before Ollama sends the final output array.
+    if (value.type === "response.output_item.done") {
+      sawItem = true;
+      const item = value.item;
+      if (item?.type === "message" || item?.type === "reasoning") return;
+      try {
+        if (item?.type !== "function_call") throw new Error("unexpected_item");
+        streamedTools.push(toolEvidence(item));
+      } catch {
+        invalidItem = true;
+      }
+      return;
+    }
     if (value.type !== "response.completed") return;
     const response = value.response;
     if (response?.model !== model || response.status !== "completed") throw new Error("wrong_response");
@@ -96,6 +113,7 @@ export function responseUsage(onCompletion) {
     counts = { inputTokens, outputTokens, tools: [], hasText: false };
     try {
       Object.assign(counts, outputEvidence(response.output));
+      if (invalidItem || (sawItem && !isDeepStrictEqual(streamedTools, counts.tools))) counts.invalidTool = true;
     } catch {
       // Keep passing through the original response even when its tool evidence fails validation.
       counts.invalidTool = true;

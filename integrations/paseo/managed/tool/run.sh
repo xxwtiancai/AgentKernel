@@ -88,7 +88,19 @@ isolated "$work/check" timeout -k 5s 150s node ak-control.mjs "$OUT" route
 remaining=$((810 - SECONDS))
 (( remaining > 0 ))
 timeout -k 5s "${remaining}s" bash "$here/prepare-model.sh" "$work/models" "$OUT"
-isolated "$work/home" \
-  /usr/bin/time -o "$OUT/tool.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
-  timeout --kill-after=12s 1250s bash "$here/serve-model.sh" "$work/models" "$OUT" node ak-control.mjs "$OUT"
-node "$here/judge.mjs" "$OUT/observed.json" | tee "$OUT/verdict.txt"
+deadline=$((SECONDS + 1200))
+for index in 1 2 3; do
+  trial="$work/trial-$index"
+  results="$OUT/trial-$index"
+  mkdir -p "$trial/.codex" "$results"
+  cp "$work/home/.codex/config.toml" "$trial/.codex/"
+  remaining=$((deadline - SECONDS))
+  (( remaining > 0 ))
+  isolated "$trial" \
+    /usr/bin/time -o "$results/tool.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
+    timeout --kill-after=12s "${remaining}s" bash "$here/serve-model.sh" "$work/models" "$results" node ak-control.mjs "$results"
+  node "$here/judge.mjs" "$results/observed.json" | tee "$results/verdict.txt"
+done
+jq -s -e 'length == 3 and ([.[].recipient] | unique | length == 3) and
+  ([.[].tools[].thread] | unique | length == 3) and ([.[].queued[]] | unique | length == 6)' \
+  "$OUT"/trial-*/observed.json > "$OUT/independent.json"
