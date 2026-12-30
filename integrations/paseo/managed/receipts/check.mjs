@@ -8,6 +8,13 @@ function check(row, mode) {
     held: ["keep-a", "cancel", "keep-b"], promoted: ["keep-a", "keep-b"],
     effects: [["keep-a", "keep-b"]], edit: "already_dispatching", queued: 0,
   });
+  assert.deepEqual(row.reopen, {
+    held: ["keep-a", "cancel", "keep-b", "editable"],
+    dispatches: [["keep-a", "keep-b", "new"]],
+    received: [["keep-a", "keep-b", "new"]],
+    queued: 0, restored: "edit before dispatch", draft: "unsent draft",
+    alreadySending: 1, cancellation: "withdrawn", replay: "not_found",
+  });
   assert.deepEqual(row.loss, {
     failure: "injected receipt failure", saved: pending ? 1 : 0, queued: 0,
     attempts: managed || pending ? 1 : 2, effects: managed || pending ? 1 : 2,
@@ -24,6 +31,13 @@ const read = file => JSON.parse(readFileSync(file, "utf8"));
 const [baseline, fixed, candidate] = process.argv.slice(2);
 if (!baseline) {
   const valid = {
+    reopen: {
+      held: ["keep-a", "cancel", "keep-b", "editable"],
+      dispatches: [["keep-a", "keep-b", "new"]],
+      received: [["keep-a", "keep-b", "new"]],
+      queued: 0, restored: "edit before dispatch", draft: "unsent draft",
+      alreadySending: 1, cancellation: "withdrawn", replay: "not_found",
+    },
     hold: { held: ["keep-a", "cancel", "keep-b"], promoted: ["keep-a", "keep-b"],
       effects: [["keep-a", "keep-b"]], edit: "already_dispatching", queued: 0 },
     loss: { failure: "injected receipt failure", saved: 0, queued: 0, attempts: 1,
@@ -35,6 +49,9 @@ if (!baseline) {
   };
   check(valid, "managed");
   const mutations = [
+    v => v.reopen.dispatches[0].push("cancel"), v => v.reopen.received[0].reverse(),
+    v => { v.reopen.draft = "first"; }, v => { v.reopen.alreadySending = 0; },
+    v => { v.reopen.restored = null; }, v => { v.reopen.replay = "withdrawn"; },
     v => v.hold.effects[0].push("cancel"), v => v.hold.effects[0].reverse(),
     v => { v.hold.edit = "withdrawn"; }, v => { v.loss.effects++; }, v => { v.loss.effects--; },
     v => { v.loss.workCompleted = true; }, v => { v.loss.failure = null; },

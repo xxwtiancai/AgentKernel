@@ -14,6 +14,7 @@ import { MessageReceipts, messageReceiptsSchema, fingerprintRequest }
 import { MessageReceiptsTable } from "./src/server/message-receipts/receipts-table.ts";
 import { RECEIPT_RETENTION_MS } from "./src/server/receipt-lifecycle.ts";
 import { bindReceipts, nativeId } from "./bridge.mjs";
+import { editQueuedMessage } from "./composer.mjs";
 
 const [mode, phase, dir] = process.argv.slice(2);
 assert.ok(["native", "native-pending", "managed"].includes(mode));
@@ -51,6 +52,18 @@ async function open(name) {
   const dispatch = (id, actor, fact) => work.apply({ schema: 2, id, scope: name, actor, fact }, facts(actor));
   const errors = [];
   const edits = [];
+  const composer = { draft: "unsent draft", alreadySending: 0 };
+  const edit = messageId => editQueuedMessage({
+    messageId,
+    model: {
+      async withdraw(id) {
+        const result = await delivery.withdraw(recipient, id);
+        return { withdrawn: result.status === "withdrawn", item: result.item };
+      },
+    },
+    alreadySending() { composer.alreadySending++; },
+    restore({ text }) { composer.draft = text; },
+  });
   const signals = new EventEmitter();
   const complete = ({ recipientId, id, fingerprint }) =>
     receipts.complete({ agentId: recipientId, messageId: id, fingerprint });
@@ -67,7 +80,8 @@ async function open(name) {
       const { recipientId, messageIds, caller, prompt } = request;
       assert.equal(caller.account.id, owner);
       appendFileSync(calls, JSON.stringify(messageIds) + "\n", { flush: true });
-      edits.push((await delivery.withdraw(recipientId, messageIds[0])).status);
+      if (name === "reopen") await edit(messageIds[0]);
+      else edits.push((await delivery.withdraw(recipientId, messageIds[0])).status);
       const managed = bridge && messageIds.some(id => id.startsWith("ak2-"));
       const granted = managed ? bridge.admit(request) : request.admit();
       if (!granted) throw new Error("Dispatch fenced");
@@ -116,7 +130,7 @@ async function open(name) {
     database.close();
     work?.close();
   }
-  return { database, store, receipts, delivery, work, bridge, submit, dispatch, enqueue, enqueueWork, errors, edits, flush, close,
+  return { database, store, receipts, delivery, work, bridge, submit, dispatch, enqueue, enqueueWork, errors, edits, flush, close, composer, edit,
     stop: () => signals.emit("stop", recipient), received: () => read(log), calls: () => read(calls) };
 }
 
@@ -166,6 +180,58 @@ async function hold() {
     await f.flush();
     return { held, promoted, effects: f.received().map(r => r.messageIds),
       edit: f.edits[0], queued: (await f.store.listAll()).length };
+  } finally {
+    await f.close();
+  }
+}
+
+async function reopen() {
+  const f = await open("reopen");
+  try {
+    if (phase === "save") {
+      const action = f.submit();
+      const held = await park(f, async () => {
+        await f.enqueue("keep-a", "first");
+        await f.enqueueWork(action);
+        await f.enqueue("keep-b", "second");
+        await f.enqueue("editable", "edit before dispatch");
+      });
+      const id = kernel ? nativeId(action) : "native";
+      return { action, id, held: held.map(v => v === id ? "cancel" : v) };
+    }
+    const { action, id, held } = prior.reopen;
+    const queue = await f.delivery.list(recipient);
+    assert.ok(queue.held && queue.items.every(m => m.held));
+    assert.deepEqual(queue.items.map(m => m.id), ["keep-a", id, "keep-b", "editable"]);
+    const cancel = authority => f.bridge
+      ? f.bridge.cancelQueued(f.delivery, { actionId: action, task: "patch", epoch: 0 }, authority)
+      : f.delivery.withdraw(recipient, id);
+    if (kernel) {
+      const before = f.work.read();
+      await assert.rejects(cancel(facts("intruder")));
+      await assert.rejects(cancel({ ...facts(owner), authorized: false }));
+      await assert.rejects(cancel({ ...facts(owner), targets: {
+        worker: { ...targets.worker, instance: "replacement" },
+      } }));
+      assert.deepEqual(f.work.read(), before);
+      assert.deepEqual(await f.delivery.list(recipient), queue);
+    }
+    const cancellation = (await cancel(facts(owner))).status;
+    const replay = (await cancel(facts(owner))).status;
+    if (kernel) {
+      assert.equal(f.work.read().graph.tasks[0].status, "cancelled");
+      assert.equal(f.bridge.submission(action), undefined);
+    }
+    await f.edit("editable");
+    const restored = f.composer.draft;
+    f.composer.draft = "unsent draft";
+    assert.deepEqual(f.calls(), []);
+    await f.enqueue("new", "continue");
+    await f.flush();
+    assert.deepEqual(f.errors, []);
+    if (kernel) assert.equal(f.work.read().graph.tasks[0].status, "cancelled");
+    return { held, dispatches: f.calls(), received: f.received().map(r => r.messageIds),
+      queued: (await f.store.listAll()).length, restored, ...f.composer, cancellation, replay };
   } finally {
     await f.close();
   }
@@ -271,7 +337,8 @@ async function expiry() {
 
 const file = join(dir, "checkpoint.json");
 const prior = phase === "restart" ? JSON.parse(readFileSync(file, "utf8")) : null;
-const output = { hold: await hold(), intent: await admission(true), admission: await admission(false), loss: await loss() };
+const output = { hold: await hold(), reopen: await reopen(), intent: await admission(true),
+  admission: await admission(false), loss: await loss() };
 if (!prior) {
   writeFileSync(file, JSON.stringify(output), { flag: "wx", flush: true });
   writeSync(1, "intent,admission,held,receipt-failure");

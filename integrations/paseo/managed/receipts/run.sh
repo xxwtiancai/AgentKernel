@@ -15,6 +15,10 @@ cd "$work/host"
   node -p 'process.versions'
   npm --version
   sha256sum package-lock.json LICENSE "$here/"{run.sh,trace.mjs,bridge.mjs,receiver.mjs,check.mjs}
+  sha256sum -c <<'COMPOSER'
+b4caaa7702db3efe86f779cad3a18b46febfdc5e50605d8ccfd0a11cef2195c2  packages/app/src/composer/queue/actions.ts
+754c6e68070370d6e8f89a0782862308c291f48d0cdca86c5ab5b824b8011d87  packages/app/src/composer/provider-switch/store.ts
+COMPOSER
   cd packages/server/src/server
   sha256sum -c <<'HASHES'
 aaa02e9e993d4792faa6e8d54b298e53e0a28793250ca0c0d54f530ef3d2e98d  agent/agent-messages/delivery.ts
@@ -30,6 +34,23 @@ timeout 20m npm ci --ignore-scripts --no-fund --no-audit --include-workspace-roo
 timeout 10m npm run build:server-deps
 cd packages/server
 cp "$here/"{trace,receiver,bridge}.mjs .
+node --input-type=module <<'JS'
+import { readFileSync, writeFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+const root = "../app/src/composer/";
+function isolated(file, name) {
+  const source = readFileSync(root + file, "utf8");
+  const start = source.indexOf(name);
+  const end = source.indexOf("\n}", start);
+  if (start < 0 || start !== source.lastIndexOf(name) || end < 0) throw new Error("Unexpected " + file);
+  return stripTypeScriptTypes(source.slice(start, end + 2));
+}
+writeFileSync("composer.mjs", [
+  isolated("provider-switch/store.ts", "export function toStagedProviderSwitch("),
+  isolated("queue/actions.ts", "export async function editQueuedMessage("),
+].join("\n"), { flag: "wx" });
+JS
+sha256sum composer.mjs >> "$OUT/inputs.txt"
 trial() {
   local side=$1
   env -i PATH="$PATH" HOME="$work/home" CI=true \

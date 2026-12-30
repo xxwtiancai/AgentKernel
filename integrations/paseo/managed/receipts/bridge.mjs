@@ -35,7 +35,39 @@ export function bindReceipts(work, facts) {
       const bound = lookup(messageId);
       if (!bound || bound.action.id !== actionId || bound.action.state !== "ready" ||
           bound.task.input.trim() !== bound.task.input || !bound.task.input) return;
-      return { messageId, recipientId: bound.task.target, owner: bound.task.owner, text: bound.task.input };
+      const { id: task, epoch, target: recipientId, owner, input: text } = bound.task;
+      return { messageId, recipientId, owner, text, cancellation: { actionId, task, epoch } };
+    },
+
+    async cancelQueued(delivery, { actionId, task, epoch }, authority) {
+      const { graph, instances, receipts } = work.read();
+      const job = graph.tasks.find(t => t.id === task);
+      const actor = authority.principal;
+      const execution = instances.find(i => i.attempt === job?.current);
+      if (authority.authorized !== true || !job || job.owner !== actor || job.epoch !== epoch ||
+          !execution || execution.instance !== authority.targets[job.target]?.instance) {
+        throw new Error("Queue cancellation denied");
+      }
+      const messageId = nativeId(actionId);
+      const id = JSON.stringify(["paseo.cancel", messageId]);
+      const key = JSON.stringify([graph.scope, authority.namespace, actor, id]);
+      const replay = job.status === "cancelled" && receipts.some(r => r.key === key);
+      if (!replay) {
+        const action = graph.pending.find(a => a.id === actionId);
+        if (action?.intent.kind !== "start" || action.intent.task !== task ||
+            action.intent.attempt !== job.current || action.guard?.epoch !== epoch) {
+          throw new Error("Unbound queue cancellation");
+        }
+        if (action.state !== "ready") return { status: "already_dispatching" };
+      }
+      const result = work.apply({ schema: 2, scope: graph.scope, actor, id,
+        fact: { kind: "stop", task, epoch } }, authority, graph.revision);
+      if (result.outcome !== (replay ? "duplicate" : "applied") ||
+          !result.next.graph.tasks.some(t => t.id === task && t.status === "cancelled")) {
+        throw new Error("Queue cancellation lost authority");
+      }
+      const { status } = await delivery.withdraw(job.target, messageId);
+      return { status };
     },
 
     admit(request) {
