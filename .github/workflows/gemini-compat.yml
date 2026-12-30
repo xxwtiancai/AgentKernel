@@ -1,0 +1,43 @@
+name: G5 Gemini CLI 0.74.1 with Qwen3 4B Instruct 2507
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/gemini-compat.yml'
+      - 'integrations/clients/gemini/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: g5-gemini-compat
+  cancel-in-progress: false
+
+jobs:
+  gateway:
+    name: Gemini CLI / Ollama 0.40.26 / Qwen3 4B Instruct 2507 Q4_K_M
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Check the transport and delegate one task to the isolated client
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/out" "$RUNNER_TEMP/prepare"
+          env -i "PATH=$PATH" "HOME=$RUNNER_TEMP/prepare" GITHUB_ACTIONS=true CI=true RUNNER_OS=Linux \
+            "OUT=$RUNNER_TEMP/out" "RUNNER_TEMP=$RUNNER_TEMP" bash integrations/clients/gemini/run.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: gemini-qwen-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 14

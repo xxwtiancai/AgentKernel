@@ -5,7 +5,8 @@ on:
     branches: [codex/v2-recovery]
     paths:
       - '.github/workflows/client-compat.yml'
-      - 'integrations/clients/**'
+      - 'integrations/clients/*.mjs'
+      - 'integrations/clients/run.sh'
   workflow_dispatch:
 
 permissions:
