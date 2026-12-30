@@ -25,3 +25,6 @@ ts	phase	decision	why	evidence	result
 2026-12-30T16:43:03Z	G6a	按真实环境装配 T3 EffectWorker	原完成投递用例只验证认领	https://github.com/xxwtiancai/AgentKernel/actions/runs/52794277127	268f30c 原生用例通过，插入观察点未匹配检查点层
 2026-12-30T16:44:30Z	G6a	通过 Orca 原生 RPC 服务观察派发	单独数据库不足以观察运行时入口	https://github.com/xxwtiancai/AgentKernel/actions/runs/52794554521	75d09d0 缺 process-host 构建
 2026-12-30T16:51:39Z	G6a	把 T3 实际附件清理与队列改动配对	原生投递测试停用了执行器，另取实际耗用待办的用例	https://github.com/xxwtiancai/AgentKernel/actions/runs/52795736218	1efb53e 两侧均只清理一个废弃附件，保留共享文件，第二次取件为空
+2026-12-30T16:52:58Z	G6a	在原生服务上复验 OR01、OR04	补建工作区运行包，独立读取实际 Dispatch 和进度信箱	https://github.com/xxwtiancai/AgentKernel/actions/runs/52795736168	1efb53e 仅无注入入口通过。重复派发被拒，终端调用为零
+2026-12-30T16:53:11Z	G1R	扩展原有多平台打包回归	共享声明包含新的归档内相对路径	https://github.com/xxwtiancai/AgentKernel/actions/runs/52796171658	26dec20 原生归档缺少 orca-MIT.txt
+2026-12-30T16:55:56Z	G6a	补验 PA09 调用与写入次数	原生查询结果不能排除临时外发	https://github.com/xxwtiancai/AgentKernel/actions/runs/52796303867	8a54061 正对照能命中分配、队列和执行边界。原版和旁路仅各写入两次，允许进入 G2a

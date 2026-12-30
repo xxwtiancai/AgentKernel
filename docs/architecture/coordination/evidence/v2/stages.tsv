@@ -1,8 +1,8 @@
 阶段	依赖	当前状态	代码或验收文件	下一项或证据
 G1	G0 和正式授权	本阶段指定出口通过	packages/agentkernel/v2.js	https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153
 G1R	G1	首条路径通过	M04 M05 M07 M09 M17 M18	https://github.com/xxwtiancai/AgentKernel/actions/runs/52794079871
-G6a	G1	开发中	PA01-14 TC01-14 OR01-13	分家原生制备及只读预检
-G2a	G1R 和 Paseo G6a	等待前置	HP13-17 P.X01 P.X03 P.X04 P.X07	真实提交与授权回报
+G6a	G1	开发中	PA01-14 TC01-14 OR01-13	Paseo PA09、Orca OR01 和 OR04 首入口通过，T3 TC07 尚缺同一链路的消费证据
+G2a	G1R 和 Paseo G6a	开发中	HP13-17 P.X01 P.X03 P.X04 P.X07	真实提交与授权回报
 G2	G2a	等待前置	B2	按七步真实模型协作核对
 G3	G2a	等待前置	M03-M07 M17 M18	通信与故障恢复
 G4	G3	等待前置	M08 M09 B1	共享资源和公平性

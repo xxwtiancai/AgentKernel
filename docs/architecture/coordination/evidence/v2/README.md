@@ -1,6 +1,6 @@
 # AgentKernel v2 开发与验证记录
 
-**G1 和 G1R 首条路径已通过。当前推进 G6a。** [阶段清单](stages.tsv)按主案的依赖关系排序。[G1 候选 d5667ee](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153) 在 [Node 18](d5667ee/18.20.8/) 和 [Node 24](d5667ee/24.14.0/) 各通过 135 项 SDK 测试、11 项判分器检查和 7 项来源检查，零跳过。包含断联后确认停止、同名新成员不能继承原结果的[失败后复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771)。[嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790443925)通过。两端包 `agentkernel-scheduler-0.2.0-g1.5.tgz` 的 SHA-256 均为 `1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446`。G1 仅签收主案第 5 节的当期要求。
+**G1 和 G1R 首条路径已通过。当前推进 G2a 与剩余 G6a。** [阶段清单](stages.tsv)按主案的依赖关系排序。[G1 候选 d5667ee](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153) 在 [Node 18](d5667ee/18.20.8/) 和 [Node 24](d5667ee/24.14.0/) 各通过 135 项 SDK 测试、11 项判分器检查和 7 项来源检查，零跳过。包含断联后确认停止、同名新成员不能继承原结果的[失败后复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771)。[嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790443925)通过。两端包 `agentkernel-scheduler-0.2.0-g1.5.tgz` 的 SHA-256 均为 `1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446`。G1 仅签收主案第 5 节的当期要求。
 
 G1 退出时的 [B0 配对](d5667ee/24.14.0/candidate.jsonl)中，Node 24 原生 4 行，接入 6 行。六次首个成功输入原生 0.069 至 0.118 ms，接入 5.905 至 6.195 ms。进程峰值内存原生 45,024 至 45,212 KiB，接入 48,392 至 48,928 KiB。仅为同一批小函数的实际开销。
 
@@ -60,6 +60,12 @@ B0 每个进程按固定顺序执行两项成功输入和两种失败输入。�
 
 ## G6a 扩展预检
 
-[Paseo PA09](https://github.com/xxwtiancai/AgentKernel/actions/runs/52793485151) 使用真实 daemon 与 WebSocket，对同一暂停计划的两个副本执行查询、恢复、暂停、重复暂停。[两组结果](fe85c95/paseo/)一致。历史计数及最终队列状态不足以排除执行边界上的临时调用，需补独立命中记录。
+[Paseo PA09](https://github.com/xxwtiancai/AgentKernel/actions/runs/52793485151) 使用真实 daemon 与 WebSocket，对同一暂停计划的两个副本执行查询、恢复、暂停、重复暂停。[两组结果](fe85c95/paseo/)一致。历史计数及最终队列状态不足以排除执行边界上的临时调用，后续复核见下。
 
 [T3 的原生执行器](https://github.com/xxwtiancai/AgentKernel/actions/runs/52795736218) 分别运行原版、加观测点的原生和只读旁路。两个有记录的组各生成一个事件号，一次认领和一次清理，仍被历史引用的附件内容不变，另一份实际从临时目录删除。第二次取待办为零。[独立读回](1efb53e/t3code/)仅覆盖该工作项。没有证据证明客户端或模型已执行。
+
+[Orca 服务](https://github.com/xxwtiancai/AgentKernel/actions/runs/52795736168)使用原生处理器和独立文件数据库。两侧的[七步记录](1efb53e/orca/)都拒绝未就绪和重复派发。各有一次上下文派发、两次标识分配、零次终端提示。该入口要求禁用注入。未验证 CLI 登录、终端输入和远端设备。
+
+[PA09 加测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52796303867)先跑未改宿主，再用独立副本验证临时分配和写入观测。正对照运行一次手动触发并在调用提供方前拒绝，命中队列、分配、创建和运行观测点。[原生与只读两组](8a54061/paseo/)均只命中 active、paused 两次计划写入。两组均未创建 Agent。Paseo G6a 的首个入口据此通过，G2a 仍须补 HP13 至 HP17 和 P.X01、03、04、07。
+
+T3 的附件清理与 TC07 的完成投递是两个不同入口。后者仍须独立核实原生 continuation 的实际消费与接收，不能从清理执行通过推断。三家首个入口的原生路径在各自范围内已满足同能需求，A1 等于 A0，新增分母为零，不计算 25% 收益。

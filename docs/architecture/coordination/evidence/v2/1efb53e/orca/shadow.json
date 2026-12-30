@@ -1,0 +1,178 @@
+[
+  {
+    "op": "create",
+    "error": null,
+    "preview": false,
+    "listed": false,
+    "task": "pending",
+    "dep": "ready",
+    "dispatch": [],
+    "mail": [
+      [
+        "status",
+        0,
+        null
+      ]
+    ],
+    "changes": 4,
+    "lastId": 2,
+    "allocations": 1,
+    "terminalCalls": 0,
+    "crew": 0,
+    "advice": "wait",
+    "elapsedNs": 5638328
+  },
+  {
+    "op": "preview",
+    "error": null,
+    "preview": true,
+    "listed": false,
+    "task": "pending",
+    "dep": "ready",
+    "dispatch": [],
+    "mail": [
+      [
+        "status",
+        0,
+        null
+      ]
+    ],
+    "changes": 4,
+    "lastId": 2,
+    "allocations": 1,
+    "terminalCalls": 0,
+    "crew": 0,
+    "advice": "wait",
+    "elapsedNs": 2880281
+  },
+  {
+    "op": "early",
+    "error": "task_not_startable",
+    "preview": false,
+    "listed": false,
+    "task": "pending",
+    "dep": "ready",
+    "dispatch": [],
+    "mail": [
+      [
+        "status",
+        0,
+        null
+      ]
+    ],
+    "changes": 4,
+    "lastId": 2,
+    "allocations": 1,
+    "terminalCalls": 0,
+    "crew": 0,
+    "advice": "wait",
+    "elapsedNs": 458379
+  },
+  {
+    "op": "complete",
+    "error": null,
+    "preview": false,
+    "listed": false,
+    "task": "ready",
+    "dep": "completed",
+    "dispatch": [],
+    "mail": [
+      [
+        "status",
+        0,
+        null
+      ]
+    ],
+    "changes": 10,
+    "lastId": 2,
+    "allocations": 1,
+    "terminalCalls": 0,
+    "crew": 0,
+    "advice": "ready",
+    "elapsedNs": 3695537
+  },
+  {
+    "op": "dispatch",
+    "error": null,
+    "preview": false,
+    "listed": false,
+    "task": "dispatched",
+    "dep": "completed",
+    "dispatch": [
+      [
+        "dispatched",
+        "term_review"
+      ]
+    ],
+    "mail": [
+      [
+        "status",
+        0,
+        null
+      ]
+    ],
+    "changes": 16,
+    "lastId": 1,
+    "allocations": 2,
+    "terminalCalls": 0,
+    "crew": 1,
+    "advice": null,
+    "elapsedNs": 6334895
+  },
+  {
+    "op": "repeat",
+    "error": "task_not_startable",
+    "preview": false,
+    "listed": false,
+    "task": "dispatched",
+    "dep": "completed",
+    "dispatch": [
+      [
+        "dispatched",
+        "term_review"
+      ]
+    ],
+    "mail": [
+      [
+        "status",
+        0,
+        null
+      ]
+    ],
+    "changes": 16,
+    "lastId": 1,
+    "allocations": 2,
+    "terminalCalls": 0,
+    "crew": 1,
+    "advice": null,
+    "elapsedNs": 247862
+  },
+  {
+    "op": "list",
+    "error": null,
+    "preview": false,
+    "listed": true,
+    "task": "dispatched",
+    "dep": "completed",
+    "dispatch": [
+      [
+        "dispatched",
+        "term_review"
+      ]
+    ],
+    "mail": [
+      [
+        "status",
+        0,
+        null
+      ]
+    ],
+    "changes": 16,
+    "lastId": 1,
+    "allocations": 2,
+    "terminalCalls": 0,
+    "crew": 1,
+    "advice": null,
+    "elapsedNs": 100033318
+  }
+]

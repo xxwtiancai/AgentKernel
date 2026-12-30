@@ -1,0 +1,1 @@
+{"rejected":["lost","extraQuery","extraId","queued","agent","dormant","revived","changed","allHeld","fired","missedWrite","extraWrite"],"extraAndMissing":["queueId","enqueue","withdraw","runId","write:paused:1","runner","createAgent","runAgent","write:paused:1"],"equivalent":true}

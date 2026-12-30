@@ -1,0 +1,18 @@
+8a238481be32889e88b0c8c1abe4bb4049069fea
+v24.16.0
+11.13.0
+6c67342f23c196d91f323f1a7b93d413942edc3bbe226fab6a83d66db10ca3c2  pnpm-lock.yaml
+3f6f4ba6f396aae869798354b6eafc549d7e77028865cfc493fd4d693a70dcb5  package.json
+ff1b611f80580d49f4b97e93a97b24eb050b0671b26b8afe16341fab699112f3  LICENSE
+8f89c364eafc1f947cee24441167eb17480dcb40368d60e063a22155d48e29c8  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/preflight/runtime/grade.mjs
+aaf39d8511ae7f3c574f8805a96ccf4b99398010fad7aa64ec828a578acf465b  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/preflight/runtime/run.sh
+b4aa719e637b7a74bdb250067388cbbee27ce2280080deb8af83aecb4956ee99  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/preflight/runtime/service.test.ts
+5df48c823ed5d6b003d6f5293aafb7aa6846335cd904ff9e1603293bebf1a582  src/main/runtime/orca-runtime.ts
+a346bbef120cd39ae94b9d93049d8df6184fbb8aee65a658f8d0cac8306d846f  src/main/runtime/rpc/dispatcher.ts
+5cb4fb866cc73e8dbf1ad626e6db8716bd59b6f750873a3a3ceb840d78b3fde8  src/main/runtime/rpc/methods/orchestration/access/run-access-rules.ts
+src/main/runtime/rpc/methods/orchestration/runs/dispatch-methods.ts: OK
+src/main/runtime/rpc/methods/orchestration/messaging/message-methods.ts: OK
+12.18.0
+ffab9af72ff1dd49cfbbce7cc9005c39e2fb7cd203e01033cc9da6a62bb041a9  /home/runner/work/_temp/orca-runtime.EnCKJF3e/data/seed.db
+7fee01f567d7cc43d92e9a728211582e872c0acfa29c4c5bfd92e8969cef63e9  /home/runner/work/_temp/results/native.json
+1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446  /home/runner/work/_temp/g1/agentkernel-scheduler-0.2.0-g1.5.tgz
