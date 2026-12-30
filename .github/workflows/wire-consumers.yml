@@ -1,0 +1,135 @@
+name: Installed JSONL consumers
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/wire-consumers.yml'
+      - 'packages/protocols/line.js'
+      - 'packages/agentkernel/line.d.ts'
+      - 'bindings/go/coordination/**'
+      - 'bindings/rust/coordination/**'
+      - 'bindings/swift/coordination/**'
+      - 'tests/protocols/line*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.pack.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Reject bad frames before running independent clients
+        id: pack
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/sdk" "$RUNNER_TEMP/check"
+          npm pack --ignore-scripts --json --pack-destination "$RUNNER_TEMP/sdk" > "$RUNNER_TEMP/sdk/package.json.log"
+          cp tests/protocols/line.test.mjs "$RUNNER_TEMP/check/"
+          cd "$RUNNER_TEMP/sdk"
+          sha256sum *.tgz > SHA256SUMS
+          echo "digest=$(cut -d ' ' -f1 SHA256SUMS)" >> "$GITHUB_OUTPUT"
+          cd "$RUNNER_TEMP/check"
+          printf '%s\n' '{"private":true,"type":"module"}' > package.json
+          npm install --offline --ignore-scripts --no-audit --no-fund --no-save ../sdk/*.tgz
+          node --test --test-timeout=45000 line.test.mjs | tee ../sdk/controls.tap
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: line-sdk-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sdk/
+          if-no-files-found: error
+          retention-days: 14
+
+  client:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { language: go, os: ubuntu-24.04 }
+          - { language: rust, os: ubuntu-24.04 }
+          - { language: swift, os: macos-26 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        if: matrix.language == 'go'
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: line-sdk-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/sdk
+      - name: Install the same archive and run the native consumer
+        shell: bash
+        env:
+          CLIENT: ${{ matrix.language }}
+          SDK_DIGEST: ${{ needs.package.outputs.digest }}
+        run: |
+          mkdir "$RUNNER_TEMP/app" "$RUNNER_TEMP/out"
+          cp "bindings/$CLIENT/coordination/"* tests/protocols/line-check.mjs "$RUNNER_TEMP/app/"
+          cd "$RUNNER_TEMP/app"
+          [[ "$SDK_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          echo "$SDK_DIGEST  $(echo ../sdk/*.tgz)" | shasum -a 256 -c -
+          printf '%s\n' '{"private":true,"type":"module"}' > package.json
+          npm install --offline --ignore-scripts --no-audit --no-fund --no-save ../sdk/*.tgz
+          {
+            echo "$GITHUB_SHA"
+            echo "$SDK_DIGEST"
+            uname -srm
+            node --version
+            shasum -a 256 main.* *.mjs
+            case "$CLIENT" in
+              go) go version; GOPROXY=off go build -o client main.go ;;
+              rust) rustc --version; rustc --edition 2021 -D warnings -o client main.rs ;;
+              swift) swiftc --version; swiftc -o client main.swift ;;
+            esac
+          } | tee ../out/environment.txt
+          node line-check.mjs "$CLIENT" "$SDK_DIGEST" | tee ../out/results.jsonl
+          cp orders-*.sqlite ../out/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: line-evidence-${{ github.sha }}-${{ github.run_attempt }}-${{ matrix.language }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 14
+
+  compare:
+    needs: [package, client]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: line-evidence-${{ github.sha }}-${{ github.run_attempt }}-*
+          path: ${{ runner.temp }}/observations
+      - name: Match each persisted graph across all three consumers
+        env:
+          SDK_DIGEST: ${{ needs.package.outputs.digest }}
+        run: |
+          jq -se --arg sdk "$SDK_DIGEST" '
+            length == 6 and all(.[]; .archive == $sdk and .result == ((.quantity * .price) | tostring)) and
+            (group_by(.quantity) | length == 2 and all(.[];
+              (map(.language) | sort) == ["go","rust","swift"] and
+              (map(.snapshot) | unique | length) == 1 and (map(.price) | unique | length) == 1))
+          ' "$RUNNER_TEMP"/observations/*/results.jsonl

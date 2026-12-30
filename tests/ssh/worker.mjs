@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { openRemoteInbox } from "agentkernel-scheduler/sqlite";
+import { serveSshRequest } from "agentkernel-scheduler/ssh";
+import { authority, hash, operation, scenarios, target } from "./work.mjs";
+
+assert.equal(process.getuid(), 42173);
+assert.equal(process.cwd(), "/work");
+assert.deepEqual(Object.keys(process.env).sort(), ["HOME", "PATH"]);
+assert.equal(process.permission.has("child"), false);
+assert.equal(process.permission.has("fs.write", "/app"), false);
+assert.equal(process.permission.has("fs.read", "/private"), false);
+assert.throws(() => readFileSync("/private/control"), { code: "ERR_ACCESS_DENIED" });
+
+const data = [];
+let size = 0;
+for await (const bytes of process.stdin) {
+  size += bytes.length;
+  assert.ok(size <= 1048576);
+  data.push(bytes);
+}
+const packet = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(data));
+const name = JSON.parse(packet).operation.task;
+assert.ok(scenarios.includes(name));
+const record = (event, details) => appendFileSync("effects.jsonl",
+  JSON.stringify({ event, name, pid: process.pid, uid: process.getuid(), ...details }) + "\n", { flush: true });
+const generation = existsSync(name + ".committed") ? 2 : 1;
+const auth = authority(operation(name), generation);
+const db = new DatabaseSync("/work/receipts.sqlite");
+db.exec("PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL");
+const inbox = openRemoteInbox(db, target, () => auth);
+
+function summarize(input, task) {
+  assert.equal(hash(input), auth.operation.inputDigest);
+  const orders = new Map();
+  const totals = new Map();
+  const [header, ...lines] = new TextDecoder().decode(input).trimEnd().split("\n");
+  assert.equal(header, "order\taccount\tstatus\tcents");
+  for (const line of lines) {
+    const [order, , status, amount] = line.split("\t");
+    if (orders.has(order)) {
+      assert.equal(orders.get(order), line);
+      continue;
+    }
+    orders.set(order, line);
+    if (status === "pending") continue;
+    const total = totals.get(status) ?? { count: 0, sum: 0 };
+    total.count++;
+    total.sum += Number(amount);
+    totals.set(status, total);
+  }
+  const output = Buffer.from([...totals.keys()].sort().map(status => {
+    const { count, sum } = totals.get(status);
+    return [status, count, sum].join("\t") + "\n";
+  }).join(""));
+  writeFileSync(name + ".tsv", output, { flag: "wx", flush: true });
+  record("write", { task, digest: hash(output) });
+  return output;
+}
+
+let reply;
+try {
+  reply = await serveSshRequest(packet, inbox, auth, summarize);
+} catch (error) {
+  if (error.code !== "denied") throw error;
+  record("denied", { generation });
+  process.exitCode = 1;
+} finally {
+  db.close();
+}
+if (reply) {
+  const { observation, digest } = JSON.parse(reply);
+  assert.equal(observation.kind, "report");
+  if (generation === 1) {
+    writeFileSync(name + ".committed", observation.remoteTask, { flag: "wx", flush: true });
+    record("committed", { task: observation.remoteTask, digest });
+    if (name !== "normal") process.kill(process.pid, "SIGKILL");
+  }
+  record("reply", { task: observation.remoteTask, generation });
+  process.stdout.write(reply + "\n");
+}
