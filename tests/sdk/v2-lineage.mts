@@ -10,7 +10,7 @@ const snapshot: LineageSnapshot = {
   ],
   resources: [{ id: "terminal", origin: "A", owner: "A", former: [] }],
 };
-const auth: FollowUpAuthority = { ...version, allowedDispatches: ["A", "B"] };
+const auth: FollowUpAuthority = { ...version, allowedDispatches: ["A", "B", "C"] };
 const request: FollowUpRequest = { dispatch: "A", type: "dispatch" };
 const plan: FollowUpPlan = planFollowUp(snapshot, request, auth);
 if (plan.kind !== "start" || plan.dispatch !== "B" || plan.resource !== "terminal") {
@@ -56,6 +56,7 @@ const types: FollowUpRequest["type"][] = [
   "status", "dispatch", "worker_done", "merge_ready", "escalation", "handoff", "decision_gate", "question", "heartbeat",
 ];
 let checked = 0;
+let inherited = 0;
 for (const status of statuses) for (const worker of [true, false]) for (const federated of [true, false]) {
   const first: LineageDispatch = { id: "A", previous: null, status: "completed", worker: true, federated: false };
   const latest: LineageDispatch = { id: "B", previous: "A", status, worker, federated };
@@ -70,5 +71,15 @@ for (const status of statuses) for (const worker of [true, false]) for (const fe
     compare(view, address, type);
     checked++;
   }
+  const three: LineageSnapshot = {
+    ...snapshot,
+    dispatches: [...snapshot.dispatches, { ...latest, id: "C", previous: null }],
+    resources: [{ ...transferred, owner: "C" }],
+  };
+  for (const address of ["A", "B", "C"]) for (const type of types) {
+    compare(three, address, type);
+    inherited++;
+  }
 }
 console.log("OR07 matching valid Orca decisions", checked);
+console.log("OR07 matching three-dispatch transfers after failed follow-up", inherited);

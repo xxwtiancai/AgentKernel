@@ -112,6 +112,9 @@ export function decide(state, input, ctx) {
   if (ctx.roster) next.rosterRevision = ctx.roster.revision;
   const tasks = new Map(state.graph.tasks.map(t => [t.id, t]));
   const task = "task" in fact ? tasks.get(fact.task) : undefined;
+  if (fact.kind === "dependencies" && (!task || task.owner !== actor || task.epoch !== fact.epoch)) {
+    return unchanged("stale");
+  }
   if (ctx.roster && task && "epoch" in fact &&
       !state.owners.some(o => o.task === task.id && o.epoch === task.epoch &&
         o.generation === ctx.memberGeneration && task.owner === actor)) return unchanged("stale");
@@ -144,6 +147,22 @@ export function decide(state, input, ctx) {
         requires: fact.requires ?? [], ...(fact.displayParent && { displayParent: fact.displayParent }) }];
       change = fact;
       break;
+    case "dependencies": {
+      const version = state.plans.find(p => p.task === fact.task)?.version ?? "1";
+      if (!task || fact.revision !== expectedRevision || version !== fact.version ||
+          !["ready", "blocked"].includes(task.status) || state.graph.attempts.some(a => a.task === fact.task)) {
+        return unchanged("stale");
+      }
+      const after = new Set(task.after);
+      if (fact.remove.some(key => !after.has(key)) || fact.add.some(key => after.has(key))) {
+        return unchanged("conflict");
+      }
+      for (const key of fact.remove) after.delete(key);
+      const edited = { ...task, after: [...after, ...fact.add] };
+      next.graph = { ...state.graph, tasks: state.graph.tasks.map(t => t === task ? edited : t) };
+      change = { kind: "tick" };
+      break;
+    }
     case "resolve": {
       const gate = state.gates.find(g => g.id === fact.id);
       if (!gate || gate.to !== actor) throw new Error("Not an assigned gate");

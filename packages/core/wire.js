@@ -117,6 +117,7 @@ const requirement = shape({ task: id, condition: oneOf("verdict", "approved"), v
 const fact = tagged({
   submit: { ...job, task: id, lane: id, requires: optional(list(requirement)),
     version: optional(id), displayParent: optional(id) },
+  dependencies: { ...control, version: id, revision: count, add: list(id), remove: list(id) },
   post: { mail },
   park: { ...turn, open: list(tagged({ question, task: { id, ...job } })),
     waitFor: list(shape({ kind: oneOf("question", "task"), id })) },
@@ -142,5 +143,9 @@ const event = shape({ schema: oneOf(2), id, actor: id, scope: id, fact });
 export function decodeEvent(value) {
   const copy = JSON.parse(canonical(value));
   event(copy);
+  if (copy.fact.kind === "dependencies") {
+    const ids = [...copy.fact.add, ...copy.fact.remove];
+    if (!ids.length || new Set(ids).size !== ids.length) throw new TypeError("Expected a nonempty disjoint delta");
+  }
   return copy;
 }

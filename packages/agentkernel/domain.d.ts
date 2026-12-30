@@ -21,6 +21,9 @@ type DomainFact =
       displayParent?: string
       requires?: readonly Requirement[]
     })
+  /** Atomically edit the successful-completion prerequisites of an unstarted task. */
+  | { kind: "dependencies"; task: string; epoch: number; version: string; revision: number
+      add: readonly string[]; remove: readonly string[] }
   | { kind: "gate"; task: string; epoch: number; id: string; to: string }
   | { kind: "resolve"; id: string; body: string }
   | { kind: "hold" | "unhold"; task: string; epoch: number; id: string }

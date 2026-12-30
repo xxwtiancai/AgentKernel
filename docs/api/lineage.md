@@ -38,8 +38,16 @@ for a root. `worker` records whether this dispatch represents a worker.
 Each resource has an ID, the original dispatch in `origin`, its current
 `owner`, and a list of previous dispatches in `former`. Supply only the
 latest former assignment per dispatch. Current ownership takes priority.
-An explicit successor takes priority over a resource transfer. The two
-paths must agree when both are present.
+Every origin must reach its owner through explicit successors, recorded
+transfers, or both. Naming an unrelated worker as the origin cannot
+authorize its resource. Conflicting ownership records invalidate the
+snapshot.
+
+An explicit follow-up takes priority over a transfer. If that follow-up
+failed without a worker or a resource, the transfer still applies. For
+example, A transferred a terminal to C and B followed A. If B failed
+before it acquired a worker, both A and B resolve to C. If B completed
+on a separate branch, the host must reconcile the conflict first.
 
 The host supplies `authority` separately from the message. Bind
 `allowedDispatches` to the authenticated sender, message purpose, current

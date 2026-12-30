@@ -108,6 +108,43 @@ test("OR07 direct custody transfer and explicit continuations converge on the sa
   assert.deepEqual(plan(live), { kind: "steer", dispatch: "C" });
 });
 
+test("OR07 a resource cannot borrow an unrelated worker or reverse the custody chain", () => {
+  const transferred = { ...terminal, owner: "B" };
+  const unrelated = row("B", null, { worker: false });
+  for (const view of [
+    snapshot([row("A"), unrelated], [transferred]),
+    snapshot([row("A", "B"), unrelated], [transferred]),
+    snapshot([row("A", "B"), unrelated], [{ ...transferred, former: ["A"] }]),
+    snapshot([row("A"), unrelated, row("C")], [{ ...transferred, former: ["C"] }]),
+    snapshot([row("A"), row("B", "A")], [terminal, { ...transferred, id: "same-origin" }]),
+    snapshot([row("A"), unrelated], [terminal,
+      { id: "other", origin: "B", owner: "B", former: ["A"] }]),
+    snapshot([row("A"), unrelated, row("C")], [
+      { ...transferred, former: ["A"] },
+      { id: "other", origin: "C", owner: "C", former: ["A"] },
+    ]),
+  ]) assert.deepEqual(plan(view, "B"), { kind: "unknown", reason: "invalid" });
+  assert.deepEqual(plan(snapshot([row("A"), row("B", "A", { worker: false })], [transferred]), "B"),
+    { kind: "start", dispatch: "B", resource: "terminal" });
+});
+
+test("OR07 an empty failed follow-up carries its predecessor's transfer to the current owner", () => {
+  const moved = { ...terminal, owner: "C", former: ["A"] };
+  const empty = row("B", "A", { status: "failed", worker: false });
+  const owner = row("C", null, { worker: false });
+  const view = snapshot([owner, empty, row("A")], [moved]);
+  for (const address of ["A", "B", "C"]) {
+    assert.deepEqual(plan(view, address), { kind: "start", dispatch: "C", resource: "terminal" });
+  }
+  const failedAgain = row("D", "B", { status: "failed", worker: false });
+  assert.deepEqual(plan(snapshot([...view.dispatches, failedAgain], [moved]), "D"), plan(view));
+  for (const competing of [{ ...empty, status: "completed" }, { ...empty, worker: true }]) {
+    assert.deepEqual(plan(snapshot([owner, competing, row("A")], [moved])), { kind: "unknown", reason: "invalid" });
+  }
+  assert.deepEqual(plan(view, "A", "status", { ...grant, allowedDispatches: ["A", "B"] }),
+    { kind: "unknown", reason: "denied" });
+});
+
 test("OR07 identical IDs in a different scope, revision or handoff epoch never share a cached route", () => {
   const first = snapshot([row("A"), row("B", "A")], [terminal]);
   for (const change of [{ scope: "workspace-2" }, { revision: 5 }, { epoch: 10 }]) {

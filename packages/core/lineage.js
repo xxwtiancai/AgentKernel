@@ -21,6 +21,8 @@ function index(snapshot) {
   const owned = new Map();
   /** @type {Map<string, LineageResource>} */
   const former = new Map();
+  /** @type {Map<string, string>} */
+  const origins = new Map();
   if (!Array.isArray(snapshot.dispatches) || !Array.isArray(snapshot.resources)) {
     throw new TypeError("Expected dispatch and resource facts");
   }
@@ -43,9 +45,10 @@ function index(snapshot) {
     id(resource.origin);
     id(resource.owner);
     if (!Array.isArray(resource.former)) throw new TypeError("Expected former assignments");
-    if (resources.has(resource.id) || owned.has(resource.owner) ||
+    if (resources.has(resource.id) || owned.has(resource.owner) || origins.has(resource.origin) ||
         !dispatches.has(resource.origin) || !dispatches.has(resource.owner)) return;
     resources.add(resource.id);
+    origins.set(resource.origin, resource.owner);
     owned.set(resource.owner, resource);
     for (const previous of resource.former) {
       id(previous);
@@ -64,8 +67,17 @@ function index(snapshot) {
   const stack = [];
   for (const row of dispatches.values()) {
     if (row.previous !== null && !dispatches.has(row.previous)) return;
-    const owner = resourceOf(row.id)?.owner;
-    if (owner && owner !== row.id && !successors.has(row.id)) successors.set(row.id, owner);
+    if (!successors.has(row.id)) {
+      // Only empty failed tails can carry a transfer past the explicit chain.
+      let source = row;
+      while (!resourceOf(source.id) && source.status === "failed" && !source.worker && source.previous !== null) {
+        const prior = dispatches.get(source.previous);
+        if (!prior) return;
+        source = prior;
+      }
+      const owner = resourceOf(source.id)?.owner;
+      if (owner && owner !== source.id) successors.set(row.id, owner);
+    }
     const next = successors.get(row.id);
     if (next) {
       const list = incoming.get(next) ?? [];
@@ -84,8 +96,9 @@ function index(snapshot) {
       continue;
     }
     path.add(key);
-    const owner = resourceOf(key)?.owner;
-    if (owner && !path.has(owner)) return;
+    const current = origins.get(key);
+    const transferred = former.get(key)?.owner;
+    if ((current && !path.has(current)) || (transferred && !path.has(transferred))) return;
     reached++;
     stack.push({ key, exit: true });
     for (const prior of incoming.get(key) ?? []) stack.push({ key: prior, exit: false });
