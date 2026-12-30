@@ -1,0 +1,14 @@
+216e939bd17ea9f2b3168022011728e01a5c33b7
+v24.14.0
+11.9.0
+Linux ip-10-0-135-146 7.0.0-1018-aws #19~24.04.1-Ubuntu SMP PREEMPT Thu Nov 12 17:17:32 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+https://github.com/google-gemini/gemini-cli/tree/b562fd5bb55fe49ecd85f68a8d96c9e14d81f2a0
+2ed1bb85b7e6865b493856c74a102d24fad28842fa01a5824b27c90fdcf1fd6d  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/gemini/client.mjs
+d95975432a6deb72c91f3b941a76210f8f8ee6188f38853a9d0bd844500d5ead  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/gemini/gateway.mjs
+9070a78cbe92b329c0b0794d88c77518c6d62944a003d57fd3ea5ae6c0f35dd4  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/gemini/gateway.test.mjs
+a181aa7751df0b151fd4e62c57322dd87dd10c14d73c3fdb82223c865dff6bff  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/gemini/live.mjs
+3318733e62d7d7c5a2a6ca545c528c7962ddcfca67c1be2bd5367c361d04594b  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/gemini/run.sh
+32b6a85f56b4e7202f7a07d2bdaf28793c2cbf0e6a76a42cb7efc100f183408f  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/gemini/../../paseo/managed/tool/prepare-model.sh
+023587922420c9f7736c159708b8e0a711d9e0cee1aa600a783521b198ef569b  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/gemini/../../paseo/managed/tool/serve-model.sh
+f5bcd8fc9f8c8479943bc2e4bad007b639c3b5ff74a8f80daf7b7ff951d08a68  node_modules/.package-lock.json
+2e1e776ff2f706a0a4f06b53c82cdd1d073e7d72db8c48ee3c01ef42287cf830  node_modules/.bin/gemini

@@ -1,0 +1,19 @@
+(node:2565) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ M12.4 only the host can bind an endpoint and authorize the exact assignment (4.627378ms)
+✔ M12.2 a bad envelope or replay cannot enter the worker twice (5.524063ms)
+✔ M12 reject equal-count task substitution, repeated execution and a missing interruption (5.88905ms)
+✔ M12.2 a committed acceptance without a claim is executable exactly once on retransmission (2.802849ms)
+✔ M12.5 a connection replaced before first claim cannot use the new connection's grant (2.450215ms)
+✔ M12.2 a missing SSH inspection overtakes a paused submit and rejects its old generation (2.736042ms)
+✔ M12.2 a lost worker after claim without start evidence stays unknown and never restarts (1.581443ms)
+✔ M12.2 a live SSH executor can commit after another connection inspects the operation (3.327302ms)
+✔ M12 the observer rejects crossed tasks, extra writes, stale replies and missing barriers (3.228799ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 131.511724

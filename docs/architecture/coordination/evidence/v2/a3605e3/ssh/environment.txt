@@ -1,0 +1,14 @@
+a3605e326ff44815709ecec99c8d84863cd62b1e
+v24.14.0
+OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024
+Linux 7.0.0-1020-azure x86_64 GNU/Linux
+d6a15ea7b1097e4f349a79ddb97fa4b9336abc25429d7bdca307a0d873b76c46  packages/protocols/ssh.js
+de8907e7b1cebd8b4a6c053cdfb31e03370f08007a6ed2943e2a26ab3645cf22  packages/store/remote.js
+55f31a1a6da15e6c2dd50f23995484349ab280ad4804191c171de640064bc0bb  tests/ssh/client.mjs
+cf063666024313d39649ee7276c67ae6b55bb5a5f86002a9191bd8c323a3fdc8  tests/ssh/contract.test.mjs
+74fe737d14e64e690877b360cd1c44345d93462d242853306f3e3b6cb78d834e  tests/ssh/isolate.sh
+7af2583ebffbee2446d474e0997a53aa8c73e7b23abfcb90df3086aab76d07fe  tests/ssh/judge.mjs
+b667c71cc8bffc56310550add0172c85829a18b06f3ff5edb7822e51d296ce9c  tests/ssh/run.sh
+9d764ee1a7a928c970ed2f0f4f04b5e0793c23e45dcd7645571beecad3699674  tests/ssh/work.mjs
+f2fa8f04eca8f86354b0bfe44b5789102fe77e97f2ab95cffc4c606610e1784f  tests/ssh/worker.mjs
+8575281a259ea8cbd67ba954138cd11b4553be7a29d57e8f49761937a2f0fc94  tests/remote/orders.tsv

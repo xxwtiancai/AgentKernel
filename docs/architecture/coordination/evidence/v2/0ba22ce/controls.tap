@@ -1,0 +1,11 @@
+✔ M20.5 stale or malformed frames never open a database (707.108897ms)
+✔ M20.3 independent owner and worker reconnect with a question and a fresh turn (2430.471011ms)
+✔ M10.4 concurrent outstanding questions reject crossed task IDs and settle in reverse order (1162.635822ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4348.197931

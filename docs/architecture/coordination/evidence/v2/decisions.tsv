@@ -158,3 +158,12 @@ ts	phase	decision	why	evidence	result
 2026-12-30T22:29:01Z	G7	Python 独立 wheel	同轨迹逐字节对照	https://github.com/xxwtiancai/AgentKernel/actions/runs/52851051010	01bca29 3.10 和 3.13 各 10 项
 2026-12-30T22:29:01Z	G7	工作台历史按原整数列排序	第十条排在第二条之前	https://github.com/xxwtiancai/AgentKernel/actions/runs/52852026326	f85b6ca 历史正确，作业超时
 2026-12-30T22:29:01Z	G7	截图前激活标签，单次请求限时	分开报告顺序缺陷和浏览器超时	https://github.com/xxwtiancai/AgentKernel/actions/runs/52852689976	97b3ac9 复验通过
+2026-12-30T22:45:34Z	G7	M20.2 Python 失败与取消	预约不得因业务库异常永久冻结	https://github.com/xxwtiancai/AgentKernel/actions/runs/52853274790	0ba22ce 两版各 14 项
+2026-12-30T22:45:34Z	G7	M20.3 金额在提交前校验	防三端溢出分歧	https://github.com/xxwtiancai/AgentKernel/actions/runs/52853274814	0ba22ce 每端 5 组成功和 16 组拒绝
+2026-12-30T22:45:34Z	G5 G7	M13.5 M18.5 未决写入与流程恢复	重复执行和过期水位不能继续提交	https://github.com/xxwtiancai/AgentKernel/actions/runs/52854208141	b8f5f2c 存储 220 项协议 60 项
+2026-12-30T22:45:34Z	G5	M10.3 实际消费方调用已安装 OpenCode 和 Pi 适配器	剥离队列判分与 CLI 启动	https://github.com/xxwtiancai/AgentKernel/actions/runs/52854589041	216e939 4 次推理
+2026-12-30T22:45:34Z	G5	M10.3 Gemini 独立计量	核对真实客户端和本地网关	https://github.com/xxwtiancai/AgentKernel/actions/runs/52854589048	216e939 一次推理
+2026-12-30T22:45:34Z	G5	M10.1 单槽拒绝	同包确认错误原因和下个任务获得许可	https://github.com/xxwtiancai/AgentKernel/actions/runs/52854837132	5fc2fe8 协议 69 项
+2026-12-30T22:45:34Z	G5	M13.4 外层期限要在实际启动前复核	定时器运行前可能已过期	https://github.com/xxwtiancai/AgentKernel/actions/runs/52855186395	afbbc53 13 项预检
+2026-12-30T22:45:34Z	G5	M12 认领前和执行中重连	绑定真实任务，查询不能代替派发	https://github.com/xxwtiancai/AgentKernel/actions/runs/52855458869	a3605e3 10 个任务共 10 次写入
+2026-12-30T22:45:34Z	G5	M12 三节点同包复核	跨机器异步与同机 SSH 分开	https://github.com/xxwtiancai/AgentKernel/actions/runs/52855458853	a3605e3 4 个任务回执

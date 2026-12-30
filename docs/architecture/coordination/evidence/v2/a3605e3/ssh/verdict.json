@@ -1,0 +1,1 @@
+{"transport":"OpenSSH on isolated loopback","writes":4,"lostResponses":3,"workerUid":42173,"interleavings":{"writes":6,"recoveredBeforeClaim":3,"inspectedDuringExecution":3}}

@@ -1,0 +1,16 @@
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":"65536","price":"65536","status":2,"files":[]}
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":"4294967295","price":"4294967295","status":2,"files":[]}
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":"4294967296","price":"0","status":2,"files":[]}
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":"0","price":"4294967296","status":2,"files":[]}
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":"9223372036854775807","price":"2","status":2,"files":[]}
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":"1","price":"18446744073709551616","status":2,"files":[]}
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":"-1","price":"1","status":2,"files":[]}
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":"1","price":"-1","status":2,"files":[]}
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":"-0","price":"1","status":2,"files":[]}
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":"1","price":"+1","status":2,"files":[]}
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":"","price":"1","status":2,"files":[]}
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":"1","price":"01","status":2,"files":[]}
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":" 1","price":"1","status":2,"files":[]}
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":"1","price":"1.0","status":2,"files":[]}
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":"1e2","price":"1","status":2,"files":[]}
+{"language":"go","archive":"240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b","quantity":"1","price":"２","status":2,"files":[]}

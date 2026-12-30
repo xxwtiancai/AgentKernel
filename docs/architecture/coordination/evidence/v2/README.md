@@ -367,3 +367,30 @@ HP15 的单线程试验依次遇到[零请求超时](844af10/paseo/)、[启动�
 [97b3ac9 复测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52852689976)在截图前激活标签，对单次浏览器请求单列超时。五项服务测试、类型和双标签操作通过。[桌面](97b3ac9/workbench/desktop.png)、[窄屏](97b3ac9/workbench/mobile.png)、[审查记录](97b3ac9/workbench/history.png)及[最终导出](97b3ac9/workbench/completed.png)均复核。[原始快照](97b3ac9/workbench/browser.json)中 17 条记录顺序正确。
 
 G5 最新独立审查还提出接收后认领前崩溃、执行中重连、MCP 未知内容、三种客户端的可分发入口及能力限制等缺口。逐项保留，已有 SSH 证据只覆盖提交后丢回执。
+
+## G7 单项反例及回放
+
+[0ba22ce](https://github.com/xxwtiancai/AgentKernel/actions/runs/52853274718) 为 G5.20，摘要 `240685090a94c8e6393feb844f79262fb6229987193b6a395cbf04ef7838c46b`。P10.U08、P11.E04、P13.E03 的[局部实现](../../../../api/forks.md)用 [SQLite 与真实工作树](0ba22ce/24.14.0/storage.tap)核对会话换号、直接父项、可见关系、发送权限和空闲移动。没有计为源项目验收。
+
+- [Python 回放](https://github.com/xxwtiancai/AgentKernel/actions/runs/52853274790)的 0.2.0.dev2 wheel 摘要为 `ea87cf9604ededd82ad5d3345531f20a19259f17dfe2098334edbe9d046de50c`。[3.10](0ba22ce/python-3.10/python.log)和 [3.13](0ba22ce/python-3.13/python.log)各 14 项。业务回调的 SQLite 失败只影响原任务，结算库写入失败仍暂停调度。父任务依赖失败后保留阻塞，重开后可取消兄弟问题。两个版本与 Node 的[回放输出](0ba22ce/python-3.10/python.json)逐字节一致。
+- [真实消费方](https://github.com/xxwtiancai/AgentKernel/actions/runs/52853274814)三端各拒绝 16 组错误金额，目录均无新增文件。合法的五组订单含边界值，[Go](0ba22ce/go/results.jsonl)、[Rust](0ba22ce/rust/results.jsonl)、[Swift](0ba22ce/swift/results.jsonl)复核结果、快照和五组 SQLite 文件字节相同。
+
+## G5 和 G7 交叉验证
+
+[首轮检查点并发试验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52853861371)错误地把 Node 附带的可选 IPC 句柄计入消息。保留[原失败](bdd18e6/24.14.0/storage.tap.gz)，改为分别断言句柄为空和消息内容相同。[b8f5f2c](https://github.com/xxwtiancai/AgentKernel/actions/runs/52854208141) 的 G5.22 在 [SQLite 220 项](b8f5f2c/24.14.0/storage.tap)与[协议 60 项](b8f5f2c/24.14.0/protocols.tap)通过。
+
+- M13.5、P52、P57 的[分支检查点](../../../../api/checkpoints.md)由原流程事务保护。两进程竞争一个答复，先完成的本地分支在进程中断后不重写。挂接后不能从普通流程入口提前完成。该保证限同库同步效果。
+- M18.5、F10、F13 的[人工核对](../../../../api/operations.md)保留原动作、首次期限和核对历史。重投未领取、迁移后换代及水位撤回分别验证。独立接收端的证据才能结算未知动作。受保护看板和 HTTP 回执也复用工作流水位。
+- M10.5 的直接 MCP 结果和任务终态均拒绝未知内容。保留原任务可补查，未重派。
+
+## G5 已安装客户端
+
+[Pi 及 OpenCode](https://github.com/xxwtiancai/AgentKernel/actions/runs/52854589041)、[Gemini CLI](https://github.com/xxwtiancai/AgentKernel/actions/runs/52854589048)和[独立安装验收](https://github.com/xxwtiancai/AgentKernel/actions/runs/52854837132)均安装 `0.2.0-g5.23`，摘要为 `f0693c4d6fdb868c11c7a30d85969341a98f3c8edc2cee3647ba1c1e5c99de98`。[公共入口](../../../../api/clients.md)不依赖测试用的队列、判分和计量器。[Pi](216e939/clients/pi/) 和 [OpenCode](216e939/clients/opencode/)各两个输入，[Gemini CLI](216e939/clients/gemini-qwen/)一个输入。每个一次实际推理，重复提交无额外调用，第二个许可被拒绝。只验本地 Qwen3 后端的单轮文本，工具和续聊不可用。
+
+[首轮拒绝测试](216e939/24.14.0/protocols.tap.gz)把底层拒绝原因当作最外层字段。[同包复验](5fc2fe8/24.14.0/protocols.tap)检查任务号、失败类型及原始原因，连续三次拒绝后下一函数均能获得唯一执行槽。协议 69 项通过。[存储 220 项](5fc2fe8/24.14.0/storage.tap)、工作区 17、交付 6 项通过。G5 的具名人工决定仍待答。
+
+## G5 预检与重连
+
+[afbbc53 的 13 项预检](https://github.com/xxwtiancai/AgentKernel/actions/runs/52855186395)包含在 [233 项存储检查](afbbc53/24.14.0/storage.tap)内。M13.4 分开记录子命令超时跳过、外层超时派发失败和无法确认停止。即使事件循环先阻塞到过期，实际 spawn 前仍复核期限。适用直接子进程，进程树的独立停止证明未覆盖。
+
+[a3605e3 的 OpenSSH](https://github.com/xxwtiancai/AgentKernel/actions/runs/52855458869)与[三节点异步传输](https://github.com/xxwtiancai/AgentKernel/actions/runs/52855458853)使用同包 G5.25，SHA-256 为 `40e33fa554620aec3f3a53a3c4ac287c713510411d48552eeec328b06b56ec7a`。SSH 一次正常、三次完成后断联，另有三次接收后未认领就中断和三次执行中被新连接观察。核对[原始写入](a3605e3/ssh/effects.jsonl)、[新增交错](a3605e3/ssh/race-effects.jsonl)与[判定](a3605e3/ssh/verdict.json)，十个任务分别写入一次。三节点组独立得到[四个原任务结果](a3605e3/remote/recovered/verdict.json)。未以单机 SSH 证明生产网络。
