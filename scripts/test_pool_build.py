@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-SOURCE = Path(__file__).resolve().parents[1] / "pool" / "build.py"
+SOURCE = Path(__file__).resolve().parents[1] / "packages/cli/pool/build.py"
 spec = importlib.util.spec_from_file_location("pool_build", SOURCE)
 pool_build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(pool_build)

@@ -8,21 +8,21 @@ builds. The project has not issued a stable release.
 
 ## Coordination preview · 2026-12-29
 
-The optional [Node coordination entry](../sdk/README.md#coordinate-agents)
+The optional [Node coordination entry](api/README.md#coordinate-agents)
 lets one process run a team or lets a host supply its own snapshot, outbox
 and admission policy. The root Scheduler API stays available.
 
 [The first integration run with both hosts](https://github.com/xxwtiancai/AgentKernel/actions/runs/52576852599)
 tested the package on Node 18 and 24. The [SQLite host](../examples/sqlite/README.md)
-exercised contention, rollback, replay and restart. [Paseo](../examples/paseo/README.md)
+exercised contention, rollback, replay and restart. [Paseo](../integrations/paseo/README.md)
 used real client handles and plugin registration with a scripted daemon.
-[Pi](../examples/pi/README.md) loaded a patch review extension and ran its
+[Pi](../adapters/pi/README.md) loaded a patch review extension and ran its
 handler against local fixtures. No vendor deployment, live model call,
 production adoption or throughput improvement is claimed.
 
 ## Embedded scheduling · 2026-12-29
 
-Python and Node hosts now have [native SDKs](../sdk/README.md) for calls
+Python and Node hosts now have [native SDKs](api/README.md) for calls
 that share an event loop. They use explicit, resizable capacity. Separate
 processes continue to use the CLI and its local pressure policy. Neither
 mode grants permission to execute a tool.
@@ -43,16 +43,16 @@ shim. Gemini's automatic model routing also consumed an extra replay event.
 We scoped the Bash startup guard to launched clients and selected an explicit
 model in the fixture. [Both pairs passed](https://github.com/xxwtiancai/AgentKernel/actions/runs/52450696000)
 with real CLI processes, local responses and a shared single slot. The
-[connection guide](agents.md#connect-multiple-agents) distinguishes
+[connection guide](guides/agents.md#connect-multiple-agents) distinguishes
 detected command names from tested clients.
 
 ## General local scheduling · 2026-12-29
 
-One queue now serves [scoped launchers and direct commands](agents.md#private-queue).
-A clean private installation writes no startup settings. [Integration tests](../integration/test_auto_local.py)
+One queue now serves [scoped launchers and direct commands](guides/agents.md#private-queue).
+A clean private installation writes no startup settings. [Integration tests](../tests/integration/test_auto_local.py)
 cover stale shells, corrupted or missing settings, nested commands, priority,
 concurrent launchers and uninstall. The optional background policy targets
-only the admitted command. The [hosted comparison](scheduler-comparison.md)
+only the admitted command. The [hosted comparison](benchmarks/scheduler-comparison.md)
 tracks both modes, unwrapped execution, Hostslot and stock Ripsaw.
 Tool-level measurements do not establish compatibility with every IDE.
 
@@ -60,10 +60,10 @@ Tool-level measurements do not establish compatibility with every IDE.
 
 The [cross-session regression](https://github.com/xxwtiancai/AgentKernel/actions/runs/52430462434)
 showed a queued sibling taking the only slot ahead of a different agent's
-first command. The [installed-client tests](../integration/test_auto.py)
+first command. The [installed-client tests](../tests/integration/test_auto.py)
 now hold and release real processes over four rounds with equal raw IDs
 in Codex and Claude Code. They also check a legacy upgrade, damaged
-receipts and preservation of settings. [Pressure recovery](../internal/autorun/admit_test.go)
+receipts and preservation of settings. [Pressure recovery](../packages/cli/internal/autorun/admit_test.go)
 uses injected readings to check a withdrawal and recovery at grant time.
 
 The [first screen](https://github.com/xxwtiancai/AgentKernel/actions/runs/52430980399)
@@ -77,8 +77,8 @@ cut Linux warm build time by 11.89% and test time by 16.29%, yet the
 mixed batch took 9.57% longer than bf89204. We tested a higher share
 for Go compilation in a [second comparison](https://github.com/xxwtiancai/AgentKernel/actions/runs/52434705436).
 
-[Measured results, trade-offs and exact builds](auto-performance.md) ·
-[How automatic mode works](agents.md#manage-the-queue)
+[Measured results, trade-offs and exact builds](benchmarks/auto-performance.md) ·
+[How automatic mode works](guides/agents.md#manage-the-queue)
 
 ## Local build handoff · 2026-12-27
 
@@ -113,11 +113,11 @@ and [second run](https://github.com/xxwtiancai/AgentKernel/actions/runs/52128906
 used timed checks alone. Their two-slot macOS P95 reductions differed
 (66.25% and 49.00%). The second result motivated unlock notifications.
 Runs used different hosts, so they cannot isolate the notification's
-effect. See the [method and replay commands](../bench/README.md#local-agent-handoff).
+effect. See the [method and replay commands](../benchmarks/README.md#local-agent-handoff).
 The driver used installed shims, session markers and actual Make and Git
 processes. These timings do not measure an editor or the RC2 pool.
 
-The [regressions](../integration/test_auto.py) cover releasing the second
+The [regressions](../tests/integration/test_auto.py) cover releasing the second
 slot, maintaining parallelism and cancellation. Kernel lock order is not
 guaranteed. Revisit local admission if a stalled queue leader is observed
 or a paired repeat misses the screen. The separate foreground limit below
@@ -139,13 +139,13 @@ the corresponding source revision.
 
 | Area | Implementation | What was checked |
 | --- | --- | --- |
-| Codex and Claude Code | Opt-in [build and test routing](agents.md) with session turns and adaptive concurrency | [Isolated shell tests](../integration/test_auto.py) cover configuration, contention, skipped commands, original arguments and exit codes. |
-| One foreground command per request | Stable IDs, attached standard streams, status, cancellation and terminal receipts | [Real client tests](../integration/foreground_test.go) cover exits, timeouts, disconnection, restart and nested calls. |
-| One optional server | Project and root CPU accounting, bounded overlap and one interactive turn when authorized | [Policy tests](../pool/_policy/agentkernel_test.go) keep three roots backlogged for 200 turns and check 100 alternating interactive and background grants. |
-| Shared output | A common lock label plus an inherited advisory lock | [Restart tests](../integration/foreground_test.go) cover a surviving writer. Tools that discard descriptors still need native locking. |
-| Tool limits | Cargo jobserver caps and Playwright workers for recognized direct calls | [Real fixtures](../bench/tools/README.md) check new artifacts and actual workers. Explicit native limits win. |
-| Operator controls | Inspect waits or cancel one attempt by its full ID | [Current code](../internal/backend/submit.go) rejects inconsistent acceptance frames and [cancellation](../internal/backend/cancel.go) rejects null or unrelated replies. |
-| Packaging | Repeated four-target CLI builds and a separate three-program runtime for each native job | [Release checks](releasing.md) distinguish local verification, emulation and hosted runners. See each workflow's result for that exact revision. |
+| Codex and Claude Code | Opt-in [build and test routing](guides/agents.md) with session turns and adaptive concurrency | [Isolated shell tests](../tests/integration/test_auto.py) cover configuration, contention, skipped commands, original arguments and exit codes. |
+| One foreground command per request | Stable IDs, attached standard streams, status, cancellation and terminal receipts | [Real client tests](../tests/integration/foreground_test.go) cover exits, timeouts, disconnection, restart and nested calls. |
+| One optional server | Project and root CPU accounting, bounded overlap and one interactive turn when authorized | [Policy tests](../packages/cli/pool/_policy/agentkernel_test.go) keep three roots backlogged for 200 turns and check 100 alternating interactive and background grants. |
+| Shared output | A common lock label plus an inherited advisory lock | [Restart tests](../tests/integration/foreground_test.go) cover a surviving writer. Tools that discard descriptors still need native locking. |
+| Tool limits | Cargo jobserver caps and Playwright workers for recognized direct calls | [Real fixtures](../benchmarks/tools/README.md) check new artifacts and actual workers. Explicit native limits win. |
+| Operator controls | Inspect waits or cancel one attempt by its full ID | [Current code](../packages/cli/internal/backend/submit.go) rejects inconsistent acceptance frames and [cancellation](../packages/cli/internal/backend/cancel.go) rejects null or unrelated replies. |
+| Packaging | Repeated four-target CLI builds and a separate three-program runtime for each native job | [Release checks](guides/releasing.md) distinguish local verification, emulation and hosted runners. See each workflow's result for that exact revision. |
 
 **Default behavior.** A cold managed command starts stock Ripsaw. The
 optimized server requires an explicit `ak serve` on the same idle endpoint.
@@ -156,9 +156,9 @@ preference disabled. The README enables explicit interactive checks. The RC2 cha
 
 | Stage | Evidence and decision |
 | --- | --- |
-| Stock integration | [The first study](evaluation.md) found that bursts serialized on a busy host. Its opening probe missed the active payload in 16 of 30 project-grouped trials. |
-| RC1 | [The optional pool](../pool/README.md) keeps admission inside the existing event loop. The benchmark added full-window measurements, tuned controls and real tools. Two early browser failures remain in [the original calibration](../bench/results/tools/study-initial-darwin-arm64.jsonl.gz). Later trials separated test discovery from temporary compiler files. |
-| RC2 | A disk-space notice could arrive before the acknowledgment. [The fix](https://github.com/xxwtiancai/AgentKernel/commit/dc891ccce3a81e4c04639460d123aea373208f0f) kept the job attached. [The package record](../bench/results/runtime-v0.2.0-rc.2-darwin-arm64.json) includes local Pi and Qwen Code shell checks without model calls. |
+| Stock integration | [The first study](benchmarks/evaluation.md) found that bursts serialized on a busy host. Its opening probe missed the active payload in 16 of 30 project-grouped trials. |
+| RC1 | [The optional pool](../packages/cli/pool/README.md) keeps admission inside the existing event loop. The benchmark added full-window measurements, tuned controls and real tools. Two early browser failures remain in [the original calibration](../benchmarks/results/tools/study-initial-darwin-arm64.jsonl.gz). Later trials separated test discovery from temporary compiler files. |
+| RC2 | A disk-space notice could arrive before the acknowledgment. [The fix](https://github.com/xxwtiancai/AgentKernel/commit/dc891ccce3a81e4c04639460d123aea373208f0f) kept the job attached. [The package record](../benchmarks/results/runtime-v0.2.0-rc.2-darwin-arm64.json) includes local Pi and Qwen Code shell checks without model calls. |
 | Current source | [Protocol hardening](https://github.com/xxwtiancai/AgentKernel/commit/f27a48068d15247b7b16bc5551a58070312ae493) added seven regression cases for malformed replies. No new performance estimate is attributed to that change. |
 
 ## Results and remaining work
@@ -173,7 +173,7 @@ preference disabled. The README enables explicit interactive checks. The RC2 cha
   24.17%, with a confidence interval crossing zero. Named locks cost
   9.69% throughput against tuned native limits. Keep both costs visible
   in future comparisons.
-- **Rejected.** An [8 ms delay](../bench/experiments/README.md) failed the
+- **Rejected.** An [8 ms delay](../benchmarks/experiments/README.md) failed the
   throughput screen against direct execution. The release excludes it.
 - **Limited evidence.** The Git/gofmt and Cargo/Chromium performance studies
   used RC1. The former demonstrated a gain. The latter was inconclusive.
@@ -185,12 +185,12 @@ preference disabled. The README enables explicit interactive checks. The RC2 cha
   an actual editor interaction. No cross-machine scheduler or general
   process isolation is claimed.
 
-[Paired results and confidence intervals](performance.md) · [Reproduce the studies](../bench/compare.md) · [Source revision map](provenance.md)
+[Paired results and confidence intervals](benchmarks/performance.md) · [Reproduce the studies](../benchmarks/compare.md) · [Source revision map](provenance.md)
 
 ## Verify locally
 
 `make ci` rebuilds both backends and runs tests, fuzzing, evidence checks
-and packaging. `make evidence` verifies the [recorded inventory](../bench/results/index.json)
+and packaging. `make evidence` verifies the [recorded inventory](../benchmarks/results/index.json)
 and regenerates the benchmark reports without rerunning the workloads.
 Use `make perf` after setup for fresh, isolated measurements. A successful
 CI run checks implementation and evidence integrity. It cannot guarantee

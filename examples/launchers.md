@@ -1,10 +1,10 @@
 # Connecting a coding agent
 
-For Codex or Claude Code, try [automatic build and test routing](../docs/agents.md)
+For Codex or Claude Code, try [automatic build and test routing](../docs/guides/agents.md)
 before writing a custom launcher.
 
-New to the queue? Follow the [two-terminal walkthrough](../docs/usage.md)
-or [中文实操指南](../docs/usage.zh-CN.md) before changing a launcher.
+New to the queue? Follow the [two-terminal walkthrough](../docs/guides/usage.md)
+or [中文实操指南](../docs/guides/usage.zh-CN.md) before changing a launcher.
 
 Start with an ordinary foreground tool call that has already been approved.
 Keep approval, sandbox selection, cwd and command construction in the
@@ -38,7 +38,7 @@ def run_approved(ak, session, argv, cwd):
 Use a trusted absolute path for `ak`. Keep the agent's existing sandbox
 and make the approval decision before invoking the wrapper. A long-lived
 agent or server launched with `exec` would occupy a slot until it exits.
-Use `agent` for the launcher itself. See [setup and teardown](../docs/agents.md#private-queue).
+Use `agent` for the launcher itself. See [setup and teardown](../docs/guides/agents.md#private-queue).
 
 The remaining examples use the optional Ripsaw pool.
 

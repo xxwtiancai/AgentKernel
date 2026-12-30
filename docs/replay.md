@@ -151,7 +151,7 @@ case-sensitive labels of 1–96 bytes without whitespace or control characters.
 Resource values and sample durations support six decimal places and a maximum
 of 1,000,000. Traces are limited to 1 MiB, 1,024 events and 256 requests.
 Invalid input produces an error with no partial report. To rerun the checks,
-use `go test ./internal/replay`.
+use `go test ./packages/cli/internal/replay`.
 
 The simulator covers a single pool and assumes all requests are authorized
 and ready. It models no actual process startup, dependencies, retries, disk

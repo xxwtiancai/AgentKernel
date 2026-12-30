@@ -3,12 +3,12 @@ name: Real project comparison
 on:
   pull_request:
     paths:
-      - internal/autorun/**
-      - internal/cli/auto.go
-      - internal/cli/budget*.go
-      - internal/adapter/**
-      - bench/test_auto_projects.py
-      - bench/auto_projects.py
+      - packages/cli/internal/autorun/**
+      - packages/cli/internal/cli/auto.go
+      - packages/cli/internal/cli/budget*.go
+      - packages/cli/internal/adapter/**
+      - benchmarks/test_auto_projects.py
+      - benchmarks/auto_projects.py
       - .github/workflows/auto-projects.yml
   workflow_dispatch:
 
@@ -73,8 +73,8 @@ jobs:
       - name: Interleave unwrapped, reference and candidate trials
         shell: bash
         run: |
-          python3 -u adaptive/bench/auto_projects.py --root . --blocks 6 --seed ${{ matrix.seed }} --output results/raw.jsonl | tee results/observed.txt
-          python3 adaptive/bench/auto_projects.py --report results/raw.jsonl > results/report.txt
+          python3 -u adaptive/benchmarks/auto_projects.py --root . --blocks 6 --seed ${{ matrix.seed }} --output results/raw.jsonl | tee results/observed.txt
+          python3 adaptive/benchmarks/auto_projects.py --report results/raw.jsonl > results/report.txt
           grep '^RESULT ' results/observed.txt | diff -u - results/report.txt
           {
             echo "### Three-way comparison on $RUNNER_OS"
@@ -121,7 +121,7 @@ jobs:
               paths+=("$path")
             done
             echo "PLATFORM $platform"
-            python3 bench/auto_projects.py --report "${paths[@]}" | tee "$platform.txt"
+            python3 benchmarks/auto_projects.py --report "${paths[@]}" | tee "$platform.txt"
             {
               echo "### $platform · 18 paired blocks across three runners"
               echo '~~~json'

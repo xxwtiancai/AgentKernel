@@ -1,6 +1,6 @@
 # Measurement provenance
 
-[Development status](progress.md) · [中文进度](progress.zh-CN.md) · [Evidence inventory](../bench/results/index.json)
+[Development status](progress.md) · [中文进度](progress.zh-CN.md) · [Evidence inventory](../benchmarks/results/index.json)
 
 The first 22 commits were prepared for publication using GitHub's private
 commit address. The original and public trees were compared byte for byte
@@ -9,7 +9,7 @@ Changing identity metadata changes commit IDs, including those of child
 commits. One commit message also points to its equivalent public predecessor.
 
 The raw measurements are unmodified. The `runtime_source` field in the
-[RC2 record](../bench/results/runtime-v0.2.0-rc.2-darwin-arm64.json)
+[RC2 record](../benchmarks/results/runtime-v0.2.0-rc.2-darwin-arm64.json)
 uses the original local ID. Use the corresponding public revision below
 when checking out a historical build. Both trees contain the same files.
 The newer protocol checks on main have their own tests.

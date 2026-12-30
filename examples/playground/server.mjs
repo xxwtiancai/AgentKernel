@@ -4,9 +4,9 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 
 const read = name => readFile(new URL(name, import.meta.url), "utf8");
-const core = await read("../../sdk/javascript/scheduler.js");
+const core = await read("../../packages/scheduler/scheduler.js");
 const template = await read("index.html");
-const page = template.replace('import { Scheduler } from "../../sdk/javascript/scheduler.js";', () => core);
+const page = template.replace('import { Scheduler } from "../../packages/scheduler/scheduler.js";', () => core);
 
 if (process.argv[2] === "--build") {
   await writeFile(process.argv[3], page);

@@ -124,7 +124,7 @@ The CLI rejects new control requests it cannot honor in an inherited grant.
 
 ## Verification
 
-Run `go test -race ./internal/adapter` for the argument, version, config and
-descriptor cases. Use `go test -fuzz=FuzzPlaywrightArgumentBoundaries -fuzztime=10s ./internal/adapter`
+Run `go test -race ./packages/cli/internal/adapter` for the argument, version, config and
+descriptor cases. Use `go test -fuzz=FuzzPlaywrightArgumentBoundaries -fuzztime=10s ./packages/cli/internal/adapter`
 to exercise positional arguments. These tests establish planner behavior.
 Verifying an actual limit also requires observing a real runner under load.

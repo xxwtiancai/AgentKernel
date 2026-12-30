@@ -3,11 +3,11 @@ name: Agent clients
 on:
   pull_request:
     paths:
-      - internal/cli/connect.go
-      - internal/cli/local.go
-      - internal/cli/auto.go
-      - internal/autorun/connections.go
-      - integration/client_replay.py
+      - packages/cli/internal/cli/connect.go
+      - packages/cli/internal/cli/local.go
+      - packages/cli/internal/cli/auto.go
+      - packages/cli/internal/autorun/connections.go
+      - tests/integration/client_replay.py
       - .github/workflows/agent-clients.yml
   workflow_dispatch:
     inputs:
@@ -71,7 +71,7 @@ jobs:
         env:
           CLIENT: ${{ matrix.client }}
           MODE: ${{ matrix.mode }}
-        run: python3 integration/client_replay.py "$CLIENT" "$RUNNER_TEMP/client/node_modules/.bin" "$MODE"
+        run: python3 tests/integration/client_replay.py "$CLIENT" "$RUNNER_TEMP/client/node_modules/.bin" "$MODE"
 
   paseo:
     name: Paseo / ${{ inputs.experiment }}
@@ -91,7 +91,7 @@ jobs:
           dir="$RUNNER_TEMP/paseo-live"
           mkdir -p "$dir" "$RUNNER_TEMP/paseo-home"
           npm pack --silent --pack-destination "$dir"
-          cp -R bench/paseo "$dir/experiment"
+          cp -R integrations/paseo/experiment "$dir/experiment"
           cd "$dir"
           npm install --no-audit --no-fund ./*.tgz @getpaseo/cli@0.22.4 @getpaseo/client@0.22.4 \
             @getpaseo/plugin@0.22.4 @getpaseo/protocol@0.22.4 zod@4.6.7 react@19.2.3 \

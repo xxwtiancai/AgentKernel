@@ -8,7 +8,8 @@
 <p align="center">
   <a href="https://stackblitz.com/github/xxwtiancai/AgentKernel?file=examples%2Fplayground%2Findex.html&amp;startScript=start&amp;view=preview"><b>Queue lab ↗</b></a> &nbsp;·&nbsp;
   <a href="https://colab.research.google.com/github/xxwtiancai/AgentKernel/blob/main/examples/quickstart.ipynb">Python notebook ↗</a> &nbsp;·&nbsp;
-  <a href="sdk/README.md">SDK guide</a> &nbsp;·&nbsp;
+  <a href="docs/api/README.md">SDK guide</a> &nbsp;·&nbsp;
+  <a href="docs/README.md">Project map</a> &nbsp;·&nbsp;
   <a href="#connect-cli-agents">Connect CLIs</a> &nbsp;·&nbsp;
   <a href="README.zh-CN.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/globe.svg" alt="" width="20" height="16" align="absmiddle"> 简体中文</a>
 </p>
@@ -49,7 +50,7 @@ console.log(await a.result(), "|", await b.result());
 
 The result is `request tests | tests included`. Replace these two deterministic workers with your own functions. `createTeam` keeps state in memory. Use `plan` to integrate with an existing database and outbox.
 
-[JS and TypeScript API](sdk/README.md#coordinate-agents) · [SQLite recovery](examples/sqlite/README.md) · [Paseo plugin](examples/paseo/README.md) · [Pi extension](examples/pi/README.md) · [Architecture (中文)](docs/coordination/README.md)
+[JS and TypeScript API](docs/api/README.md#coordinate-agents) · [SQLite recovery](examples/sqlite/README.md) · [Paseo plugin](integrations/paseo/README.md) · [Pi extension](adapters/pi/README.md) · [Architecture (中文)](docs/architecture/coordination/README.md)
 
 ## Schedule individual tools
 
@@ -144,7 +145,7 @@ Both examples print `compile -> quick check -> full suite`. The Python archive t
 | Watch sessions take turns in your browser | [Python notebook](https://colab.research.google.com/github/xxwtiancai/AgentKernel/blob/main/examples/quickstart.ipynb) · [Queue lab](https://stackblitz.com/github/xxwtiancai/AgentKernel?file=examples%2Fplayground%2Findex.html&startScript=start&view=preview) |
 | Run real compilers and tests | [Python](examples/embed.py) · [Node.js](examples/embed.mjs) |
 | Use an existing OpenSandbox | [Setup and verification](examples/opensandbox/README.md) · [Python](examples/opensandbox/python_demo.py) · [Node.js](examples/opensandbox/node_demo.mjs) |
-| Set weights, cancel a wait or resize the queue | [SDK reference](sdk/README.md) |
+| Set weights, cancel a wait or resize the queue | [SDK reference](docs/api/README.md) |
 
 The SDK limits calls sharing one instance. It provides no cross-process coordination or security isolation. The CLI below coordinates separate processes on one machine.
 
@@ -188,7 +189,7 @@ This builds AgentKernel, detects the following commands on PATH and adds launche
 
 **3. Open new terminals and launch agents as usual.** Start `codex` in one and `claude` in another, or use any detected command. Each launch gets a session automatically. In this checkout, ask each agent to run `make -C examples check`. Look for **`AgentKernel active (local)`**.
 
-[Connect just a few CLIs or another command](docs/agents.md#connect-multiple-agents) · [Orca and IDE launchers](docs/agents.md#orca-and-other-ides) · [Troubleshooting](docs/agents.md#verify-the-route)
+[Connect just a few CLIs or another command](docs/guides/agents.md#connect-multiple-agents) · [Orca and IDE launchers](docs/guides/agents.md#orca-and-other-ides) · [Troubleshooting](docs/guides/agents.md#verify-the-route)
 
 <details>
 <summary>Other setups · private queue or native Codex and Claude Code integration</summary>
@@ -201,15 +202,15 @@ Choose one of these alternatives instead of running `make connect` for a fresh s
 make build
 ./bin/ak auto install --no-hooks
 ./bin/ak agent --session review -- sh -c 'make -C examples check'
-./bin/ak exec --session tests -- go test ./internal/replay
+./bin/ak exec --session tests -- go test ./packages/cli/internal/replay
 ./bin/ak auto status --json
 ```
 
-Look for **`AgentKernel active (local)`**. Replace `sh -c 'make -C examples check'` with your agent's launch command. `ak agent` only queues supported tools the agent finds on PATH. Use `ak exec` to schedule any single command. [Session keys, background jobs and cleanup](docs/agents.md#private-queue)
+Look for **`AgentKernel active (local)`**. Replace `sh -c 'make -C examples check'` with your agent's launch command. `ak agent` only queues supported tools the agent finds on PATH. Use `ak exec` to schedule any single command. [Session keys, background jobs and cleanup](docs/guides/agents.md#private-queue)
 
 ### Automatic setup
 
-Run this from the AgentKernel directory. It builds the client, updates your shell or Codex settings and adds a Claude Code startup hook. [View changes](docs/agents.md#settings-and-rollback).
+Run this from the AgentKernel directory. It builds the client, updates your shell or Codex settings and adds a Claude Code startup hook. [View changes](docs/guides/agents.md#settings-and-rollback).
 
 ```sh
 make auto-install
@@ -228,7 +229,7 @@ Run make -C examples check and show the output.
 <details>
 <summary>Why does the check say “inactive”?</summary>
 
-A normal terminal skips the queue. Check in a new agent session, with `AK_AUTO=0` unset. From the checkout use `./bin/ak auto status` to find `make` under `Tools`. Rerun setup after adding tools and restart the client. [Troubleshooting](docs/agents.md#verify-the-route)
+A normal terminal skips the queue. Check in a new agent session, with `AK_AUTO=0` unset. From the checkout use `./bin/ak auto status` to find `make` under `Tools`. Rerun setup after adding tools and restart the client. [Troubleshooting](docs/guides/agents.md#verify-the-route)
 
 </details>
 
@@ -244,7 +245,7 @@ A normal terminal skips the queue. Check in a new agent session, with `AK_AUTO=0
 | `git status`, `npm install` | Run directly |
 | `AK_AUTO=0 npm test` | Skip the queue once |
 
-Fresh installs allow up to three commands on 4+ CPUs and two on smaller hosts. Upgrades keep your ceiling. Eligible Go and Cargo commands also get worker limits. [Supported tools](docs/agents.md#coverage) · [Change the limit](docs/agents.md#manage-the-queue)
+Fresh installs allow up to three commands on 4+ CPUs and two on smaller hosts. Upgrades keep your ceiling. Eligible Go and Cargo commands also get worker limits. [Supported tools](docs/guides/agents.md#coverage) · [Change the limit](docs/guides/agents.md#manage-the-queue)
 
 **Uninstall** · Let jobs finish, run `make auto-uninstall` in the AgentKernel directory, then restart your clients.
 
@@ -252,7 +253,7 @@ Fresh installs allow up to three commands on 4+ CPUs and two on smaller hosts. U
 
 These measurements cover the cross-process CLI. The embedded SDKs have not been benchmarked against these tools.
 
-[Compare explicit commands with Hostslot, Ripsaw and direct execution](docs/scheduler-comparison.md) · [Experiment code](bench/local_schedulers.py)
+[Compare explicit commands with Hostslot, Ripsaw and direct execution](docs/benchmarks/scheduler-comparison.md) · [Experiment code](benchmarks/local_schedulers.py)
 
 **What if another session asks for a test during a build?** Eight incremental build and test jobs started together. A second session requested a short test 80 ms later. These are its median completion times across 18 paired blocks per OS.
 
@@ -263,7 +264,7 @@ These measurements cover the cross-process CLI. The embedded SDKs have not been 
 
 Against the previous client, Linux batch time fell 5.11% and peak RSS rose 27.20%. The macOS batch time change was inconclusive. Compared with direct execution, both batches took longer, with lower foreground delay and sampled memory. These are Go processes on hosted runners with simulated agent identities.
 
-[All three workloads, CPU, memory and 95% intervals](docs/auto-performance.md) · [GitHub Actions](https://github.com/xxwtiancai/AgentKernel/actions/runs/52434705436)
+[All three workloads, CPU, memory and 95% intervals](docs/benchmarks/auto-performance.md) · [GitHub Actions](https://github.com/xxwtiancai/AgentKernel/actions/runs/52434705436)
 
 <details>
 <summary><strong>Earlier two-slot benchmark · 2026-12-27</strong></summary>
@@ -281,13 +282,13 @@ Against the previous client, Linux batch time fell 5.11% and peak RSS rose 27.20
 
 For a batch of 12 Git checks, median time fell **32% on Linux** and **17.74% on macOS**. The timings cover local commands only.
 
-[Full results](docs/progress.md) · [Method](bench/README.md#local-agent-handoff) · [CI run](https://github.com/xxwtiancai/AgentKernel/actions/runs/52129652384)
+[Full results](docs/progress.md) · [Method](benchmarks/README.md#local-agent-handoff) · [CI run](https://github.com/xxwtiancai/AgentKernel/actions/runs/52129652384)
 
 </details>
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" alt="" width="35" height="28" align="absmiddle"> Optional pool
 
-Need to share a build directory or give a short check priority? The [optional pool](docs/usage.md) adds named locks, per-session accounting and interactive turns.
+Need to share a build directory or give a short check priority? The [optional pool](docs/guides/usage.md) adds named locks, per-session accounting and interactive turns.
 
 <details>
 <summary><strong>Try a shared lock in a private pool</strong></summary>
@@ -310,7 +311,7 @@ make setup
 
 The reader waits for the writer to release `target`, then reads `ready`. Only use `--trust-pool` when all clients and the server share [the same permissions and sandbox rules](SECURITY.md#trust-boundary).
 
-[Two-terminal guide](docs/usage.md) · [Launchers](examples/launchers.md) · [Pool settings](docs/operations.md) · [Cargo and Playwright](docs/adapters.md)
+[Two-terminal guide](docs/guides/usage.md) · [Launchers](examples/launchers.md) · [Pool settings](docs/operations.md) · [Cargo and Playwright](docs/adapters.md)
 
 </details>
 
@@ -337,7 +338,7 @@ The optional pool completed all 4,230 managed commands on one busy Apple silicon
   </a>
 </p>
 
-[Full report](docs/performance.md) · [Raw observations](bench/results) · [Reproduce](bench/compare.md)
+[Full report](docs/benchmarks/performance.md) · [Raw observations](benchmarks/results) · [Reproduce](benchmarks/compare.md)
 
 </details>
 

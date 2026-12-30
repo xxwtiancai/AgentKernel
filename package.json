@@ -8,19 +8,22 @@
   "type": "module",
   "exports": {
     ".": {
-      "types": "./sdk/javascript/index.d.ts",
-      "node": "./sdk/javascript/node.js"
+      "types": "./packages/agentkernel/index.d.ts",
+      "node": "./packages/agentkernel/node.js"
     },
     "./coordination": {
-      "types": "./sdk/javascript/coordination/index.d.ts",
-      "default": "./sdk/javascript/coordination/index.js"
+      "types": "./packages/agentkernel/coordination.d.ts",
+      "default": "./packages/agentkernel/coordination.js"
     }
   },
-  "types": "./sdk/javascript/index.d.ts",
+  "types": "./packages/agentkernel/index.d.ts",
   "files": [
-    "sdk/javascript",
-    "sdk/README.md",
-    "sdk/README.zh-CN.md",
+    "packages/agentkernel",
+    "packages/core",
+    "packages/runtime",
+    "packages/scheduler",
+    "docs/api/README.md",
+    "docs/api/README.zh-CN.md",
     "examples/coordination.mjs",
     "LICENSE"
   ],
@@ -31,6 +34,6 @@
     "start": "node examples/playground/server.mjs",
     "demo": "node examples/embed.mjs",
     "demo:coordination": "node examples/coordination.mjs",
-    "test": "node --test sdk/tests/*.test.mjs"
+    "test": "node --test tests/sdk/*.test.mjs"
   }
 }

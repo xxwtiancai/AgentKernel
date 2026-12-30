@@ -38,14 +38,14 @@ manifests stay intact. Only hosted CI runs the independent OS and
 toolchain matrix. `make check` is suitable for work without installed
 backends.
 
-Read the [overlay guide](pool/README.md) before editing the optional
-server. Files under `pool/_policy` and `pool/_server` need the isolated
+Read the [overlay guide](packages/cli/pool/README.md) before editing the optional
+server. Files under `packages/cli/pool/_policy` and `packages/cli/pool/_server` need the isolated
 build to compile and run their tests.
 
 Use `make fmt` to format Go files. Each integration case creates its own
 private directory and uses bounded commands. Do not point destructive failure
 tests at a user's active pool. Verify adapter changes with the
-[real tool fixtures](bench/tools/README.md) as well as unit tests.
+[real tool fixtures](benchmarks/tools/README.md) as well as unit tests.
 
 ## CI and performance
 
@@ -56,28 +56,28 @@ also run the race detector on the CLI and overlay, then check actual
 Git and gofmt output from two competing sessions. Linux stable adds short, bounded fuzz runs
 and recomputes the checked-in comparisons. Each job tests the two
 execution modes separately. The generated CLI packages must then pass
-[archive and native smoke checks](docs/releasing.md). Use `CI gate` as a
+[archive and native smoke checks](docs/guides/releasing.md). Use `CI gate` as a
 single required check for branch protection. Each native job assembles
 the tested CLI and backends into a runtime, then verifies the extracted
 programs without relying on a developer installation.
 
 For a fresh comparison, dispatch [Paired performance](.github/workflows/performance.yml)
 on a single hosted macOS or Linux runner. Use three blocks for a smoke check
-or thirty for a longer comparison. The [shared script](bench/run.sh)
+or thirty for a longer comparison. The [shared script](benchmarks/run.sh)
 records six synthetic workloads and two streams of real Git and gofmt
 commands. It writes a Markdown table to the job summary. The artifact
 contains versions, original measurements and JSON reports for 30 days,
 including partial evidence if measurement fails. Recompute each synthetic
-file with `python3 bench/compare.py --report measurements/core.jsonl`
+file with `python3 benchmarks/compare.py --report measurements/core.jsonl`
 (substitute `stream` or `interact` as needed). Use
-`python3 bench/tools/checks.py --report measurements/checks.jsonl`
+`python3 benchmarks/tools/checks.py --report measurements/checks.jsonl`
 for the native commands. Interpret latency, fairness, throughput and incomplete trials
 together. Runner noise makes a single timing threshold unsuitable for a
 required pull-request check.
 
 For a deliberate new benchmark archive, review the sanitized traces
 and rerun the relevant report first. Regenerate the checked-in index with
-`python3 bench/evidence.py --write`. Inspect changes to both the raw and
+`python3 benchmarks/evidence.py --write`. Inspect changes to both the raw and
 report digests. Do not refresh the index just to silence a failed check.
 
 Run `make charts` to rebuild the English and Chinese figures from the four
@@ -102,6 +102,6 @@ and performance reports to that commit. Keep the local image paths intact.
    constraints and include relevant Git trailers such as `Tested:`,
    `Not-tested:`, `Rejected:`, and `Scope-risk:`.
 
-See the [design and evidence](docs/design.md), [local benchmark protocol](bench/README.md)
-and [release checks](docs/releasing.md). Report sensitive issues through
+See the [design and evidence](docs/architecture/design.md), [local benchmark protocol](benchmarks/README.md)
+and [release checks](docs/guides/releasing.md). Report sensitive issues through
 [SECURITY.md](SECURITY.md).

@@ -1,5 +1,7 @@
 """Local checks for source and documentation links."""
 
+import hashlib
+import json
 import re
 import unittest
 import xml.etree.ElementTree as ET
@@ -27,9 +29,32 @@ class InlineLinks(HTMLParser):
 
 
 class RepositoryTests(unittest.TestCase):
+    def test_public_package_entrypoints(self):
+        manifest = json.loads((ROOT / "package.json").read_text())
+        self.assertEqual(manifest["name"], "agentkernel-scheduler")
+        for key, conditions in ((".", ("types", "node")), ("./coordination", ("types", "default"))):
+            for condition in conditions:
+                target = Path(manifest["exports"][key][condition])
+                self.assertTrue((ROOT / target).is_file(), target)
+                self.assertTrue(any(target.is_relative_to(folder) for folder in manifest["files"]), target)
+
+    def test_research_snapshot(self):
+        research = ROOT / "docs/research"
+        # Check against the original survey exports, including the standalone atlas.
+        entries = (research / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(entries), 10)
+        for entry in entries:
+            expected, name = entry.split("  ", 1)
+            with self.subTest(document=name):
+                self.assertEqual(hashlib.sha256((research / name).read_bytes()).hexdigest(), expected)
+        projects = json.loads((research / "AgentKernel-Projects.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(projects), 63)
+        self.assertEqual(len({entry["repo"] for entry in projects}), len(projects))
+        self.assertTrue(all(entry["sources"] for entry in projects))
+
     def test_all_documentation_links_resolve(self):
         paths = set(ROOT.glob("*.md"))
-        for directory in ("docs", "examples", "bench", "pool", "sdk", ".github"):
+        for directory in ("docs", "examples", "benchmarks", "packages", "adapters", "integrations", "bindings", ".github"):
             paths.update((ROOT / directory).rglob("*.md"))
         for doc in sorted(paths):
             body = doc.read_text(encoding="utf-8")
@@ -47,7 +72,7 @@ class RepositoryTests(unittest.TestCase):
 
     def test_translations_share_runnable_examples(self):
         blocks = re.compile(r"```(sh|python|js|javascript)\n(.*?)\n```", re.DOTALL)
-        for doc in ("README", "docs/usage", "docs/agents", "sdk/README"):
+        for doc in ("README", "docs/guides/usage", "docs/guides/agents", "docs/api/README"):
             with self.subTest(doc=doc):
                 english, chinese = [
                     blocks.findall((ROOT / f"{doc}{suffix}.md").read_text(encoding="utf-8"))
@@ -69,8 +94,8 @@ class RepositoryTests(unittest.TestCase):
                 self.assertTrue(any(link.endswith("/" + name) for link in html.images), name)
                 self.assertTrue((ROOT / "docs/assets" / name).is_file())
             report = InlineLinks()
-            report.feed((ROOT / f"docs/performance{suffix}.md").read_text(encoding="utf-8"))
-            self.assertIn(f"assets/intervals{suffix}.svg", report.images)
+            report.feed((ROOT / f"docs/benchmarks/performance{suffix}.md").read_text(encoding="utf-8"))
+            self.assertIn(f"../assets/intervals{suffix}.svg", report.images)
 
     def test_local_chart_matches_published_two_slot_results(self):
         for suffix in ("", ".zh-CN"):

@@ -8,7 +8,8 @@
 <p align="center">
   <a href="https://stackblitz.com/github/xxwtiancai/AgentKernel?file=examples%2Fplayground%2Findex.html&amp;startScript=start&amp;view=preview"><b>交互演示 ↗</b></a> &nbsp;·&nbsp;
   <a href="https://colab.research.google.com/github/xxwtiancai/AgentKernel/blob/main/examples/quickstart.ipynb">Python 笔记本 ↗</a> &nbsp;·&nbsp;
-  <a href="sdk/README.zh-CN.md">SDK 文档</a> &nbsp;·&nbsp;
+  <a href="docs/api/README.zh-CN.md">SDK 文档</a> &nbsp;·&nbsp;
+  <a href="docs/README.md">仓库导航</a> &nbsp;·&nbsp;
   <a href="#连接命令行-agent">命令行接入</a> &nbsp;·&nbsp;
   <a href="README.md"><img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/globe.svg" alt="" width="20" height="16" align="absmiddle"> English</a>
 </p>
@@ -49,7 +50,7 @@ console.log(await a.result(), "|", await b.result());
 
 输出为 `request tests | tests included`。示例使用确定性的函数，可自行接入已有 Agent。`createTeam` 在内存中协作，`plan` 可以接入平台已有的数据库和发件箱。
 
-[JS 与 TypeScript 接口](sdk/README.zh-CN.md#多-agent-协作) · [SQLite 恢复](examples/sqlite/README.md) · [Paseo 插件](examples/paseo/README.md) · [Pi 扩展](examples/pi/README.md) · [核心架构](docs/coordination/README.md)
+[JS 与 TypeScript 接口](docs/api/README.zh-CN.md#多-agent-协作) · [SQLite 恢复](examples/sqlite/README.md) · [Paseo 插件](integrations/paseo/README.md) · [Pi 扩展](adapters/pi/README.md) · [核心架构](docs/architecture/coordination/README.md)
 
 ## 单个工具调用的调度
 
@@ -144,7 +145,7 @@ console.log(started.join(" -> "));
 | 在浏览器里逐步观察会话轮转 | [Python 笔记本](https://colab.research.google.com/github/xxwtiancai/AgentKernel/blob/main/examples/quickstart.ipynb) · [交互演示](https://stackblitz.com/github/xxwtiancai/AgentKernel?file=examples%2Fplayground%2Findex.html&startScript=start&view=preview) |
 | 调度实际编译和测试进程 | [Python](examples/embed.py) · [Node.js](examples/embed.mjs) |
 | 接入已有的 OpenSandbox | [完整示例和验证范围](examples/opensandbox/README.md) · [Python](examples/opensandbox/python_demo.py) · [Node.js](examples/opensandbox/node_demo.mjs) |
-| 设置任务权重、取消等待或动态调整上限 | [SDK 接口](sdk/README.zh-CN.md) |
+| 设置任务权重、取消等待或动态调整上限 | [SDK 接口](docs/api/README.zh-CN.md) |
 
 SDK 的并发预算仅作用于共享该实例的调用。它不会跨进程协调，也不提供安全隔离。下面的 CLI 适用于同机多个独立进程。
 
@@ -188,7 +189,7 @@ make connect
 
 **3. 新开终端，像平时一样启动。** 例如一个终端输入 `codex`，另一个输入 `claude`。每次启动自动分配会话。在当前仓库分别让两个 Agent 执行 `make -C examples check`，看到 **`AgentKernel active (local)`** 即表示这条命令已接入。
 
-[只选几个或添加其他 CLI](docs/agents.zh-CN.md#一次接入多个-agent) · [Orca 和其他 IDE](docs/agents.zh-CN.md#orca-和其他-ide) · [排查接入问题](docs/agents.zh-CN.md#确认真的接入了)
+[只选几个或添加其他 CLI](docs/guides/agents.zh-CN.md#一次接入多个-agent) · [Orca 和其他 IDE](docs/guides/agents.zh-CN.md#orca-和其他-ide) · [排查接入问题](docs/guides/agents.zh-CN.md#确认真的接入了)
 
 <details>
 <summary>其他方式 · 私有队列或 Codex 与 Claude Code 原生配置</summary>
@@ -201,15 +202,15 @@ make connect
 make build
 ./bin/ak auto install --no-hooks
 ./bin/ak agent --session review -- sh -c 'make -C examples check'
-./bin/ak exec --session tests -- go test ./internal/replay
+./bin/ak exec --session tests -- go test ./packages/cli/internal/replay
 ./bin/ak auto status --json
 ```
 
-看到 **`AgentKernel active (local)`** 表示检查通过。把 `sh -c 'make -C examples check'` 换成你的 Agent 启动命令即可。`ak agent` 只调度通过 PATH 找到的受支持子命令。`ak exec` 可以单独调度任意命令。[会话标识、后台任务与卸载](docs/agents.zh-CN.md#私有队列)
+看到 **`AgentKernel active (local)`** 表示检查通过。把 `sh -c 'make -C examples check'` 换成你的 Agent 启动命令即可。`ak agent` 只调度通过 PATH 找到的受支持子命令。`ak exec` 可以单独调度任意命令。[会话标识、后台任务与卸载](docs/guides/agents.zh-CN.md#私有队列)
 
 ### 自动接入
 
-在 AgentKernel 目录运行下面这条命令。它会自动构建客户端、更新 Shell 或 Codex 配置，并添加 Claude Code 启动钩子。[查看配置改动](docs/agents.zh-CN.md#配置位置和撤销)
+在 AgentKernel 目录运行下面这条命令。它会自动构建客户端、更新 Shell 或 Codex 配置，并添加 Claude Code 启动钩子。[查看配置改动](docs/guides/agents.zh-CN.md#配置位置和撤销)
 
 ```sh
 make auto-install
@@ -228,7 +229,7 @@ make auto-install
 <details>
 <summary>为什么会显示 inactive？</summary>
 
-在普通终端检查会显示未接入。请在重启后的 Agent 新会话里检查，确认没有设置 `AK_AUTO=0`。用 `./bin/ak auto status` 查看 `Tools` 中是否有 `make`。如果后来才安装工具，请重新接入并重启客户端。[排查步骤](docs/agents.zh-CN.md#确认真的接入了)
+在普通终端检查会显示未接入。请在重启后的 Agent 新会话里检查，确认没有设置 `AK_AUTO=0`。用 `./bin/ak auto status` 查看 `Tools` 中是否有 `make`。如果后来才安装工具，请重新接入并重启客户端。[排查步骤](docs/guides/agents.zh-CN.md#确认真的接入了)
 
 </details>
 
@@ -244,7 +245,7 @@ make auto-install
 | `git status`、`npm install` | 直接运行 |
 | `AK_AUTO=0 npm test` | 仅这次跳过排队 |
 
-新安装时，4 核及以上最多同时跑 3 条命令，较小的机器最多 2 条，升级保留原上限。符合条件的 Go 和 Cargo 命令还会调整工具内部并发。[支持的工具](docs/agents.zh-CN.md#哪些命令会排队) · [调整并发数](docs/agents.zh-CN.md#管理队列)
+新安装时，4 核及以上最多同时跑 3 条命令，较小的机器最多 2 条，升级保留原上限。符合条件的 Go 和 Cargo 命令还会调整工具内部并发。[支持的工具](docs/guides/agents.zh-CN.md#哪些命令会排队) · [调整并发数](docs/guides/agents.zh-CN.md#管理队列)
 
 **卸载** · 等任务结束，在普通终端的 AgentKernel 目录运行 `make auto-uninstall`，再重启客户端。
 
@@ -252,7 +253,7 @@ make auto-install
 
 本节数据测量独立进程使用的 CLI。进程内 SDK 尚未进行同类性能对比。
 
-[查看单条命令与 Hostslot、Ripsaw、直接执行的对照结果](docs/scheduler-comparison.zh-CN.md) · [实验代码](bench/local_schedulers.py)
+[查看单条命令与 Hostslot、Ripsaw、直接执行的对照结果](docs/benchmarks/scheduler-comparison.zh-CN.md) · [实验代码](benchmarks/local_schedulers.py)
 
 **构建正忙，另一个会话要等多久？** 我们同时启动 8 条增量构建和测试命令，80 毫秒后从第二个会话提交一条短测试。下表是这条测试从请求到完成的中位耗时，每个平台做了 18 组配对。
 
@@ -263,7 +264,7 @@ make auto-install
 
 与旧版相比，Linux 整批任务耗时缩短 5.11%，峰值 RSS 增加 27.20%。macOS 整批耗时的变化没有定论。与未安装相比，两边的整批耗时都更长，前台延迟和采样内存峰值都更低。实验使用 GitHub 托管运行器上的真实 Go 进程，模拟两个会话的身份。
 
-[查看三个场景、CPU、内存和 95% 区间](docs/auto-performance.zh-CN.md) · [GitHub Actions 原始记录](https://github.com/xxwtiancai/AgentKernel/actions/runs/52434705436)
+[查看三个场景、CPU、内存和 95% 区间](docs/benchmarks/auto-performance.zh-CN.md) · [GitHub Actions 原始记录](https://github.com/xxwtiancai/AgentKernel/actions/runs/52434705436)
 
 <details>
 <summary><strong>历史双槽交接实验 · 2026-12-27</strong></summary>
@@ -281,13 +282,13 @@ make auto-install
 
 12 个 Git 检查的总耗时中位数在 **Linux 上缩短 32%**，在 **macOS 上缩短 17.74%**。这项测试只衡量本机命令的执行时间。
 
-[数据与置信区间](docs/progress.zh-CN.md) · [测量方法](bench/README.md#local-agent-handoff) · [运行记录](https://github.com/xxwtiancai/AgentKernel/actions/runs/52129652384)
+[数据与置信区间](docs/progress.zh-CN.md) · [测量方法](benchmarks/README.md#local-agent-handoff) · [运行记录](https://github.com/xxwtiancai/AgentKernel/actions/runs/52129652384)
 
 </details>
 
 ## <img src="https://cdn.jsdelivr.net/gh/xxwtiancai/AgentKernel@74201d1813be089d721da6323fab4171aa5e3627/docs/assets/icons/book.svg" alt="" width="35" height="28" align="absmiddle"> 进阶用法
 
-如果多个任务读写同一份构建产物，或希望短检查优先执行，可以选用[共享池](docs/usage.zh-CN.md)。它支持具名锁、按会话计算 CPU 用量和交互优先。
+如果多个任务读写同一份构建产物，或希望短检查优先执行，可以选用[共享池](docs/guides/usage.zh-CN.md)。它支持具名锁、按会话计算 CPU 用量和交互优先。
 
 <details>
 <summary><strong>在临时池里试用文件互斥</strong></summary>
@@ -310,7 +311,7 @@ make setup
 
 读取任务等到写入方释放 `target` 后才读到 `ready`。只有当所有客户端与服务端的[权限及沙箱规则一致](SECURITY.md#trust-boundary)时，才能使用 `--trust-pool`。
 
-[双终端实操](docs/usage.zh-CN.md) · [接入示例](examples/launchers.md) · [服务配置](docs/operations.md) · [工具适配](docs/adapters.md)
+[双终端实操](docs/guides/usage.zh-CN.md) · [接入示例](examples/launchers.md) · [服务配置](docs/operations.md) · [工具适配](docs/adapters.md)
 
 </details>
 
@@ -337,7 +338,7 @@ make setup
   </a>
 </p>
 
-[完整报告](docs/performance.zh-CN.md) · [原始记录](bench/results) · [复现步骤](bench/compare.md)
+[完整报告](docs/benchmarks/performance.zh-CN.md) · [原始记录](benchmarks/results) · [复现步骤](benchmarks/compare.md)
 
 </details>
 

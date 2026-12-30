@@ -1,0 +1,206 @@
+{
+  "title": "AgentKernel 多 Agent 调度与通信验收场景草案",
+  "status": "设计输入，未执行。场景根据公开资料改写，预期行为是本项目建议，不是对上游的测试结论。",
+  "scope": "仅适用于宿主授权且可观测的委派。事件依次发生，每条用例独立，除非指定，执行名额充足、回执可信。重复指同一事件 ID。动作描述非现有 SDK 调用。",
+  "cases": [
+    {
+      "id": "fair-share",
+      "description": "两个协调者同时排队",
+      "source": "https://github.com/pingdotgg/t3code/blob/35317d5ce5f40b30974d62a0d5d64ed8d7585cca/apps/server/src/orchestration-v2/DelegateLaunches.ts#L644-L733",
+      "events": [
+        "capacity(2)",
+        "policy(round_robin_parent)",
+        "enqueue(A,[A1,A2,A3])",
+        "enqueue(B,[B1])",
+        "tick"
+      ],
+      "expectations": [
+        "A1 和 B1 各获一次派发，A2、A3 等待",
+        "重放同一 tick 不重复创建派发"
+      ]
+    },
+    {
+      "id": "join",
+      "description": "任务受依赖约束，状态消息不能解除依赖",
+      "source": "https://github.com/stablyai/orca/blob/b53735a69e6e9c4a2b2acf0bd123c786a2a5cdb0/docs/site/content/docs/cli/orchestration.mdx#L30-L38",
+      "events": [
+        "capacity(2)",
+        "submit(code,tests,review)",
+        "requires(review,[code,tests])",
+        "dispatch(code,tests)",
+        "progress(code,90%)",
+        "complete(tests)",
+        "complete(code)"
+      ],
+      "expectations": [
+        "两个前置任务都成功前不启动 review",
+        "最后一个成功结果到达后仅产生一个 review 派发意图"
+      ]
+    },
+    {
+      "id": "question",
+      "description": "子任务提出问题后等待，不阻塞可运行的工作",
+      "source": "https://github.com/stablyai/orca/blob/b53735a69e6e9c4a2b2acf0bd123c786a2a5cdb0/docs/site/content/docs/cli/orchestration.mdx#L164-L183",
+      "events": [
+        "capacity(1)",
+        "start(A)",
+        "ask(A,Q1)",
+        "host_released_turn(A)",
+        "enqueue(B)",
+        "tick",
+        "reply(Q1)",
+        "reply(Q1)"
+      ],
+      "expectations": [
+        "A 等答期间释放的是已经结束的轮次名额，B 可以执行",
+        "同一问题收到两份相同答复只恢复一次 A，仍须等待名额"
+      ]
+    },
+    {
+      "id": "correlation",
+      "description": "一条会话收到两个问题，回答交错",
+      "source": "https://github.com/stablyai/orca/issues/76712#issuecomment-7986947961",
+      "events": [
+        "ask(X,Q1,worker)",
+        "ask(Y,Q2,worker)",
+        "status(worker,busy)",
+        "reply(Q2,R2)",
+        "human_note(worker)",
+        "reply(Q1,R1)"
+      ],
+      "expectations": [
+        "X 只得到 R1，Y 只得到 R2",
+        "若上游未提供对应标识，返回未确认，不用最后一条聊天猜测"
+      ]
+    },
+    {
+      "id": "refused-steer",
+      "description": "接收端不支持向正在运行的轮次追加指令",
+      "source": "https://github.com/getpaseo/paseo/issues/11909#issuecomment-7496506605",
+      "events": [
+        "active(worker,turn1)",
+        "queue(worker,M1)",
+        "send(worker,M2,steer_if_supported)",
+        "steer_refused(M2)"
+      ],
+      "expectations": [
+        "不打断 turn1，不丢 M1",
+        "M2 保持排队或按宿主策略明确拒绝，不得标成已读"
+      ]
+    },
+    {
+      "id": "retry",
+      "description": "准备工作区失败，重试沿用原会话标识",
+      "source": "https://github.com/pingdotgg/t3code/issues/65341",
+      "events": [
+        "delegate(T,W,attempt1)",
+        "setup_error(attempt1)",
+        "retry_authorized(T,attempt2,W)",
+        "late_result(attempt1)",
+        "complete(attempt2,R)",
+        "repeat_event(complete,attempt2,R)"
+      ],
+      "expectations": [
+        "旧尝试的迟到事件不得结算新尝试",
+        "R 只登记一次，生成一个给当前协调者的结果通知意图"
+      ]
+    },
+    {
+      "id": "restart",
+      "description": "等待额度恢复时服务重启",
+      "source": "https://github.com/pingdotgg/t3code/issues/64627",
+      "events": [
+        "schedule_retry(T,attempt2,at=100)",
+        "restart(at=60)",
+        "restart(at=70)",
+        "tick(at=100)",
+        "tick(at=100)"
+      ],
+      "expectations": [
+        "到期前不发起尝试，也不把等待态当成子任务取消去唤醒父会话",
+        "有容量并成功取得执行权时只派一次 attempt2"
+      ]
+    },
+    {
+      "id": "handoff",
+      "description": "协调者切换时，子任务还在运行",
+      "source": "https://github.com/getpaseo/paseo/issues/12854",
+      "events": [
+        "assign_owner(T,A,v1)",
+        "start_child(T,C)",
+        "authorized_handoff(T,A,B,v2)",
+        "ask(C,Q)",
+        "late_control(A,v1)",
+        "complete(C,R)"
+      ],
+      "expectations": [
+        "Q 和 R 归新协调者 B，旧负责人的控制请求过期",
+        "若无接管权限则交接失败，保留原负责人，不静默变更"
+      ]
+    },
+    {
+      "id": "nested",
+      "description": "子会话空闲，孙任务还在执行",
+      "source": "https://github.com/getpaseo/paseo/issues/8288",
+      "events": [
+        "delegate(A,B)",
+        "delegate(B,C,required)",
+        "idle(B)",
+        "complete(C)",
+        "complete(B)"
+      ],
+      "expectations": [
+        "仅凭 B 空闲不结束、不归档、不唤醒 A",
+        "待必要子任务成功且 B 提交完成结果后才通知 A"
+      ]
+    },
+    {
+      "id": "uncertain",
+      "description": "发送后连接中断，宿主无接收证据",
+      "source": "https://github.com/getpaseo/paseo/issues/9654",
+      "events": [
+        "send(M,job1)",
+        "transport_lost(M)",
+        "restart",
+        "query(M,unknown)",
+        "receipt(M,accepted_by_provider)"
+      ],
+      "expectations": [
+        "断线期间保留未确认记录，不生成新任务",
+        "提供方接收后仍需任务接单或结果证据，不能声称已完成"
+      ]
+    },
+    {
+      "id": "stop",
+      "description": "停止与迟到的成功回报并发",
+      "source": "https://github.com/getpaseo/paseo/blob/7db8dd804bffcaf3d07511d70b9b5deb793a75b8/docs/agent-lifecycle.md#L7-L10",
+      "events": [
+        "start(T,attempt1)",
+        "stop_requested(T)",
+        "cancel_result(unknown)",
+        "retry_requested(T)",
+        "late_result(attempt1,R)"
+      ],
+      "expectations": [
+        "取消未确认期间不启动替代执行",
+        "保留迟到结果供核对，不自动开启下游；终态以宿主确认和冲突规则为准"
+      ]
+    },
+    {
+      "id": "notify-loop",
+      "description": "双方互相订阅时防止反复唤醒",
+      "source": "https://github.com/getpaseo/paseo/blob/7db8dd804bffcaf3d07511d70b9b5deb793a75b8/docs/agent-lifecycle.md#L19-L21",
+      "events": [
+        "subscribe(A,B)",
+        "subscribe(B,A)",
+        "complete(B,R)",
+        "turn(A,only_notification_from_B)",
+        "idle(A)"
+      ],
+      "expectations": [
+        "A 收到一次 B 的结果通知",
+        "不因本次纯通知处理再唤醒 B；显式提问和权限请求另行处理"
+      ]
+    }
+  ]
+}

@@ -26,15 +26,18 @@ def sources():
     """List all non-executable assets, including the portable pool build recipe."""
     files = {"README.md": ROOT / "scripts/BINARY_README.md.in"}
     for name in ("LICENSE", "SECURITY.md", "THIRD_PARTY_NOTICES.md", "licenses/Go.txt",
-                 "docs/operations.md", "docs/replay.md", "docs/adapters.md", "examples/Makefile",
-                 "pool/build.py", "pool/ripsaw.patch", "internal/identity/identity.go"):
+                 "docs/operations.md", "docs/replay.md", "docs/adapters.md", "examples/Makefile"):
         files[name] = ROOT / name
+    # The standalone pool rebuild uses the same paths in existing archives.
+    cli = ROOT / "packages/cli"
+    for name in ("pool/build.py", "pool/ripsaw.patch", "internal/identity/identity.go"):
+        files[name] = cli / name
     for folder in ("pool/_server", "pool/_policy"):
-        paths = list((ROOT / folder).glob("*.go"))
+        paths = list((cli / folder).glob("*.go"))
         if not paths:
             raise ValueError(f"missing pool sources in {folder}")
         for path in paths:
-            files[str(path.relative_to(ROOT))] = path
+            files[str(path.relative_to(cli))] = path
     for name in ("mixed", "fanout", "lookahead", "low-pressure"):
         trace = f"examples/replay/{name}.json"
         files[trace] = ROOT / trace
@@ -80,7 +83,7 @@ def build(directory, version):
         env = dict(os.environ, GOOS=system, GOARCH=arch, CGO_ENABLED="0")
         subprocess.run(
             [env.get("GO", "go"), "build", "-trimpath", "-buildvcs=false",
-             "-ldflags", f"-s -w -X main.version={version}", "-o", binary, "./cmd/ak"],
+             "-ldflags", f"-s -w -X main.version={version}", "-o", binary, "./packages/cli/cmd/ak"],
             check=True, cwd=ROOT, env=env)
         archive(directory / name, binary)
     return checksums(directory, version)

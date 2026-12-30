@@ -132,9 +132,9 @@ class PackageTests(unittest.TestCase):
             package.archive(archive, binary)
             files = smoke.contents(archive)
             self.assertEqual(files["ak"], b"fixture")
-            self.assertIn("pool/build.py", files)
-            self.assertIn("pool/ripsaw.patch", files)
-            self.assertIn("internal/identity/identity.go", files)
+            for name in ("pool/build.py", "pool/ripsaw.patch", "internal/identity/identity.go"):
+                self.assertEqual(files[name], (package.ROOT / "packages/cli" / name).read_bytes())
+            self.assertFalse(any(name.startswith("packages/") for name in files))
             self.assertNotIn("ak-pool", files)
             for subdir in ("_server", "_policy"):
                 self.assertTrue(any(n.startswith(f"pool/{subdir}/") and n.endswith(".go") for n in files))

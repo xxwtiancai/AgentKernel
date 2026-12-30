@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - internal/cli/local.go
-      - bench/local_schedulers.py
-      - bench/test_local_schedulers.py
+      - packages/cli/internal/cli/local.go
+      - benchmarks/local_schedulers.py
+      - benchmarks/test_local_schedulers.py
       - .github/workflows/local-schedulers.yml
 
 permissions:
@@ -78,8 +78,8 @@ jobs:
       - name: Run balanced mixed workloads and replay the report
         shell: bash
         run: |
-          python3 -u adaptive/bench/local_schedulers.py --root . --blocks 10 --seed 784123 --output results/raw.jsonl | tee results/observed.txt
-          python3 adaptive/bench/local_schedulers.py --report results/raw.jsonl > results/report.txt
+          python3 -u adaptive/benchmarks/local_schedulers.py --root . --blocks 10 --seed 784123 --output results/raw.jsonl | tee results/observed.txt
+          python3 adaptive/benchmarks/local_schedulers.py --report results/raw.jsonl > results/report.txt
           grep '^SCHEDULERS ' results/observed.txt | diff -u - results/report.txt
           {
             echo "### Mixed scheduler comparison on $RUNNER_OS"

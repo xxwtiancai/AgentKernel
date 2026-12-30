@@ -3,14 +3,14 @@ name: Local handoff
 on:
   pull_request:
     paths:
-      - internal/autorun/slots.go
-      - internal/autorun/admit.go
-      - internal/autorun/turn.go
-      - internal/cli/budget*.go
-      - internal/autorun/wake_*.go
-      - integration/test_auto.py
-      - internal/cli/auto.go
-      - bench/handoff.py
+      - packages/cli/internal/autorun/slots.go
+      - packages/cli/internal/autorun/admit.go
+      - packages/cli/internal/autorun/turn.go
+      - packages/cli/internal/cli/budget*.go
+      - packages/cli/internal/autorun/wake_*.go
+      - tests/integration/test_auto.py
+      - packages/cli/internal/cli/auto.go
+      - benchmarks/handoff.py
       - .github/workflows/local-handoff.yml
 
 permissions:
@@ -58,9 +58,9 @@ jobs:
           git -C base rev-parse HEAD > results/commits.txt
           git -C candidate rev-parse HEAD >> results/commits.txt
           for slots in 2 1; do
-            python3 candidate/bench/handoff.py --base base/bin/ak --candidate candidate/bin/ak \
+            python3 candidate/benchmarks/handoff.py --base base/bin/ak --candidate candidate/bin/ak \
               --slots "$slots" --blocks 60 --seed 619403 --output "results/slots-$slots.jsonl"
-            python3 candidate/bench/handoff.py --report "results/slots-$slots.jsonl" >> "$GITHUB_STEP_SUMMARY"
+            python3 candidate/benchmarks/handoff.py --report "results/slots-$slots.jsonl" >> "$GITHUB_STEP_SUMMARY"
           done
       - name: Retain paired observations including partial trials
         if: ${{ !cancelled() }}

@@ -8,14 +8,14 @@ version = "0.1.0.dev0"
 description = "In-process session scheduling for async agent tools"
 requires-python = ">=3.10"
 license = {file = "LICENSE"}
-readme = "sdk/README.md"
+readme = "docs/api/README.md"
 dependencies = []
 
 [project.urls]
 Repository = "https://github.com/xxwtiancai/AgentKernel"
 
 [tool.setuptools]
-package-dir = {"" = "sdk/python"}
+package-dir = {"" = "bindings/python"}
 packages = ["agentkernel_scheduler"]
 
 [tool.setuptools.package-data]

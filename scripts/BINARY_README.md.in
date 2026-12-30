@@ -50,8 +50,8 @@ before `--` to request lower child priority.
 3. Return to your project. Ask for `npm test` or `pytest` as usual.
 
 To remove the integration, let all jobs finish, run `./ak auto uninstall`
-from this directory and restart the clients. See [agent setup](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/agents.md)
-or [中文指南](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/agents.zh-CN.md).
+from this directory and restart the clients. See [agent setup](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/guides/agents.md)
+or [中文指南](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/guides/agents.zh-CN.md).
 
 ## Inspect without installing
 
@@ -143,6 +143,6 @@ See [operations](docs/operations.md), [adapters](docs/adapters.md),
    看到 `AgentKernel active (local)` 表示这条 Make 命令已接入。
 3. 回到自己的项目，照常让 Agent 执行构建和测试。要卸载，请等任务结束，再在解压目录执行 `./ak auto uninstall` 并重启客户端。
 
-如果需要具名锁或交互优先，请看[共享池实操](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/usage.zh-CN.md)。
+如果需要具名锁或交互优先，请看[共享池实操](https://github.com/xxwtiancai/AgentKernel/blob/main/docs/guides/usage.zh-CN.md)。
 `AgentKernel_` 原生包包含三个程序，`ak_` 精简包需另装 Ripsaw 才能使用共享池。
 构建未经 Apple Developer ID 签名或公证，请遵守本机信任策略。

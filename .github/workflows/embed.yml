@@ -48,18 +48,18 @@ jobs:
           python -m venv env
           env/bin/python -m pip install --no-index --no-deps ../packages/*.whl
           npm install --ignore-scripts --no-audit --no-fund ../packages/*.tgz
-          cp "$GITHUB_WORKSPACE"/sdk/tests/{test_scheduler.py,*.test.mjs,types.mts} .
+          cp "$GITHUB_WORKSPACE"/tests/sdk/{test_scheduler.py,*.test.mjs,types.mts} .
           cp "$GITHUB_WORKSPACE"/examples/{embed.py,embed.mjs,coordination.mjs} .
           cp "$GITHUB_WORKSPACE/examples/quickstart.ipynb" .
-          env/bin/python -I "$GITHUB_WORKSPACE/sdk/tests/notebook.py"
+          env/bin/python -I "$GITHUB_WORKSPACE/tests/sdk/notebook.py"
           env/bin/python -m unittest -v test_scheduler
           node --test *.test.mjs
           npx --yes --package=typescript@5.9.3 tsc --strict --noUncheckedIndexedAccess \
             --exactOptionalPropertyTypes --noEmit --target es2022 --module nodenext types.mts
           npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext \
-            --allowJs --checkJs "$GITHUB_WORKSPACE"/sdk/javascript/coordination/*.js
+            --allowJs --checkJs "$GITHUB_WORKSPACE"/packages/{core,runtime}/*.js "$GITHUB_WORKSPACE"/packages/agentkernel/coordination.js
           mkdir home
-          HOME="$PWD/home" env/bin/python -I "$GITHUB_WORKSPACE/sdk/tests/readmes.py"
+          HOME="$PWD/home" env/bin/python -I "$GITHUB_WORKSPACE/tests/sdk/readmes.py"
           HOME="$PWD/home" env/bin/python -I embed.py
           HOME="$PWD/home" node embed.mjs
           HOME="$PWD/home" node coordination.mjs > result.txt
@@ -88,12 +88,13 @@ jobs:
           package-manager-cache: false
       - name: Run hosts against the packed public entry point
         run: |
-          mkdir -p "$RUNNER_TEMP/hosts/examples"
-          cp -R examples/{sqlite,paseo} "$RUNNER_TEMP/hosts/examples/"
+          mkdir -p "$RUNNER_TEMP/hosts/"{examples,integrations}
+          cp -R examples/sqlite "$RUNNER_TEMP/hosts/examples/"
+          cp -R integrations/paseo "$RUNNER_TEMP/hosts/integrations/"
           cd "$RUNNER_TEMP/hosts"
           npm pack "$GITHUB_WORKSPACE" --silent
           npm install --ignore-scripts --no-audit --no-fund ./*.tgz
-          node --test examples/sqlite/*.test.mjs examples/paseo/*.test.mjs
+          node --test examples/sqlite/*.test.mjs integrations/paseo/*.test.mjs
       - name: Check the optional Paseo peer and load its real tool factory
         run: |
           cd "$RUNNER_TEMP/hosts"
@@ -101,17 +102,17 @@ jobs:
             @getpaseo/plugin@0.22.4 @getpaseo/client@0.22.4 @getpaseo/protocol@0.22.4 \
             zod@4.6.7 react@19.2.3 typescript@5.9.3
           ./node_modules/.bin/tsc --noEmit --allowJs --strict --skipLibCheck \
-            --module NodeNext --target ES2022 examples/paseo/report-tool.mts
-          node --test examples/paseo/*.test.mts
+            --module NodeNext --target ES2022 integrations/paseo/report-tool.mts
+          node --test integrations/paseo/*.test.mts
       - name: Exercise a Pi extension in a separate consumer with an empty home
         run: |
-          mkdir -p "$RUNNER_TEMP/pi-consumer/examples" "$RUNNER_TEMP/pi-home"
-          cp -R examples/pi "$RUNNER_TEMP/pi-consumer/examples/"
+          mkdir -p "$RUNNER_TEMP/pi-consumer/adapters" "$RUNNER_TEMP/pi-home"
+          cp -R adapters/pi "$RUNNER_TEMP/pi-consumer/adapters/"
           cd "$RUNNER_TEMP/pi-consumer"
           npm install --no-save --ignore-scripts --no-audit --no-fund \
             "$RUNNER_TEMP"/hosts/*.tgz @earendil-works/pi-coding-agent@1.12.0
           HOME="$RUNNER_TEMP/pi-home" PI_CODING_AGENT_DIR="$RUNNER_TEMP/pi-home/agent" \
-            node --test examples/pi/extension.test.mjs
+            node --test adapters/pi/extension.test.mjs
 
   source:
     name: GitHub source installation
@@ -138,7 +139,7 @@ jobs:
           python -m venv env
           env/bin/python -m pip install "https://github.com/$GITHUB_REPOSITORY/archive/$REVISION.zip"
           npm install --ignore-scripts --no-audit --no-fund "https://github.com/$GITHUB_REPOSITORY/archive/$REVISION.tar.gz"
-          env/bin/python -I "$GITHUB_WORKSPACE/sdk/tests/readmes.py"
+          env/bin/python -I "$GITHUB_WORKSPACE/tests/sdk/readmes.py"
 
   playground:
     runs-on: ubuntu-24.04
@@ -163,7 +164,7 @@ jobs:
           curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:3000/ -o "$work/served.html"
           cmp "$work/served.html" "$work/playground.html"
           cd "$work"
-          node "$GITHUB_WORKSPACE/sdk/tests/playground.mjs"
+          node "$GITHUB_WORKSPACE/tests/sdk/playground.mjs"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: queue-lab
@@ -222,4 +223,4 @@ jobs:
             docker logs --tail 20 "$cid"
             exit 1
           fi
-          python "$GITHUB_WORKSPACE/sdk/tests/endpoint_fixture.py" "${cmd[@]}"
+          python "$GITHUB_WORKSPACE/tests/sdk/endpoint_fixture.py" "${cmd[@]}"

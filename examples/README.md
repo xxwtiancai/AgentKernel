@@ -4,8 +4,8 @@
 | --- | --- | --- |
 | Two agents, one slot | [coordination.mjs](coordination.mjs) | A lead yields to a reviewer. Two questions called `review` return to the right jobs. |
 | Platform with an existing database | [SQLite host](sqlite/README.md) | A committed result survives a restart. Duplicate events and stale claims are rejected. |
-| Pi extension | [Single-file review command](pi/README.md) | A lead joins two checks over one Git patch without executing repository code. |
-| Paseo server plugin | [Paseo adapter](paseo/README.md) | Two reviews on one session finish out of order. Reports carry an attempt ID. |
+| Pi extension | [Single-file review command](../adapters/pi/README.md) | A lead joins two checks over one Git patch without executing repository code. |
+| Paseo server plugin | [Paseo adapter](../integrations/paseo/README.md) | Two reviews on one session finish out of order. Reports carry an attempt ID. |
 | I want to see the rule | [Queue lab](https://stackblitz.com/github/xxwtiancai/AgentKernel?file=examples%2Fplayground%2Findex.html&startScript=start&view=preview) · [source](playground/index.html) | Finish A1. B1 runs before A2. |
 | Python notebook | [Open in Colab](https://colab.research.google.com/github/xxwtiancai/AgentKernel/blob/main/examples/quickstart.ipynb) · [notebook](quickstart.ipynb) | Compare one slot with two. |
 | Async Python host | [embed.py](embed.py) | Real compile, review and test processes in a temporary project. |
@@ -37,4 +37,4 @@ npm run demo
 ```
 
 Both launch the quick check second even though it was submitted last.
-The [SDK guide](../sdk/README.md) describes cancellation and ownership.
+The [SDK guide](../docs/api/README.md) describes cancellation and ownership.
