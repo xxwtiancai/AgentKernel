@@ -1,0 +1,71 @@
+name: G2 Paseo clients with Qwen3 4B Instruct 2507
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/paseo-collaboration.yml'
+      - 'integrations/paseo/collaboration/**.mjs'
+      - 'integrations/paseo/collaboration/**.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: g2-open-backend
+  cancel-in-progress: false
+
+jobs:
+  clients:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 36
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Freeze the exact installed G1R package
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/kernel" "$RUNNER_TEMP/out" "$RUNNER_TEMP/home"
+          git archive 313f7672579624ea3ab3de0240cc704a07655311 | tar x -C "$RUNNER_TEMP/kernel"
+          cd "$RUNNER_TEMP/kernel"
+          file=$(npm pack --ignore-scripts --silent)
+          echo "ed43437289169ab2ea58db528e9a63cc6a1e8040a064a8317a3941b5f3472195  $file" | sha256sum -c
+          echo "KERNEL_TGZ=$PWD/$file" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: getpaseo/paseo
+          ref: 45e16b0b7e6ab5f51d3eb2784b25d0cab395990c
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.16.0'
+          package-manager-cache: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: getpaseo/paseo
+          ref: c0accf5796c054f3c5a7efb20db2e85ea9af049e
+          path: historical
+          persist-credentials: false
+          sparse-checkout: |
+            packages/server/src/server/agent/agent-messages
+      - name: Verify historical controls and client isolation
+        shell: bash
+        run: |
+          env -i "PATH=$PATH" "HOME=$RUNNER_TEMP/home" GITHUB_ACTIONS=true RUNNER_OS=Linux CI=true \
+            "RUNNER_TEMP=$RUNNER_TEMP" "HOST_SRC=$GITHUB_WORKSPACE/upstream" "HISTORICAL=$GITHUB_WORKSPACE/historical" \
+            "KERNEL_TGZ=$KERNEL_TGZ" "OUT=$RUNNER_TEMP/out" bash integrations/paseo/collaboration/run.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: paseo-qwen-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: warn
+          retention-days: 14
