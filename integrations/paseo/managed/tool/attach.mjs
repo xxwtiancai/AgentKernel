@@ -88,12 +88,12 @@ writeFileSync(socket, gateway.replace(point, point + `
         if (batch.recipientId === process.env.AK_REVIEW_AGENT) {
           if (batch.messageIds.some(id => /^ak2-[0-9a-f]{64}$/.test(id))) {
             if (batch.messageIds.length !== 1) throw new Error("Ambiguous review batch");
-            const { openChannel, reviewFacts } = await import("../../managed/review/server/review/channel.mjs");
+            const { admitReviewBatch } = await import("../../managed/review/server/review/recover-admission.mjs");
             admitReview = () => {
-              const channel = openChannel(process.env.AK_REVIEW_DIRECTORY, process.env.AK_REVIEW_SCOPE);
-              try {
-                return channel.admit(batch, reviewFacts("@host", batch.recipientId, process.env.AK_REVIEW_INSTANCE));
-              } finally { channel.close(); }
+              const sender = batch.caller.account;
+              const live = this.accessService.resolveAccount(sender.id, sender.permissions);
+              if (!live || live.service || !live.permissions.includes("workspace.write")) return false;
+              return admitReviewBatch(batch, this.pluginRuntime, paseoHome, this.serverId, process.env.AK_REVIEW_INSTANCE);
             };
           }
           process.send?.({ type: "ak:sender", owner: batch.caller.account.id,
@@ -118,6 +118,28 @@ writeFileSync(session, inbound.replace(fingerprint, `
             !("scope" in output) || typeof output.scope !== "string" || !/^[0-9a-f]{64}$/.test(output.scope)) {
           throw new Error("Unverified review");
         }
-        process.env.AK_REVIEW_SCOPE = output.scope;
       }
 ` + fingerprint));
+
+const queue = "src/server/agent/agent-messages/delivery.ts";
+const delivery = readFileSync(queue, "utf8");
+const saved = '      if (result.status === "conflict") throw new Error("agent_request_key_conflict");';
+const drained = "    await removed;\n  }\n\n  async function recordDelivered";
+assert.equal(delivery.split(saved).length, 2);
+assert.equal(delivery.split(drained).length, 2);
+writeFileSync(queue, delivery.replace(saved, `
+      if (process.env.AK_REVIEW_RECOVERY === "save" && recipientId === process.env.AK_REVIEW_AGENT &&
+          result.status === "inserted" && /^ak2-[a-f0-9]{64}$/.test(id)) {
+        const records = await store.listByRecipient(recipientId);
+        process.send?.({ type: "ak:saved", id, state: result.record.state,
+          rows: records.map(row => ({ id: row.id, owner: row.author?.accountId, state: row.state })) });
+        await new Promise<never>(() => {});
+      }
+` + saved).replace(drained, `    await removed;
+    if (process.env.AK_REVIEW_RECOVERY === "restore" && recipientId === process.env.AK_REVIEW_AGENT) {
+      const records = await store.listByRecipient(recipientId);
+      process.send?.({ type: "ak:drained", ids, remaining: records.map(row => row.id) });
+    }
+  }
+
+  async function recordDelivered`));

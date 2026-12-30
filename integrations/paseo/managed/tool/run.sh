@@ -49,18 +49,17 @@ mkdir -p node_modules managed/receipts
 ln -s "$work/consumer/node_modules/agentkernel-scheduler" node_modules/agentkernel-scheduler
 cp "$here/../reports.mjs" managed/
 cp "$here/../receipts/bridge.mjs" managed/receipts/
-mkdir -p managed/review/server/{review,receipts}
-cp "$here"/../review/{paseo-plugin.json,index.server.ts} managed/review/
-cp "$here/../review/channel.mjs" managed/review/server/review/
-cp managed/reports.mjs managed/review/server/
-cp managed/receipts/bridge.mjs managed/review/server/receipts/
-cp -R "$work/consumer/node_modules" managed/review/
+bash "$here/../review/package.sh" "$work/consumer/node_modules" "$OUT"
+tar xzf "$OUT/ak-review-0.2.0-g2a.1.tar.gz" -C managed
+mkdir -p managed/tests/server/review
+cp "$here/../review/recover.mjs" managed/tests/server/review/
+ln -s ../../../review/server/review/channel.mjs managed/tests/server/review/channel.mjs
 cp "$here/control.mjs" ak-control.mjs
 cp "$here/../live/prepare.mjs" .
 cp "$here/meter.mjs" .
 node "$here/../codex-input/instrument.mjs"
 node "$here/attach.mjs"
-sha256sum src/server/{session,websocket-server,agent/providers/codex-app-server-agent,agent/providers/codex/app-server-transport}.ts >> "$OUT/tools.txt"
+sha256sum src/server/{session,websocket-server,agent/agent-messages/delivery,agent/providers/codex-app-server-agent,agent/providers/codex/app-server-transport}.ts >> "$OUT/tools.txt"
 cat >"$work/home/.codex/config.toml" <<'TOML'
 model_provider = "ak_local"
 model = "qwen3:4b-instruct-2507-q4_K_M"
@@ -85,6 +84,7 @@ isolated() {
   ' _ "$(id -u)" "$(id -g)" /usr/bin/env -i "HOME=$home" "PATH=$PATH" CI=true GITHUB_ACTIONS=true "$@"
 }
 isolated "$work/check" timeout -k 5s 150s node ak-control.mjs "$OUT" route
+isolated "$work/check" timeout -k 8s 290s node managed/tests/server/review/recover.mjs "$OUT"
 remaining=$((810 - SECONDS))
 (( remaining > 0 ))
 timeout -k 5s "${remaining}s" bash "$here/prepare-model.sh" "$work/models" "$OUT"
