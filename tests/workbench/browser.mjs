@@ -143,7 +143,9 @@ try {
   await desktop.expect('root.querySelectorAll(".status.success").length === 4');
   assert.deepEqual(await (await fetch(origin + "/desk")).json(), snapshot);
   await mobile.select("workspace", "JSON Lines");
-  await mobile.expect('root.querySelector("[data-task=review] .status").textContent === "cancelled"');
+  await mobile.expect('root.querySelector("main").dataset.workspace === "JSON Lines" && ' +
+    'root.querySelector("[data-task=review] .status")?.textContent === "cancelled"');
+  await mobile.capture("cancelled");
   const json = await (await fetch(origin + "/desk/json")).json();
   assert.equal(json.tasks.find(item => item.id === "review").status, "cancelled");
   assert.equal(json.tasks.find(item => item.id === "export").status, "blocked");
