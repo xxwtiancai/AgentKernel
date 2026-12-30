@@ -12,17 +12,6 @@ function check(ok, reason) {
 }
 const positive = n => Number.isSafeInteger(n) && n >= 1 && n <= context;
 
-// OpenCode 0bca64a0 appends MAX_STEPS_PROMPT for its one-step run.
-const lastStep = "5fc7e6857f4e95f500dfb7742460f4d75ff0f287d96b6aa0a80619f15fa938c8";
-function question(messages, client) {
-  check(Array.isArray(messages) && messages.length > 0, "history");
-  const end = messages.at(-1);
-  if (client !== "opencode" || end.role !== "assistant") return messages;
-  check(Object.keys(end).length === 2 && typeof end.content === "string" &&
-    hash(end.content) === lastStep, "unknown_postscript");
-  return messages.slice(0, -1);
-}
-
 function systemHash(messages) {
   check(messages.length === 2 && messages[0].role === "system", "system_envelope");
   const body = messages[0].content;
@@ -36,7 +25,7 @@ export function inspect(input, prompt, client) {
   check(input?.model === model && input.stream === true && input.stream_options?.include_usage === true, "wrong_route");
   check((input.n ?? 1) === 1 && [input.tools, input.functions].every(t => t == null ||
     Array.isArray(t) && !t.length) && [input.tool_choice, input.function_call].every(t => t == null || t === "none"), "tools");
-  const list = question(input.messages, client);
+  const list = input.messages;
   check(Array.isArray(list) && list.length > 0 && list.slice(0, -1).every(m =>
     ["system", "developer"].includes(m.role)) && list.at(-1).role === "user", "history");
   const content = list.at(-1).content;

@@ -74,10 +74,10 @@ test("Pi requires the final assistant message and a settled session", () => {
   judge(valid, measured, "任务");
 });
 
-test("OpenCode keeps one step and only its pinned last-step notice may follow the user", () => {
+test("OpenCode sends only the actual user question without an instruction to summarize", () => {
   const baseURL = "http://127.0.0.1:11435/v1";
   const config = openCodeConfig(baseURL);
-  assert.equal(config.agents.reviewer.steps, 1);
+  assert.equal(config.agents.reviewer.steps, 2);
   assert.equal(config.providers.ollama.settings.baseURL, "");
   assert.equal(config.providers["ak-local"].settings.baseURL, baseURL);
   assert.equal(config.providers["ak-local"].settings.apiKey, "ollama");
@@ -87,7 +87,8 @@ test("OpenCode keeps one step and only its pinned last-step notice may follow th
   const suffix = { role: "assistant",
     content: "This is your last step: tools won't run. Reply with what you did, what's left, and what to do next." };
   const enveloped = { ...input, messages: [...input.messages, suffix] };
-  assert.equal(inspect(enveloped, prompt, "opencode"), 32);
+  assert.throws(() => inspect(enveloped, prompt, "opencode"));
+  assert.equal(inspect(input, prompt, "opencode"), 32);
   assert.throws(() => inspect(enveloped, prompt, "pi"));
   for (const altered of [
     [suffix, ...input.messages], [...enveloped.messages, suffix],

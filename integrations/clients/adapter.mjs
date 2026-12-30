@@ -98,7 +98,7 @@ export function openCodeConfig(url) {
     policies: [{ action: "provider.use", resource: "*", effect: "deny" },
       { action: "provider.use", resource: "ak-local", effect: "allow" },
       { action: "tool.use", resource: "*", effect: "deny" }],
-    agents: { reviewer: { mode: "primary", steps: 1, system: instruction } },
+    agents: { reviewer: { mode: "primary", steps: 2, system: instruction } },
     providers: {
       ollama: { settings: { baseURL: "" } },
       "ak-local": {
