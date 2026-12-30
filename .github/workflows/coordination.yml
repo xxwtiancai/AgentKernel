@@ -126,6 +126,16 @@ jobs:
           cp integrations/paseo/managed/reports*.mjs "$RUNNER_TEMP/app/managed/"
           cd "$RUNNER_TEMP/app"
           node --test managed/reports.test.mjs | tee "$RUNNER_TEMP/evidence/paseo-reports.tap"
+      - name: Compare frozen Orca admission with installed report handling and read-only replay
+        if: matrix.node == '24.14.0'
+        shell: bash
+        run: |
+          cp -R tests/origin/reports "$RUNNER_TEMP/app/origin/"
+          cd "$RUNNER_TEMP/app"
+          node --test origin/reports/judge.test.mjs | tee "$RUNNER_TEMP/evidence/report-judge.tap"
+          node --test origin/reports/orca.test.mjs | tee "$RUNNER_TEMP/evidence/report-source.tap"
+          /usr/bin/time -f 'seconds=%e maxRSSKiB=%M exit=%x' -o "$RUNNER_TEMP/evidence/report-origin.time" \
+            timeout -k 5s 30s node origin/reports/compare.mjs | tee "$RUNNER_TEMP/evidence/report-origin.jsonl"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
