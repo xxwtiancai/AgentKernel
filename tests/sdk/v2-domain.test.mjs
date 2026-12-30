@@ -165,3 +165,31 @@ test("F14 shadow and single dispatch selection cannot consume a pending question
   const actual = h.apply("@host", tick);
   assert.deepEqual(actual.actions.map(a => a.intent.kind), ["deliver", "start"]);
 });
+
+test("F11 discovery only applies to the same authorized invocation and operation", () => {
+  const request = { scope: "S", build: "1.2", deployment: "local", entry: "review.tool",
+    principal: "user", generation: 1, target: "worker-1", policy: "v1",
+    operation: "request", params: { version: "v1", path: "patch" } };
+  const evidence = { request: structuredClone(request), allowed: true };
+  const check = change => decidePart({ kind: "capability", request: { ...request, ...change }, evidence });
+  assert.deepEqual(check({ params: { path: "patch", version: "v1" } }), { kind: "allowed" });
+  for (const field of Object.keys(request)) {
+    const different = field === "generation" ? 2 : field === "operation" ? "approve" : "changed";
+    assert.deepEqual(check({ [field]: different }), { kind: "unknown" });
+  }
+  evidence.allowed = false;
+  assert.deepEqual(check({}), { kind: "denied" });
+  assert.deepEqual(decidePart({ kind: "capability", request }), { kind: "unknown" });
+});
+
+test("K01 an idle target and a visible tool cannot replace an actual invocation grant", () => {
+  const h = host();
+  const request = { scope: "S", build: "1.2", deployment: "local", entry: "review.tool",
+    principal: "A", generation: 1, target: "W", policy: "default",
+    operation: "request", params: { version: "v1" } };
+  const evidence = { request: { ...request, operation: "view" }, allowed: true };
+  assert.throws(() => h.apply("A", submit("review"), { capability: { request, evidence } }));
+  assert.equal(h.state.graph.revision, 0);
+  evidence.request.operation = "request";
+  assert.equal(h.apply("A", submit("review"), { capability: { request, evidence } }).outcome, "applied");
+});
