@@ -45,7 +45,7 @@ if (import.meta.main) {
     const response = once(process, "message");
     process.send(message);
     const [answer] = await response;
-    assert.equal(answer.id, message.effect.id);
+    assert.equal(answer.id, message.id ?? message.effect.id);
     return answer;
   }
 

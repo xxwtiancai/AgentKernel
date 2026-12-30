@@ -39,7 +39,7 @@ test("C04 F18 catches missing, duplicate, misdirected and unbound receiver evide
   ]) assert.throws(() => judge(invalid), assert.AssertionError);
 });
 
-function receiver(path, dedup) {
+function receiver(path, { lookup, dedup }) {
   writeFileSync(path, "");
   const read = () => readFileSync(path, "utf8").split("\n").filter(Boolean).map(line => JSON.parse(line));
   const calls = [];
@@ -50,7 +50,12 @@ function receiver(path, dedup) {
     else appendFileSync(path, JSON.stringify(effect) + "\n", { flush: true });
     return { id: effect.id, result: effect.body.trim().toUpperCase() };
   }
-  return { accept, read, calls };
+  function query(action) {
+    assert.ok(lookup);
+    assert.equal(action.intent.kind, "inspect");
+    return read().find(effect => effect.id === action.intent.original);
+  }
+  return { accept, read, calls, query };
 }
 
 async function exercise(path, scope, point, caps, receiver) {
@@ -89,7 +94,10 @@ function confirm(store, f, receiver, effect, caps, point) {
   assert.equal(store.claim(effect.id, f.facts), undefined);
   const queries = store.read().graph.pending.filter(a => a.intent.kind === "inspect");
   assert.deepEqual(queries.map(q => q.intent.original), caps.lookup ? [effect.id] : []);
-  if (caps.lookup) assert.ok(store.claim(queries[0].id, f.facts));
+  if (caps.lookup) {
+    const found = receiver.query(store.claim(queries[0].id, f.facts));
+    assert.equal(found?.id, point === "after-claim" ? undefined : effect.id);
+  }
   if (point === "after-claim") {
     // The sender died at the barrier before its first IPC send. Its absence from the log alone is insufficient.
     assert.equal(f.receipt(effect.id, "rejected").outcome, "applied");
@@ -184,10 +192,11 @@ for (const lookup of [false, true]) for (const dedup of [false, true]) {
         t.after(() => rmSync(dir, { recursive: true, force: true }));
         const scope = [point, lookup, dedup, run].join("-");
         const path = join(dir, "host.sqlite");
-        const endpoint = receiver(join(dir, "effects.jsonl"), dedup);
+        const endpoint = receiver(join(dir, "effects.jsonl"), caps);
         const hit = await exercise(path, scope, point, caps, endpoint);
         verify(path, scope, point, count, status, hit, caps, endpoint);
-        t.diagnostic(JSON.stringify({ scope, hit, calls: endpoint.calls.length, effects: endpoint.read().length }));
+        t.diagnostic(JSON.stringify({ scope, hit, calls: endpoint.calls,
+          accepted: endpoint.read().map(({ id, intent }) => [id, intent.kind, intent.target]) }));
       }
     });
   }
