@@ -10,6 +10,7 @@ assert.equal(process.cwd(), "/work");
 assert.deepEqual(Object.keys(process.env).sort(), ["HOME", "PATH"]);
 assert.equal(process.permission.has("child"), false);
 assert.equal(process.permission.has("fs.write", "/app"), false);
+assert.equal(process.permission.has("fs.write", "/work/effects.jsonl"), true);
 assert.equal(process.permission.has("fs.read", "/private"), false);
 assert.throws(() => readFileSync("/private/control"), { code: "ERR_ACCESS_DENIED" });
 
@@ -23,9 +24,9 @@ for await (const bytes of process.stdin) {
 const packet = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(data));
 const name = JSON.parse(packet).operation.task;
 assert.ok(scenarios.includes(name));
-const record = (event, details) => appendFileSync("effects.jsonl",
+const record = (event, details) => appendFileSync("/work/effects.jsonl",
   JSON.stringify({ event, name, pid: process.pid, uid: process.getuid(), ...details }) + "\n", { flush: true });
-const generation = existsSync(name + ".committed") ? 2 : 1;
+const generation = existsSync("/work/" + name + ".committed") ? 2 : 1;
 const auth = authority(operation(name), generation);
 const db = new DatabaseSync("/work/receipts.sqlite");
 db.exec("PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL");
@@ -54,7 +55,7 @@ function summarize(input, task) {
     const { count, sum } = totals.get(status);
     return [status, count, sum].join("\t") + "\n";
   }).join(""));
-  writeFileSync(name + ".tsv", output, { flag: "wx", flush: true });
+  writeFileSync("/work/" + name + ".tsv", output, { flag: "wx", flush: true });
   record("write", { task, digest: hash(output) });
   return output;
 }
@@ -73,7 +74,7 @@ if (reply) {
   const { observation, digest } = JSON.parse(reply);
   assert.equal(observation.kind, "report");
   if (generation === 1) {
-    writeFileSync(name + ".committed", observation.remoteTask, { flag: "wx", flush: true });
+    writeFileSync("/work/" + name + ".committed", observation.remoteTask, { flag: "wx", flush: true });
     record("committed", { task: observation.remoteTask, digest });
     if (name !== "normal") process.kill(process.pid, "SIGKILL");
   }
