@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
 import { alias, digest, gateway, system } from "./gateway.mjs";
 
 export function finalReply(rows, prompt, observed) {
@@ -54,13 +54,16 @@ export function geminiClient({ home, binary, cwd, log, observe }) {
       started = true;
       const signal = AbortSignal.any([execution.signal, AbortSignal.timeout(1_140_000)]);
       signal.throwIfAborted();
+      assert.equal(process.env.GITHUB_ACTIONS, "true");
+      assert.equal(realpathSync(cwd), join(dirname(realpathSync(home)), "project"));
+      assert.deepEqual(readdirSync(cwd), []);
       const systemFile = setup(home);
       const local = await gateway(log, prompt, signal);
       try {
         const child = spawn(binary, ["--model", alias, "--output-format", "stream-json", "--prompt", prompt], {
           cwd, detached: true, stdio: ["ignore", "pipe", "pipe"],
           env: { HOME: home, PATH: process.env.PATH, CI: "true", NO_COLOR: "1", GEMINI_SYSTEM_MD: systemFile,
-            GOOGLE_GEMINI_BASE_URL: local.url, GOOGLE_GENAI_API_VERSION: "v1beta" },
+            GEMINI_CLI_TRUST_WORKSPACE: "true", GOOGLE_GEMINI_BASE_URL: local.url, GOOGLE_GENAI_API_VERSION: "v1beta" },
         });
         const exit = once(child, "close");
         function stop() {
