@@ -38,13 +38,17 @@ export function changeClaimPolicy(db: OrchestrationDb, owner: Owner, expected: n
   return revision;
 }
 
-export function requireClaimActor(db: OrchestrationDb, runId: string, creator: DispatchCreator) {
+export function requireClaimSession(db: OrchestrationDb, runId: string, session: string | null | undefined) {
   const slot = claims.get(db)?.get(runId);
   if (slot?.policy?.mode === "managed") {
     if (!db.db.isTransaction) throw new Error("Missing Orca claim transaction");
-    requireConsumer(db, slot.owner, creator.kind === "system" ? null : creator.orcaSessionId);
+    requireConsumer(db, slot.owner, session);
   }
   return slot;
+}
+
+export function requireClaimActor(db: OrchestrationDb, runId: string, creator: DispatchCreator) {
+  return requireClaimSession(db, runId, creator.kind === "system" ? null : creator.orcaSessionId);
 }
 
 export function decideStart(db: OrchestrationDb, task: TaskRow, gates: DecisionGateRow[],

@@ -21,6 +21,7 @@ ff1b611f80580d49f4b97e93a97b24eb050b0671b26b8afe16341fab699112f3  LICENSE
 6c67342f23c196d91f323f1a7b93d413942edc3bbe226fab6a83d66db10ca3c2  pnpm-lock.yaml
 1ea7a99302c012fe70cef29a3a0d08698d36e596c281d0925e02047e2e0aafef  $db/tasks/task-start-claim.ts
 c10381685a0e09c4fcbcd8d1ee57873b2a4c992a405d49193328837f939d6f00  $db/worker-dispatch/worker-dispatch-start.ts
+54b8607c06d732f0be83a7787cb7c2c6aea78872c2360b25a13d5f1c1a0a95b6  $db/worker-dispatch/worker-dispatch-authority.ts
 224e4d0a5b43841c645d54ca6d3f0aee4e0fadea7c777fea0ece46223c7f369b  $db/remote-owned/remote-placements.ts
 2e607e6b7560d25bc21cda8d0bce050895783de3bd5305d0c6a1e633af7abd9c  $db/dispatch-context/worker-report-settlement.ts
 655e80b5a86b20dcf0bdbcb2d1d0db690065a51583867a0ebb3c0292ac50bd2a  $db/messages/role-mailbox-delivery.ts
@@ -77,6 +78,11 @@ measure() {
     --clear-groups --no-new-privs /usr/bin/env -i "PATH=$PATH" "HOME=$work/home-$mode" "OUT=$OUT" CI=true \
     /usr/bin/time -o "$OUT/$mode.time" -f 'seconds=%e maxRSSKiB=%M status=%x' \
     timeout -k 5s 300s node trace.mjs "$mode"
+  if [[ $mode == claim || $mode == both ]]; then
+    for index in 0 1 2; do
+      cp "data/$mode-$index.db.effects" "$OUT/$mode.json.$index.effects"
+    done
+  fi
   node "$here/grade.mjs" "$mode" "$OUT/$mode.json" "${2:-}" | tee "$OUT/$mode-verdict.json"
   (cd "$OUT" && sha256sum "$mode.json" > "$mode.sha256")
 }
@@ -105,6 +111,6 @@ for mode in off shadow claim mail both; do
   measure "$mode" "$OUT/native.json"
 done
 git -C "$host" apply -R "$here/claim.patch" "$here/../local/mailbox.patch"
-for f in tasks/task-start-claim worker-dispatch/worker-dispatch-start remote-owned/remote-placements messages/role-mailbox-delivery; do
+for f in tasks/task-start-claim worker-dispatch/worker-dispatch-{start,authority} remote-owned/remote-placements messages/role-mailbox-delivery; do
   cmp "$host/$db/$f.ts" "$HOST_SRC/$db/$f.ts"
 done

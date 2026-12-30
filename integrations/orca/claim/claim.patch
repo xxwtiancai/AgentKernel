@@ -82,3 +82,19 @@ diff --git a/src/main/runtime/orchestration/db/remote-owned/remote-placements.ts
      const creator = resolveRemotePlacementCreator(db, link.run_id, params)
      db.db
        .prepare(
+diff --git a/src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-authority.ts b/src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-authority.ts
+--- a/src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-authority.ts
++++ b/src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-authority.ts
+@@ -1,3 +1,4 @@
++import { requireClaimSession } from '../tasks/agentkernel-claim'
+ import { OrchestrationStore } from '../orchestration-store'
+ import { OrchestrationError } from '../../orchestration-error'
+ import { dispatchAssigneeOrcaSessionId } from '../../addressing/session-lineage/dispatch-assignee-orca-session-id'
+@@ -38,6 +39,7 @@
+             `Dispatch ${params.dispatchId} is not starting.`
+           )
+         }
++        requireClaimSession(this.orchestration, dispatch.run_id, dispatch.creator_orca_session_id)
+         // A terminal this start created binds only the process its custody recorded, never a replacement.
+         const custody = this.orchestration.workerTerminals.getWorkerTerminalResourceByOwner(
+           params.dispatchId
