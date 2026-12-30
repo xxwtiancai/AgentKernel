@@ -162,3 +162,70 @@ test("F10 a cutover keeps pending work visible only at the new projection genera
   assert.equal(view.replay(current).kind, "blocked");
   assert.equal(view.sync(previous).view.counts.ready, 1);
 });
+
+function currentWriter(t) {
+  const { db, open, dispatch } = fixture(t);
+  const { watermark } = backupStore(db, scope, facts(1));
+  const current = migrateStore(db, { kind: "upgrade", id: "cutover", expected: watermark }, transfer(1));
+  const other = open();
+  const row = () => other.prepare("SELECT revision, data FROM agentkernel_v2 WHERE scope=?").get(scope);
+  const install = snapshot => {
+    assert.equal(other.prepare("UPDATE agentkernel_v2 SET revision=?, data=? WHERE scope=?")
+      .run(snapshot.revision, snapshot.data, scope).changes, 1);
+  };
+  return { db, open, current, writer: openStore(db, scope, { watermark: current }), action: dispatch.id, row, install };
+}
+
+test("F10 a live writer rejects a same-generation rollback and a changed same-revision snapshot", t => {
+  const f = currentWriter(t);
+  const before = f.row();
+  assert.equal(f.writer.claim(f.action, facts(2)).state, "inflight");
+  const committed = f.row();
+  const changed = JSON.parse(committed.data);
+  changed.domain.graph.pending[0].state = "ready";
+  for (const replacement of [before, { ...committed, data: JSON.stringify(changed) }]) {
+    f.install(replacement);
+    assert.throws(() => f.writer.claim(f.action, facts(2)), { code: "conflict" });
+    assert.throws(() => f.writer.apply(submit("unexpected"), facts(2, "owner")), { code: "conflict" });
+    assert.throws(() => f.writer.recover(facts(2)), { code: "conflict" });
+    assert.deepEqual(f.row(), replacement);
+  }
+  f.install(committed);
+  assert.equal(f.writer.claim(f.action, facts(2)), undefined);
+});
+
+test("F16 a peer claim and rewind between reads requires fresh independent evidence", t => {
+  const f = currentWriter(t);
+  const old = f.row();
+  let trusted = f.current;
+  const peer = openStore(f.open(), scope, { watermark: f.current, getWatermark: () => trusted });
+  assert.equal(f.writer.claim(f.action, facts(2)).state, "inflight");
+  const committed = f.row();
+  trusted = backupStore(f.db, scope, facts(2)).watermark;
+  f.install(old);
+  assert.throws(() => peer.claim(f.action, facts(2)), { code: "conflict" });
+  assert.throws(() => peer.apply(submit("unexpected"), facts(2, "owner")), { code: "conflict" });
+  assert.throws(() => peer.recover(facts(2)), { code: "conflict" });
+  assert.deepEqual(f.row(), old);
+  f.install(committed);
+  assert.equal(peer.claim(f.action, facts(2)), undefined);
+  trusted = undefined;
+  assert.throws(() => peer.recover(facts(2)));
+  trusted = backupStore(f.db, scope, facts(2)).watermark;
+  assert.equal(peer.recover(facts(2)).graph.tasks[0].status, "uncertain");
+});
+
+test("F16 host savepoints follow the outer transaction on a migrated live handle", t => {
+  const { db, writer, row, action } = currentWriter(t);
+  const initial = row();
+  db.exec("BEGIN IMMEDIATE");
+  for (const name of ["B", "C"]) assert.equal(writer.apply(submit(name), facts(2, "owner")).outcome, "applied");
+  assert.deepEqual(row(), initial);
+  db.exec("ROLLBACK");
+  assert.deepEqual(row(), initial);
+  db.exec("BEGIN IMMEDIATE");
+  assert.equal(writer.apply(submit("D"), facts(2, "owner")).outcome, "applied");
+  db.exec("COMMIT");
+  assert.deepEqual(writer.read().graph.tasks.map(task => task.id), ["A", "D"]);
+  assert.equal(writer.claim(action, facts(2)).state, "inflight");
+});

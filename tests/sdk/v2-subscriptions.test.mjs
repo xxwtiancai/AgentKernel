@@ -256,3 +256,103 @@ if (Number(process.versions.node.split(".")[0]) >= 24) {
     assert.equal(h.read().graph.mail.find(m => m.id === delivery.intent.message).delivery, "suppressed");
   });
 }
+
+if (Number(process.versions.node.split(".")[0]) >= 24) {
+  async function stored(t, route) {
+    const { openStore } = await import("agentkernel-scheduler/sqlite");
+    const dir = mkdtempSync(join(tmpdir(), "stop-notice-"));
+    const file = join(dir, "host.sqlite");
+    let store = openStore(file, scope);
+    t.after(() => { store.close(); rmSync(dir, { recursive: true, force: true }); });
+    const h = harness(store, route);
+    h.send("A", subscribe("watch", "B"));
+    return {
+      ...h,
+      claim: action => store.claim(action.id, h.facts()),
+      stop: task => h.send("owner", { kind: "stop", task, epoch: 0 }),
+      receipt: (action, evidence) => h.send(host, { kind: "receipt", action: action.id, evidence }),
+      restart() {
+        store.close();
+        store = openStore(file, scope);
+        h.reopen(store);
+        store.recover(h.facts());
+      },
+    };
+  }
+
+  test("F06 a committed result survives stop and restart without waking a subscriber", async t => {
+    const h = await stored(t, "wake");
+    h.finish(h.run("done")[0]);
+    assert.equal(h.stop("done").outcome, "applied");
+    h.restart();
+    assert.deepEqual(h.send(host, tick).actions, []);
+    const { graph } = h.read();
+    assert.equal(graph.tasks.find(task => task.id === "done").result, "done result");
+    assert.equal(graph.mail.find(m => m.kind === "result").delivery, "suppressed");
+    assert.equal(graph.mail.some(m => m.to === "A"), false);
+    assert.equal(graph.attempts.some(a => a.grant), false);
+  });
+
+  for (const route of ["queue", "wake"]) {
+    for (const issued of [false, true]) {
+      test("F09 stopping one result preserves its sibling in a " +
+          (issued ? "ready" : "pending") + " " + route + " batch after restart", async t => {
+        const h = await stored(t, route);
+        const [first, second] = h.run("one", "two");
+        h.finish(first);
+        h.finish(second);
+        const retained = h.read().graph.mail.find(m => m.task === "one" && m.kind === "result");
+        const previous = issued ? h.send(host, tick).actions[0] : null;
+        if (issued) assert.ok(previous);
+        assert.equal(h.stop("two").outcome, "applied");
+        h.restart();
+        if (previous) assert.equal(h.claim(previous), undefined);
+        assert.equal(h.read().graph.attempts.some(a => a.grant), false);
+        const actions = h.send(host, tick).actions;
+        assert.equal(actions.length, 1);
+        const [action] = actions;
+        const mid = intent => intent.kind === "deliver" ? intent.message : intent.messageIds[0];
+        const notice = h.read().graph.mail.find(m => m.id === mid(action.intent));
+        assert.deepEqual(JSON.parse(notice.body),
+          [{ task: "one", attempt: retained.attempt, message: retained.id, outcome: "succeeded" }]);
+        if (previous) {
+          assert.notEqual(mid(previous.intent), notice.id);
+          assert.equal(h.receipt(previous, "accepted").outcome, "stale");
+        }
+        const delivered = h.accept(action);
+        if (route === "wake") h.finish(delivered);
+        assert.deepEqual(h.send(host, tick).actions, []);
+        assert.equal(h.read().graph.mail.find(m => m.id === notice.id).delivery, "accepted");
+      });
+    }
+  }
+
+  for (const evidence of ["accepted", "rejected"]) {
+    test("F06 an unknown mixed delivery waits for " + evidence + " evidence before any replacement", async t => {
+      const h = await stored(t, "queue");
+      const [first, second] = h.run("one", "two");
+      h.finish(first);
+      h.finish(second);
+      const [prior] = h.send(host, tick).actions;
+      assert.ok(h.claim(prior));
+      h.restart();
+      h.stop("one");
+      h.restart();
+      assert.deepEqual(h.send(host, { kind: "redeliver", action: prior.id, validUntilMs: 10 }).actions, []);
+      assert.deepEqual(h.send(host, tick).actions, []);
+      assert.equal(h.claim(prior), undefined);
+      assert.equal(h.receipt(prior, evidence).outcome, "applied");
+      const actions = h.send(host, tick).actions;
+      assert.equal(actions.length, evidence === "accepted" ? 0 : 1);
+      if (evidence === "rejected") {
+        const [action] = actions;
+        const notice = h.read().graph.mail.find(m => m.id === action.intent.message);
+        const original = h.read().graph.mail.find(m => m.kind === "result" && m.task === "two");
+        assert.deepEqual(JSON.parse(notice.body).map(item => item.message), [original.id]);
+        h.accept(action);
+      }
+      assert.equal(h.receipt(prior, "accepted").outcome, "stale");
+      assert.deepEqual(h.send(host, tick).actions, []);
+    });
+  }
+}
