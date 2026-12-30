@@ -50,7 +50,11 @@ export class Scheduler {
     this.#expire();
     for (const queue of this.#queues.values()) {
       for (const ticket of queue) {
-        if (ticket.weight > limit) throw new RangeError("limit would strand a waiting request");
+        if (ticket.weight > limit) {
+          // Expiring a reservation may have unblocked work under the still-current limit.
+          this.#drain();
+          throw new RangeError("limit would strand a waiting request");
+        }
       }
     }
     this.#limit = limit;

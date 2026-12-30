@@ -217,3 +217,21 @@ test("P48 rotate the previous winner behind all newly eligible tenants", async (
   await Promise.all([first, ...waiting]);
   assert.deepEqual(events, ["B", "C", "D", "A"]);
 });
+
+test("P48 a rejected resize still wakes work behind an expired reservation", async () => {
+  const q = new Scheduler(3, { waitTimeoutMs: 300 });
+  const hold = gate();
+  const first = q.run("A", () => hold.promise);
+  const expired = assert.rejects(q.run("B", () => assert.fail("expired"), { weight: 3 }),
+    { code: "queue_timeout" });
+  const blocker = new Int32Array(new SharedArrayBuffer(4));
+  Atomics.wait(blocker, 0, 0, 200);
+  const next = q.run("C", () => 7, { weight: 2 });
+  assert.equal(q.status().waiting, 2);
+  Atomics.wait(blocker, 0, 0, 130);
+  assert.throws(() => q.resize(1), RangeError);
+  assert.deepEqual(q.status(), { limit: 3, used: 3, running: 2, waiting: 0 });
+  assert.equal(await next, 7);
+  hold.release();
+  await Promise.all([first, expired]);
+});
