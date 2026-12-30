@@ -121,7 +121,13 @@ const requests = yield* ProviderContinuationRequests;
       assert.deepEqual(owner(final).delegatedCompletion.delivery, currentMessage);
       assert.equal(deliveries(final).length, 1);
       assert.equal(deliveries(final)[0].id, currentMessage.messageId);
-      assert.throws(() => switchCohort(requests, parentThreadId, claim.generation, "kernel"), { code: "stale" });
+      let staleCode;
+      try {
+        switchCohort(requests, parentThreadId, claim.generation, "kernel");
+      } catch (error) {
+        staleCode = (error as { code?: string }).code;
+      }
+      assert.equal(staleCode, "stale");
       trace.lateRejected = true;
       trace.active = currentClaim(requests, parentThreadId, "delivery").generation;
       trace.after = (yield* snapshot)[0];
