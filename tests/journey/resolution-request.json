@@ -1,0 +1,10 @@
+{
+  "purpose": "AgentKernel G5 isolated conflict resolution",
+  "baseline": "3efcb0dbcdc013af8b4b098a7b71d618d60f7fde",
+  "operation": "apply",
+  "target": "refs/heads/delivery",
+  "path": "review.md",
+  "previousSha256": "63d31032fef5a769f35642f58eb6b6ba0bd4829b6c437eb5317be58d45d77b7b",
+  "resolvedSha256": "14424e2663bf177e4ed6781176961d02b35c139aa7876e1641d9bf90524fd8e0",
+  "uses": 1
+}

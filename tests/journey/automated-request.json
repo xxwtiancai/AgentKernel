@@ -1,0 +1,10 @@
+{
+  "purpose": "AgentKernel isolated policy control",
+  "baseline": "3efcb0dbcdc013af8b4b098a7b71d618d60f7fde",
+  "operation": "apply",
+  "target": "refs/heads/policy-check",
+  "path": "artifacts.md",
+  "previousSha256": "79f70c31a9a7713117e0de06c63af310ec92ff0ea097a225048642e1fb504001",
+  "resolvedSha256": "e3688fb5170265155cefe54d606b21096ab46a4d64f0290e91bffe648b1caa6c",
+  "uses": 1
+}
