@@ -18,7 +18,7 @@ if (process.argv[2] === "shadow") {
   replace(test, anchor, `import { writeFileSync as saveTrace } from "node:fs";
 import { execFileSync as readFiles } from "node:child_process";
 ${anchor}`);
-  const db = "Layer.provide(SqlitePersistence.layerMemory),\n  // Exposed so tests";
+  const db = "Layer.provide(SqlitePersistence.layerMemory),\n  Layer.provide(layerCheckpointStoreTest),\n  // Exposed so tests";
   replace(test, db, db.replace("Layer.provide(", "Layer.provideMerge("));
   const entry = '        yield* orchestrator.dispatch({\n          type: "queued-run.edit",';
   replace(test, entry, `

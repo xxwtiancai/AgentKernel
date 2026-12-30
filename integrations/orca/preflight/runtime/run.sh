@@ -29,6 +29,7 @@ export PATH="$work/tools/node_modules/.bin:$PATH"
 [[ $(pnpm --version) == 12.18.0 ]]
 pnpm --version >> "$OUT/sources.txt"
 timeout 20m pnpm install --frozen-lockfile --ignore-scripts --filter 'orca...'
+timeout 10m node config/scripts/workspace-package-build/build-workspace-packages.mjs
 testfile=src/main/runtime/agentkernel-g6a.test.ts
 test ! -e "$testfile"
 cp "$here/service.test.ts" "$testfile"
