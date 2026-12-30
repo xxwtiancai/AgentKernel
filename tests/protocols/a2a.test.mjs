@@ -34,7 +34,8 @@ async function fixture(t) {
   async function control(update) {
     const ack = once(agent, "message");
     agent.send(update);
-    assert.deepEqual(await ack, ["updated"]);
+    const [reply] = await ack;
+    assert.equal(reply, "updated");
   }
   const events = () => existsSync(journal) ? readFileSync(journal, "utf8").trim().split("\n").map(JSON.parse) : [];
   return { ...open(), open, events, control };

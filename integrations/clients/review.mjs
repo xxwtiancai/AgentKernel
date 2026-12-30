@@ -15,9 +15,11 @@ const queue = [{ name: "Alpha", ready: false, order: id - 10 },
   { name: "Gamma", ready: true, order: id }];
 if (sample === "fresh" && randomInt(2)) [queue[1].order, queue[2].order] = [queue[2].order, queue[1].order];
 const prompt = [
-  "Remove every job with ready=false. Compare the order numbers of ALL remaining jobs.",
-  "Pick the minimum number, regardless of the row order. Return only the corresponding name.",
-  ...queue.map(job => "order=" + job.order + " ready=" + job.ready + " name=" + job.name),
+  "The rows are unordered. Find the next job by applying this SQL query to the rows below.",
+  "SELECT name FROM jobs WHERE ready = TRUE ORDER BY job_number ASC LIMIT 1",
+  "Sort numerically after filtering. Output just the name of the minimum eligible job.",
+  "name | ready | job_number",
+  ...queue.map(job => [job.name, job.ready ? "TRUE" : "FALSE", job.order].join(" | ")),
 ].join("\n");
 const expected = queue.filter(r => r.ready).sort((a, b) => a.order - b.order)[0].name;
 const report = { name, model, queue, sample, prompt: hash(prompt), phase: "start", ok: false };
