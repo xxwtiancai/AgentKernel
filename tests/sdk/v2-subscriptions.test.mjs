@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { createDomain, createRoster, decide, updateRoster } from "agentkernel-scheduler/v2";
+
+const scope = "build";
+const host = "@host";
+const tick = { kind: "tick" };
+const subscribe = (id, source, more = {}) => ({
+  kind: "subscribe", id, source, mode: "continuous", outcomes: ["succeeded", "failed"], limit: 2, ...more,
+});
+
+function harness(store, route = "queue") {
+  let roster = createRoster(scope);
+  let domain = createDomain(scope);
+  let seq = 0;
+  function admin(op) {
+    roster = updateRoster(roster, op, { admin: true, scope, revision: roster.revision, nowMs: 1 });
+  }
+  function joinMember(id, generation, observe) {
+    const permissions = [{ action: "report", target: id, generation }];
+    for (const target of ["A", "B", "owner"]) {
+      if (target !== id) permissions.push({ action: "delegate", target, generation: 1 });
+      if (observe && target !== id) permissions.push({ action: "observe", target, generation: 1 });
+    }
+    admin({ kind: "join", member: {
+      id, role: id, instance: id + generation, generation, permissions, visibility: "managed",
+    } });
+  }
+  for (const id of ["A", "B", "owner"]) joinMember(id, 1, id !== "owner");
+  const read = () => store ? store.read() : domain;
+  const facts = (actor = host) => {
+    const members = roster.members.filter(m => m.leftAtRevision === undefined);
+    const caller = members.find(m => m.id === actor);
+    const targets = Object.fromEntries(members.map(m => [m.id, { state: "idle", instance: m.instance,
+      caps: { routes: m.id === "owner" ? [] : [route], cancel: true, dedup: true, lookup: true } }]));
+    return { mode: "L2", namespace: "build", principal: actor, instance: caller?.instance ?? host,
+      memberGeneration: caller?.generation, roster, authorized: true, generation: 1,
+      policy: "local", nowMs: 1, capacity: 8, targets };
+  };
+  function send(actor, fact, id = String(++seq)) {
+    const event = { scope, schema: 2, actor, id, fact };
+    const result = store ? store.apply(event, facts(actor)) : decide(domain, event, facts(actor));
+    domain = result.next;
+    return result;
+  }
+  function accept(action) {
+    if (store) assert.ok(store.claim(action.id, facts()));
+    assert.equal(send(host, { kind: "receipt", action: action.id, evidence: "accepted" }).outcome, "applied");
+    return action.intent;
+  }
+  function run(...names) {
+    for (const name of names) {
+      send("owner", { kind: "submit", task: name, lane: name, input: name, to: "B", after: [] });
+    }
+    return send(host, tick).actions.filter(a => a.intent.kind === "start").map(accept);
+  }
+  function finish(turn, outcome = "succeeded") {
+    const { target, attempt, grant } = turn;
+    const report = { kind: "report", attempt, grant, outcome, result: turn.task + " result" };
+    const committed = send(target, report);
+    assert.equal(committed.outcome, "applied");
+    send(host, { kind: "release", grant });
+    return committed;
+  }
+  function replace(id) {
+    admin({ kind: "leave", id });
+    joinMember(id, 2, true);
+  }
+  return { send, accept, run, read, finish, replace, facts, reopen(next) { store = next; } };
+}
+
+test("R12 mutual subscriptions wake once for a real completion and never bounce the receipt", () => {
+  const h = harness(undefined, "wake");
+  h.send("A", subscribe("watch-b", "B"));
+  h.send("B", subscribe("watch-a", "A"));
+  const [left, right] = h.run("one", "two");
+  h.finish(right);
+  h.finish(left);
+  const actions = h.send(host, tick).actions;
+  assert.equal(actions.length, 1);
+  const notice = h.accept(actions[0]);
+  assert.equal(notice.kind, "start");
+  assert.equal(notice.target, "A");
+  assert.equal(notice.messageIds.length, 1);
+  const mail = h.read().graph.mail.find(m => m.id === notice.messageIds[0]);
+  const originals = h.read().graph.mail.filter(m => m.kind === "result");
+  assert.equal(mail.kind, "note");
+  assert.deepEqual(JSON.parse(mail.body).map(item => item.message), originals.map(m => m.id));
+  assert.deepEqual(JSON.parse(mail.body).map(item => item.task), ["two", "one"]);
+  h.finish(notice);
+  assert.deepEqual(h.send(host, tick).actions, []);
+  assert.equal(h.read().graph.mail.filter(m => m.to === "B").length, 0);
+});
+
+test("M05.3 approval and real questions separate result batches without answering either", () => {
+  const h = harness();
+  h.send("A", subscribe("watch-b", "B"));
+  const [first, second, failing] = h.run("one", "two", "three");
+  h.finish(first);
+  h.send("owner", { kind: "submit", task: "publish", lane: "deploy", to: "B", input: "publish", after: [] });
+  h.send("owner", { kind: "gate", task: "publish", id: "gate", to: "A", epoch: 0 });
+  const question = { kind: "question", id: "Q", task: second.task, attempt: second.attempt,
+    from: "B", to: "A", body: "Which file?" };
+  const asked = h.send("B", { kind: "post", mail: question });
+  assert.deepEqual(asked.actions.map(a => a.intent.message), ["Q"]);
+  h.finish(second);
+  h.finish(failing, "failed");
+  const notices = h.send(host, tick).actions.map(a =>
+    h.read().graph.mail.find(m => m.id === a.intent.message));
+  assert.deepEqual(notices.map(m => JSON.parse(m.body).map(item => [item.task, item.outcome])),
+    [[["one", "succeeded"]], [["two", "succeeded"]], [["three", "failed"]]]);
+  assert.equal(h.read().gates[0].answer, undefined);
+  assert.equal(h.read().graph.mail.some(m => m.kind === "answer"), false);
+  assert.equal(h.read().graph.tasks.find(t => t.id === "publish").status, "blocked");
+});
+
+test("M05.3 once consumes only a matching completion and continuous batches have a strict limit", () => {
+  const h = harness();
+  h.send("A", subscribe("successes", "B", { outcomes: ["succeeded"] }));
+  h.send("A", subscribe("first-failure", "B", { mode: "once", outcomes: ["failed"] }));
+  const turns = h.run("a", "b", "c", "d", "e");
+  for (const [index, turn] of turns.entries()) h.finish(turn, index >= 3 ? "failed" : "succeeded");
+  const actions = h.send(host, tick).actions;
+  const batches = actions.map(a => JSON.parse(h.read().graph.mail.find(m => m.id === a.intent.message).body));
+  assert.deepEqual(batches.map(items => items.map(item => item.task)), [["a", "b"], ["c"], ["d"]]);
+  for (const action of actions) h.accept(action);
+  assert.deepEqual(h.send(host, tick).actions, []);
+});
+
+test("M05.3 subscriptions require live observation grants and cannot survive member replacement", () => {
+  const h = harness();
+  assert.throws(() => h.send("owner", subscribe("spy", "B")));
+  assert.throws(() => h.send("A", subscribe("self", "A")));
+  assert.throws(() => h.send("A", subscribe("empty", "B", { outcomes: [] })));
+  assert.throws(() => h.send("A", subscribe("zero", "B", { limit: 0 })));
+  const watch = subscribe("watch-b", "B");
+  assert.equal(h.send("A", watch, "subscribe").outcome, "applied");
+  assert.equal(h.send("A", watch, "subscribe").outcome, "duplicate");
+  assert.throws(() => h.send("B", { kind: "unsubscribe", id: watch.id }));
+  const [turn] = h.run("one");
+  h.finish(turn);
+  h.replace("A");
+  assert.deepEqual(h.send(host, tick).actions, []);
+  assert.equal(h.read().graph.mail.some(m => m.to === "A"), false);
+});
+
+if (Number(process.versions.node.split(".")[0]) >= 24) {
+  test("M05.3 SQLite reopens a pending batch, then rechecks revocation before a delivery claim", async t => {
+    const { openStore } = await import("agentkernel-scheduler/sqlite");
+    const directory = mkdtempSync(join(tmpdir(), "subscriptions-"));
+    const path = join(directory, "db");
+    let store = openStore(path, scope);
+    t.after(() => { store.close(); rmSync(directory, { recursive: true, force: true }); });
+    const h = harness(store);
+    h.send("A", subscribe("watch", "B"));
+    h.finish(h.run("one")[0]);
+    store.close();
+    store = openStore(path, scope);
+    h.reopen(store);
+    const [delivery] = h.send(host, tick).actions;
+    assert.equal(delivery.intent.target, "A");
+    h.send("A", { kind: "unsubscribe", id: "watch" });
+    assert.equal(store.claim(delivery.id, h.facts()), undefined);
+    assert.deepEqual(h.send(host, tick).actions, []);
+    assert.equal(h.read().graph.mail.find(m => m.id === delivery.intent.message).delivery, "suppressed");
+  });
+}
