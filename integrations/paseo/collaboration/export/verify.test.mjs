@@ -14,7 +14,7 @@ const quote = /[",]/.test(text);
 const escaped = text.replace(/"/g, '""');`;
 const fix = first.replace('[",]', '[",\\r\\n]');
 const request = JSON.stringify({ decision: "request_changes", note: "one\ntwo", quote: true });
-const approval = JSON.stringify({ decision: "approve", quote: true });
+const approval = JSON.stringify({ before: "request_changes", after: "approve", quote: true });
 const roles = ["codex", "claude", "codex", "claude"];
 const tasks = ["implement", "review", "revise", "confirm"];
 

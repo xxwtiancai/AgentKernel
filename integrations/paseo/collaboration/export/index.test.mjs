@@ -11,7 +11,7 @@ const quote = /[",]/.test(text);
 const escaped = text.replace(/"/g, '""');`;
 const fix = first.replace('[",]', '[",\\r\\n]');
 const request = JSON.stringify({ decision: "request_changes", note: "blue\nsky", quote: true });
-const approval = JSON.stringify({ decision: "approve", quote: true });
+const approval = JSON.stringify({ before: "request_changes", after: "approve", quote: true });
 const read = (dir, name = "export.mjs") => readFileSync(join(dir, name), "utf8");
 
 function fixture(t) {
@@ -137,7 +137,10 @@ test("Counterexample fails on old and reviewed versions, then passes with the ac
   assert.equal(result.reference, proposal);
   assert.equal(result.final, repaired);
   assert.deepEqual(result.witness, { initial: false, reviewed: false, final: true });
-  assert.throws(() => grade(dir, JSON.stringify({ decision: "approve", quote: false })));
+  for (const invalid of [{ before: "approve" }, { after: "request_changes" }, { quote: false }, { extra: true }]) {
+    assert.throws(() => grade(dir, JSON.stringify({ ...JSON.parse(approval), ...invalid })));
+  }
+  assert.throws(() => grade(dir, '{"before":"request_changes","after":"approve","after":"approve","quote":true}'));
   assert.throws(() => grade(dir, request));
 });
 

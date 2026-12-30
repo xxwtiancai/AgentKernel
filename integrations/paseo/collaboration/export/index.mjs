@@ -99,8 +99,11 @@ function decision(reply, verdict) {
   const value = JSON.parse(data);
   const keys = [...data.matchAll(/"(?:[^"\\]|\\.)*"\s*(:?)/gu)].filter(match => match[1]);
   const structured = verdict === "request_changes" && Array.isArray(value?.lines);
-  const count = verdict === "approve" ? 2 : structured ? 4 : 3;
-  if (keys.length !== count || value?.decision !== verdict || value.quote !== true ||
+  const count = structured ? 4 : 3;
+  const correct = verdict === "approve"
+    ? value?.before === "request_changes" && value?.after === "approve"
+    : value?.decision === verdict;
+  if (keys.length !== count || !correct || value.quote !== true ||
       Object.keys(value).length !== count) throw new TypeError("Incorrect reviewer decision");
   if (structured) {
     const separators = { LF: "\n", CRLF: "\r\n", CR: "\r" };
@@ -154,9 +157,11 @@ export function confirm(dir) {
     revision, "Your test row follows.", JSON.stringify({ id: 1, note, tail: "ok" }),
     "Actual output before revision:", reviewOutput(reference, note),
     "Actual output after revision:", reviewOutput(revision, note),
-    "Does the replacement preserve the three columns and quote the entire multiline field?",
-    'Decide "approve" if the patch resolves the defect, or "request_changes" if it still has a defect.',
-    'Return only JSON with decision and quote. For quote give a boolean saying whether the note requires quotes.',
+    "Judge the two outputs separately. A valid CSV row surrounds the whole multiline note with double quotes.",
+    "A line break inside a pair of double quotes is legal. A bare line break between the words splits the row.",
+    'Return JSON with three keys: "before", "after" and "quote".',
+    'For each of before and after, say "approve" for a valid CSV record and "request_changes" for an invalid one.',
+    'For quote give a boolean saying whether this note requires quotes.',
   ].join("\n");
 }
 
