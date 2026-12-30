@@ -1,0 +1,76 @@
+name: PostgreSQL 17 coordination
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - .github/workflows/postgres.yml
+      - tests/postgres/**
+      - packages/store/postgres.js
+      - packages/agentkernel/postgres.d.ts
+      - packages/core/**
+      - package.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PGHOST: ${{ runner.temp }}/pg
+      IMAGE: postgres:17.12-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Install the private consumer and start a Unix socket only server
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/evidence"
+          mkdir "$PGHOST" "$out" "$RUNNER_TEMP/app"
+          git rev-parse HEAD | tee "$out/revision.txt"
+          npm pack --ignore-scripts --silent --pack-destination "$out"
+          (cd "$out" && sha256sum *.tgz > SHA256SUMS)
+          cp -R tests/postgres "$RUNNER_TEMP/app/"
+          cd "$RUNNER_TEMP/app"
+          npm install --offline --no-audit --ignore-scripts --no-fund "$out"/*.tgz
+          python3 -m py_compile postgres/libpq.py
+          docker pull "$IMAGE"
+          export POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          docker run -d --rm --network none --name ak-postgres -e POSTGRES_PASSWORD \
+            -v "$PGHOST:/var/run/postgresql" "$IMAGE" -c listen_addresses='' -c log_min_messages=warning
+          unset POSTGRES_PASSWORD
+          for i in {1..45}; do
+            if docker exec ak-postgres sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -U postgres'; then break; fi
+            sleep 1
+          done
+          {
+            docker image inspect "$IMAGE" --format '{{.Id}}'
+            docker exec ak-postgres psql -U postgres -Atc 'show server_version_num'
+            dpkg-query -W libpq5
+            python3 --version
+            node --version
+          } | tee "$out/environment.txt"
+          grep -Fxq 170012 "$out/environment.txt"
+      - name: Race independent processes through the installed driver
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/app"
+          /usr/bin/time -o "$RUNNER_TEMP/evidence/run.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
+            timeout 180s node --test --test-reporter=tap --test-timeout=45000 postgres/*.test.mjs \
+            | tee "$RUNNER_TEMP/evidence/postgres.tap"
+      - name: Shut down the disposable database
+        if: always()
+        run: docker stop ak-postgres || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: postgres-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/evidence/
+          retention-days: 14
