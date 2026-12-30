@@ -55,6 +55,7 @@ jobs:
           (cd "$out" && sha256sum -c SHA256SUMS)
           npm install --offline --ignore-scripts --no-audit --no-fund --no-save "$out"/*.tgz
           npm ls --all | tee "$out/dependencies.txt"
+          node --test --test-reporter=tap interleavings/recovery.test.mjs | tee "$out/recovery.tap"
           /usr/bin/time -o "$out/c05.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
             timeout --kill-after=10s 1500s node interleavings/run.mjs "$out" | tee "$out/progress.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
