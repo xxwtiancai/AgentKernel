@@ -56,6 +56,8 @@ export interface Workspaces {
   prepare(owner: string, request: { id: string; base: string }, initialize?: (item: Workspace) => void): Workspace
   capture(owner: string, item: Workspace): Change
   preview(owner: string, item: Workspace, target: string): Preview
+  /** Read an exact historical receipt. The original approval may have expired. */
+  published(item: Workspace, preview: Extract<Preview, { status: "ready" }>, authority: Approval): Publication | undefined
   apply(item: Workspace, preview: Extract<Preview, { status: "ready" }>, authority: Approval): Publication
   rollback(receipt: Publication, authority: Approval): Publication
   release(owner: string, item: Workspace, evidence: { instance: string; stopped: boolean }): Release

@@ -190,34 +190,67 @@ export function openWorkspaces({ repository, root }) {
     return "refs/agentkernel/receipts/" + digest([rootId, token]);
   }
 
-  /** @param {Approval} grant @param {"apply" | "rollback"} op @param {string} target @param {string} version */
-  function authorize(grant, op, target, version) {
+  /** @param {Approval} grant @param {"apply" | "rollback"} op @param {string} target @param {string} version
+   * @param {boolean} [historical] */
+  function authorize(grant, op, target, version, historical = false) {
     if (binding() !== rootId || grant?.allowed !== true || grant.operation !== op ||
         grant.target !== target || grant.version !== version ||
         ![grant.owner, grant.actor, grant.id].every(s => typeof s === "string" && s.trim()) ||
-        !Number.isSafeInteger(grant.expiresAtMs) || grant.expiresAtMs <= Date.now()) refuse("denied");
+        !Number.isSafeInteger(grant.expiresAtMs) || !historical && grant.expiresAtMs <= Date.now()) refuse("denied");
+  }
+
+  /** @param {Approval} grant @param {string} previous */
+  function messageFor(grant, previous) {
+    return "AgentKernel " + grant.operation + " " + digest([grant, previous]);
+  }
+
+  /** @param {Approval} grant @param {string} previous @returns {Publication | undefined} */
+  function receiptFor(grant, previous) {
+    const { owner, actor, target, id: decision } = grant;
+    const current = existing(repo, receiptRef(decision));
+    if (!current) return;
+    if (git(repo, ["show", "-s", "--format=%B", current]).text().trimEnd() !== messageFor(grant, previous)) {
+      refuse("conflict");
+    }
+    const receipt = { owner, actor, decision, target, previous, revision: current };
+    return { ...receipt, version: digest([rootId, receipt]) };
+  }
+
+  /** @param {Workspace} item @param {Extract<Preview,{status:"ready"}>} review @param {Approval} grant */
+  function validatePreview(item, review, grant) {
+    owned(grant.owner, item);
+    const { status, version, ...detail } = review;
+    if (status !== "ready" || item.instance !== review.instance ||
+        digest([rootId, grant.owner, detail]) !== version) refuse("stale");
+  }
+
+  /** @type {Workspaces["published"]} */
+  function published(item, review, grant) {
+    authorize(grant, "apply", review.target, review.version, true);
+    validatePreview(item, review, grant);
+    const receipt = receiptFor(grant, review.previous);
+    if (receipt && git(repo, ["show", "-s", "--format=%T %P", receipt.revision]).text() !==
+        [review.tree, review.previous, review.revision].join(" ")) refuse("conflict");
+    return receipt;
   }
 
   /** @param {Approval} grant @param {string} previous @param {() => {tree: string; parents: string[]}} plan
    * @returns {Publication} */
   function publish(grant, previous, plan) {
-    const { owner, actor, target, id: decision } = grant;
-    const ref = receiptRef(decision);
-    const message = "AgentKernel " + grant.operation + " " + digest([grant, previous]);
-    let current = existing(repo, ref);
-    if (!current) {
-      const { tree, parents } = plan();
-      if (branch(repo, target) !== previous) refuse("stale");
-      const created = oid(git(repo, ["commit-tree", tree, ...parents.flatMap(p => ["-p", p]), "-m", message]).text());
-      const input = ["start", "update " + target + " " + created + " " + previous,
-        "create " + ref + " " + created, "prepare", "commit", ""].join("\n");
-      git(repo, ["update-ref", "--no-deref", "--stdin"], [0, 1, 128], input);
-      current = existing(repo, ref);
-      if (!current) refuse("stale");
-    }
-    if (git(repo, ["show", "-s", "--format=%B", current]).text().trimEnd() !== message) refuse("conflict");
-    const receipt = { owner, actor, decision, target, previous, revision: current };
-    return { ...receipt, version: digest([rootId, receipt]) };
+    const { target, operation, version } = grant;
+    authorize(grant, operation, target, version);
+    const prior = receiptFor(grant, previous);
+    if (prior) return prior;
+    const { tree, parents } = plan();
+    if (branch(repo, target) !== previous) refuse("stale");
+    const created = oid(git(repo, ["commit-tree", tree, ...parents.flatMap(p => ["-p", p]),
+      "-m", messageFor(grant, previous)]).text());
+    const input = ["start", "update " + target + " " + created + " " + previous,
+      "create " + receiptRef(grant.id) + " " + created, "prepare", "commit", ""].join("\n");
+    // Waiting for the writer and computing the preview can exhaust an initially valid grant.
+    authorize(grant, operation, target, version);
+    git(repo, ["update-ref", "--no-deref", "--stdin"], [0, 1, 128], input);
+    return receiptFor(grant, previous) ?? refuse("stale");
   }
 
   /** @type {Workspaces["apply"]} */
@@ -225,9 +258,7 @@ export function openWorkspaces({ repository, root }) {
     authorize(grant, "apply", review.target, review.version);
     if (review.status !== "ready" || item.instance !== review.instance) refuse("stale");
     return transaction(db, () => {
-      owned(grant.owner, item);
-      const { status, version, ...detail } = review;
-      if (digest([rootId, grant.owner, detail]) !== version) refuse("stale");
+      validatePreview(item, review, grant);
       return publish(grant, review.previous, () => {
         const actual = preview(grant.owner, item, review.target);
         if (actual.status !== "ready" || canonical(actual) !== canonical(review)) refuse("stale");
@@ -287,5 +318,5 @@ export function openWorkspaces({ repository, root }) {
     });
   }
 
-  return { prepare, capture, preview, apply, rollback, release, close };
+  return { prepare, capture, preview, published, apply, rollback, release, close };
 }

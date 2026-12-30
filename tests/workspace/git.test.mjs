@@ -261,3 +261,31 @@ for (const operation of ["apply", "rollback"]) {
     assert.equal(git(repository, "rev-parse", target), result.revision);
   });
 }
+
+test("M11.4 reconnect can inspect an expired approval's receipt without authorizing another write", async t => {
+  const { manager, open, repository, base } = fixture(t);
+  const item = manager.prepare(owner, { id: "capture", base });
+  commit(item.directory, "approved change");
+  const review = manager.preview(owner, item, target);
+  const grant = { ...permit(review), expiresAtMs: Date.now() + 1500 };
+  assert.equal(manager.published(item, review, grant), undefined);
+  const receipt = manager.apply(item, review, grant);
+  manager.close();
+  const resumed = open();
+  const reverted = resumed.rollback(receipt, permit(receipt, "rollback"));
+  while (Date.now() < grant.expiresAtMs) {
+    await new Promise(resolve => setTimeout(resolve, grant.expiresAtMs - Date.now() + 5));
+  }
+  assert.throws(() => resumed.apply(item, review, grant), { code: "denied" });
+  const refs = () => git(repository, "for-each-ref", "--format=%(refname) %(objectname)");
+  const before = refs();
+  assert.deepEqual(resumed.published(item, review, grant), receipt);
+  assert.throws(() => resumed.published(item, review, { ...grant, expiresAtMs: grant.expiresAtMs + 1 }),
+    { code: "conflict" });
+  assert.throws(() => resumed.published(item, review, { ...grant, actor: "different" }), { code: "conflict" });
+  assert.throws(() => resumed.published(item, review, { ...grant, allowed: false }), { code: "denied" });
+  assert.throws(() => resumed.published(item, { ...review, revision: reverted.revision }, grant), { code: "stale" });
+  assert.throws(() => resumed.published({ ...item, instance: "another" }, review, grant), { code: "stale" });
+  assert.equal(git(repository, "rev-parse", target), reverted.revision);
+  assert.equal(refs(), before);
+});

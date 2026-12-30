@@ -39,6 +39,8 @@ const receipt = spaces.apply(job, preview, approval);
 
 Only a ready preview can be applied. The driver checks the current candidate and destination again, then records a merge commit with the destination and selected candidate as parents. A [conditional ref transaction](https://git-scm.com/docs/git-update-ref) records the destination and decision receipt together. Repeating the same approved command returns the same receipt. Other candidates and the original checkout are unchanged. The driver never pushes upstream. The host must prevent concurrent checkout of the integration branch and changes to the selected checkout during publication.
 
+The driver checks expiry when accepting the grant, after acquiring the writer, and immediately before issuing the atomic Git reference update. If a response was lost, call `spaces.published(job, preview, approval)` with the exact original values. After verifying the caller's current permission to inspect receipts, this read can use an expired grant. It returns the original publication or `undefined` when no matching receipt exists. It never changes a ref. A historical receipt may belong to a revision that has since been rolled back. An absent receipt does not prove that a separate writer has stopped.
+
 Rollback needs a new decision with `operation: "rollback"`, `version: receipt.version`, a new decision ID, and the same target and owner. Call `spaces.rollback(receipt, approval)`. If the branch still points to the published revision, rollback appends a commit restoring the previous tree. A newer branch head blocks rollback.
 
 ## Cancellation and release
