@@ -1,6 +1,6 @@
 {
   "name": "agentkernel-scheduler",
-  "version": "0.2.0-g5.8",
+  "version": "0.2.0-g5.9",
   "private": true,
   "description": "Delegate agent tasks, route questions and schedule async tools in your application",
   "license": "MIT",
@@ -18,6 +18,18 @@
     "./postgres": {
       "types": "./packages/agentkernel/postgres.d.ts",
       "node": "./packages/store/postgres.js"
+    },
+    "./acp": {
+      "types": "./packages/agentkernel/acp.d.ts",
+      "node": "./packages/protocols/acp.js"
+    },
+    "./a2a": {
+      "types": "./packages/agentkernel/a2a.d.ts",
+      "node": "./packages/protocols/a2a.js"
+    },
+    "./mcp": {
+      "types": "./packages/agentkernel/mcp.d.ts",
+      "node": "./packages/protocols/mcp.js"
     },
     "./workspace": {
       "types": "./packages/agentkernel/workspace.d.ts",
@@ -47,6 +59,7 @@
     "packages/runtime",
     "packages/store",
     "packages/workspace",
+    "packages/protocols",
     "licenses/orca-MIT.txt",
     "licenses/Go.txt",
     "tests/origin/g5/PASEO-LICENSE.txt",
@@ -69,6 +82,8 @@
     "docs/api/triggers.md",
     "docs/api/placement.md",
     "docs/api/workspace.md",
+    "docs/api/a2a.md",
+    "docs/api/mcp.md",
     "docs/api/routing.md",
     "docs/api/allocation.md",
     "docs/api/budget.md",
