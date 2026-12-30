@@ -91,6 +91,7 @@ jobs:
           node built/v2-run.mjs
           node built/v2-lineage.mjs
           node built/v2-mailbox.mjs
+          node built/v2-subscriptions.mjs
       - name: Check JavaScript source types
         if: always()
         shell: bash

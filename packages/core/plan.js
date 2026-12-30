@@ -552,6 +552,9 @@ class Transition {
 
   reservedMessages() {
     const scheduled = new Set();
+    for (const task of this.tasks.values()) {
+      if (task.notice && !terminal(task)) scheduled.add(task.notice);
+    }
     for (const a of this.pending.values()) {
       const intent = a.intent;
       if (intent.kind === "deliver") scheduled.add(intent.message);
@@ -576,7 +579,6 @@ class Transition {
           delete t.question;
         } else scheduled.add(t.question);
       }
-      if (t.notice && !terminal(t)) scheduled.add(t.notice);
     }
     for (const m of this.mail.values()) {
       if (m.delivery !== "pending" || scheduled.has(m.id)) continue;

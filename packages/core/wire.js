@@ -115,6 +115,9 @@ const mail = tagged({
 const job = { to: id, input: text, after: list(id) };
 const requirement = shape({ task: id, condition: oneOf("verdict", "approved"), version: id });
 const fact = tagged({
+  subscribe: { id, source: id, mode: oneOf("once", "continuous"),
+    outcomes: list(oneOf("succeeded", "failed", "cancelled")), limit: count },
+  unsubscribe: { id },
   submit: { ...job, task: id, lane: id, requires: optional(list(requirement)),
     version: optional(id), displayParent: optional(id) },
   dependencies: { ...control, version: id, revision: count, add: list(id), remove: list(id) },

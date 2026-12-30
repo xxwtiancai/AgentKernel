@@ -1,5 +1,6 @@
 import type { Action, Decision, Event, Fact, Mail, Snapshot, Target, Task } from "./coordination.js"
 import type { Roster } from "./membership.js"
+import type { SubscriptionFact, SubscriptionState } from "./subscriptions.js"
 
 export interface Requirement {
   task: string
@@ -14,6 +15,7 @@ interface Review {
   decision: "approve" | "reject"
 }
 type DomainFact =
+  | SubscriptionFact
   | Exclude<Fact, { kind: "submit" | "admit" | "report" | "retry" | "stop" }>
   | { kind: "retry"; task: string; epoch: number; notBeforeMs?: number }
   | { kind: "stop"; task: string; epoch: number }
@@ -70,6 +72,7 @@ interface Receipt {
   revision: number
 }
 export interface Domain {
+  subscriptions?: SubscriptionState
   schema: 2
   generation: number
   graph: Snapshot

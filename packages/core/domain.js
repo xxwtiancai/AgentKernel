@@ -4,6 +4,7 @@ import { choose, deliveryRoute, id, terminal } from "./graph.js";
 import { initialSnapshot, managedPlan } from "./plan.js";
 import { canonical, decodeEvent } from "./wire.js";
 import { active, checkAccess } from "./membership.js";
+import { prepareSubscriptions, recordCompletions, mayNotify } from "./subscriptions.js";
 
 /** @param {Id} scope @param {number} [generation] @returns {Domain} */
 export function createDomain(scope, generation = 1) {
@@ -141,6 +142,10 @@ export function decide(state, input, ctx) {
   /** @type {Fact} */
   let change;
   switch (fact.kind) {
+    case "subscribe":
+    case "unsubscribe":
+      change = { kind: "tick" };
+      break;
     case "submit":
       next.plans = [...state.plans, { task: fact.task, version: fact.version ?? "1",
         ...(ctx.capability && { invocation: structuredClone(ctx.capability.request) }),
@@ -229,6 +234,7 @@ export function decide(state, input, ctx) {
   const actions = [];
   /** @type {Decision["reasons"][number][]} */
   const reasons = [];
+  Object.assign(next, prepareSubscriptions(next, event, ctx));
   const plans = new Map(next.plans.map(p => [p.task, p]));
   /** @param {Task} item @param {(id: Id) => void} visit */
   function blocked(item, visit) {
@@ -243,6 +249,7 @@ export function decide(state, input, ctx) {
 
   /** @param {Mail} mail @param {Task} [work] */
   function canReceive(mail, work) {
+    if (!mayNotify(next, mail.id, ctx)) return false;
     if (!ctx.roster) return true;
     const member = active(ctx.roster, mail.to);
     if (member?.visibility !== "managed") return false;
@@ -282,6 +289,7 @@ export function decide(state, input, ctx) {
     }
     if (!started) break;
   }
+  Object.assign(next, recordCompletions(state, next, event, ctx));
   if (ctx.roster) bindRecipients(next, ctx.roster);
   const previous = new Map(state.endpoints.map(e => [e.action, e]));
   next.endpoints = next.graph.pending.map(({ id: action, intent }) => {
@@ -326,6 +334,7 @@ function bindRecipients(next, roster) {
 
 /** @param {Task} task @param {Domain} state @param {Facts} ctx */
 function canStart(task, state, ctx) {
+  if (task.notice && !mayNotify(state, task.notice, ctx)) return false;
   if (!Object.hasOwn(ctx.targets, task.target)) return false;
   const plan = state.plans.find(p => p.task === task.id);
   if (plan?.notBeforeMs !== undefined && ctx.nowMs < plan.notBeforeMs) return false;
@@ -365,6 +374,7 @@ export function canClaim(domain, action, ctx) {
   if (guard && (!task || task.epoch !== guard.epoch || (guard.attempt && task.current !== guard.attempt))) return false;
   if (intent.kind === "inspect") return target.caps.lookup;
   if (intent.kind === "deliver") {
+    if (!mayNotify(domain, intent.message, ctx)) return false;
     const m = mail.find(m => m.id === intent.message);
     if (!m || m.to !== intent.target || m.delivery !== "pending" || target.state === "held" ||
         !target.caps.routes.includes(intent.route)) return false;
@@ -383,6 +393,7 @@ export function canClaim(domain, action, ctx) {
       !domain.instances.some(t => t.attempt === attempt.id && t.grant === attempt.turnGrant &&
         t.instance === target.instance && t.generation === member?.generation)) return false;
   if (intent.kind === "cancel") return attempt.stopRequested && target.caps.cancel;
+  if (intent.messageIds.some(message => !mayNotify(domain, message, ctx))) return false;
   return !attempt.stopRequested && attempt.phase === "dispatching" && attempt.grant === intent.grant &&
     target.state === "idle" && canStart(task, domain, ctx) && Number.isSafeInteger(ctx.capacity) &&
     attempts.filter(a => a.grant).length <= ctx.capacity;

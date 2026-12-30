@@ -21,7 +21,7 @@ function harness(store, route = "queue") {
   }
   function joinMember(id, generation, observe) {
     const permissions = [{ action: "report", target: id, generation }];
-    for (const target of ["A", "B", "owner"]) {
+    for (const target of ["A", "B", "C", "owner"]) {
       if (target !== id) permissions.push({ action: "delegate", target, generation: 1 });
       if (observe && target !== id) permissions.push({ action: "observe", target, generation: 1 });
     }
@@ -29,7 +29,7 @@ function harness(store, route = "queue") {
       id, role: id, instance: id + generation, generation, permissions, visibility: "managed",
     } });
   }
-  for (const id of ["A", "B", "owner"]) joinMember(id, 1, id !== "owner");
+  for (const id of ["A", "B", "C", "owner"]) joinMember(id, 1, id !== "owner");
   const read = () => store ? store.read() : domain;
   const facts = (actor = host) => {
     const members = roster.members.filter(m => m.leftAtRevision === undefined);
@@ -145,6 +145,45 @@ test("M05.3 subscriptions require live observation grants and cannot survive mem
   h.replace("A");
   assert.deepEqual(h.send(host, tick).actions, []);
   assert.equal(h.read().graph.mail.some(m => m.to === "A"), false);
+});
+
+test("M05.3 two observers independently merge successes without crossing a filtered failure or an explicit question", () => {
+  const h = harness();
+  for (const subscriber of ["A", "C"]) {
+    h.send(subscriber, subscribe("watch-" + subscriber, "B", { outcomes: ["succeeded"], limit: 10 }));
+  }
+  const [one, two, failing, three, four] = h.run("1", "2", "fail", "3", "4");
+  h.finish(one);
+  h.finish(two);
+  h.finish(failing, "failed");
+  h.finish(three);
+  const question = h.send("B", { kind: "post", mail: {
+    kind: "question", task: four.task, attempt: four.attempt, id: "Q", from: "B", to: "A", body: "Release?",
+  } });
+  assert.deepEqual(question.actions.map(a => a.intent.message), ["Q"]);
+  h.finish(four);
+  const deliveries = h.send(host, tick).actions;
+  assert.equal(deliveries.length, 6);
+  for (const subscriber of ["A", "C"]) {
+    const messages = deliveries.filter(a => a.intent.target === subscriber)
+      .map(a => h.read().graph.mail.find(m => m.id === a.intent.message));
+    assert.deepEqual(messages.map(m => JSON.parse(m.body).map(item => item.task)), [["1", "2"], ["3"], ["4"]]);
+  }
+});
+
+test("M05.3 cancellation is an explicit filter and revoking an unclaimed wake returns its grant", () => {
+  const h = harness(undefined, "wake");
+  h.send("A", subscribe("cancel", "B", { outcomes: ["cancelled"] }));
+  h.send("owner", { kind: "submit", task: "unused", lane: "work", to: "B", input: "check", after: [] });
+  h.send("owner", { kind: "stop", task: "unused", epoch: 0 });
+  const [action] = h.send(host, tick).actions;
+  assert.equal(action.intent.kind, "start");
+  assert.equal(action.intent.target, "A");
+  h.send("A", { kind: "unsubscribe", id: "cancel" });
+  const { graph } = h.read();
+  assert.equal(graph.pending.length, 0);
+  assert.equal(graph.attempts.some(a => a.grant), false);
+  assert.deepEqual(h.send(host, tick).actions, []);
 });
 
 if (Number(process.versions.node.split(".")[0]) >= 24) {
