@@ -64,7 +64,7 @@ jobs:
           cd "$RUNNER_TEMP/app"
           npm install --ignore-scripts --no-audit --no-fund --offline "$evidence"/*.tgz
           npm ls --all | tee "$evidence/dependencies.txt"
-          if [[ "${{ matrix.node }}" == 24.14.0 && -f "$evidence/agentkernel-scheduler-0.2.0-g5.14.tgz" ]]; then
+          if [[ "${{ matrix.node }}" == 24.14.0 && -f "$evidence/agentkernel-scheduler-0.2.0-g5.15.tgz" ]]; then
             bash "$GITHUB_WORKSPACE/integrations/paseo/managed/review/package.sh" "$PWD/node_modules" "$evidence"
           fi
       - name: Reject corrupt observations before scoring either route

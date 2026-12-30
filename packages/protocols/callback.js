@@ -220,6 +220,7 @@ export function openCallbacks(db, options) {
   /** @param {"deliver" | "query"} action @param {CallbackRef} ref @param {string} digest @param {string} body
    * @returns {Promise<CallbackReceipt>} */
   async function request(action, ref, digest, body) {
+    /** @type {unknown} */
     let response;
     try {
       response = await exchange(action, body, ref);
@@ -230,8 +231,9 @@ export function openCallbacks(db, options) {
       throw error;
     }
     const base = ["requestId", "contextId", "executionId", "messageId", "version", "kind", "digest", "binding"];
-    if (!response || typeof response !== "object" || !("kind" in response)) refuse("invalid");
-    fields(response, response.kind === "accepted" ? [...base, "result"] : base);
+    const accepted = response !== null && typeof response === "object" &&
+      Object.hasOwn(response, "kind") && Reflect.get(response, "kind") === "accepted";
+    fields(response, accepted ? [...base, "result"] : base);
     if (canonical(response.binding) !== canonical(target)) refuse("stale");
     if (response.version !== 1 || response.digest !== digest || response.requestId !== ref.requestId ||
         response.contextId !== ref.contextId || response.executionId !== ref.executionId ||
