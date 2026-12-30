@@ -95,7 +95,14 @@ function judge(row, journal, inbox) {
   assert.equal(row.rejected, 0);
   assert.deepEqual(row.denied, []);
   assert.deepEqual(row.turns, ["completed", "completed", "completed"]);
-  assert.deepEqual(row.steps, steps);
+  const observed = [...row.steps];
+  for (const [i, step] of steps.entries()) {
+    if (step !== "ak:reply") continue;
+    // Both events must follow this wire send and precede its report or terminal.
+    assert.deepEqual(observed.slice(i, i + 2).sort(), ["ak:input", "ak:reply"]);
+    observed.splice(i, 2, "ak:reply", "ak:input");
+  }
+  assert.deepEqual(observed, steps);
   for (const key of ["distinctAccounts", "reopened", "deniedBoth", "deniedCollect", "localProvider", "isolatedReinstall"]) {
     assert.equal(row[key], true);
   }
@@ -166,6 +173,11 @@ if (process.argv[2]) {
   const inbox = [1, 0].map(index => ({ id: "ak2-" + digest("event-" + index), task: "T" + index,
     result: tools[index].rawResult, recipient: sample.recipient }));
   judge(sample, journal, inbox);
+  const notifiedFirst = structuredClone(sample);
+  for (const [i, step] of steps.entries()) {
+    if (step === "ak:reply") notifiedFirst.steps.splice(i, 2, "ak:input", "ak:reply");
+  }
+  judge(notifiedFirst, journal, inbox);
   const mutations = [
     x => { x.handoff = false; }, x => { x.stoppedBeforeDispatch = false; },
     x => { x.interruptions.pop(); }, x => { x.interruptions[0].signal = "SIGTERM"; },
@@ -201,6 +213,9 @@ if (process.argv[2]) {
     x => { x.usage.inputTokens++; }, x => { x.usage.outputTokens--; },
     x => { x.usage.violations.push("unmetered_response"); },
     x => { x.steps.pop(); }, x => { x.steps.splice(13, 0, "ak:report"); },
+    x => { x.steps[4] = "ak:input"; }, x => { x.steps[5] = "ak:reply"; },
+    x => { [x.steps[3], x.steps[5]] = [x.steps[5], x.steps[3]]; },
+    x => { [x.steps[5], x.steps[6]] = [x.steps[6], x.steps[5]]; },
     x => { x.turns[1] = "failed"; }, x => { x.rpcError = -1; },
     x => {
       x.usage.calls.splice(2, 1);

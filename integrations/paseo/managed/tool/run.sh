@@ -10,6 +10,9 @@ mkdir -p "$work"/{host,consumer,clients,home/.codex} "$OUT"
 git -C "$HOST_SRC" archive "$host" | tar x -C "$work/host"
 node --test "$here/meter.test.mjs" | tee "$OUT/meter.tap"
 node "$here/judge.mjs" | tee "$OUT/controls.json"
+for observed in "$here"/../../../../docs/architecture/coordination/evidence/v2/c3e6803/paseo/trial-*/observed.json; do
+  node "$here/judge.mjs" "$observed" >> "$OUT/previous-replay.txt"
+done
 node --check "$here/control.mjs"
 cd "$work/host"
 {
