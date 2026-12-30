@@ -11,6 +11,8 @@ assert.equal(process.env.GITHUB_ACTIONS, "true");
 const [mode, variant] = process.argv.slice(2);
 assert.equal(realpathSync(fileURLToPath(import.meta.resolve("@earendil-works/pi-durable"))),
   realpathSync(new URL("./packages/durable/src/index.ts", import.meta.url)));
+assert.equal(realpathSync(fileURLToPath(import.meta.resolve("@earendil-works/pi-ai/models"))),
+  realpathSync(new URL("./packages/ai/dist/models.js", import.meta.url)));
 const file = "session.sqlite";
 const requestId = "bill-cart-17";
 const reportKey = "report-cart-17";
