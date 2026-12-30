@@ -9,3 +9,4 @@ export { readInbox } from "../core/inbox.js";
 export { createPressure, updatePressure, checkPressure } from "../core/pressure.js";
 export { selectWork } from "../core/selection.js";
 export { resolveTransition } from "../core/routing.js";
+export { planCompletion } from "../core/cohort.js";
