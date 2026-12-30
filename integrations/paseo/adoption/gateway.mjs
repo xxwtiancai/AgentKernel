@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { assessReport } from "agentkernel-scheduler/v2";
 import { hash, openAdoption } from "./adopt.mjs";
 
 const execute = promisify(execFile);
@@ -70,9 +71,11 @@ function activeScope(home, serverId) {
 
 export function checkAcknowledgment(home, serverId, agent, instance, caller, input) {
   const account = caller?.account;
+  const unavailable = authorized => assessReport(null, { authorized, current: null });
   if (!caller?.origin?.sessionId || caller.origin.agentId || account?.service !== false ||
-      !account.permissions.includes("workspace.write") || !account.permissions.includes("workspace.read")) return "denied";
-  if (!input || typeof input.id !== "string") return "unknown";
+      !account.permissions.includes("workspace.write") || !account.permissions.includes("workspace.read")) return unavailable(false);
+  if (!input || typeof input.id !== "string" ||
+      Object.keys(input).some(key => !["id", "task", "binding", "body"].includes(key))) return unavailable(true);
   const scope = activeScope(home, serverId);
   const directory = root(home);
   const db = new DatabaseSync(join(directory, "operations.sqlite"), { readOnly: true });
@@ -83,15 +86,15 @@ export function checkAcknowledgment(home, serverId, agent, instance, caller, inp
     const match = typeof input.task === "string"
       ? db.prepare(query + "task=?").get(scope, agent, instance, input.task)
       : db.prepare(query + "json_extract(item, '$.notification')=?").get(scope, agent, instance, input.id);
-    if (!match) return "unknown";
+    if (!match) return unavailable(true);
     record = JSON.parse(match.item);
-    if (record.owner !== account.id) return "denied";
-    if (record.mode !== "managed" || !record.reportBinding) return "unknown";
+    if (record.owner !== account.id) return unavailable(false);
+    if (record.mode !== "managed" || !record.reportBinding) return unavailable(true);
   } finally {
     db.close();
   }
   const bare = Object.keys(input).length === 1;
-  if (!bare && (typeof input.task !== "string" || typeof input.body !== "string" || !input.binding)) return "unknown";
+  if (!bare && (typeof input.task !== "string" || typeof input.body !== "string" || !input.binding)) return unavailable(true);
   const notice = bare
     ? { id: input.id, task: record.task, body: record.output, binding: record.reportBinding }
     : input;

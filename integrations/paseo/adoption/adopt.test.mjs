@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { hash, openAdoption } from "./adopt.mjs";
 import { dispatchReview } from "./gateway.mjs";
@@ -318,4 +319,15 @@ test("A managed receiver classifies each real invocation against the original cl
   assert.equal(channel.ack(alice.id, item.id), "applied");
   assert.equal(app.assessAck(alice, step, item), "duplicate");
   assert.equal(app.assessAck(alice, step, { ...item, body: "changed" }), "conflict");
+  const db = new DatabaseSync(join(directory, "operations.sqlite"));
+  try {
+    db.prepare("UPDATE local_review_jobs SET item=json_set(item,'$.reportBinding.version',?) WHERE task=?")
+      .run("another-version", job.task);
+  } finally {
+    db.close();
+  }
+  const mismatched = image();
+  assert.equal(app.capture(job, result, alice), "stale");
+  assert.equal(app.assessAck(alice, step, item), "stale");
+  assert.deepEqual(image(), mismatched);
 });

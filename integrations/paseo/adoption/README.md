@@ -22,6 +22,14 @@ The delivery switch has its own generation and position. `switchDelivery(expecte
 
 Unanswered, unsubmitted or uncertain starts prevent a switch. A captured result belongs to its original authority. New operations can use the restored native path while that result is waiting for its owner. Complete collection, read the result and acknowledge the original notification before removing the adapter. An explicit false return from the native admission callback records the exact refused message, application generation and claim. A managed refusal also requires the matching kernel attempt to have ended without a grant. An exception, an interrupted callback or an uncertain write remains frozen for reconciliation. Disabling the selector does not authorize replay or discard.
 
+## Capture and receipt identity
+
+In the managed branch, the document worker obtains a seven-field binding when it enters the write phase. The operation is the original Paseo message ID. The attempt binds the task, kernel attempt and physical invocation. The grant binds the kernel grant and the application's claim. The remaining fields identify the installation, reviewer instance, policy generation and document digest. The host reconstructs these values from its own records and rechecks the account after the worker exits.
+
+The installed `assessReport` classifies the capture before it can insert a review. Only `apply` can write. A matching repeat returns `duplicate`. Changed content returns `conflict`. A changed current or prior binding returns `stale`. Missing authority evidence returns `unknown`, and a disallowed caller gets `denied` before any receipt content is considered.
+
+The patched session also checks managed `review.ack` requests. The client returns the observed task, binding, notification ID and body. The server verifies them against the private delivery and forwards only the ID to the original plugin. For an ID-only acknowledgment it resolves the previous binding from the account's durable record. The plugin remains responsible for the final authenticated write. The native and shadow paths keep their original receipt authority.
+
 ## Scope of the evidence
 
 The isolated job checks the judge against corrupt observations first. It then runs one control and three independent interruptions after the external receiver has written and before the owner collects. Each run suspends an application worker after it commits a claim. The administrator revokes the sender's actual account permission and invalidates the claim before native admission. The resumed worker attempts the same file-writing endpoint and must fail. A fresh permission and claim allow the replacement to proceed. Late negative and positive operations cannot alter it. Once admission could have started, revocation of the pre-admission claim is forbidden. The receiver itself checks the active claim in SQLite before writing.
