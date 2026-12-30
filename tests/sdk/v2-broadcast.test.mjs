@@ -133,6 +133,8 @@ if (Number(process.versions.node.split(".")[0]) >= 24) {
     const [first] = h.apply("lead", broadcast("first", "submit")).actions;
     assert.equal(store.claim(first.id, h.facts()).state, "inflight");
     h.apply(host, { kind: "receipt", action: first.id, evidence: "unknown" });
+    assert.deepEqual(h.apply(host, { kind: "redeliver", action: first.id, validUntilMs: 101 }).actions, []);
+    h.targets.A.caps = { ...caps, dedup: true };
     const [again] = h.apply(host, { kind: "redeliver", action: first.id, validUntilMs: 101 }).actions;
     assert.equal(again.id, first.id);
     h.remove("lead");
