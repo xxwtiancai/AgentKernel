@@ -184,3 +184,38 @@ test("M09.3 a wait cycle through two different parked owners reports both blocki
     { id: "right", code: "deadlock", pool: "worktree" },
   ]);
 });
+
+for (const lock of ["worktree", "snapshot"]) {
+  test("M09.3 a retained ancestor protects the last turn through nested waits for " + lock, t => {
+    const { dir, queue, grant, open } = fixture(t);
+    const releaseWorktree = hold(dir, "worktree");
+    const first = { ...request("intermediate", "turn"), needs: needs("turn"), turnPool: "turn" };
+    queue.enqueue(first);
+    assert.equal(queue.park(grant, { child: first, turnReleased: true }, actor("parent")), true);
+    const interior = queue.step(tick("intermediate"), 1).grant;
+    assert.equal(queue.claim(interior, 1, actor("intermediate")), true);
+    assert.equal(queue.observe(interior, "running", actor("intermediate")), true);
+    queue.enqueue(request("older", "worktree"));
+    queue.enqueue({ ...request("warmup", "snapshot"), needs: needs("snapshot") });
+    const warmup = queue.step(tick("age"), 2).grant;
+    assert.equal(queue.claim(warmup, 2, actor("warmup")), true);
+    assert.equal(queue.observe(warmup, "exited", actor("warmup")), true);
+    const leaf = request("child", lock);
+    queue.enqueue(leaf);
+    assert.equal(queue.park(interior, { child: leaf, turnReleased: true }, actor("intermediate")), true);
+    queue.close();
+    const restored = open();
+    if (lock === "worktree") {
+      const result = restored.step(tick("conflict"), 4);
+      assert.equal(result.status, "idle");
+      assert.ok(result.reasons.some(r => r.id === "child" && r.code === "deadlock" && r.pool === lock));
+      assert.equal(existsSync(join(dir, "effects")), false);
+    } else {
+      runChild(dir, restored, "isolated-leaf", lock);
+      assert.equal(readFileSync(join(dir, "effects"), "utf8"), "child:snapshot\n");
+      assert.equal(restored.observe(interior, "exited", actor("intermediate")), true);
+    }
+    assert.equal(existsSync(join(dir, "worktree")), true);
+    releaseWorktree();
+  });
+}

@@ -38,13 +38,30 @@ function parkedConstraints(queued, held, pools) {
   const blocked = new Map();
   if (!held.some(entry => entry.parkedFor)) return blocked;
   const requests = new Map(queued.map(row => [row.id, row]));
+  const edges = new Map(held.map(entry => [entry.grant.request.id, entry.parkedFor]));
+  /** @type {Map<string, string>} */
+  const resolved = new Map();
+  /** @param {string} start */
+  function pendingDescendant(start) {
+    const path = new Set();
+    let current = start;
+    for (;;) {
+      if (path.has(current)) throw new Error("Cyclic allocator waiting edge");
+      path.add(current);
+      const next = resolved.get(current) ?? edges.get(current);
+      if (!next) break;
+      current = next;
+    }
+    for (const node of path) if (node !== current) resolved.set(node, current);
+    return requests.get(current);
+  }
   const limits = new Map(pools.map(p => [p.id, p.capacity]));
   /** @type {Map<string, number>} */
   const retained = new Map();
   /** @type {Map<string, { child: AllocationRequest; resident: AllocationRequest["needs"] }>} */
   const parents = new Map();
   for (const { grant, parkedFor } of held) {
-    const child = parkedFor && requests.get(parkedFor);
+    const child = parkedFor && pendingDescendant(parkedFor);
     if (!child) continue;
     const resident = grant.request.needs.filter(n => n.pool !== grant.request.turnPool);
     parents.set(grant.id, { child, resident });
