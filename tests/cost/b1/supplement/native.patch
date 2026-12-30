@@ -1,0 +1,76 @@
+diff --git a/native/index.mjs b/native/index.mjs
+--- a/native/index.mjs
++++ b/native/index.mjs
+@@ -35,6 +35,27 @@
++  function binding(host, to, source) {
++    const member = id => host.roster?.members.find(m => m.id === id && m.visibility === "managed" &&
++      m.leftAtRevision === undefined && m.instance === host.targets[id]?.instance);
++    const has = (actor, action, target) => actor && target && actor.permissions.some(p =>
++      p.action === action && p.target === target.id && p.generation === target.generation);
++    const watcher = member(to);
++    const worker = member(source);
++    if (host.roster?.scope === scope && has(watcher, "observe", worker) && has(worker, "delegate", watcher))
++      return [watcher.instance, watcher.generation, worker.instance, worker.generation];
++  }
++
+   function apply(state, actor, fact, id = randomUUID()) {
+     const host = context(state);
+     if (actor !== "@host" && !Object.hasOwn(host.targets, actor)) throw new Error("Unknown actor");
++    if (fact.kind === "subscribe") {
++      const rules = state.watches ??= [];
++      const watch = binding(host, actor, fact.source);
++      if (!fact.id || fact.source === actor || !watch ||
++          fact.mode !== "continuous" || fact.limit !== 1 || fact.outcomes.length !== 1 ||
++          fact.outcomes[0] !== "succeeded" || rules.some(r => r.id === fact.id)) throw new Error("Invalid watch");
++      rules.push({ id: fact.id, source: fact.source, to: actor, watch });
++      state.revision++;
++      return false;
++    }
+     if (fact.kind === "submit" && (!host.owners.includes(actor) || !Object.hasOwn(host.targets, fact.to))) {
+       throw new Error("Unauthorized assignment");
+     }
+@@ -52,7 +73,17 @@
+     const delayed = new Set(state.tasks.filter(t => t.retryAt > host.nowMs).map(t => t.id));
+     const options = { ...host, eligible: host.eligible.filter(t => !delayed.has(t)) };
++    const before = state.mail.length;
+     const decision = plan(state, { schema: 1, scope, actor, id, fact }, options);
+     Object.assign(state, decision.next);
++    const result = state.mail[before];
++    if (fact.kind === "report" && fact.outcome === "succeeded" && result?.kind === "result" &&
++        !state.tasks.find(t => t.id === result.task).parentAttempt) {
++      for (const { watch, source, to } of state.watches ?? []) {
++        if (source !== actor || to === result.to || !isDeepStrictEqual(watch, binding(host, to, source))) continue;
++        const body = JSON.stringify([{ task: result.task, attempt: fact.attempt, message: result.id, outcome: fact.outcome }]);
++        state.mail.push({ ...result, id: randomUUID(), to, body, watch });
++      }
++    }
+     if (fact.kind === "report" && decision.reasons.some(r => r.code === "stale" || r.code === "conflict")) {
+       (state.late ??= []).push(fact);
+     }
+@@ -79,16 +110,25 @@
+       const action = state.pending.find(a => a.id === id && a.state === "ready");
+       if (!action) return;
+       const { intent, guard, redeliveryUntilMs } = action;
+-      const { targets, nowMs } = context(state);
++      const host = context(state);
++      const { targets, nowMs, owners, capacity } = host;
+       const target = targets[intent.target];
+       if (!target || target.state === "offline") return;
+       if (guard) {
+         const task = state.tasks.find(t => t.id === guard.task);
+         if (task?.epoch !== guard.epoch || (guard.attempt && guard.attempt !== task.current)) return;
+       }
++      const task = state.tasks.find(t => t.id === intent.task);
++      const ref = task?.notice ?? intent.message;
++      const notice = ref && state.mail.find(m => m.id === ref);
++      if (notice?.watch && !isDeepStrictEqual(notice.watch, binding(host, notice.to, notice.from))) return;
+       if (intent.kind === "start" || intent.kind === "resume") {
++        if (!task.parentAttempt && !task.notice && (!owners.includes(task.owner) || !Object.hasOwn(targets, task.owner))) return;
++        const waiting = new Set(state.pending.filter(a => a.state === "ready").map(a => a.intent.grant));
++        const used = state.attempts.filter(a => a.grant && !waiting.has(a.grant)).length;
++        if (!Number.isSafeInteger(capacity) || used >= capacity) return;
+         const turn = state.attempts.find(a => a.id === intent.attempt);
+         if (target.state !== "idle" || turn?.grant !== intent.grant || turn.stopRequested) return;
+       }
+       if (intent.kind === "deliver") {
+         if (target.state === "held" || !target.caps.routes.includes(intent.route)) return;

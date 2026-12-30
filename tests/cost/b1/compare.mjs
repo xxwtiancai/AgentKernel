@@ -17,7 +17,7 @@ for (const arm of ["native", "candidate"]) {
     }
     samples.push(...pair);
   }
-  const code = lines(arm + "/index.mjs");
+  const code = lines(arm === "native" ? join(out, "native.mjs") : arm + "/index.mjs");
   const production = code.filter(line => line.trim() && !line.trim().startsWith("//")).length;
   const manifest = lines(join(out, arm === "native" ? "package.json" : "candidate/package.json"));
   const total = production + manifest.filter(line => line.trim()).length;

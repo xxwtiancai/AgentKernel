@@ -9,6 +9,22 @@ npm pack --ignore-scripts --json --pack-destination "$out/candidate" > "$out/can
 node --test tests/cost/b1/effects.test.mjs | tee "$out/effects.tap"
 cp -R tests/cost/b1/{candidate,contract.mjs,candidate.test.mjs,paired.mjs,effects.mjs} "$RUNNER_TEMP/candidate"
 cp tests/cost/b1/{paired,effects}.mjs "$RUNNER_TEMP/app"
+cp -R tests/cost/b1/supplement "$RUNNER_TEMP/app/"
+cp -R tests/cost/b1/supplement "$RUNNER_TEMP/candidate/"
+(
+  cd "$RUNNER_TEMP/app"
+  mkdir "$out/gaps"
+  B1_OUT="$out/gaps" node --input-type=module <<'JS'
+import { open } from "./native/index.mjs";
+import { verifyOriginalGaps } from "./supplement/contract.mjs";
+await verifyOriginalGaps(open, process.env.B1_OUT);
+JS
+  git apply --check supplement/native.patch
+  git apply supplement/native.patch
+  cp native/index.mjs "$out/native.mjs"
+  export B1_OUT="$out/updated"
+  node --test --test-timeout=45000 baseline.test.mjs | tee "$out/updated.tap"
+)
 (
   cd "$RUNNER_TEMP/candidate"
   dest="$out/candidate"
