@@ -29,7 +29,7 @@ insert('    const { params, approvalPolicy, sandbox } = this.buildThreadStartReq
 insert('    const rawResponse = await this.client.request("thread/start", params);', `
     if (process.env.AK_REVIEW_AGENT === this.agentId && this.agentId) {
       if (toObjectRecord(rawResponse)?.isolatedDynamicTools !== true) throw new Error("Unconfirmed tool isolation");
-      process.send?.({type: "ak:isolated", agent: this.agentId});
+      process.send?.({type: "ak:isolated", agent: this.agentId, local: toObjectRecord(rawResponse)?.modelProvider === "ak_local"});
     }`);
 insert('    const turnStart = await this.buildTurnStartParams(effectivePrompt, options);', `
       if (process.env.AK_REVIEW_AGENT === this.agentId && this.agentId) {
@@ -63,6 +63,14 @@ insert('  private registerRequestHandlers(): void {\n    if (!this.client) retur
       });
     }`);
 writeFileSync(file, source);
+
+const transport = "src/server/agent/providers/codex/app-server-transport.ts";
+const raw = readFileSync(transport, "utf8");
+const reply = 'if (pending.method === "turn/start") {';
+assert.equal(raw.split(reply).length, 2);
+writeFileSync(transport, raw.replace(reply, reply + `
+          if (raw.error) process.send?.({type: "ak:rpc-error", code: raw.error.code});
+`));
 
 const socket = "src/server/websocket-server.ts";
 const gateway = readFileSync(socket, "utf8");

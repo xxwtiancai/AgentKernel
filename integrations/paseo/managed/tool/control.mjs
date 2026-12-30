@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
+import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -20,11 +21,27 @@ const instance = randomUUID();
 const scope = "review";
 const host = "@host";
 const dbPath = join(home, "operations.sqlite");
-const db = new DatabaseSync(dbPath);
-const store = openStore(db, scope);
-const reports = openReports(db, scope);
-const meter = await startMeter();
+let db = new DatabaseSync(dbPath);
+let store = openStore(db, scope);
+let reports = openReports(db, scope);
+const offline = process.argv[3] === "route";
+const denied = [];
+const firewall = createServer((request, response) => {
+  denied.push(request.method === "POST" && request.url === "/v1/responses");
+  request.resume();
+  response.writeHead(403).end();
+});
+if (offline) {
+  firewall.listen(11435, "127.0.0.1");
+  await once(firewall, "listening");
+}
+const meter = offline ? null : await startMeter(out);
 const result = { model, isolated: false, queued: [], tools: [], settled: [], turns: [], rejected: 0 };
+const steps = [];
+function save() {
+  writeFileSync(join(out, offline ? "route.json" : "observed.json"),
+    JSON.stringify({ ...result, steps, denied, usage: meter?.summary() }) + "\n", { mode: 0o600 });
+}
 const digest = value => createHash("sha256").update(value).digest("hex");
 const worker = fork(resolve("src/server/daemon-worker.ts"), [], {
   execArgv: ["--import", "tsx"], silent: true,
@@ -70,6 +87,13 @@ async function bounded(promise, phase, ms = 30000) {
   }
 }
 
+async function confirmOwner() {
+  const identity = (await bounded(client.getAccessStatus(), "identity")).currentAccount;
+  assert.equal(identity.id, account);
+  assert.equal(identity.service, false);
+  assert.ok(identity.permissions.includes("workspace.write"));
+}
+
 function bind(msg) {
   const { params, requestId } = msg;
   const { sender, raw, wire, ack, index, binding, body } = context;
@@ -98,17 +122,27 @@ function bind(msg) {
   calls.push({ caller: accepted.caller, report });
   result.tools.push({ thread: digest(thread), pid, request: requestId, turn: digest(ack.turn),
     message: binding.messageId, call: digest(params.callId), result: digest(text.trim().toLowerCase()),
-    artifact: digest(source.artifact) });
+    rawResult: digest(text), artifact: digest(source.artifact) });
   return true;
 }
 
 worker.on("message", msg => {
   if (msg.type === "paseo:ready") ready.resolve(msg.listen);
+  if (msg.type?.startsWith("ak:")) {
+    steps.push(msg.type);
+    if (msg.type === "ak:reply" && msg.value.error) result.rpcFailure = true;
+    if (msg.type === "ak:rpc-error") result.rpcError = msg.code;
+    if (msg.type === "ak:isolated") result.localProvider = msg.local;
+    save();
+  }
   if (msg.type === "ak:isolated" && msg.agent === agent) result.isolated = true;
   if (!context) return;
   if (msg.type === "ak:sender") context.sender = msg;
   if (msg.type === "ak:wire") context.wire = msg.value;
-  if (msg.type === "ak:reply") context.ack = msg.value;
+  if (msg.type === "ak:reply") {
+    context.ack = msg.value;
+    if (msg.value.error) context.done.resolve({ status: "rpc-error" });
+  }
   if (msg.type === "ak:input") context.raw.push(msg.value);
   if (msg.type === "ak:report") {
     let accepted = false;
@@ -156,31 +190,32 @@ try {
     }, facts(host));
     sources.push({ index, body, binding, raw: [], done: Promise.withResolvers() });
   }
-  for (context of sources) {
+  for (context of offline ? sources.slice(0, 1) : sources) {
+    await confirmOwner();
     const { messageId } = context.binding;
     const receipt = await bounded(client.sendMessage(agent, context.body, {
       activeTurnBehavior: "queue", messageId,
     }), "enqueue");
     assert.equal(receipt.messageId, messageId);
     result.queued.push(messageId);
-    const terminal = await bounded(context.done.promise, "review", 510000);
-    assert.equal(terminal.status, "completed");
+    const terminal = await bounded(context.done.promise, "review", offline ? 30000 : 510000);
+    assert.equal(terminal.status, offline ? "failed" : "completed");
     assert.equal(context.raw.length, 1);
+    if (offline) {
+      assert.equal(result.isolated, true);
+      assert.deepEqual(denied, [true]);
+      assert.equal(context.raw[0].client, messageId);
+      assert.equal(context.raw[0].turn, context.ack.turn);
+      assert.equal(context.raw[0].thread, context.wire.thread);
+      break;
+    }
     assert.equal(context.bound, true);
     assert.equal(terminal.turn, context.ack.turn);
     assert.equal(terminal.thread, thread);
     assert.equal(terminal.pid, pid);
   }
-  assert.equal(calls.length, 2);
-  assert.throws(() => reports.report(calls[0].caller, calls[1].report, facts(agent)));
-  for (const index of [1, 0]) {
-    const { caller, report } = calls[index];
-    caller.artifact = read(index);
-    const settled = reports.report(caller, report, facts(agent));
-    assert.equal(settled.outcome, "applied");
-    result.settled.push(settled.next.graph.mail.at(-1).task);
-    assert.equal(reports.report(caller, report, facts(agent)).outcome, "duplicate");
-    apply(host, { kind: "release", grant: report.grant });
+  if (!offline) {
+    await settleReports();
   }
   await client.close();
   worker.send({ type: "paseo:graceful-shutdown", reason: "test_shutdown" });
@@ -188,9 +223,37 @@ try {
 } finally {
   clearInterval(heartbeat);
   if (worker.exitCode === null && worker.signalCode === null) worker.kill("SIGKILL");
-  await meter.close();
-  result.usage = meter.summary();
+  if (meter) await meter.close();
+  else {
+    firewall.closeAllConnections();
+    firewall.close();
+  }
   store.close();
   db.close();
-  writeFileSync(join(out, "observed.json"), JSON.stringify(result) + "\n", { flag: "wx" });
+  save();
+}
+
+async function settleReports() {
+  assert.equal(calls.length, 2);
+  store.close();
+  db.close();
+  db = new DatabaseSync(dbPath);
+  store = openStore(db, scope);
+  reports = openReports(db, scope);
+  assert.deepEqual(store.read().graph.tasks.map(task => task.status), ["active", "active"]);
+  await confirmOwner();
+  assert.throws(() => reports.report(calls[0].caller, calls[1].report, facts(agent)));
+  for (const index of [1, 0]) {
+    await confirmOwner();
+    const { caller, report } = calls[index];
+    caller.artifact = read(index);
+    const settled = reports.report(caller, report, facts(agent));
+    assert.equal(settled.outcome, "applied");
+    const delivered = settled.next.graph.mail.at(-1);
+    assert.equal(delivered.body, report.result);
+    assert.equal(delivered.to, account);
+    result.settled.push(delivered.task);
+    assert.equal(reports.report(caller, report, facts(agent)).outcome, "duplicate");
+    apply(host, { kind: "release", grant: report.grant });
+  }
 }

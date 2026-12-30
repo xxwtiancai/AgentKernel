@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { responseUsage } from "./meter.mjs";
+import { createHash } from "node:crypto";
+import { responseUsage, userInputHashes } from "./meter.mjs";
 
 const model = "qwen3:4b-instruct-2507-q4_K_M";
 const usage = { input_tokens: 103, output_tokens: 16, total_tokens: 119 };
@@ -15,13 +16,76 @@ test("Responses usage survives byte boundaries and CRLF without retaining user c
     event("response.output_text.delta", { delta: '私有文本 {"output_tokens":500}' }) +
     complete({ output: ["private data"] }) + "data: [DONE]\n\n";
   for (const byte of Buffer.from(raw.replaceAll("\n", "\r\n"))) stream.push(Uint8Array.of(byte));
-  assert.deepEqual(stream.finish(), { inputTokens: 103, outputTokens: 16 });
+  assert.deepEqual(stream.finish(), { inputTokens: 103, outputTokens: 16, tools: [] });
 });
 
 test("Cached inputs remain in the input total", () => {
   const stream = responseUsage();
   stream.push(Buffer.from(complete({ usage: { ...usage, input_tokens_details: { cached_tokens: 60 } } })));
-  assert.deepEqual(stream.finish(), { inputTokens: 103, outputTokens: 16 });
+  assert.deepEqual(stream.finish(), { inputTokens: 103, outputTokens: 16, tools: [] });
+});
+
+const hash = text => createHash("sha256").update(text, "utf8").digest("hex");
+const inputText = text => ({ type: "input_text", text });
+const tool = (id, result) => ({
+  type: "function_call", name: "ak_report", status: "completed",
+  call_id: id, arguments: JSON.stringify({ result }),
+});
+
+test("HP15 hashes only the latest user message and preserves part order and exact bytes", () => {
+  const input = [
+    { role: "user", content: "earlier" },
+    { type: "message", role: "user", id: "retained", content: [inputText(" 前 "), inputText("x\ny")] },
+    { role: "developer", content: "not a user message" },
+    { type: "function_call_output", output: "private result" },
+  ];
+  assert.deepEqual(userInputHashes(input), [hash(" 前 "), hash("x\ny")]);
+  input[1].content.reverse();
+  assert.deepEqual(userInputHashes(input), [hash("x\ny"), hash(" 前 ")]);
+  assert.deepEqual(userInputHashes("single"), [hash("single")]);
+  assert.deepEqual(userInputHashes([{ role: "user", content: "single" }]), [hash("single")]);
+  assert.deepEqual(userInputHashes([{ type: "function_call_output", output: "only" }]), []);
+  input[1].content.push({ type: "input_image", image_url: "private" });
+  assert.throws(() => userInputHashes(input), /unsupported_user_content/);
+});
+
+test("HP15 correct identifiers cannot hide swapped model inputs or tool arguments", () => {
+  const wire = (body, result) => {
+    const parsed = responseUsage();
+    parsed.push(Buffer.from(complete({ output: [tool("call-secret", result)] })));
+    return { inputHashes: userInputHashes([{ id: "same", role: "user", content: [inputText(body)] }]),
+      tools: parsed.finish().tools };
+  };
+  const expected = { inputHashes: [hash("private input")],
+    tools: [{ name: "ak_report", call: hash("call-secret"), result: hash(" 原始Answer\n") }] };
+  const actual = wire("private input", " 原始Answer\n");
+  assert.deepEqual(actual, expected);
+  assert.notDeepEqual(wire("other", " 原始Answer\n"), expected);
+  assert.notDeepEqual(wire("private input", "原始answer"), expected);
+  assert.doesNotMatch(JSON.stringify(actual), /secret|private|Answer/);
+});
+
+test("HP15 saves completion evidence immediately even when the downstream stream stops", () => {
+  const observed = [];
+  const stream = responseUsage(row => observed.push(row));
+  stream.push(Buffer.from(complete({ output: [tool("A", "first"), tool("B", "second")] })));
+  assert.deepEqual(observed, [{ inputTokens: 103, outputTokens: 16, tools: [
+    { name: "ak_report", call: hash("A"), result: hash("first") },
+    { name: "ak_report", call: hash("B"), result: hash("second") },
+  ] }]);
+});
+
+test("Invalid tool evidence never leaks arguments or discards completed usage", () => {
+  const valid = tool("id", "secret");
+  for (const invalid of [
+    { ...valid, name: "private" }, { ...valid, namespace: "private" }, { ...valid, call_id: "" },
+    { ...valid, status: "in_progress" }, tool("id", ["private"]),
+    { ...valid, arguments: '{"result":"x","private":1}' }, { ...valid, arguments: "private" },
+  ]) {
+    const stream = responseUsage();
+    stream.push(Buffer.from(complete({ output: [invalid] })));
+    assert.deepEqual(stream.finish(), { inputTokens: 103, outputTokens: 16, tools: [], invalidTool: true });
+  }
 });
 
 for (const [name, raw] of Object.entries({

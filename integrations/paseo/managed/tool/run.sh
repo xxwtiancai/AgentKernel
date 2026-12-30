@@ -62,13 +62,21 @@ requires_openai_auth = false
 request_max_retries = 0
 stream_max_retries = 0
 TOML
+mkdir -p "$work/check/.codex"
+cp "$work/home/.codex/config.toml" "$work/check/.codex/"
+isolated() {
+  local home=$1
+  shift
+  sudo -n /usr/bin/unshare --net /bin/bash -ec '
+    /usr/sbin/ip link set lo up
+    exec /usr/bin/setpriv --reuid="$1" --regid="$2" --clear-groups --no-new-privs "${@:3}"
+  ' _ "$(id -u)" "$(id -g)" /usr/bin/env -i "HOME=$home" "PATH=$PATH" CI=true GITHUB_ACTIONS=true "$@"
+}
+isolated "$work/check" timeout -k 5s 150s node ak-control.mjs "$OUT" route
 remaining=$((810 - SECONDS))
 (( remaining > 0 ))
 timeout -k 5s "${remaining}s" bash "$here/prepare-model.sh" "$work/models" "$OUT"
-sudo -n /usr/bin/unshare --net /bin/bash -ec '
-  /usr/sbin/ip link set lo up
-  exec /usr/bin/setpriv --reuid="$1" --regid="$2" --clear-groups --no-new-privs "${@:3}"
-' _ "$(id -u)" "$(id -g)" /usr/bin/env -i "HOME=$work/home" "PATH=$PATH" CI=true GITHUB_ACTIONS=true \
+isolated "$work/home" \
   /usr/bin/time -o "$OUT/tool.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
   timeout --kill-after=12s 1250s bash "$here/serve-model.sh" "$work/models" "$OUT" node ak-control.mjs "$OUT"
 node "$here/judge.mjs" "$OUT/observed.json" | tee "$OUT/verdict.txt"

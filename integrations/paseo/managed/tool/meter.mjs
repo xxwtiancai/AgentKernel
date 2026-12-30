@@ -1,5 +1,8 @@
+import { createHash } from "node:crypto";
+import { appendFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { once } from "node:events";
+import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 
 const model = "qwen3:4b-instruct-2507-q4_K_M";
@@ -8,7 +11,38 @@ const inputLimit = 262_144;
 const outputLimit = 32_768;
 const durationMs = 20 * 60 * 1000;
 
-export function responseUsage() {
+const hash = text => createHash("sha256").update(text, "utf8").digest("hex");
+
+export function userInputHashes(input) {
+  if (typeof input === "string") return [hash(input)];
+  if (!Array.isArray(input)) throw new Error("unsupported_user_content");
+  const user = input.findLast(item => item?.role === "user");
+  if (!user) return [];
+  if (typeof user.content === "string") return [hash(user.content)];
+  if (!Array.isArray(user.content)) throw new Error("unsupported_user_content");
+  return user.content.map(part => {
+    if (part?.type !== "input_text" || typeof part.text !== "string") throw new Error("unsupported_user_content");
+    return hash(part.text);
+  });
+}
+
+function toolEvidence(item) {
+  if (item.name !== "ak_report" || item.status !== "completed" || item.namespace != null ||
+      typeof item.call_id !== "string" || !item.call_id.trim() ||
+      typeof item.arguments !== "string") throw new Error("invalid_tool_call");
+  let args;
+  try {
+    args = JSON.parse(item.arguments);
+  } catch {
+    throw new Error("invalid_tool_call");
+  }
+  if (typeof args?.result !== "string" || Object.keys(args).length !== 1) {
+    throw new Error("invalid_tool_call");
+  }
+  return { name: item.name, call: hash(item.call_id), result: hash(args.result) };
+}
+
+export function responseUsage(onCompletion) {
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let pending = "";
   let counts;
@@ -36,7 +70,14 @@ export function responseUsage() {
     const { input_tokens: inputTokens, output_tokens: outputTokens, total_tokens: total } = response.usage ?? {};
     if (![inputTokens, outputTokens, total].every(n => Number.isSafeInteger(n) && n >= 0) ||
         total !== inputTokens + outputTokens || !total || total > context) throw new Error("invalid_usage");
-    counts = { inputTokens, outputTokens };
+    counts = { inputTokens, outputTokens, tools: [] };
+    try {
+      counts.tools = (response.output ?? []).filter(item => item?.type === "function_call").map(toolEvidence);
+    } catch {
+      // Keep passing through the original response even when its tool evidence fails validation.
+      counts.invalidTool = true;
+    }
+    onCompletion?.(counts);
   }
 
   return {
@@ -54,8 +95,9 @@ export function responseUsage() {
   };
 }
 
-export async function startMeter() {
+export async function startMeter(out = process.argv[2]) {
   if (process.env.CI !== "true") throw new Error("Isolated Actions job required");
+  const journal = join(out, "meter.jsonl");
   const start = performance.now();
   const calls = [];
   const violations = new Set();
@@ -74,8 +116,16 @@ export async function startMeter() {
     if (active || violations.size || calls.length >= 24 || inputTokens + context > inputLimit ||
         outputTokens >= outputLimit) return reject(429, "budget_closed");
     active = true;
-    const call = { startedMs: Math.round(performance.now() - start) };
+    const call = { index: calls.length, startedMs: Math.round(performance.now() - start), tools: [] };
     calls.push(call);
+    function record(phase) {
+      try {
+        appendFileSync(journal, JSON.stringify({ ...call, phase, violations: [...violations] }) + "\n",
+          { flush: true, mode: 0o600 });
+      } catch {
+        violations.add("journal_error");
+      }
+    }
     const cancelled = new AbortController();
     res.once("close", () => {
       if (!res.writableFinished) cancelled.abort();
@@ -93,6 +143,7 @@ export async function startMeter() {
       if (body?.model !== model || body.stream !== true || req.headers["content-encoding"]) {
         return reject(400, "unexpected_request");
       }
+      call.inputHashes = userInputHashes(body.input);
       // In v0.40.26 Ollama maps max_output_tokens to num_predict. Reserve one whole
       // context for input and serialize calls until this response reports actual usage.
       const remaining = Math.min(4096, outputLimit - outputTokens);
@@ -100,6 +151,7 @@ export async function startMeter() {
       if (!Number.isSafeInteger(body.max_output_tokens) || body.max_output_tokens < 1 ||
           body.max_output_tokens > remaining) return reject(400, "output_reservation");
       call.outputLimit = body.max_output_tokens;
+      record("request");
       failure = "backend_error";
       const signal = AbortSignal.any([stop.signal, cancelled.signal]);
       const upstream = await fetch("http://127.0.0.1:11434/v1/responses", {
@@ -116,23 +168,27 @@ export async function startMeter() {
         return;
       }
       failure = "unmetered_response";
-      const usage = responseUsage();
+      const usage = responseUsage(counts => {
+        Object.assign(call, counts);
+        inputTokens += counts.inputTokens;
+        outputTokens += counts.outputTokens;
+        if (counts.invalidTool) violations.add("invalid_tool_call");
+        if (counts.outputTokens > call.outputLimit) violations.add("output_overrun");
+        record("response");
+      });
       res.writeHead(upstream.status, { "Content-Type": type, "Cache-Control": "no-store" });
       await pipeline(upstream.body, async function* (source) {
         for await (const bytes of source) {
           usage.push(bytes);
           yield bytes;
         }
-        const counts = usage.finish();
-        Object.assign(call, counts);
-        inputTokens += counts.inputTokens;
-        outputTokens += counts.outputTokens;
-        if (counts.outputTokens > call.outputLimit) violations.add("output_overrun");
+        usage.finish();
       }, res, { signal });
     } catch {
       reject(502, failure);
     } finally {
       call.elapsedMs = Math.round(performance.now() - start) - call.startedMs;
+      record("closed");
       active = false;
     }
   });
