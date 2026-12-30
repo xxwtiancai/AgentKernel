@@ -1,0 +1,25 @@
+✔ Responses usage survives byte boundaries and CRLF without retaining user content (2.194173ms)
+✔ Cached inputs remain in the input total (0.182364ms)
+✔ Reject empty evidence without disclosing the stream (0.271468ms)
+✔ Reject disconnected evidence without disclosing the stream (0.100781ms)
+✔ Reject failed evidence without disclosing the stream (0.085037ms)
+✔ Reject incomplete evidence without disclosing the stream (0.091888ms)
+✔ Reject truncated evidence without disclosing the stream (0.070946ms)
+✔ Reject duplicate evidence without disclosing the stream (0.117486ms)
+✔ Reject malformed evidence without disclosing the stream (0.122454ms)
+✔ Reject missing evidence without disclosing the stream (0.160781ms)
+✔ Reject omitted evidence without disclosing the stream (0.083936ms)
+✔ Reject inconsistent evidence without disclosing the stream (0.085989ms)
+✔ Reject negative evidence without disclosing the stream (0.045388ms)
+✔ Reject fractional evidence without disclosing the stream (0.03345ms)
+✔ Reject otherModel evidence without disclosing the stream (0.029874ms)
+✔ Reject tooLong evidence without disclosing the stream (0.069965ms)
+✔ Reject spoofedEvent evidence without disclosing the stream (0.109595ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 61.485407

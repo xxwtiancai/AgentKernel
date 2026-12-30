@@ -1,0 +1,1 @@
+{"model":"qwen3:4b-instruct-2507-q4_K_M","isolated":true,"queued":["ak2-53684591bc633621dfc46a5bf66c37ad8f4d7b969c91befe31fd45f389b7fab0"],"tools":[],"settled":[],"turns":[],"rejected":0,"usage":{"model":"qwen3:4b-instruct-2507-q4_K_M","requests":0,"completed":0,"inputTokens":0,"outputTokens":0,"calls":[],"violations":["missing_usage"],"ok":false}}

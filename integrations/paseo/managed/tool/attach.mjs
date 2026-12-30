@@ -33,7 +33,9 @@ insert('    const rawResponse = await this.client.request("thread/start", params
     }`);
 insert('    const turnStart = await this.buildTurnStartParams(effectivePrompt, options);', `
       if (process.env.AK_REVIEW_AGENT === this.agentId && this.agentId) {
-        turnStart.params.model = process.env.AK_REVIEW_MODEL;
+        const { threadId, input, clientUserMessageId } = turnStart.params;
+        if (!clientUserMessageId) throw new Error("Missing review identity");
+        turnStart.params = { threadId, input, clientUserMessageId };
       }`);
 insert('  private registerRequestHandlers(): void {\n    if (!this.client) return;', `
     if (process.env.AK_REVIEW_AGENT === this.agentId && this.agentId) {
