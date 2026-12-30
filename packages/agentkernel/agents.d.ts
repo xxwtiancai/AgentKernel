@@ -23,7 +23,19 @@ declare const stepType: unique symbol
 export interface Step {
   readonly [stepType]: true
 }
-export declare function step(worker: (turn: Turn & Execution) => TurnResult | PromiseLike<TurnResult>): Step
+export type StepResult = TurnResult | { kind: "handoff"; to: Id; then: TurnResult }
+export interface Transfer {
+  from: Id
+  to: Id
+  target: Id
+  taskId: Id
+  epoch: number
+}
+export type SessionEvidence = { taskId: Id; attemptId: Id; grant: Id } & (
+  | { outcome: "succeeded"; value: unknown }
+  | { outcome: "failed" | "stopped" }
+)
+export declare function step(worker: (turn: Turn & Execution) => StepResult | PromiseLike<StepResult>): Step
 
 export type Agents = Readonly<Record<string, Step | Agent<never, unknown>>>
 export type AgentInput<F> = F extends Step ? string : F extends Agent<infer I, unknown> ? I : never
@@ -71,6 +83,7 @@ export interface WorkTeam<A extends Agents = Agents> {
   delegate<K extends keyof A & string>(job: { to: K } & Job<A, K>): Promise<Handle<AgentOutput<A[K]>>>
   handle(id: Id): Handle<unknown>
   inspect(id: Id): Inspection
+  reconcile(evidence: SessionEvidence): void
   status(id: Id): Status
   send(message: { to: keyof A & string; text: string }): Promise<Id>
   inbox(): readonly CallerQuestion[]
@@ -82,4 +95,5 @@ export declare function createTeam<A extends Agents>(options: {
   concurrency?: number
   maxDepth?: number
   scope?: Id
+  allowHandoff?: (transfer: Transfer) => boolean
 }): WorkTeam<A>

@@ -82,10 +82,14 @@ export interface DomainDecision {
 }
 export type Part =
   | { kind: "delivery"; message: Mail; target: Target }
+  | (Pick<Snapshot, "tasks" | "attempts" | "lastLane" | "laneOrder"> & {
+      kind: "selection"; targets: Facts["targets"]; capacity: number
+    })
   | { kind: "readiness"; task: string; dependencies: readonly Pick<Task, "id" | "status">[];
       gates: readonly Gate[]; holds: Domain["holds"] }
 export type Advice =
   | { kind: "deliver"; route: "steer" | "queue" | "wake"; target: string; message: string }
+  | { kind: "select"; task: string }
   | { kind: "wait" | "ready" }
 export declare function createDomain(scope: string, generation?: number): Domain
 export declare function decide(state: Domain, event: DomainEvent, facts: Facts): DomainDecision

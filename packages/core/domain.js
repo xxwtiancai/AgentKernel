@@ -1,6 +1,6 @@
 /** @import {Action, Decision, Fact, Id, Task} from "../agentkernel/coordination.js" */
 /** @import {Advice, Domain, DomainDecision, DomainEvent, Facts, Part} from "../agentkernel/domain.js" */
-import { deliveryRoute, id, terminal } from "./graph.js";
+import { choose, deliveryRoute, id, terminal } from "./graph.js";
 import { initialSnapshot, managedPlan } from "./plan.js";
 import { canonical, decodeEvent } from "./wire.js";
 import { active, checkAccess } from "./membership.js";
@@ -20,6 +20,14 @@ function held(task, state) {
 
 /** @param {Part} input @returns {Advice} */
 export function decidePart(input) {
+  if (input.kind === "selection") {
+    if (!Number.isSafeInteger(input.capacity) || input.capacity < 0) throw new RangeError("Invalid capacity");
+    const { selected } = choose(input.tasks, input.attempts, {
+      admission: "kernel", targets: input.targets, capacity: input.capacity, nowMs: 0,
+      eligible: input.tasks.map(t => t.id),
+    }, input, undefined, () => {});
+    return selected ? { kind: "select", task: selected.id } : { kind: "wait" };
+  }
   if (input.kind === "delivery") {
     const route = deliveryRoute(input.message, input.target);
     return route ? { kind: "deliver", route, target: input.message.to, message: input.message.id }

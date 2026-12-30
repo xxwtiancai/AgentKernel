@@ -1,9 +1,12 @@
-/** @import {Action, Context, Fact, Handle, Id, Job, ResultError, Task, Team, Turn, TurnResult, WaitingItem, Worker} from "../agentkernel/coordination.js" */
-/** @import {Blocker, Inspection} from "../agentkernel/agents.js" */
+/** @import {Action, Fact, Handle, Id, Job, ResultError, Task, Team, Turn, TurnResult, WaitingItem, Worker} from "../agentkernel/coordination.js" */
+/** @import {Blocker, Inspection, Transfer, StepResult, SessionEvidence} from "../agentkernel/agents.js" */
+/** @import {DomainEvent, Facts} from "../agentkernel/domain.js" */
 /** @typedef {Extract<Action['intent'], { kind: "start" | "resume" }>} Start */
-/** @typedef {(turn: Turn, grant: Id, rootTaskId: Id) => ReturnType<Worker>} Executable */
+/** @typedef {(turn: Turn, grant: Id, rootTaskId: Id) => StepResult | PromiseLike<StepResult>} Executable */
 import { id, text, terminal, uniqueIds } from "../core/graph.js";
 import { initialSnapshot, plan } from "../core/plan.js";
+import { createDomain, decide } from "../core/domain.js";
+import { canonical } from "../core/wire.js";
 
 const CALLER = "@caller";
 const HOST = "@host";
@@ -28,25 +31,26 @@ export function createTeam({ agents, concurrency, maxDepth }) {
     if (typeof worker !== "function") throw new TypeError("Invalid agent");
     workers[name] = turn => worker(turn);
   }
-  return createDriver({ agents: workers, concurrency, maxDepth }, plan).team;
+  return createDriver({ agents: workers, concurrency, maxDepth }).team;
 }
 
 /**
  * @param {{ agents: Readonly<Record<string, Executable>>, concurrency: number, maxDepth?: number }} options
- * @param {typeof plan} decide
- * @param {string} [scope]
+ * @param {{scope: string, remote: Set<string>, allowHandoff?: (transfer: Transfer) => boolean}} [managed]
  */
-export function createDriver({ agents, concurrency, maxDepth = 32 }, decide, scope) {
+export function createDriver({ agents, concurrency, maxDepth = 32 }, managed) {
   if (!Number.isSafeInteger(concurrency) || concurrency < 1) throw new RangeError("Invalid concurrency");
   if (!Number.isSafeInteger(maxDepth) || maxDepth < 0) throw new RangeError("Invalid maxDepth");
   const workers = new Map(Object.entries(agents));
-  /** @type {Context['targets']} */
+  const scope = managed?.scope;
+  /** @type {Facts['targets']} */
   const targets = Object.fromEntries([...workers].map(([name, fn]) => {
     id(name, "agent");
     if (name === HOST || name === CALLER || typeof fn !== "function") throw new TypeError("Invalid agent");
-    return [name, { state: "idle", caps: { routes: ["wake"], cancel: true, lookup: false, dedup: false } }];
+    return [name, { state: "idle", instance: name, caps: { routes: ["wake"], cancel: true, lookup: false, dedup: false } }];
   }));
-  let state = initialSnapshot(scope === undefined ? "local" : scope);
+  let domain = managed && createDomain(managed.scope);
+  let state = domain?.graph ?? initialSnapshot("local");
   let seq = 0;
   let scheduled = false;
   /** @type {Map<Id, AbortController>} */
@@ -83,13 +87,29 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, decide, sco
     const batch = [[actor, fact], ...following];
     const actions = [];
     let next = state;
+    let projection = domain;
     for (const [sender, item] of batch) {
+      const event = { scope: next.scope, id: String(++seq), actor: sender, fact: item };
+      if (projection) {
+        const result = decide(projection, /** @type {DomainEvent} */ ({ ...event, schema: 2 }), {
+          mode: "L3", namespace: "local", principal: sender, instance: sender, authorized: true,
+          policy: "default", generation: projection.generation, capacity: concurrency, targets, nowMs: 0,
+        });
+        if (result.outcome === "stale" || result.outcome === "conflict") {
+          throw Object.assign(new Error("Rejected " + item.kind), { code: result.outcome });
+        }
+        projection = result.next;
+        next = projection.graph;
+        actions.push(...result.actions);
+        continue;
+      }
       const eligible = item.kind === "tick" ? next.tasks.filter(t => t.status === "ready").map(t => t.id) : [];
-      const decision = decide(next, { schema: 1, scope: next.scope, id: String(++seq), actor: sender, fact: item },
+      const decision = plan(next, { ...event, schema: 1 },
         { admission: "kernel", targets, capacity: concurrency, eligible, nowMs: 0 });
       next = decision.next;
       actions.push(...decision.actions);
     }
+    domain = projection;
     state = next;
     if (waiters.size) {
       for (const task of state.tasks) {
@@ -196,13 +216,28 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, decide, sco
   async function run(turn, action) {
     const controller = new AbortController();
     active.set(turn.attempt, controller);
-    commit(HOST, { kind: "receipt", action, evidence: "accepted" });
+    const remote = managed?.remote.has(turn.target);
+    const pending = state.pending.find(a => a.id === action);
+    if (!pending) throw new Error("Missing dispatch");
+    if (remote) pending.state = "inflight";
+    else commit(HOST, { kind: "receipt", action, evidence: "accepted" });
     try {
       const worker = workers.get(turn.target);
       if (!worker) throw new Error("Missing worker");
       const task = lookup(turn.task);
-      const outcome = await worker(inputFor(task, turn, controller.signal), turn.grant, task.lane);
+      let outcome = await worker(inputFor(task, turn, controller.signal), turn.grant, task.lane);
       if (controller.signal.aborted) return;
+      if (managed && outcome.kind === "handoff") {
+        const { to, then } = outcome;
+        requireAgent(to);
+        const { owner: from, epoch, target, id: taskId } = lookup(turn.task);
+        if (managed.allowHandoff?.({ from, epoch, to, target, taskId }) !== true) {
+          throw new Error("Handoff denied");
+        }
+        commit(from, { kind: "handoff", task: taskId, epoch, to });
+        outcome = then;
+      }
+      if (outcome.kind === "handoff") throw new TypeError("Invalid worker result");
       if (outcome.kind !== "done") {
         suspend(turn, outcome);
         return;
@@ -211,7 +246,10 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, decide, sco
       commit(turn.target, { kind: "report", attempt: turn.attempt, grant: turn.grant,
         result: outcome.text, outcome: "succeeded" });
     } catch (error) {
-      if (!controller.signal.aborted) {
+      if (remote && error instanceof Error && "code" in error && error.code === "uncertain") {
+        errors.set(turn.task, error);
+        commit(HOST, { kind: "receipt", action, evidence: "unknown" });
+      } else if (!controller.signal.aborted) {
         /** @type {Fact} */
         const report = { kind: "report", attempt: turn.attempt, grant: turn.grant,
           result: "worker_failed", outcome: "failed" };
@@ -228,7 +266,9 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, decide, sco
       }
     } finally {
       active.delete(turn.attempt);
-      if (controller.signal.aborted) {
+      if (lookup(turn.task).status === "uncertain") {
+        remaining.delete(turn.task);
+      } else if (controller.signal.aborted) {
         const stop = state.pending.find(a => a.intent.kind === "cancel" && a.intent.attempt === turn.attempt);
         if (stop) commit(HOST, { kind: "receipt", action: stop.id, evidence: "stopped" });
       } else if (state.attempts.some(a => a.grant === turn.grant)) {
@@ -248,11 +288,13 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, decide, sco
     queueMicrotask(() => {
       scheduled = false;
       while (active.size < concurrency) {
-        const start = commit(HOST, { kind: "tick" }).find(a =>
+        const starts = commit(HOST, { kind: "tick" }).filter(a =>
           a.intent.kind === "start" || a.intent.kind === "resume");
-        if (!start) break;
-        const { intent } = start;
-        if (intent.kind === "start" || intent.kind === "resume") void run(intent, start.id);
+        if (!starts.length) break;
+        for (const { id, intent } of starts) {
+          if (!state.pending.some(a => a.id === id && a.state === "ready")) continue;
+          if (intent.kind === "start" || intent.kind === "resume") void run(intent, id);
+        }
       }
     });
   }
@@ -353,5 +395,27 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, decide, sco
       schedule();
     },
   };
-  return { team, submit, inspect };
+  /** @param {SessionEvidence} evidence */
+  function reconcile(evidence) {
+    const { taskId, attemptId: attempt, grant, outcome } = evidence;
+    const task = lookup(taskId);
+    const current = state.attempts.find(a => a.id === attempt);
+    if (task.status !== "uncertain" || task.current !== attempt || !current ||
+        !grant || current.grant !== grant || !managed?.remote.has(task.target)) {
+      throw new Error("Stale session evidence");
+    }
+    if (outcome === "stopped" && current.stopRequested) {
+      commit(HOST, { kind: "stopped", attempt, grant });
+    } else {
+      if (current.stopRequested || (outcome !== "succeeded" && outcome !== "failed")) {
+        throw new Error("Expected an authorized session outcome");
+      }
+      const result = outcome === "succeeded" ? canonical(evidence.value) : "session_failed";
+      commit(task.target, { kind: "report", attempt, grant, outcome, result },
+        [HOST, { kind: "release", grant }]);
+    }
+    errors.delete(taskId);
+    schedule();
+  }
+  return { team, submit, inspect, reconcile };
 }

@@ -1,11 +1,12 @@
-/** @import {Agent, Execution, Handle, Session} from "../agentkernel/agents.js" */
-/** @import {Turn, TurnResult, Worker} from "../agentkernel/coordination.js" */
-/** @typedef {(turn: Turn & Execution) => ReturnType<Worker>} StepWorker */
+/** @import {Agent, Execution, Handle, Session, StepResult, Transfer} from "../agentkernel/agents.js" */
+/** @import {Turn} from "../agentkernel/coordination.js" */
+/** @typedef {(turn: Turn & Execution) => StepResult | PromiseLike<StepResult>} StepWorker */
 /** @typedef {{to: string, input: unknown, after?: readonly string[], key?: string, retries?: number}} Submission */
 import { get, id, text } from "../core/graph.js";
-import { managedPlan } from "../core/plan.js";
 import { canonical } from "../core/wire.js";
 import { createDriver, RetryableFailure } from "./team.js";
+
+const sessions = new WeakSet();
 
 class Step {
   /** @param {StepWorker} worker */
@@ -28,7 +29,7 @@ export function session(client) {
   if (typeof client.run !== "function") throw new TypeError("Expected a session run method");
   const run = client.run.bind(client);
   /** @param {I} input @param {Execution} context */
-  return async function execute(input, context) {
+  async function execute(input, context) {
     if (client.id !== sessionId) throw Object.assign(new Error("Session changed"), { code: "stale" });
     try {
       const value = await run(input, { ...context, sessionId });
@@ -38,7 +39,9 @@ export function session(client) {
       if (client.id === sessionId && cause instanceof Error && "code" in cause && cause.code === "failed") throw cause;
       throw Object.assign(new Error("Session outcome unknown", { cause }), { code: "uncertain" });
     }
-  };
+  }
+  sessions.add(execute);
+  return execute;
 }
 
 function progressLog() {
@@ -96,16 +99,16 @@ function progressLog() {
 }
 
 /**
- * @param {{agents: Readonly<Record<string, Step | Agent<unknown, unknown>>>, concurrency?: number, maxDepth?: number, scope?: string, store?: unknown}} options
+ * @param {{agents: Readonly<Record<string, Step | Agent<unknown, unknown>>>, concurrency?: number, maxDepth?: number, scope?: string, store?: unknown, allowHandoff?: (transfer: Transfer) => boolean}} options
  */
-export function createTeam({ agents, concurrency = 1, maxDepth, scope = "local", store }) {
+export function createTeam({ agents, concurrency = 1, maxDepth, scope = "local", store, allowHandoff }) {
   if (store !== undefined) throw new TypeError("Unsupported team store");
   const members = new Map(Object.entries(agents));
   /** @type {Map<string, {handle: Handle<unknown>, progress: ReturnType<typeof progressLog>}>} */
   const roots = new Map();
   /** @type {Map<string, {payload: string, task: string, retries: number}>} */
   const receipts = new Map();
-  /** @type {Record<string, (turn: Turn, grant: string, rootTaskId: string) => Promise<TurnResult>>} */
+  /** @type {Record<string, (turn: Turn, grant: string, rootTaskId: string) => Promise<StepResult>>} */
   const workers = Object.create(null);
   for (const [name, member] of members) {
     if (!(member instanceof Step) && typeof member !== "function") throw new TypeError("Invalid agent");
@@ -138,7 +141,8 @@ export function createTeam({ agents, concurrency = 1, maxDepth, scope = "local",
     };
   }
 
-  const driver = createDriver({ agents: workers, concurrency, maxDepth }, managedPlan, scope);
+  const remote = new Set([...members].filter(([, agent]) => sessions.has(agent)).map(([name]) => name));
+  const driver = createDriver({ agents: workers, concurrency, maxDepth }, { scope, remote, allowHandoff });
 
   /** @param {string} task */
   function handle(task) {
@@ -182,5 +186,5 @@ export function createTeam({ agents, concurrency = 1, maxDepth, scope = "local",
     return accepted;
   }
 
-  return { ...driver.team, delegate, handle, inspect: driver.inspect };
+  return { ...driver.team, delegate, handle, inspect: driver.inspect, reconcile: driver.reconcile };
 }
