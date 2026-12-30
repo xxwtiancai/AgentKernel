@@ -79,9 +79,17 @@ export function createProcessSession(options) {
       throw refusal("cancelled before start", "failed");
     }
     return new Promise((resolve, reject) => {
-      const child = spawn(launch.command, launch.args, {
-        cwd: launch.cwd, env: launch.env, shell: false, stdio: ["pipe", "pipe", "pipe"],
-      });
+      /** @type {ReturnType<typeof spawn>} */
+      let child;
+      try {
+        child = spawn(launch.command, launch.args, {
+          cwd: launch.cwd, env: launch.env, shell: false, stdio: ["pipe", "pipe", "pipe"],
+        });
+      } catch {
+        receipt.status = "failed";
+        reject(refusal("not started", "failed"));
+        return;
+      }
       receipt.pid = child.pid ?? null;
       const decoder = new TextDecoder("utf-8", { fatal: true });
       /** @type {ProcessReply | undefined} */
@@ -95,6 +103,7 @@ export function createProcessSession(options) {
       function stop(reason) {
         if (receipt.reason) return;
         receipt.reason = reason;
+        if (!child.pid) return;
         child.stdin.destroy();
         child.kill("SIGTERM");
         escalation = setTimeout(() => {

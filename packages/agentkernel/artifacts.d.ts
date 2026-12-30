@@ -35,6 +35,7 @@ export interface ArtifactAccess {
   readonly maxTotalBytes: number
   readonly mediaTypes: readonly string[]
   readonly routes: readonly ArtifactDelivery[]
+  readonly verifyNonexecution?: (grant: ArtifactGrant) => boolean
 }
 
 export interface ArtifactReceipt {
@@ -54,6 +55,7 @@ export interface ArtifactStore {
   publish(spec: ArtifactVersion, data: Uint8Array): ArtifactRef
   grant(request: string, ref: ArtifactRef, route: ArtifactDelivery, expiresAtMs: number): ArtifactGrant
   revoke(grant: ArtifactGrant): boolean
+  retryUnsent(grant: ArtifactGrant): boolean
   check(grant: ArtifactGrant): void
   deliver(grant: ArtifactGrant, port: ArtifactPort): Promise<
     { readonly status: "accepted"; readonly receipt: ArtifactReceipt } |

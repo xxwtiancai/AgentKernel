@@ -56,7 +56,7 @@ function verify(data, ref) {
 
 /** @param {ArtifactGrant} grant @param {string} handle @returns {ArtifactReceipt} */
 function receipt(grant, handle) {
-  id(handle);
+  if (typeof handle !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(handle)) fail("invalid");
   return { transfer: grant.id, binding: digest(grant), sha256: grant.ref.sha256, size: grant.ref.size, handle };
 }
 
@@ -93,8 +93,9 @@ export function openArtifacts(db, scope, current) {
     const row = find.get(area, grant.id);
     if (!row || row.binding !== canonical(grant)) fail("denied");
     if (row.state === "revoked") fail("revoked");
-    check(current(), grant.ref, grant.ref.owner, grant);
-    return { row, source: version(grant.ref) };
+    const auth = current();
+    check(auth, grant.ref, grant.ref.owner, grant);
+    return { row, source: version(grant.ref), auth };
   }
 
   return {
@@ -128,7 +129,8 @@ export function openArtifacts(db, scope, current) {
         version(ref);
         const key = canonical(request);
         const previous = prior.get(area, key);
-        const { destination, purpose, mode } = route;
+        const { purpose, mode } = route;
+        const destination = identify(route.destination, scope);
         const grant = { id: previous ? String(previous.transfer) : randomUUID(), ref, destination, mode, purpose, expiresAtMs };
         check(current(), ref, ref.owner, grant);
         if (previous && previous.binding !== canonical(grant)) fail("conflict");
@@ -151,6 +153,16 @@ export function openArtifacts(db, scope, current) {
     check(grant) {
       transaction(db, () => { active(grant); });
     },
+    retryUnsent(grant) {
+      return transaction(db, () => {
+        const { row, auth } = active(grant);
+        if (row.state !== "inflight") return false;
+        if (auth.verifyNonexecution?.(structuredClone(grant)) !== true) fail("unverified");
+        const result = db.prepare(`UPDATE agentkernel_artifact_grants SET state='ready'
+          WHERE area=? AND transfer=? AND state='inflight'`).run(area, grant.id);
+        return Number(result.changes) === 1;
+      });
+    },
     async deliver(input, port) {
       if (db.isTransaction) fail("uncommitted");
       const grant = structuredClone(input);
@@ -166,11 +178,13 @@ export function openArtifacts(db, scope, current) {
       if (local.proof) return { status: "accepted", receipt: local.proof };
       let proof;
       try {
-        const copy = structuredClone(grant);
-        const observed = local.data ? await port.accept(copy, local.data) : await port.inspect(copy);
+        const sent = local.data && await port.accept(structuredClone(grant), local.data);
+        const observed = await port.inspect(structuredClone(grant));
         if (!observed) return { status: "unknown" };
         proof = receipt(grant, observed.handle);
-        if (canonical(observed) !== canonical(proof)) return { status: "unknown" };
+        if (canonical(observed) !== canonical(proof) || local.data && canonical(sent) !== canonical(proof)) {
+          return { status: "unknown" };
+        }
       } catch {
         return { status: "unknown" };
       }
@@ -280,7 +294,10 @@ export function openArtifactReceiver(db, scope, current, directory) {
         verify(readFileSync(file), grant.ref);
         return await consume({ mode: "file", file });
       } finally {
-        if (token && root(directory) === instance && stamp(file) === token) unlinkSync(file);
+        if (token) {
+          if (root(directory) !== instance || stamp(file) !== token) fail("stale");
+          unlinkSync(file);
+        }
       }
     },
   };

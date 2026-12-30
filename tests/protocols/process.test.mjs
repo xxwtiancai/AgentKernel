@@ -133,6 +133,28 @@ test("M10.3 uncooperative direct process is reaped after the grace period", asyn
   await assert.rejects(client.run(input, { ...task, grant: "new", attemptId: "new" }), { code: "closed" });
 });
 
+test("M10.3 a deadline kills the direct process but does not authorize replay", async t => {
+  const { client, journal } = fixture(t, "hold", { timeoutMs: 1500 });
+  const task = context();
+  await assert.rejects(client.run(input, task), { code: "uncertain" });
+  await assert.rejects(client.run(input, task), { code: "uncertain" });
+  const receipt = client.inspect(task.grant);
+  assert.equal(receipt.status, "unknown");
+  assert.equal(receipt.reason, "timeout");
+  assert.ok(receipt.exit);
+  assert.equal(journal().filter(e => e.event === "start").length, 1);
+});
+
+test("M10.3 a missing trusted executable has no live PID and can be distinguished from a lost result", async t => {
+  const { cwd } = fixture(t);
+  const client = createProcessSession({ id: "billing", cwd, command: join(cwd, "absent") });
+  const task = context();
+  await assert.rejects(client.run(input, task), { code: "failed" });
+  assert.equal(client.inspect(task.grant).status, "failed");
+  assert.equal(client.inspect(task.grant).pid, null);
+  await client.close();
+});
+
 test("Process command, fixed args, environment, time, and PTY line bounds are checked before a launch", async t => {
   const { cwd, client } = fixture(t, "compute", { transport: "terminal" });
   for (const invalid of [{ cwd: "." }, { command: "node" }, { args: ["x\0y"] },

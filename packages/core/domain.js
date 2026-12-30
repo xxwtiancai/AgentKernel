@@ -8,6 +8,7 @@ import { prepareSubscriptions, recordCompletions, mayNotify } from "./subscripti
 import { updateInbox } from "./inbox.js";
 import { prepareBroadcasts } from "./broadcast.js";
 import { authorizeApproval, updateApproval } from "./approval.js";
+import { replayResult } from "./reports.js";
 
 /** @param {Id} scope @param {number} [generation] @returns {Domain} */
 export function createDomain(scope, generation = 1) {
@@ -143,7 +144,7 @@ export function decide(state, input, ctx) {
   const prior = state.receipts.find(r => r.key === key);
   if (prior) {
     if (prior.instance !== ctx.instance || prior.memberGeneration !== ctx.memberGeneration) return unchanged("stale");
-    return unchanged(prior.payload === payload ? "duplicate" : "conflict", prior.decisionId);
+    return unchanged(replayResult(prior.payload, payload), prior.decisionId);
   }
   /** @type {Action[]} */
   const actions = [];

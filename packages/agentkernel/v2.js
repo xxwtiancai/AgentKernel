@@ -10,4 +10,5 @@ export { createPressure, updatePressure, checkPressure } from "../core/pressure.
 export { selectWork } from "../core/selection.js";
 export { resolveTransition } from "../core/routing.js";
 export { planCompletion } from "../core/cohort.js";
+export { assessReport } from "../core/reports.js";
 export { selectEnvironment, trackRemote, reconcileRemote } from "../core/placement.js";

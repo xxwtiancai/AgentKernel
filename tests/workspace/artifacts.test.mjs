@@ -144,7 +144,7 @@ test("M11.5 original bytes and direct handles require the exact live grant", asy
 
 for (const beforeCommit of [false, true]) {
   test("F17 interrupt the receiver " + (beforeCommit ? "during staging" : "after upload") + " without resending", async t => {
-    const { store, grant, target, origin, file, right, reader } = setup(t);
+    const { store, grant, target, origin, file, right, reader, sender } = setup(t);
     const permit = grant("upload");
     const inbox = target(permit);
     const record = join(right, "received.jsonl");
@@ -169,6 +169,12 @@ for (const beforeCommit of [false, true]) {
       assert.equal(reread.status, "unknown");
       assert.equal(inbox.inspect(permit), undefined);
       assert.equal(existsSync(record), false);
+      assert.throws(() => store.retryUnsent(permit), { code: "unverified" });
+      sender.verifyNonexecution = transfer => transfer.id === permit.id &&
+        !existsSync(record) && inbox.inspect(transfer) === undefined;
+      assert.equal(store.retryUnsent(permit), true);
+      assert.equal(store.retryUnsent(permit), false);
+      assert.equal((await store.deliver(permit, inbox)).status, "accepted");
     } else {
       assert.equal(reread.status, "accepted");
       assert.deepEqual(inbox.fetch(permit, reread.receipt.handle), data);
@@ -198,4 +204,46 @@ test("Crossed and altered receipts cannot acknowledge an upload", async t => {
     assert.equal(result.status, "unknown");
   }
   assert.deepEqual(await store.deliver(original, inbox), { status: "accepted", receipt: real });
+});
+
+test("A transport returning a syntactically valid receipt without a durable readback stays unknown", async t => {
+  const { store, grant, target } = setup(t);
+  const permit = grant("upload");
+  const receiver = target(permit);
+  const result = await store.deliver(permit, {
+    accept: receiver.accept,
+    inspect: () => undefined,
+  });
+  assert.equal(result.status, "unknown");
+  assert.throws(() => store.retryUnsent(permit), { code: "unverified" });
+  const recovered = await store.deliver(permit, receiver);
+  assert.equal(recovered.status, "accepted");
+  assert.equal(store.retryUnsent(permit), false);
+});
+
+test("A refused report rolls back a staged reference and cannot leak an upload", async t => {
+  const { store, local, grant, target } = setup(t);
+  local.exec("BEGIN IMMEDIATE");
+  const permit = grant("upload");
+  const receiver = target(permit);
+  await assert.rejects(store.deliver(permit, receiver), { code: "uncommitted" });
+  local.exec("ROLLBACK");
+  assert.throws(() => store.check(permit));
+  assert.throws(() => receiver.inspect(permit));
+});
+
+test("Replacing a temporary attachment with another file preserves the replacement", async t => {
+  const { store, grant, target, dir } = setup(t);
+  const permit = grant("file");
+  const receiver = target(permit);
+  assert.equal((await store.deliver(permit, receiver)).status, "accepted");
+  const { renameSync } = await import("node:fs");
+  const name = join(dir, "new");
+  writeFileSync(name, "other");
+  let replacement;
+  await assert.rejects(receiver.use(permit, ({ file }) => {
+    replacement = file;
+    renameSync(name, replacement);
+  }), { code: "stale" });
+  assert.equal(readFileSync(replacement, "utf8"), "other");
 });
