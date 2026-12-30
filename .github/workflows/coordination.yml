@@ -50,6 +50,7 @@ jobs:
           cp -R tests/sdk "$RUNNER_TEMP/app/"
           cp -R tests/store "$RUNNER_TEMP/app/"
           cp tests/origin/managed.mjs "$RUNNER_TEMP/app/origin/"
+          cp tests/origin/t3-pressure*.mjs "$RUNNER_TEMP/app/origin/"
           cp tests/cost/candidate.mjs "$RUNNER_TEMP/app/cost/"
           cp examples/coordination.mjs "$RUNNER_TEMP/app/"
           cd "$RUNNER_TEMP/app"
@@ -67,6 +68,7 @@ jobs:
           cd "$RUNNER_TEMP/app"
           node --test origin/{orca,legacy}.test.mjs | tee "$RUNNER_TEMP/evidence/sources.tap"
           node origin/compare.mjs orca legacy | tee "$RUNNER_TEMP/evidence/origin.jsonl"
+          node --test origin/t3-pressure.test.mjs | tee "$RUNNER_TEMP/evidence/t3-pressure.tap"
       - name: Check the same traces before the first managed dispatch
         shell: bash
         run: |
@@ -100,7 +102,7 @@ jobs:
         run: |
           cd "$GITHUB_WORKSPACE"
           npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext \
-            --allowJs --checkJs packages/{core,runtime}/*.js packages/agentkernel/{coordination,v2}.js
+            --allowJs --checkJs tests/sdk/fixtures/service-node.d.ts packages/{core,runtime}/*.js packages/agentkernel/{coordination,v2}.js
       - name: Exercise the optional SQLite entry in the installed consumer
         if: always() && matrix.node == '24.14.0'
         shell: bash

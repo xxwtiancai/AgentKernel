@@ -48,7 +48,9 @@ jobs:
           python -m venv env
           env/bin/python -m pip install --no-index --no-deps ../packages/*.whl
           npm install --ignore-scripts --no-audit --no-fund ../packages/*.tgz
-          cp "$GITHUB_WORKSPACE"/tests/sdk/{test_scheduler.py,*.test.mjs,types.mts} .
+          cp -R "$GITHUB_WORKSPACE"/tests/sdk/{test_scheduler.py,*.test.mjs,*-child.mjs,fixtures,types.mts,v2-lineage-origin.mts} .
+          mkdir ../store
+          cp "$GITHUB_WORKSPACE"/tests/store/durability-receiver.mjs ../store/
           cp "$GITHUB_WORKSPACE"/examples/{embed.py,embed.mjs,coordination.mjs} .
           cp "$GITHUB_WORKSPACE/examples/quickstart.ipynb" .
           env/bin/python -I "$GITHUB_WORKSPACE/tests/sdk/notebook.py"
@@ -57,7 +59,8 @@ jobs:
           npx --yes --package=typescript@5.9.3 tsc --strict --noUncheckedIndexedAccess \
             --exactOptionalPropertyTypes --noEmit --target es2022 --module nodenext types.mts
           npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext \
-            --allowJs --checkJs "$GITHUB_WORKSPACE"/packages/{core,runtime}/*.js "$GITHUB_WORKSPACE"/packages/agentkernel/coordination.js
+            --allowJs --checkJs "$GITHUB_WORKSPACE"/tests/sdk/fixtures/service-node.d.ts \
+            "$GITHUB_WORKSPACE"/packages/{core,runtime}/*.js "$GITHUB_WORKSPACE"/packages/agentkernel/coordination.js
           mkdir home
           HOME="$PWD/home" env/bin/python -I "$GITHUB_WORKSPACE/tests/sdk/readmes.py"
           HOME="$PWD/home" env/bin/python -I embed.py
