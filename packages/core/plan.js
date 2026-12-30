@@ -564,7 +564,8 @@ class Transition {
 
   // A response to a parked worker belongs to its resume, not to a
   // separately scheduled prompt. Plain notes never start a model turn.
-  route() {
+  /** @param {(mail: Mail, task?: Task) => boolean} [canReceive] */
+  route(canReceive) {
     const scheduled = this.reservedMessages();
     for (const t of this.tasks.values()) {
       if (t.question) {
@@ -580,6 +581,11 @@ class Transition {
     for (const m of this.mail.values()) {
       if (m.delivery !== "pending" || scheduled.has(m.id)) continue;
       const task = m.kind === "note" ? undefined : get(this.tasks, m.task);
+      if (canReceive && !canReceive(m, task)) {
+        m.delivery = "suppressed";
+        this.reason(m.id, "recipient_changed");
+        continue;
+      }
       if (m.kind === "answer" && task?.waitsFor.some(w => w.kind === "question" && w.id === m.replyTo)) continue;
       if (m.kind === "result" && task?.parentAttempt) continue;
       const route = deliveryRoute(m, target(this.context, m.to));
@@ -658,8 +664,9 @@ export function plan(snapshot, event, context) {
 }
 
 /** @param {Snapshot} snapshot @param {Event} event @param {Context} context
- * @param {Parameters<typeof refresh>[3]} [held] @returns {Decision} */
-export function managedPlan(snapshot, event, context, held) {
+ * @param {Parameters<typeof refresh>[3]} [held]
+ * @param {Parameters<Transition["route"]>[0]} [canReceive] @returns {Decision} */
+export function managedPlan(snapshot, event, context, held, canReceive) {
   const fact = event.fact;
   if (fact.kind === "report" && !fact.grant) throw new Error("Missing execution grant");
   if (fact.kind === "post" && fact.mail.kind === "answer") {
@@ -675,12 +682,13 @@ export function managedPlan(snapshot, event, context, held) {
         reasons: [{ subject: mail.replyTo, code }] };
     }
   }
-  return transition(snapshot, event, context, held);
+  return transition(snapshot, event, context, held, canReceive);
 }
 
 /** @param {Snapshot} snapshot @param {Event} event @param {Context} context
- * @param {Parameters<typeof refresh>[3]} [held] @returns {Decision} */
-function transition(snapshot, event, context, held) {
+ * @param {Parameters<typeof refresh>[3]} [held]
+ * @param {Parameters<Transition["route"]>[0]} [canReceive] @returns {Decision} */
+function transition(snapshot, event, context, held, canReceive) {
   if (snapshot.schema !== 1 || event.schema !== 1) throw new Error("Unsupported schema");
   id(snapshot.scope, "scope");
   if (snapshot.scope !== event.scope) throw new Error("Scope mismatch");
@@ -696,7 +704,7 @@ function transition(snapshot, event, context, held) {
   const tx = new Transition(snapshot, event, context);
   tx.apply();
   if (!tx.reasons.some(r => r.code === "stale" || r.code === "conflict")) {
-    tx.route();
+    tx.route(canReceive);
     refresh(tx.tasks, tx.mail, tx.answers, held);
     if (!tx.actions.some(a => startsTurn(a.intent))) tx.dispatch();
   }

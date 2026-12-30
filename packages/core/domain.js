@@ -1,4 +1,4 @@
-/** @import {Action, Decision, Fact, Id, Task} from "../agentkernel/coordination.js" */
+/** @import {Action, Decision, Fact, Id, Mail, Task} from "../agentkernel/coordination.js" */
 /** @import {Advice, Domain, DomainDecision, DomainEvent, Facts, Part} from "../agentkernel/domain.js" */
 import { choose, deliveryRoute, id, terminal } from "./graph.js";
 import { initialSnapshot, managedPlan } from "./plan.js";
@@ -209,13 +209,29 @@ export function decide(state, input, ctx) {
     return wait;
   }
 
+  /** @param {Mail} mail @param {Task} [work] */
+  function canReceive(mail, work) {
+    if (!ctx.roster) return true;
+    const member = active(ctx.roster, mail.to);
+    if (member?.visibility !== "managed") return false;
+    const endpoint = Object.hasOwn(ctx.targets, mail.to) && ctx.targets[mail.to];
+    if (endpoint && endpoint.instance !== member.instance) return false;
+    const bound = next.recipients.find(r => r.message === mail.id && r.to === mail.to);
+    if (bound && member.generation !== bound.generation) return false;
+    if (!work) return true;
+    const owner = next.owners.find(o => o.task === work.id && o.epoch === work.epoch);
+    if (mail.to === work.owner && owner && owner.generation !== member.generation) return false;
+    return mail.to !== work.target || !owner || owner.targetGeneration === member.generation;
+  }
+
   const budget = fact.kind === "tick" ? Math.max(1, Math.min(ctx.capacity, state.graph.tasks.length)) : 1;
   for (let step = 0; step < budget; step++) {
     const eligible = fact.kind === "tick" ? next.graph.tasks.filter(t => canStart(t, next, ctx)).map(t => t.id) : [];
     const decision = managedPlan(next.graph, {
       schema: 1, scope, actor: change === fact ? actor : "@host",
       id: canonical([decisionId, step]), fact: change,
-    }, { admission: "kernel", capacity: ctx.capacity, targets: ctx.targets, nowMs: ctx.nowMs, eligible }, blocked);
+    }, { admission: "kernel", capacity: ctx.capacity, targets: ctx.targets, nowMs: ctx.nowMs, eligible },
+    blocked, canReceive);
     for (const { code } of decision.reasons) {
       if (code === "stale" || code === "conflict" || code === "duplicate") return unchanged(code);
     }
@@ -253,7 +269,7 @@ function bindRecipients(next, roster) {
       targetGeneration: target.generation });
   }
   for (const m of next.graph.mail) {
-    if (m.kind !== "question" || recipients.some(r => r.message === m.id && r.to === m.to)) continue;
+    if (m.delivery === "suppressed" || recipients.some(r => r.message === m.id && r.to === m.to)) continue;
     const member = active(roster, m.to);
     if (member?.visibility !== "managed") throw new Error("Invalid question recipient");
     recipients.push({ message: m.id, to: m.to, generation: member.generation });

@@ -5,3 +5,9 @@ ts	phase	decision	why	evidence	result
 2026-12-30T16:02:21Z	G1	增加身份替换和业务写入反例	首轮未覆盖重试后的任务身份和异步调用期间的实例变化	https://github.com/xxwtiancai/AgentKernel/actions/runs/52786977444	051701c 新增反例中 9 项失败
 2026-12-30T16:04:52Z	G1	先核对工作域、成员和实例，再查回执	同名新成员不能继承旧权限	https://github.com/xxwtiancai/AgentKernel/actions/runs/52787438727	b0bf417 权限反例通过，含新增重试反例仍有 7 项失败
 2026-12-30T16:06:00Z	G1	在同一任务内用原 retry 转换重试	第二次提交会把原任务留在失败态，其他观察者仍得到错误	https://github.com/xxwtiancai/AgentKernel/actions/runs/52787645385	5e8cb04 在 Node 24 通过 123 项 SDK 测试，源码类型检查 TS2322 失败
+2026-12-30T16:08:00Z	G1	保留公开类型推断，让 JS 实现从函数体推断会话结果	旧注解错误地限制了异步泛型	https://github.com/xxwtiancai/AgentKernel/actions/runs/52787924430	06a379a 两端各通过 123 项 SDK 测试和类型检查
+2026-12-30T16:09:33Z	G1	单测断联后的公开状态	禁止重试也可能误报已失败并过早释放	https://github.com/xxwtiancai/AgentKernel/actions/runs/52788298675	706d577 预期 uncertain，实际 failed
+2026-12-30T16:11:43Z	G1	增加双向局部判断、显式交接和核对用例	独立核验要求观察新负责人收到结果，旧许可不能用于核对	https://github.com/xxwtiancai/AgentKernel/actions/runs/52788689325	c421b22 四项失败
+2026-12-30T16:13:53Z	G1	默认驱动调用同一个 decide 并保留未知执行许可	未核对的会话不能当作已经结束	https://github.com/xxwtiancai/AgentKernel/actions/runs/52789084042	70fa68c 通过 130 项 SDK 检查及类型检查
+2026-12-30T16:14:56Z	G1	区分可见、可请求执行和可审批	同名工具可能由不同策略与部署控制	https://github.com/xxwtiancai/AgentKernel/actions/runs/52789284723	0760e21 两项反例失败
+2026-12-30T16:18:48Z	G1	新增同名替换和断联后取消的反例	独立复核发现结果可能错投，停止确认也会因状态变化被拒绝	https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771	5506204 两个反例失败

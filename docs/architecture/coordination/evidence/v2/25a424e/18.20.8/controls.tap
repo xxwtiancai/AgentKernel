@@ -1,0 +1,65 @@
+TAP version 13
+# Subtest: F18 accepts a complete independent trace
+ok 1 - F18 accepts a complete independent trace
+  ---
+  duration_ms: 2.617048
+  ...
+# Subtest: F18 rejects missing order
+ok 2 - F18 rejects missing order
+  ---
+  duration_ms: 4.478931
+  ...
+# Subtest: F18 rejects duplicate order
+ok 3 - F18 rejects duplicate order
+  ---
+  duration_ms: 0.99439
+  ...
+# Subtest: F18 rejects missing observation
+ok 4 - F18 rejects missing observation
+  ---
+  duration_ms: 1.493998
+  ...
+# Subtest: F18 rejects premature readiness
+ok 5 - F18 rejects premature readiness
+  ---
+  duration_ms: 0.635101
+  ...
+# Subtest: F18 rejects duplicate advance
+ok 6 - F18 rejects duplicate advance
+  ---
+  duration_ms: 0.608712
+  ...
+# Subtest: F18 rejects accepted conflict
+ok 7 - F18 rejects accepted conflict
+  ---
+  duration_ms: 0.52137
+  ...
+# Subtest: F18 rejects overwritten answer
+ok 8 - F18 rejects overwritten answer
+  ---
+  duration_ms: 0.462821
+  ...
+# Subtest: F18 rejects swapped answers
+ok 9 - F18 rejects swapped answers
+  ---
+  duration_ms: 0.776014
+  ...
+# Subtest: F18 rejects all refused
+ok 10 - F18 rejects all refused
+  ---
+  duration_ms: 0.912797
+  ...
+# Subtest: F18 rejects all unknown
+ok 11 - F18 rejects all unknown
+  ---
+  duration_ms: 0.979361
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 87.747798

@@ -400,7 +400,8 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, managed) {
     const { taskId, attemptId: attempt, grant, outcome } = evidence;
     const task = lookup(taskId);
     const current = state.attempts.find(a => a.id === attempt);
-    if (task.status !== "uncertain" || task.current !== attempt || !current ||
+    if ((task.status !== "uncertain" && task.status !== "stopping") || task.current !== attempt || !current ||
+        active.has(attempt) ||
         !grant || current.grant !== grant || !managed?.remote.has(task.target)) {
       throw new Error("Stale session evidence");
     }

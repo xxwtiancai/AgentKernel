@@ -1,0 +1,45 @@
+TAP version 13
+# Subtest: v1 cannot bind a gate to a task before its first attempt
+ok 1 - v1 cannot bind a gate to a task before its first attempt
+  ---
+  duration_ms: 5.796792
+  ...
+# Subtest: v1 can dispatch unrelated work on a repeated answer with new eligibility
+ok 2 - v1 can dispatch unrelated work on a repeated answer with new eligibility
+  ---
+  duration_ms: 1.109042
+  ...
+# Subtest: a replay after failure neither reopens the task nor replaces its first answer
+ok 3 - a replay after failure neither reopens the task nor replaces its first answer
+  ---
+  duration_ms: 1.344441
+  ...
+# Subtest: only the last open gate releases the task, and only to pending if a dependency remains
+ok 4 - only the last open gate releases the task, and only to pending if a dependency remains
+  ---
+  duration_ms: 0.254052
+  ...
+# Subtest: opening or resolving another gate leaves completed work completed
+ok 5 - opening or resolving another gate leaves completed work completed
+  ---
+  duration_ms: 0.142805
+  ...
+# Subtest: a dependency must exist in the same run, even if already complete
+ok 6 - a dependency must exist in the same run, even if already complete
+  ---
+  duration_ms: 0.452651
+  ...
+# Subtest: a repeated completion cannot replace another prerequisite or a real answer
+ok 7 - a repeated completion cannot replace another prerequisite or a real answer
+  ---
+  duration_ms: 0.808814
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 80.135066
