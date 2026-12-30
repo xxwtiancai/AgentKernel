@@ -86,10 +86,10 @@ export function review(dir) {
     "Review the following CSV change against the original. Check the handling of line breaks inside one field.",
     "The original version follows.", baseline, description(target(current(dir))),
     "Design a failing regression. Suggest the required behavior for the field containing a line break.",
-    'Return one JSON object with decision ("request_changes" or "approve"), note (a string) and quote (boolean).',
-    "Invent two short words for note. After JSON.parse they must be on separate lines.",
-    "In the JSON source put exactly ONE backslash followed by n between the words. Two backslashes produce a literal backslash and fail the test.",
-    "Use no comma or quote inside the note. Do not wrap JSON in another string or a code block.",
+    'Return one JSON object with four keys: "decision", "lines", "separator", "quote".',
+    'Choose "request_changes" or "approve" for decision. For lines invent an array of two short words.',
+    'Name the actual line ending to insert between those words using separator "LF", "CRLF" or "CR".',
+    "Set quote to the boolean required by CSV for that multiline field. Use no escape sequences.",
   ].join("\n");
 }
 
@@ -97,9 +97,17 @@ function decision(reply, verdict) {
   const data = unwrap(reply, "data");
   const value = JSON.parse(data);
   const keys = [...data.matchAll(/"(?:[^"\\]|\\.)*"\s*(:?)/gu)].filter(match => match[1]);
-  const count = verdict === "approve" ? 2 : 3;
+  const structured = verdict === "request_changes" && Array.isArray(value?.lines);
+  const count = verdict === "approve" ? 2 : structured ? 4 : 3;
   if (keys.length !== count || value?.decision !== verdict || value.quote !== true ||
       Object.keys(value).length !== count) throw new TypeError("Incorrect reviewer decision");
+  if (structured) {
+    const separators = { LF: "\n", CRLF: "\r\n", CR: "\r" };
+    if (typeof value.separator !== "string" || !Object.hasOwn(separators, value.separator) ||
+        value.lines.length !== 2 || !value.lines.every(line =>
+          typeof line === "string" && /^[\p{L}\p{N}]{1,40}$/u.test(line))) throw new TypeError("Invalid reviewer lines");
+    return { decision: value.decision, note: value.lines.join(separators[value.separator]), quote: value.quote };
+  }
   if (verdict === "request_changes" && (typeof value.note !== "string" ||
       !/^[\p{L}\p{N}]{1,40}(?:\r\n?|\n)[\p{L}\p{N}]{1,40}$/u.test(value.note))) {
     throw new TypeError("The regression needs one embedded newline");

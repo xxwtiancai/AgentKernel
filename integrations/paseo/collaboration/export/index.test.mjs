@@ -70,6 +70,21 @@ test("A newline case must supply two lines of data and identify the missing quot
   assert.throws(() => addRegression(dir, approval));
 });
 
+test("The reviewer must choose an actual CSV line separator and two nonempty lines", t => {
+  const dir = fixture(t);
+  edit(dir, first);
+  const witness = { decision: "request_changes", quote: true, lines: ["tea", "cup"], separator: "CRLF" };
+  for (const change of [
+    { separator: "\\n" }, { separator: "space" }, { quote: false }, { decision: "approve" },
+    { lines: ["only"] }, { lines: ["", "x"] }, { lines: ["a", "b", "c"] },
+    { lines: ["a,b", "c"] }, { note: "a\nb" }, { lines: [true, null] },
+  ]) assert.throws(() => addRegression(dir, JSON.stringify({ ...witness, ...change })));
+  addRegression(dir, JSON.stringify(witness));
+  assert.equal(JSON.parse(read(dir, "regression.json")).note, "tea\r\ncup");
+  edit(dir, fix);
+  assert.deepEqual(grade(dir, approval).witness, { initial: false, reviewed: false, final: true });
+});
+
 test("Counterexample fails on old and reviewed versions, then passes with the actual repair", t => {
   const dir = fixture(t);
   const proposal = edit(dir, first);
