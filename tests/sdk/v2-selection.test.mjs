@@ -79,3 +79,39 @@ test("A queue resident fails closed on every missing or exhausted dimension and 
   assert.throws(() => next([work("A", 1, { needs: [] })]));
   assert.throws(() => next([work("A", 1, { needs: [need("global", -1)] })]));
 });
+
+test("An indefinitely occupied pool cannot swallow the reservation of an independent group", () => {
+  const queue = [work("A", 1, { needs: [need("X", 2)] }), work("C", 2, { needs: [need("Y", 2)] }),
+    work("B", 3, { needs: [need("Y")] })];
+  const limits = [pool("X", 2, 1), pool("Y", 2, 1)];
+  const first = next(queue, {}, limits);
+  assert.equal(first.selected, "B");
+  assert.equal(next(queue, { cursor: first.cursor }, limits).selected, undefined);
+  assert.equal(next(queue, { cursor: first.cursor }, [limits[0], pool("Y", 2)]).selected, "C");
+});
+
+test("A request for two different single slots survives alternating releases", () => {
+  const joined = work("A", 1, { needs: [need("X"), need("Y")] });
+  const first = next([joined, work("B", 2, { needs: [need("X")] })], {},
+    [pool("X", 1), pool("Y", 1, 1)]);
+  assert.equal(first.selected, "B");
+  const queued = [joined, work("C", 3, { needs: [need("Y")] })];
+  const options = { cursor: first.cursor };
+  assert.equal(next(queued, options, [pool("X", 1, 1), pool("Y", 1)]).selected, undefined);
+  assert.equal(next(queued, options, [pool("X", 1), pool("Y", 1)]).selected, "A");
+});
+
+test("Reservation protects capacity but cannot grant an extra turn to a tenant", () => {
+  const queue = [
+    work("A0-large", 1, { manual: true, needs: [need("global", 2)] }),
+    work("B0-first", 2), work("A0-small", 3, { manual: true }),
+    work("B0-next", 4), work("A0-ordinary", 5),
+  ];
+  let cursor;
+  for (const [busy, expected] of [[2, "B0-first"], [2, "A0-small"], [0, "B0-next"], [0, "A0-ordinary"], [0, "A0-large"]]) {
+    const result = next(queue, { cursor }, [pool("global", 3, busy)]);
+    assert.equal(result.selected, expected);
+    cursor = result.cursor;
+    queue.splice(queue.findIndex(row => row.id === expected), 1);
+  }
+});

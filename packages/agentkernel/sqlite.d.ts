@@ -5,6 +5,7 @@ import type { StoreWatermark } from "./migration.js"
 export * from "./projection.js"
 export * from "./stream.js"
 export * from "./migration.js"
+export * from "./allocation.js"
 
 export interface Connection {
   readonly isTransaction: boolean

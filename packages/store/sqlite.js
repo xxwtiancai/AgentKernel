@@ -13,6 +13,7 @@ export { transaction };
 export { openProjection } from "./projection.js";
 export { openStream } from "./stream.js";
 export { backupStore, migrateStore } from "./migration.js";
+export { openAllocator } from "./allocation.js";
 
 /** @param {string | Connection} source @param {string} scope @param {"host" | "team"} mode
  * @param {SQLiteOptions["pool"]} [pool] @param {SQLiteOptions["watermark"]} [watermark]

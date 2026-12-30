@@ -70,10 +70,9 @@ export function selectWork(candidates, pools, options) {
     uniqueIds(row.order);
     uniqueIds(row.manual);
   }
-  if (cursor.waiting) {
-    id(cursor.waiting.id);
-    amount(cursor.waiting.remaining);
-  }
+  const priorWait = cursor.waiting ?? [];
+  uniqueIds(priorWait.map(w => w.id));
+  for (const row of priorWait) amount(row.remaining);
   amount(nowMs);
   amount(agingMs, 1);
   if (requested !== undefined) id(requested);
@@ -89,21 +88,31 @@ export function selectWork(candidates, pools, options) {
   }
   const eligible = ordered.filter(item => !reasons.has(item.id));
   const fair = policy === "fair";
-  const previous = cursor.waiting;
-  const waiting = fair && previous && ordered.find(item => item.id === previous.id &&
-    (!reasons.has(item.id) || reasons.get(item.id)?.code === "capacity" && item.blocked === undefined));
-  const large = waiting || (fair && ordered.find(item => item.blocked === undefined &&
-    reasons.get(item.id)?.code === "capacity" && item.needs.some(n => n.units > 1)));
-  const remaining = waiting && previous ? previous.remaining : new Set(eligible.map(item => item.tenant)).size;
-  const reserved = large && remaining === 0 ? large : undefined;
-  const protectedUnits = new Map(reserved?.needs.map(n => [n.pool, n.units]));
+  const previous = new Map(priorWait.map(w => [w.id, w.remaining]));
+  const round = new Set(eligible.map(item => item.tenant)).size;
+  const waiting = [];
+  /** @type {Map<string, { id: string, units: number }>} */
+  const protectedUnits = new Map();
+  if (fair) for (const item of ordered) {
+    if (item.blocked !== undefined) continue;
+    const blocked = reasons.get(item.id);
+    if (blocked && blocked.code !== "capacity") continue;
+    const finite = item.needs.filter(n => limits.get(n.pool)?.capacity !== null);
+    if (finite.length < 2 && !finite.some(n => n.units > 1)) continue;
+    const left = previous.get(item.id);
+    if (left === undefined && !blocked) continue;
+    const remaining = left ?? round;
+    waiting.push({ id: item.id, remaining });
+    if (remaining || finite.some(n => protectedUnits.has(n.pool))) continue;
+    for (const { pool, units } of finite) protectedUnits.set(pool, { id: item.id, units });
+  }
   const choices = eligible.filter(item => {
     if (requested !== undefined && requested !== item.id) return false;
-    if (!reserved || item === reserved) return true;
+    if (!protectedUnits.size) return true;
     for (const { pool, units } of item.needs) {
       const held = protectedUnits.get(pool);
       const p = limits.get(pool);
-      if (held && p && p.capacity !== null && units > p.capacity - p.used - held) {
+      if (held && held.id !== item.id && p && p.capacity !== null && units > p.capacity - p.used - held.units) {
         reasons.set(item.id, { id: item.id, code: "reserved", pool });
         return false;
       }
@@ -124,12 +133,11 @@ export function selectWork(candidates, pools, options) {
   /** @param {WorkCandidate} item */
   const score = item => BigInt(item.priority ?? 0) +
     (fair || policy === "aging" ? BigInt(Math.floor((nowMs - item.enqueuedAtMs) / agingMs)) : 0n);
-  const best = (preferred.length ? preferred : lane).reduce((a, b) => {
+  const chosen = (preferred.length ? preferred : lane).reduce((a, b) => {
     if (policy === "fifo") return a;
     if (policy === "deadline") return (b.deadlineMs ?? Infinity) < (a.deadlineMs ?? Infinity) ? b : a;
     return score(b) > score(a) ? b : a;
   });
-  const chosen = reserved && choices.includes(reserved) ? reserved : best;
   const result = { selected: chosen.id, reasons: [...reasons.values()] };
   if (!fair) return { ...result, cursor };
   const updated = cursor.parents.filter(p => tenants.has(p.tenant) && p.tenant !== chosen.tenant);
@@ -141,6 +149,6 @@ export function selectWork(candidates, pools, options) {
   updated.push({ tenant: chosen.tenant, order: moveLast(order, chosen.parent), manual: [...used] });
   return { ...result, cursor: {
     tenants: moveLast(tenants, chosen.tenant), parents: updated,
-    ...(large && large !== chosen && { waiting: { id: large.id, remaining: Math.max(0, remaining - 1) } }),
+    waiting: waiting.filter(row => row.id !== chosen.id).map(({ id, remaining }) => ({ id, remaining: Math.max(0, remaining - 1) })),
   } };
 }

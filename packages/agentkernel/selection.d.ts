@@ -24,7 +24,7 @@ export type SelectionPolicy = "fair" | "priority" | "deadline" | "fifo" | "aging
 export interface SelectionCursor {
   readonly tenants: readonly string[]
   readonly parents: readonly { tenant: string; order: readonly string[]; manual: readonly string[] }[]
-  readonly waiting?: { readonly id: string; readonly remaining: number }
+  readonly waiting?: readonly { readonly id: string; readonly remaining: number }[]
 }
 
 export interface SelectionOptions {
