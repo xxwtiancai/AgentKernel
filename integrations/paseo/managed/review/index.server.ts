@@ -1,7 +1,7 @@
 import { defineRpc } from "@getpaseo/plugin";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { z } from "zod";
-import { openChannel } from "./channel.mjs";
+import { openChannel } from "./server/review/channel.mjs";
 
 const command = defineRpc({
   name: "review.control",

@@ -88,7 +88,7 @@ writeFileSync(socket, gateway.replace(point, point + `
         if (batch.recipientId === process.env.AK_REVIEW_AGENT) {
           if (batch.messageIds.length !== 1) throw new Error("Ambiguous review batch");
           if (batch.messageIds[0]?.startsWith("ak2-")) {
-            const { openChannel, reviewFacts } = await import("../../managed/review/channel.mjs");
+            const { openChannel, reviewFacts } = await import("../../managed/review/server/review/channel.mjs");
             admitReview = () => {
               const channel = openChannel(process.env.AK_REVIEW_DIRECTORY, "review");
               try {

@@ -9,7 +9,7 @@ import { createMemoryDeviceKeyStore, generateDeviceKeypair } from "@getpaseo/cli
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { CLIENT_CAPS } from "@getpaseo/protocol/client-capabilities";
 import { WebSocket } from "ws";
-import { openChannel, reviewFacts } from "./managed/review/channel.mjs";
+import { openChannel, reviewFacts } from "./managed/review/server/review/channel.mjs";
 import { bindReceipts } from "./managed/receipts/bridge.mjs";
 import { startMeter } from "./meter.mjs";
 

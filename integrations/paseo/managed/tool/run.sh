@@ -44,7 +44,12 @@ mkdir -p node_modules managed/receipts
 ln -s "$work/consumer/node_modules/agentkernel-scheduler" node_modules/agentkernel-scheduler
 cp "$here/../reports.mjs" managed/
 cp "$here/../receipts/bridge.mjs" managed/receipts/
-cp -R "$here/../review" managed/
+mkdir -p managed/review/server/{review,receipts}
+cp "$here"/../review/{paseo-plugin.json,index.server.ts} managed/review/
+cp "$here/../review/channel.mjs" managed/review/server/review/
+cp managed/reports.mjs managed/review/server/
+cp managed/receipts/bridge.mjs managed/review/server/receipts/
+cp -R "$work/consumer/node_modules" managed/review/
 cp "$here/control.mjs" ak-control.mjs
 cp "$here/meter.mjs" .
 node "$here/../codex-input/instrument.mjs"
