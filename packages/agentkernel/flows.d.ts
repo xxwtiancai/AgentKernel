@@ -67,8 +67,18 @@ export interface FlowStore {
   start(input: FlowStart): "applied" | "duplicate"
   read(run: string): FlowSnapshot
   claim(step: FlowAddress, identity: FlowActor): FlowTicket | undefined
+  lookup(step: FlowAddress, identity: FlowActor): FlowTicket | undefined
+  reconcile(ticket: FlowTicket, evidence: "unknown" | "not-started",
+    identity: FlowActor): "held" | "released"
+  watermark(): FlowPosition
   complete(ticket: FlowTicket, report: FlowReport, identity: FlowActor): "applied" | "duplicate"
   cancel(run: string, reason: string): "applied" | "duplicate"
 }
 
-export declare function openFlows(db: Connection, scope: string): FlowStore
+export interface FlowPosition {
+  readonly generation: number
+  readonly revision: number
+}
+
+export declare function openFlows(db: Connection, scope: string,
+  options?: { readonly authority?: () => FlowPosition }): FlowStore

@@ -25,6 +25,8 @@ function validate(spec) {
   id(spec.version);
   id(spec.initial);
   if (!Object.hasOwn(spec.states, spec.initial)) throw new Error("Missing initial state");
+  /** @type {Map<string, string[]>} */
+  const unlimited = new Map();
   for (const [name, step] of Object.entries(spec.states)) {
     id(name);
     id(step.worker);
@@ -40,13 +42,22 @@ function validate(spec) {
       throw new RangeError("Invalid workflow visit limit");
     }
     const edges = [...Object.values(step.on), step.onError, step.onSkipped, step.onTimeout, step.onMaxLoopsExceeded];
+    if (step.maxLoops === undefined) unlimited.set(name, []);
     for (const edge of edges) {
       if (edge === undefined) continue;
       if (!edge || (edge.next !== undefined && !Object.hasOwn(spec.states, edge.next))) {
         throw new Error("Missing workflow target");
       }
       resolveTransition({ [name]: { id: name, on: { check: edge } } }, name, { outcome: "check" });
+      if (edge.next !== undefined) unlimited.get(name)?.push(edge.next);
     }
+  }
+  while (unlimited.size) {
+    const size = unlimited.size;
+    for (const [key, targets] of unlimited) {
+      if (!targets.some(target => unlimited.has(target))) unlimited.delete(key);
+    }
+    if (unlimited.size === size) throw new Error("Unbounded workflow cycle");
   }
   for (const fields of [spec.inputFields, ...Object.values(spec.states).map(s => s.resultFields)]) {
     if (fields === undefined) continue;
@@ -86,19 +97,21 @@ function advance(run, spec, scope) {
   const reports = run.active.map(entry => /** @type {FlowReport} */ (entry.report));
   const fault = reports.find(r => r.ending.engineResult !== undefined);
   const report = fault ?? reports[0];
-  if (!fault && reports.some(r => r.ending.outcome !== report.ending.outcome)) {
-    throw new Error("Conflicting parallel outcomes");
-  }
-  const route = resolveTransition(spec.states, name, report.ending, run.visits);
-  if (report.redo && (route.kind !== "next" || fault || reports.length !== 1)) throw new Error("Invalid rework");
-  if (!fault && route.kind !== "unhandled") {
+  const conflict = !fault && reports.some(r => r.ending.outcome !== report.ending.outcome);
+  /** @type {import("../agentkernel/routing.js").WorkflowTransition} */
+  const route = conflict ? { kind: "unhandled", reason: "Conflicting parallel outcomes" } :
+    resolveTransition(spec.states, name, report.ending, run.visits);
+  const proposed = report.redo && resolveTransition(spec.states, name, report.ending);
+  if (report.redo && (proposed?.kind !== "next" || fault || reports.length !== 1)) throw new Error("Invalid rework");
+  if (!fault && (route.kind === "next" || route.kind === "terminal" && route.target.terminal === "done")) {
     const retained = Object.hasOwn(run.outputs, name) ? run.outputs[name] : {};
     const staged = Object.fromEntries(run.active.map(({ step, report }) => [step.item, report?.output ?? null]));
     run.outputs = { ...run.outputs, [name]: { ...retained, ...staged } };
   }
   run.committed.push(...run.active);
   run.active = [];
-  if (route.kind === "next") enter(run, scope, spec.states[route.stateId], report.redo);
+  if (route.kind === "next") enter(run, scope, spec.states[route.stateId],
+    proposed?.kind === "next" && proposed.stateId === route.stateId ? report.redo : undefined);
   else if (route.kind === "terminal") {
     run.status = route.target.terminal;
     if (route.target.reason) run.reason = route.target.reason;
@@ -108,12 +121,45 @@ function advance(run, spec, scope) {
   }
 }
 
-/** @param {Connection} db @param {string} scope @returns {FlowStore} */
-export function openFlows(db, scope) {
+/** @param {Connection} db @param {string} scope
+ * @param {{authority?: () => import("../agentkernel/flows.js").FlowPosition}} [options] @returns {FlowStore} */
+export function openFlows(db, scope, options = {}) {
   id(scope);
   checkJournal(db);
   db.exec(`CREATE TABLE IF NOT EXISTS agentkernel_flows (key TEXT PRIMARY KEY, definition TEXT NOT NULL) STRICT;
-    CREATE TABLE IF NOT EXISTS agentkernel_flow_runs (key TEXT PRIMARY KEY, data TEXT NOT NULL) STRICT;`);
+    CREATE TABLE IF NOT EXISTS agentkernel_flow_runs (key TEXT PRIMARY KEY, data TEXT NOT NULL) STRICT;
+    CREATE TABLE IF NOT EXISTS agentkernel_flow_positions (
+      scope TEXT PRIMARY KEY, generation INTEGER NOT NULL, revision INTEGER NOT NULL
+    ) STRICT;`);
+  const head = db.prepare("SELECT generation,revision FROM agentkernel_flow_positions WHERE scope=?");
+  const { authority } = options;
+  const generation = authority ? authority().generation : 0;
+  const access = canonical(scope);
+  if (!Number.isSafeInteger(generation) || generation < (authority ? 1 : 0)) throw new Error("Invalid workflow writer");
+
+  function position(adopt = false) {
+    const latest = authority ? authority() : { generation: 0, revision: 0 };
+    const bound = head.get(access);
+    if (!bound || !Number.isSafeInteger(latest.revision) || latest.revision < 0 ||
+        latest.generation !== generation || typeof bound.revision !== "number" ||
+        bound.revision < latest.revision || typeof bound.generation !== "number" ||
+        (bound.generation !== generation && (!adopt || bound.generation > generation ||
+          latest.revision !== bound.revision))) {
+      throw Object.assign(new Error("Stale workflow writer"), { code: "stale" });
+    }
+    if (bound.generation !== generation) {
+      db.prepare("UPDATE agentkernel_flow_positions SET generation=? WHERE scope=?").run(generation, access);
+    }
+    return { generation, revision: bound.revision };
+  }
+  transaction(db, () => {
+    db.prepare("INSERT OR IGNORE INTO agentkernel_flow_positions VALUES (?,?,0)").run(access, generation);
+    position(true);
+  });
+  const advancePosition = db.prepare("UPDATE agentkernel_flow_positions SET revision=revision+1 WHERE scope=? AND generation=?");
+  function bump() {
+    if (Number(advancePosition.run(access, generation).changes) !== 1) throw new Error("Workflow authority changed");
+  }
   const definition = db.prepare("SELECT definition FROM agentkernel_flows WHERE key=?");
   const insert = db.prepare("INSERT INTO agentkernel_flows VALUES (?,?)");
   const runs = db.prepare("SELECT data FROM agentkernel_flow_runs WHERE key=?");
@@ -128,26 +174,31 @@ export function openFlows(db, scope) {
   }
   /** @param {string} key @returns {Run} */
   function load(key) {
+    position();
     const value = runs.get(canonical([scope, key]))?.data;
     if (typeof value !== "string") throw new Error("Unknown workflow run");
     return JSON.parse(value);
   }
   /** @param {Run} run */
   function save(run) {
+    bump();
     if (Number(update.run(canonical(run), canonical([scope, run.start.id])).changes) !== 1) {
       throw new Error("Lost workflow run");
     }
   }
   return {
+    watermark: () => position(),
     define(definitionInput) {
       const encoded = canonical(definitionInput);
       const spec = JSON.parse(encoded);
       validate(spec);
       const key = canonical([scope, spec.id, spec.version]);
       return transaction(db, () => {
+        position();
         const previous = definition.get(key);
         if (previous && previous.definition !== encoded) throw new Error("Workflow version conflict");
         if (previous) return "duplicate";
+        bump();
         insert.run(key, encoded);
         return "applied";
       });
@@ -157,6 +208,7 @@ export function openFlows(db, scope) {
       id(input.id);
       const key = canonical([scope, input.id]);
       return transaction(db, () => {
+        position();
         if (runs.get(key)) {
           if (canonical(load(input.id).start) !== encoded) throw new Error("Workflow run conflict");
           return "duplicate";
@@ -166,6 +218,7 @@ export function openFlows(db, scope) {
         /** @type {Run} */
         const run = { start: input, status: "active", outputs: {}, visits: {}, active: [], committed: [] };
         enter(run, scope, spec.states[spec.initial]);
+        bump();
         create.run(key, canonical(run));
         return "applied";
       });
@@ -188,6 +241,35 @@ export function openFlows(db, scope) {
         entry.key = key;
         save(run);
         return { step: entry.step, key };
+      });
+    },
+    lookup(step, actor) {
+      return transaction(db, () => {
+        const run = load(step.run);
+        const entry = run.active.find(work => canonical(work.step) === canonical(step));
+        if (!entry?.key || entry.report) return;
+        if (authorize(lookup(run.start).states[step.state], actor) !== entry.claimant) {
+          throw new Error("Workflow worker changed");
+        }
+        return { step: entry.step, key: entry.key };
+      });
+    },
+    reconcile(ticket, evidence, actor) {
+      return transaction(db, () => {
+        const { key, step } = ticket;
+        id(key);
+        const run = load(step.run);
+        const entry = run.active.find(work => work.key === key);
+        if (!entry || entry.report || canonical(step) !== canonical(entry.step) ||
+          authorize(lookup(run.start).states[step.state], actor) !== entry.claimant) {
+          throw new Error("Unknown workflow claim");
+        }
+        if (evidence === "unknown") return "held";
+        if (evidence !== "not-started") throw new Error("Unsupported workflow evidence");
+        delete entry.key;
+        delete entry.claimant;
+        save(run);
+        return "released";
       });
     },
     complete(ticket, report, actor) {

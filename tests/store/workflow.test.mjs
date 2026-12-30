@@ -156,3 +156,109 @@ test("M13.1 failed field validation never creates work or publishes a staged val
   assert.deepEqual(app.read("r").pending, []);
   assert.equal(app.read("r").inflight.length, 1);
 });
+
+test("M13.5 rejected and conflicting reports remain terminal without publishing staged values", t => {
+  const { app } = setup(t);
+  const editor = actor("editor");
+  const [one, two] = app.read("r").pending.map(item => app.claim(item, editor));
+  app.complete(one, ready("hidden"), editor);
+  const other = { ending: { outcome: "reject" }, output: "private" };
+  assert.equal(app.complete(two, other, editor), "applied");
+  assert.equal(app.complete(two, other, editor), "duplicate");
+  assert.equal(app.read("r").status, "failed");
+  assert.deepEqual(app.read("r").outputs, {});
+  assert.deepEqual(app.read("r").inflight, []);
+  app.define({ ...workflow, initial: "human", version: "v2" });
+  app.start({ ...input, version: "v2", id: "reject" });
+  const witness = { ...actor("owner"), human: true };
+  const gate = app.claim(app.read("reject").pending[0], witness);
+  app.complete(gate, other, witness);
+  assert.equal(app.read("reject").status, "failed");
+  assert.deepEqual(app.read("reject").outputs, {});
+});
+
+test("M13.1 a return limit takes precedence over requested item rework", t => {
+  const spec = structuredClone(workflow);
+  spec.states.implement.onMaxLoopsExceeded = { terminal: "cancelled", reason: "review limit" };
+  const { app, open } = setup(t, spec);
+  const editor = actor("editor"), reviewer = actor("reviewer");
+  for (let i = 1; i <= 2; i++) {
+    for (const step of app.read("r").pending) app.complete(app.claim(step, editor), ready(step.item + i), editor);
+    const ticket = app.claim(app.read("r").pending[0], reviewer);
+    app.complete(ticket, { ...decide("revise"), redo: ["code"] }, reviewer);
+  }
+  const restored = open();
+  assert.equal(restored.read("r").status, "cancelled");
+  assert.equal(restored.read("r").reason, "review limit");
+  const cycle = structuredClone(spec);
+  delete cycle.states.implement.maxLoops;
+  assert.throws(() => restored.define({ ...cycle, version: "unbounded" }), /cycle/i);
+});
+
+test("F03 a lost claim return is recoverable without authorizing blind redelivery", t => {
+  const { app, open } = setup(t);
+  const step = app.read("r").pending[0];
+  const editor = actor("editor");
+  const original = app.claim(step, editor);
+  const restored = open();
+  assert.throws(() => restored.lookup(step, actor("editor", "reinstalled")));
+  assert.deepEqual(restored.lookup(step, editor), original);
+  assert.equal(restored.claim(step, editor), undefined);
+  assert.equal(restored.reconcile(original, "unknown", editor), "held");
+  assert.throws(() => restored.reconcile(original, "not-started", { ...editor, authorized: false }));
+  assert.equal(restored.claim(step, editor), undefined);
+  assert.equal(restored.reconcile(original, "not-started", editor), "released");
+  const fresh = restored.claim(step, editor);
+  assert.notEqual(original.key, fresh.key);
+  assert.throws(() => restored.complete(original, ready("old"), editor));
+  const receipt = restored.lookup(step, editor);
+  assert.equal(restored.complete(receipt, ready("confirmed"), editor), "applied");
+  assert.equal(restored.complete(receipt, ready("confirmed"), editor), "duplicate");
+  assert.equal(restored.lookup(step, editor), undefined);
+});
+
+test("F10 a restored workflow behind the live writer position cannot issue a second claim", t => {
+  const { db, dir } = setup(t);
+  let head = { generation: 1, revision: 0 };
+  const options = { authority: () => head };
+  const live = openFlows(db, "protected", options);
+  live.define(workflow);
+  live.start(input);
+  const backup = join(dir, "previous.db");
+  db.prepare("VACUUM INTO ?").run(backup);
+  const step = live.read("r").pending[0];
+  assert.ok(live.claim(step, actor("editor")));
+  head = live.watermark();
+  const stale = new DatabaseSync(backup);
+  try {
+    assert.throws(() => openFlows(stale, "protected", options), { code: "stale" });
+    assert.throws(() => openFlows(stale, "protected"), { code: "stale" });
+    head = { ...head, generation: 2 };
+    assert.throws(() => live.claim(step, actor("editor")), { code: "stale" });
+    const newWriter = openFlows(db, "protected", options);
+    assert.equal(newWriter.claim(step, actor("editor")), undefined);
+  } finally {
+    stale.close();
+  }
+});
+
+test("F03 the caller can recover when its claim process exits without returning a ticket", t => {
+  const { app, path, open } = setup(t);
+  const [step] = app.read("r").pending;
+  const worker = actor("editor");
+  const child = spawnSync(process.execPath, ["--input-type=module", "-e", `
+    import { DatabaseSync } from "node:sqlite";
+    import { openFlows } from "agentkernel-scheduler/sqlite";
+    const store = openFlows(new DatabaseSync(process.argv[1]), "org");
+    if (!store.claim(JSON.parse(process.argv[2]), JSON.parse(process.argv[3]))) process.exit(2);
+    process.kill(process.pid, "SIGKILL");
+  `, path, JSON.stringify(step), JSON.stringify(worker)], { encoding: "utf8", timeout: 5000 });
+  assert.equal(child.signal, "SIGKILL", child.stderr);
+  assert.equal(child.stdout, "");
+  const recovered = open();
+  const ticket = recovered.lookup(step, worker);
+  assert.equal(recovered.reconcile(ticket, "unknown", worker), "held");
+  assert.equal(recovered.claim(step, worker), undefined);
+  assert.equal(recovered.reconcile(ticket, "not-started", worker), "released");
+  assert.notEqual(recovered.claim(step, worker).key, ticket.key);
+});
