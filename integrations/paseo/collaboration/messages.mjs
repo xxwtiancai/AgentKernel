@@ -38,7 +38,22 @@ function textHashes(content) {
   });
 }
 
-export function inspectRequest(path, bytes, available) {
+export function reviewEnvelope(bytes, inputHash) {
+  const body = parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  if (!Array.isArray(body.messages) || body.messages.length !== 1 ||
+      body.messages[0]?.role !== "user") throw new EvidenceError("unexpected_history");
+  const parts = textHashes(body.messages[0].content);
+  if (parts.pop() !== inputHash) throw new EvidenceError("unexpected_input");
+  const system = typeof body.system === "string" ? [{ type: "text", text: body.system }] : body.system;
+  textHashes(system);
+  const systemHashes = system.map(({ text }) => hash(text.startsWith("x-anthropic-billing-header:")
+    ? text.replace(/(cc_version=2\.1\.150\.)[0-9a-f]{3}(?=;)/g, "$1*")
+      .replace(/(cch=)[0-9a-f]{5}(?=;|$)/g, "$1*")
+    : text));
+  return { prefix: parts, systemHashes };
+}
+
+export function inspectRequest(path, bytes, available, expected) {
   if (!routes.has(path)) throw new EvidenceError("unexpected_route");
   const body = parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   if (body?.model !== model) throw new EvidenceError("unexpected_model");
@@ -58,7 +73,12 @@ export function inspectRequest(path, bytes, available) {
     const blocks = textHashes(message.content);
     if (message.role === "user") userHashes.push(blocks);
   }
-  return { requestHash: hash(bytes), outputLimit: body.max_tokens, inputHashes: userHashes.at(-1), userHashes };
+  const envelope = expected && reviewEnvelope(bytes, expected.input);
+  if (expected && JSON.stringify(envelope) !== JSON.stringify(expected.envelope)) {
+    throw new EvidenceError("changed_context");
+  }
+  return { requestHash: hash(bytes), outputLimit: body.max_tokens, inputHashes: userHashes.at(-1),
+    userHashes, ...(envelope && { envelope }) };
 }
 
 // Ollama v0.40.26 can estimate message_start. message_delta carries final counts
@@ -151,7 +171,7 @@ export function messageStream(onUsage) {
     },
   };
 }
-export async function startMessages(out, remaining) {
+export async function startMessages(out, remaining, expected) {
   if (process.env.CI !== "true" || process.env.GITHUB_ACTIONS !== "true") {
     throw new Error("Isolated Actions job required");
   }
@@ -207,7 +227,7 @@ export async function startMessages(out, remaining) {
         parts.push(chunk);
       }
       const bytes = Buffer.concat(parts);
-      Object.assign(call, inspectRequest(req.url, bytes, budget.outputTokens - outputTokens));
+      Object.assign(call, inspectRequest(req.url, bytes, budget.outputTokens - outputTokens, expected));
       record("request");
       if (violations.size) return reject(503, "budget_closed");
       const signal = AbortSignal.any([stop.signal, cancelled.signal]);

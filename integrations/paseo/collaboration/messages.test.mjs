@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { messageStream, inspectRequest, checkRemaining, isHeadProbe } from "./messages.mjs";
+import { messageStream, inspectRequest, checkRemaining, isHeadProbe, reviewEnvelope } from "./messages.mjs";
 
 test("Claude transport probes cannot hide a model request, query or body", () => {
   assert.equal(isHeadProbe("HEAD", "/", {}), true);
@@ -23,6 +23,24 @@ const request = {
 };
 const encode = body => Buffer.from(JSON.stringify(body));
 const path = "/v1/messages";
+
+test("A review may change only the final user block from the independent denial control", () => {
+  const sample = prompt => ({ ...request, system: "same SDK instructions",
+    messages: [{ role: "user", content: [text("same context"), text(prompt)] }] });
+  const envelope = reviewEnvelope(encode(sample("denied")), hash("denied"));
+  const expected = { input: hash("proposal"), envelope };
+  assert.deepEqual(inspectRequest(path, encode(sample("proposal")), 2048, expected).envelope, envelope);
+  for (const alter of [
+    r => r.messages.unshift({ role: "assistant", content: "example answer" }),
+    r => r.messages[0].content.unshift(text("extra text")),
+    r => r.messages[0].content.push(text("extra text")),
+    r => { r.system = "extra hint"; },
+  ]) {
+    const row = sample("proposal");
+    alter(row);
+    assert.throws(() => inspectRequest(path, encode(row), 2048, expected));
+  }
+});
 
 test("G2 Claude hashes each user block without exposing text and reserves the actual output limit", () => {
   const bytes = encode(request);

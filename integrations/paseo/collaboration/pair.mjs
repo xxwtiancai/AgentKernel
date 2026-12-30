@@ -11,7 +11,7 @@ import { CLIENT_CAPS } from "@getpaseo/protocol/client-capabilities";
 import { WebSocket } from "ws";
 import { activate } from "./prepare.mjs";
 import { startMeter } from "./meter.mjs";
-import { startMessages, isHeadProbe } from "./messages.mjs";
+import { startMessages, isHeadProbe, reviewEnvelope } from "./messages.mjs";
 import { verifyClaude } from "./claude/receipt.mjs";
 import { taskFromSource } from "./grouping/index.mjs";
 
@@ -136,7 +136,8 @@ async function send(user, agent, messageId, body, done, label) {
 
 let responsesClosed = false, messagesClosed = false, firewall;
 async function inspectRoutes(user, create) {
-  firewall = createServer((req, res) => {
+  const message = "What can go wrong if a slash command shares a batch with an ordinary message?";
+  firewall = createServer(async (req, res) => {
     if (isHeadProbe(req.method, req.url, req.headers)) {
       row.probes = (row.probes ?? 0) + 1;
       req.resume();
@@ -147,14 +148,22 @@ async function inspectRoutes(user, create) {
     const route = /^\/[a-z/_-]{1,72}$/.test(url.pathname.replace("v1", "v")) ? url.pathname : digest(url.pathname);
     row.denied.push({ method: req.method, route, beta: url.searchParams.get("beta") === "true",
       otherParams: [...url.searchParams.keys()].filter(k => k !== "beta").length });
-    req.resume();
+    try {
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > 262144) throw new Error("Oversized control");
+        chunks.push(chunk);
+      }
+      row.envelope = reviewEnvelope(Buffer.concat(chunks), digest(message));
+    } catch { row.invalidControl = true; }
     res.writeHead(403).end();
     save();
   });
   firewall.listen(11436, "127.0.0.1");
   await once(firewall, "listening");
   await create("claude", claude, "wks_fedcba9876543210");
-  const message = "What can go wrong if a slash command shares a batch with an ordinary message?";
   await bounded(user.sendMessage(claude, message, { activeTurnBehavior: "queue", messageId: aKey }), "control-send");
   await bounded(aDone.promise, "denial", 60000);
   assert.equal(row.launch?.pinned, true);
@@ -162,6 +171,8 @@ async function inspectRoutes(user, create) {
   assert.equal(row.init?.servers, 0);
   assert.ok(row.denied.some(r => r.route === "/v1/messages" && r.method === "POST"));
   assert.ok(row.violation);
+  assert.equal(row.invalidControl, undefined);
+  assert.ok(row.envelope);
   assert.equal(frames.some(f => f.step === "result" && f.ok), false);
   assert.ok(row.denied.every(r => r.route === "/v1/messages" && r.method === "POST"));
 }
@@ -208,8 +219,10 @@ try {
     save();
     const review = task.review(patch);
     row.proposal = patch;
+    const { envelope } = JSON.parse(readFileSync(join(out, "routes.json"), "utf8"));
     messages = await startMessages(out, { requests: 24 - usage.requests,
-      inputTokens: 262144 - usage.inputTokens, outputTokens: 32768 - usage.outputTokens });
+      inputTokens: 262144 - usage.inputTokens, outputTokens: 32768 - usage.outputTokens },
+      { input: digest(review), envelope });
     await create("claude", claude, "wks_fedcba9876543210");
     const reply = await send(user, claude, aKey, review, aDone, "claude");
     await messages.close();
@@ -220,7 +233,8 @@ try {
     assert.equal(measured.ok, true);
     assert.equal(measured.requests, 1);
     const [call] = measured.calls;
-    assert.ok(call.inputHashes.includes(digest(review)));
+    assert.deepEqual(call.userHashes, [[...envelope.prefix, digest(review)]]);
+    assert.deepEqual(call.envelope, envelope);
     const proof = verifyClaude(frames, { agent: claude, client: aKey, input: digest(review), output: call.outputHash });
     assert.equal(digest(proof.assistant), call.messageHash);
     assert.equal(digest(reply.text), call.outputHash);
@@ -230,6 +244,19 @@ try {
       input: digest(review), output: call.outputHash };
     row.grade = task.grade(patch, reply.text);
     if (row.grade.reviewPassed) row.regression = reply.text;
+    else {
+      try {
+        const test = JSON.parse(reply.text);
+        row.invalidReview = {
+          keys: Object.keys(test).filter(k => ["sender", "messages", "groups"].includes(k)),
+          fields: Object.keys(test).length,
+          sender: ["human", "agent"].includes(test.sender) ? test.sender : "other",
+          groups: Number.isSafeInteger(test.groups) ? test.groups : null,
+          shape: Array.isArray(test.messages) ? test.messages.slice(0, 4).map(value =>
+            typeof value === "string" ? { length: value.length, slash: value.trimStart().startsWith("/") } : null) : [],
+        };
+      } catch { row.invalidReview = { json: false }; }
+    }
     row.phase = "grade";
     save();
     assert.equal(row.grade.passed, true);
