@@ -103,6 +103,14 @@ export function refresh(tasks, mail, answers, held) {
   for (const task of tasks.values()) visit(task);
 }
 
+/** @param {readonly string[] | undefined} previous @param {Iterable<string>} current */
+export function rotation(previous, current) {
+  const live = new Set(current);
+  const order = new Set(previous?.filter(lane => live.has(lane)));
+  for (const lane of live) order.add(lane);
+  return order;
+}
+
 /**
  * Preserve registration order independently of host eligibility order.
  * Append new lanes behind the existing rotation. A cursor over the task
@@ -140,8 +148,7 @@ export function choose(tasks, attempts, ctx, cursor, requested, reason) {
       else if (!lanes.get(task.lane)) lanes.set(task.lane, task);
     }
   }
-  const order = new Set(cursor.laneOrder?.filter(lane => lanes.has(lane)));
-  for (const lane of lanes.keys()) order.add(lane);
+  const order = rotation(cursor.laneOrder, lanes.keys());
   const first = [...order].find(lane => lane !== cursor.lastLane && lanes.has(lane) && lanes.get(lane));
   const selected = lanes.get(first ?? cursor.lastLane ?? "");
   if (selected) {

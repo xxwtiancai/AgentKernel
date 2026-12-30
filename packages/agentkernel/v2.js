@@ -7,3 +7,4 @@ export { planFollowUp } from "../core/lineage.js";
 export { selectMail } from "../core/mailbox.js";
 export { readInbox } from "../core/inbox.js";
 export { createPressure, updatePressure, checkPressure } from "../core/pressure.js";
+export { selectWork } from "../core/selection.js";
