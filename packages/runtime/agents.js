@@ -1,13 +1,11 @@
 /** @import {Agent, Execution, Handle, Session} from "../agentkernel/agents.js" */
 /** @import {Turn, TurnResult, Worker} from "../agentkernel/coordination.js" */
 /** @typedef {(turn: Turn & Execution) => ReturnType<Worker>} StepWorker */
-/** @typedef {{to: string, input: unknown, after?: readonly string[], key?: string, [retry]?: number}} Submission */
+/** @typedef {{to: string, input: unknown, after?: readonly string[], key?: string, retries?: number}} Submission */
 import { get, id, text } from "../core/graph.js";
 import { managedPlan } from "../core/plan.js";
 import { canonical } from "../core/wire.js";
-import { createDriver } from "./team.js";
-
-export const retry = Symbol("retry");
+import { createDriver, RetryableFailure } from "./team.js";
 
 class Step {
   /** @param {StepWorker} worker */
@@ -23,15 +21,22 @@ export function step(worker) {
   return new Step(worker);
 }
 
-/** @template I,O @param {Session<I,O>} client @returns {Agent<I,O>} */
+/** @template I,O @param {Session<I,O>} client @returns {Agent<I,Promise<Awaited<O>>>} */
 export function session(client) {
   const sessionId = client.id;
   id(sessionId, "session");
   if (typeof client.run !== "function") throw new TypeError("Expected a session run method");
   const run = client.run.bind(client);
-  return (input, context) => {
-    if (client.id !== sessionId) throw new Error("Session changed");
-    return run(input, { ...context, sessionId });
+  return async (input, context) => {
+    if (client.id !== sessionId) throw Object.assign(new Error("Session changed"), { code: "stale" });
+    try {
+      const value = await run(input, { ...context, sessionId });
+      if (client.id !== sessionId) throw new Error("Session changed");
+      return value;
+    } catch (cause) {
+      if (client.id === sessionId && cause instanceof Error && "code" in cause && cause.code === "failed") throw cause;
+      throw Object.assign(new Error("Session outcome unknown", { cause }), { code: "uncertain" });
+    }
   };
 }
 
@@ -90,13 +95,14 @@ function progressLog() {
 }
 
 /**
- * @param {{agents: Readonly<Record<string, Step | Agent<unknown, unknown>>>, concurrency?: number, maxDepth?: number, scope?: string}} options
+ * @param {{agents: Readonly<Record<string, Step | Agent<unknown, unknown>>>, concurrency?: number, maxDepth?: number, scope?: string, store?: unknown}} options
  */
-export function createTeam({ agents, concurrency = 1, maxDepth, scope = "local" }) {
+export function createTeam({ agents, concurrency = 1, maxDepth, scope = "local", store }) {
+  if (store !== undefined) throw new TypeError("Unsupported team store");
   const members = new Map(Object.entries(agents));
   /** @type {Map<string, {handle: Handle<unknown>, progress: ReturnType<typeof progressLog>}>} */
   const roots = new Map();
-  /** @type {Map<string, {payload: string, task: string}>} */
+  /** @type {Map<string, {payload: string, task: string, retries: number}>} */
   const receipts = new Map();
   /** @type {Record<string, (turn: Turn, grant: string, rootTaskId: string) => Promise<TurnResult>>} */
   const workers = Object.create(null);
@@ -114,9 +120,16 @@ export function createTeam({ agents, concurrency = 1, maxDepth, scope = "local" 
         },
       };
       try {
-        if (member instanceof Step) return await member.worker({ ...turn, ...context });
         const nested = root.handle.id !== taskId;
-        const value = await member(nested ? turn.input : JSON.parse(turn.input), context);
+        let value;
+        try {
+          if (member instanceof Step) return await member.worker({ ...turn, ...context });
+          value = await member(nested ? turn.input : JSON.parse(turn.input), context);
+        } catch (error) {
+          if (!(error instanceof Error) || error.name === "TimeoutError" || error.name === "AbortError" ||
+              ("code" in error && error.code !== "failed")) throw error;
+          throw new RetryableFailure("Business callback failed", { cause: error });
+        }
         return { kind: "done", text: nested && typeof value === "string" ? value : canonical(value) };
       } finally {
         active = false;
@@ -132,15 +145,17 @@ export function createTeam({ agents, concurrency = 1, maxDepth, scope = "local" 
   }
 
   /** @param {Submission} job */
-  async function delegate({ to, input, after = [], key, [retry]: attempt = 0 }) {
+  async function delegate({ to, input, after = [], key, retries }) {
     const member = get(members, to);
     const encoded = canonical(input);
     if (key !== undefined) id(key, "submission key");
-    const token = key === undefined ? undefined : canonical([key, attempt]);
-    const payload = token ? canonical([to, encoded, after]) : "";
-    const prior = token && receipts.get(token);
+    if (retries !== undefined && (!Number.isSafeInteger(retries) || retries < 0)) {
+      throw new RangeError("Invalid retries");
+    }
+    const payload = key ? canonical([to, encoded, after]) : "";
+    const prior = key && receipts.get(key);
     if (prior) {
-      if (prior.payload !== payload) {
+      if (prior.payload !== payload || (retries !== undefined && prior.retries !== retries)) {
         throw Object.assign(new Error("Conflicting submission"), { code: "conflict", taskId: prior.task });
       }
       return handle(prior.task);
@@ -151,7 +166,7 @@ export function createTeam({ agents, concurrency = 1, maxDepth, scope = "local" 
       text(input);
       body = input;
     }
-    const task = driver.submit({ to, input: body, after });
+    const task = driver.submit({ to, input: body, after }, retries);
     const progress = progressLog();
     task.result().then(progress.close, progress.close);
     /** @type {Handle<unknown>} */
@@ -162,7 +177,7 @@ export function createTeam({ agents, concurrency = 1, maxDepth, scope = "local" 
       progress: progress.subscribe,
     };
     roots.set(task.id, { handle: Object.freeze(accepted), progress });
-    if (token) receipts.set(token, { payload, task: task.id });
+    if (key) receipts.set(key, { payload, task: task.id, retries: retries ?? 0 });
     return accepted;
   }
 

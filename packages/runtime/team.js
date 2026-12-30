@@ -8,6 +8,8 @@ import { initialSnapshot, plan } from "../core/plan.js";
 const CALLER = "@caller";
 const HOST = "@host";
 
+export class RetryableFailure extends Error {}
+
 /** @param {Id} taskId @param {ResultError['code']} code @param {unknown} [cause] */
 function failure(taskId, code, cause) {
   return Object.assign(new Error("Task " + taskId + ": " + code, { cause }), { taskId, code });
@@ -53,6 +55,8 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, decide, sco
   const waiters = new Map();
   /** @type {Map<Id, unknown>} */
   const errors = new Map();
+  /** @type {Map<Id, number>} */
+  const remaining = new Map();
   /** @type {Map<Id, Map<string, WaitingItem>>} */
   const names = new Map();
 
@@ -73,12 +77,20 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, decide, sco
     return task;
   }
 
-  /** @param {Id} actor @param {Fact} fact */
-  function commit(actor, fact) {
-    const eligible = fact.kind === "tick" ? state.tasks.filter(t => t.status === "ready").map(t => t.id) : [];
-    const decision = decide(state, { schema: 1, scope: state.scope, id: String(++seq), actor, fact },
-      { admission: "kernel", targets, capacity: concurrency, eligible, nowMs: 0 });
-    state = decision.next;
+  /** @param {Id} actor @param {Fact} fact @param {[Id, Fact][]} following */
+  function commit(actor, fact, ...following) {
+    /** @type {[Id, Fact][]} */
+    const batch = [[actor, fact], ...following];
+    const actions = [];
+    let next = state;
+    for (const [sender, item] of batch) {
+      const eligible = item.kind === "tick" ? next.tasks.filter(t => t.status === "ready").map(t => t.id) : [];
+      const decision = decide(next, { schema: 1, scope: next.scope, id: String(++seq), actor: sender, fact: item },
+        { admission: "kernel", targets, capacity: concurrency, eligible, nowMs: 0 });
+      next = decision.next;
+      actions.push(...decision.actions);
+    }
+    state = next;
     if (waiters.size) {
       for (const task of state.tasks) {
         const listeners = waiters.get(task.id);
@@ -87,10 +99,10 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, decide, sco
         }
       }
     }
-    for (const { intent } of decision.actions) {
+    for (const { intent } of actions) {
       if (intent.kind === "cancel") active.get(intent.attempt)?.abort();
     }
-    return decision.actions;
+    return actions;
   }
 
   /** @param {Id} taskId @param {AbortSignal} [signal] @returns {Promise<string>} */
@@ -200,9 +212,19 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, decide, sco
         result: outcome.text, outcome: "succeeded" });
     } catch (error) {
       if (!controller.signal.aborted) {
-        errors.set(turn.task, error);
-        commit(turn.target, { kind: "report", attempt: turn.attempt, grant: turn.grant,
-          result: "worker_failed", outcome: "failed" });
+        /** @type {Fact} */
+        const report = { kind: "report", attempt: turn.attempt, grant: turn.grant,
+          result: "worker_failed", outcome: "failed" };
+        const budget = remaining.get(turn.task) ?? 0;
+        if (budget && error instanceof RetryableFailure) {
+          commit(turn.target, report, [HOST, { kind: "release", grant: turn.grant }],
+            [CALLER, { kind: "retry", task: turn.task, epoch: lookup(turn.task).epoch }]);
+          remaining.set(turn.task, budget - 1);
+          names.delete(turn.task);
+        } else {
+          errors.set(turn.task, error instanceof RetryableFailure ? error.cause : error);
+          commit(turn.target, report);
+        }
       }
     } finally {
       active.delete(turn.attempt);
@@ -212,7 +234,10 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, decide, sco
       } else if (state.attempts.some(a => a.grant === turn.grant)) {
         commit(HOST, { kind: "release", grant: turn.grant });
       }
-      if (terminal(lookup(turn.task))) names.delete(turn.task);
+      if (terminal(lookup(turn.task))) {
+        names.delete(turn.task);
+        remaining.delete(turn.task);
+      }
       schedule();
     }
   }
@@ -232,11 +257,12 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, decide, sco
     });
   }
 
-  /** @param {Job} job @returns {Handle} */
-  function submit({ to, input, after = [] }) {
+  /** @param {Job} job @param {number} [retries] @returns {Handle} */
+  function submit({ to, input, after = [] }, retries = 0) {
     requireAgent(to);
     const task = allocate("task");
     commit(CALLER, { kind: "submit", task, lane: task, to, input, after });
+    if (retries) remaining.set(task, retries);
     schedule();
     return {
       id: task,

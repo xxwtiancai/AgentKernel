@@ -5,7 +5,7 @@ export interface RunOptions {
   timeoutMs?: number
 }
 
-/** retries authorizes additional submissions only after a confirmed failure. */
+/** retries authorizes new attempts of this task after a confirmed failure. */
 export type Stage<To extends string = string> = { to: To; key?: string; retries?: number }
 export type RunJob = Stage & { input: unknown; after?: readonly string[] }
 export type Workflow<J = RunJob, To extends string = string> =
@@ -31,7 +31,7 @@ export declare function workflow<const D extends Workflow>(definition: D): D
 
 export declare function run<
   A extends Agents,
-  const D extends Workflow<Job<NoInfer<A>> & { retries?: number }, keyof NoInfer<A> & string>,
+  const D extends Workflow<Job<NoInfer<A>>, keyof NoInfer<A> & string>,
 >(
   team: WorkTeam<A>,
   definition: D & (D extends { series: infer S } ? Compatible<A, S> : unknown),

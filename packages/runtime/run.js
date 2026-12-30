@@ -2,7 +2,6 @@
 /** @import { RunJob, RunOptions, Stage, Workflow } from "../agentkernel/run.js" */
 import { id, uniqueIds } from "../core/graph.js";
 import { canonical } from "../core/wire.js";
-import { retry } from "./agents.js";
 
 /** @param {object} value @param {string[]} allowed */
 function fields(value, allowed) {
@@ -53,17 +52,8 @@ function interrupted(code) {
   return Object.assign(new Error("Workflow " + code), { code });
 }
 
-/** @param {unknown} error @param {string} taskId */
-function confirmedFailure(error, taskId) {
-  if (!(error instanceof Error) || !("code" in error) || error.code !== "failed" ||
-      !("taskId" in error) || error.taskId !== taskId) return false;
-  const cause = error.cause;
-  if (!(cause instanceof Error) || cause.name === "TimeoutError" || cause.name === "AbortError") return false;
-  return !("code" in cause) || cause.code === "failed";
-}
-
 /**
- * @param {{delegate(job: RunJob & {[retry]: number}): Promise<Handle<unknown>>}} team
+ * @param {{delegate(job: RunJob): Promise<Handle<unknown>>}} team
  * @param {Workflow} definition
  * @param {RunOptions} [options]
  */
@@ -88,25 +78,21 @@ export async function run(team, definition, { signal, timeoutMs } = {}) {
   const timer = timeoutMs === undefined ? undefined : setTimeout(() => interrupt(interrupted("timeout")), timeoutMs);
 
   /** @param {RunJob} job */
-  async function execute({ retries = 0, ...job }) {
-    for (let attempt = 0; ; attempt++) {
+  async function execute(job) {
+    stop.signal.throwIfAborted();
+    const handle = await team.delegate(job);
+    const observer = new AbortController();
+    observers.add(observer);
+    try {
       stop.signal.throwIfAborted();
-      const handle = await team.delegate({ ...job, [retry]: attempt });
-      const observer = new AbortController();
-      observers.add(observer);
-      try {
-        stop.signal.throwIfAborted();
-        const value = await handle.result({ signal: observer.signal });
-        return { id: handle.id, value };
-      } catch (error) {
-        if (stop.signal.aborted) {
-          await handle.cancel();
-          throw stop.signal.reason;
-        }
-        if (attempt >= retries || !confirmedFailure(error, handle.id)) throw error;
-      } finally {
-        observers.delete(observer);
-      }
+      const value = await handle.result({ signal: observer.signal });
+      return { id: handle.id, value };
+    } catch (error) {
+      if (!stop.signal.aborted) throw error;
+      await handle.cancel();
+      throw stop.signal.reason;
+    } finally {
+      observers.delete(observer);
     }
   }
 

@@ -17,7 +17,7 @@ export interface Session<I, O> {
   readonly id: Id
   run(input: I, context: Execution & { readonly sessionId: Id }): O
 }
-export declare function session<I, O>(client: Session<I, O>): Agent<I, O>
+export declare function session<I, O>(client: Session<I, O>): Agent<I, Promise<Awaited<O>>>
 
 declare const stepType: unique symbol
 export interface Step {
@@ -34,6 +34,7 @@ export type Job<A extends Agents, K extends keyof A & string = keyof A & string>
     to: K
     input: AgentInput<A[K]>
     key?: Id
+    retries?: number
     after?: readonly Id[]
   } : never
 
