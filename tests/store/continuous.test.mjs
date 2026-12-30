@@ -15,6 +15,7 @@ function fixture(t, capacity = 1) {
   const writer = openAllocator(path, "shared");
   const registrations = new Map();
   const live = new Map();
+  const capacityBlockedAtMs = [];
   let nowMs = 0, version = 0;
   t.after(async () => {
     for (const child of live.keys()) if (child.exitCode === null && !child.signalCode) child.kill("SIGKILL");
@@ -30,7 +31,7 @@ function fixture(t, capacity = 1) {
   resize(capacity);
 
   function enqueue(tenant, parent, manual = false) {
-    const id = tenant + "/" + parent + "/" + registrations.size;
+    const id = [tenant, parent, manual ? "manual" : "ordinary", registrations.size].join("/");
     const item = { id, scope: "project-" + tenant, holder: id, instance: "worker-" + id, tenant, parent,
       enqueuedAtMs: nowMs, needs: [{ pool: "account", units: 1 }], manual,
       priority: manual ? 10_000 + registrations.size : 0 };
@@ -40,7 +41,14 @@ function fixture(t, capacity = 1) {
   }
 
   function step() {
-    return queue.step({ id: "cycle-" + ++nowMs, budget: 1, leaseMs: 100, policy: "fair" }, nowMs);
+    nowMs++;
+    const result = queue.step({ id: "cycle-" + nowMs, budget: 1, leaseMs: 100, policy: "fair" }, nowMs);
+    if (result.status === "idle") {
+      assert.ok(result.reasons.length > 0);
+      assert.ok(result.reasons.every(r => r.code === "capacity" && r.pool === "account"));
+      capacityBlockedAtMs.push(nowMs);
+    }
+    return result;
   }
 
   async function start() {
@@ -83,14 +91,23 @@ function fixture(t, capacity = 1) {
     const events = effects();
     assert.equal(events.length, expected * 2);
     const issued = events.filter(e => e.event === "start");
+    assert.equal(issued.length + capacityBlockedAtMs.length, nowMs);
     assert.equal(new Set(issued.map(e => e.grant)).size, expected);
     assert.equal(new Set(issued.map(e => e.request)).size, expected);
     for (const { pid, request, grant } of issued) {
       assert.deepEqual(events.filter(e => e.grant === grant),
         [{ pid, request, grant, event: "start" }, { pid, request, grant, event: "finish" }]);
     }
+    const active = new Set();
+    let peak = 0;
+    for (const event of events) {
+      if (event.event === "start") active.add(event.pid);
+      else assert.ok(active.delete(event.pid));
+      peak = Math.max(peak, active.size);
+    }
+    assert.equal(peak, capacity);
     assert.deepEqual(writer.read().held, []);
-    t.diagnostic(JSON.stringify({ cycles: nowMs, effects: events }));
+    t.diagnostic(JSON.stringify({ cycles: nowMs, capacityBlockedAtMs, peak, effects: events }));
   }
   return { enqueue, resize, start, starts, step, audit, snapshot: () => writer.read() };
 }
@@ -135,6 +152,7 @@ for (const axis of ["tenant", "parent"]) {
       const groups = [];
       function joinGroup(name, manual) {
         groups.push(name);
+        // Four requests keep each group eligible through all three rounds.
         for (let n = 0; n < 4; n++) {
           h.enqueue(axis === "tenant" ? name : "A", axis === "parent" ? name : "compile", manual);
         }
@@ -147,7 +165,8 @@ for (const axis of ["tenant", "parent"]) {
         assert.equal(frozen.length, size);
         for (let i = 0; i < size; i++) {
           if (count) joinGroup("new-" + count, true);
-          await (await h.start()).finish();
+          const active = await h.start();
+          await active.finish();
           count++;
         }
         const observed = h.starts().slice(count - size).map(item => item[axis]);
