@@ -220,13 +220,21 @@ test("HP15 raw provider provenance never falls back to text or the first message
     ...item.caller, threadId: "shared", turnId, requestId: 9,
     submitted: [item.proof.messageId],
     inputs: [{ threadId: "shared", turnId, item: {
-      type: "userMessage", id: "item-" + turnId, clientId: item.proof.messageId, content: [{ text: "Review" }],
+      type: "userMessage", id: "item-" + turnId, clientId: item.proof.messageId, content: [{ type: "text", text: "Review" }],
     } }],
     tool: { threadId: "shared", turnId, callId, tool: "ak_report", arguments: item.report },
   });
   const first = bind(a, "turn-a", "call-a");
   const second = bind(b, "turn-b", "call-b");
   const before = f.read();
+  for (const content of [
+    undefined, [], [{ type: "text", text: "Review " }], [{ type: "image", text: "Review" }],
+    [{ type: "text", text: "Review" }, { type: "text", text: "injected" }],
+  ]) {
+    const changed = structuredClone(first);
+    changed.inputs[0].item.content = content;
+    assert.equal(f.bind(changed).outcome, "unknown");
+  }
   for (const invalid of [
     { ...first, submitted: [a.proof.messageId, b.proof.messageId] },
     { ...first, inputs: [...first.inputs, ...second.inputs] },
@@ -239,9 +247,10 @@ test("HP15 raw provider provenance never falls back to text or the first message
   ]) assert.equal(f.bind(invalid).outcome, "unknown");
   assert.deepEqual(f.read(), before);
   const one = f.bind(first);
-  const two = f.bind(second);
+  const two = f.bind({ ...second, tool: { ...second.tool, arguments: { result: b.report.result } } });
   assert.equal(one.outcome, "bound");
   assert.equal(two.outcome, "bound");
+  assert.deepEqual(two.report, b.report);
   f.reopen();
   f.denied(() => f.report(one.caller, { ...a.report, result: "changed after invocation" }));
   f.denied(() => f.report(one.caller, b.report));
