@@ -87,6 +87,8 @@ export interface WorkTeam<A extends Agents = Agents> {
   delegate<K extends keyof A & string>(job: { to: K } & Job<A, K>): Promise<Handle<AgentOutput<A[K]>>>
   handle(id: Id): Handle<unknown>
   inspect(id: Id): Inspection
+  list(): readonly Inspection[]
+  close(): void
   reconcile(evidence: SessionEvidence): void
   status(id: Id): Status
   send(message: { to: keyof A & string; text: string }): Promise<Id>
@@ -99,5 +101,6 @@ export declare function createTeam<A extends Agents>(options: {
   concurrency?: number
   maxDepth?: number
   scope?: Id
+  store?: TeamStorage
   allowHandoff?: (transfer: Transfer) => boolean
 }): WorkTeam<A>

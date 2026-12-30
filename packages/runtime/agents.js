@@ -1,12 +1,13 @@
 /** @import {Agent, Execution, Handle, Session, StepResult, Transfer} from "../agentkernel/agents.js" */
 /** @import {Turn} from "../agentkernel/coordination.js" */
+/** @import {Storage} from "./checkpoint.js" */
 /** @typedef {(turn: Turn & Execution) => StepResult | PromiseLike<StepResult>} StepWorker */
 /** @typedef {{to: string, input: unknown, after?: readonly string[], key?: string, retries?: number}} Submission */
 import { get, id, text } from "../core/graph.js";
 import { canonical } from "../core/wire.js";
 import { createDriver, RetryableFailure } from "./team.js";
 
-const sessions = new WeakSet();
+const sessions = new WeakMap();
 
 class Step {
   /** @param {StepWorker} worker */
@@ -40,7 +41,7 @@ export function session(client) {
       throw Object.assign(new Error("Session outcome unknown", { cause }), { code: "uncertain" });
     }
   }
-  sessions.add(execute);
+  sessions.set(execute, sessionId);
   return execute;
 }
 
@@ -99,15 +100,13 @@ function progressLog() {
 }
 
 /**
- * @param {{agents: Readonly<Record<string, Step | Agent<unknown, unknown>>>, concurrency?: number, maxDepth?: number, scope?: string, store?: unknown, allowHandoff?: (transfer: Transfer) => boolean}} options
+ * @param {{agents: Readonly<Record<string, Step | Agent<unknown, unknown>>>, concurrency?: number, maxDepth?: number, scope?: string, store?: Storage, allowHandoff?: (transfer: Transfer) => boolean}} options
  */
 export function createTeam({ agents, concurrency = 1, maxDepth, scope = "local", store, allowHandoff }) {
-  if (store !== undefined) throw new TypeError("Unsupported team store");
+  if (store !== undefined && typeof store?.open !== "function") throw new TypeError("Unsupported team store");
   const members = new Map(Object.entries(agents));
   /** @type {Map<string, {handle: Handle<unknown>, progress: ReturnType<typeof progressLog>}>} */
   const roots = new Map();
-  /** @type {Map<string, {payload: string, task: string, retries: number}>} */
-  const receipts = new Map();
   /** @type {Record<string, (turn: Turn, grant: string, rootTaskId: string) => Promise<StepResult>>} */
   const workers = Object.create(null);
   for (const [name, member] of members) {
@@ -142,7 +141,11 @@ export function createTeam({ agents, concurrency = 1, maxDepth, scope = "local",
   }
 
   const remote = new Set([...members].filter(([, agent]) => sessions.has(agent)).map(([name]) => name));
-  const driver = createDriver({ agents: workers, concurrency, maxDepth }, { scope, remote, allowHandoff });
+  const identity = canonical([...members].map(([name, member]) =>
+    [name, member instanceof Step ? "step" : sessions.has(member) ? "session" : "function",
+      sessions.get(member) ?? null]).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
+  const driver = createDriver({ agents: workers, concurrency, maxDepth },
+    { scope, remote, allowHandoff, store, identity });
 
   /** @param {string} task */
   function handle(task) {
@@ -158,7 +161,7 @@ export function createTeam({ agents, concurrency = 1, maxDepth, scope = "local",
       throw new RangeError("Invalid retries");
     }
     const payload = key ? canonical([to, encoded, after]) : "";
-    const prior = key && receipts.get(key);
+    const prior = key && driver.submissions.get(key);
     if (prior) {
       if (prior.payload !== payload || (retries !== undefined && prior.retries !== retries)) {
         throw Object.assign(new Error("Conflicting submission"), { code: "conflict", taskId: prior.task });
@@ -171,7 +174,14 @@ export function createTeam({ agents, concurrency = 1, maxDepth, scope = "local",
       text(input);
       body = input;
     }
-    const task = driver.submit({ to, input: body, after }, retries);
+    const task = driver.submit({ to, input: body, after }, retries, key, payload);
+    return register(task.id, to);
+  }
+
+  /** @param {string} taskId @param {string} to */
+  function register(taskId, to) {
+    const task = driver.handle(taskId);
+    const member = get(members, to);
     const progress = progressLog();
     task.result().then(progress.close, progress.close);
     /** @type {Handle<unknown>} */
@@ -182,9 +192,11 @@ export function createTeam({ agents, concurrency = 1, maxDepth, scope = "local",
       progress: progress.subscribe,
     };
     roots.set(task.id, { handle: Object.freeze(accepted), progress });
-    if (key) receipts.set(key, { payload, task: task.id, retries: retries ?? 0 });
     return accepted;
   }
 
-  return { ...driver.team, delegate, handle, inspect: driver.inspect, reconcile: driver.reconcile };
+  for (const root of driver.list()) register(root.id, root.target);
+  driver.recover();
+  return { ...driver.team, delegate, handle, inspect: driver.inspect, reconcile: driver.reconcile,
+    list: driver.list, close: driver.close };
 }

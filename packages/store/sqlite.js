@@ -14,6 +14,7 @@ function database(source, scope, mode) {
   }
   try {
     if (owned) db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL");
+    if (mode === "team") db.exec("PRAGMA locking_mode=EXCLUSIVE; BEGIN EXCLUSIVE; COMMIT");
     const journal = db.prepare("PRAGMA journal_mode").get().journal_mode;
     if (!["delete", "memory", "truncate", "persist"].includes(journal)) {
       throw new Error("Expected a verified rollback journal");

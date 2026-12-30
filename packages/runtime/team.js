@@ -1,6 +1,7 @@
 /** @import {Action, Fact, Handle, Id, Job, ResultError, Task, Team, Turn, TurnResult, WaitingItem, Worker} from "../agentkernel/coordination.js" */
 /** @import {Blocker, Inspection, Transfer, StepResult, SessionEvidence} from "../agentkernel/agents.js" */
 /** @import {DomainEvent, Facts} from "../agentkernel/domain.js" */
+/** @import {Storage, Submission, Checkpoint} from "./checkpoint.js" */
 /** @typedef {Extract<Action['intent'], { kind: "start" | "resume" }>} Start */
 /** @typedef {(turn: Turn, grant: Id, rootTaskId: Id) => StepResult | PromiseLike<StepResult>} Executable */
 import { id, text, terminal, uniqueIds } from "../core/graph.js";
@@ -36,7 +37,7 @@ export function createTeam({ agents, concurrency, maxDepth }) {
 
 /**
  * @param {{ agents: Readonly<Record<string, Executable>>, concurrency: number, maxDepth?: number }} options
- * @param {{scope: string, remote: Set<string>, allowHandoff?: (transfer: Transfer) => boolean}} [managed]
+ * @param {{scope: string, remote: Set<string>, identity: string, store?: Storage, allowHandoff?: (transfer: Transfer) => boolean}} [managed]
  */
 export function createDriver({ agents, concurrency, maxDepth = 32 }, managed) {
   if (!Number.isSafeInteger(concurrency) || concurrency < 1) throw new RangeError("Invalid concurrency");
@@ -49,10 +50,18 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, managed) {
     if (name === HOST || name === CALLER || typeof fn !== "function") throw new TypeError("Invalid agent");
     return [name, { state: "idle", instance: name, caps: { routes: ["wake"], cancel: true, lookup: false, dedup: false } }];
   }));
-  let domain = managed && createDomain(managed.scope);
+  const journal = managed?.store?.open(managed.scope);
+  const restored = journal?.load();
+  const local = restored?.local;
+  if (local && local.members !== managed?.identity) {
+    journal?.close();
+    throw new Error("Different members or session instances");
+  }
+  let domain = restored?.domain ?? (managed && createDomain(managed.scope));
   let state = domain?.graph ?? initialSnapshot("local");
-  let seq = 0;
+  let seq = local?.seq ?? 0;
   let scheduled = false;
+  let closed = false;
   /** @type {Map<Id, AbortController>} */
   const active = new Map();
   /** @type {Map<Id, Set<() => void>>} */
@@ -60,9 +69,17 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, managed) {
   /** @type {Map<Id, unknown>} */
   const errors = new Map();
   /** @type {Map<Id, number>} */
-  const remaining = new Map();
+  const remaining = new Map(local?.remaining);
   /** @type {Map<Id, Map<string, WaitingItem>>} */
-  const names = new Map();
+  const names = new Map(local?.names.map(([task, items]) => [task, new Map(items)]));
+  /** @type {Map<Id, Submission>} */
+  const submissions = new Map(local?.submissions);
+
+  /** @returns {Checkpoint} */
+  function checkpoint() {
+    return { seq, members: managed?.identity ?? "", remaining: [...remaining],
+      names: [...names].map(([task, items]) => [task, [...items]]), submissions: [...submissions] };
+  }
 
   /** @param {string} type */
   function allocate(type) {
@@ -83,6 +100,7 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, managed) {
 
   /** @param {Id} actor @param {Fact} fact @param {[Id, Fact][]} following */
   function commit(actor, fact, ...following) {
+    if (closed) throw new Error("Closed team");
     /** @type {[Id, Fact][]} */
     const batch = [[actor, fact], ...following];
     const actions = [];
@@ -108,6 +126,9 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, managed) {
         { admission: "kernel", targets, capacity: concurrency, eligible, nowMs: 0 });
       next = decision.next;
       actions.push(...decision.actions);
+    }
+    if (projection && journal && next.revision !== state.revision) {
+      journal.save(projection, checkpoint(), state.revision);
     }
     domain = projection;
     state = next;
@@ -189,9 +210,14 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, managed) {
       if (previous.has(name)) throw new Error("Answer name already used");
     }
     const open = [...items.values()];
-    commit(turn.target, { kind: "park", attempt: turn.attempt, grant: turn.grant,
-      open, waitFor: open.map(({ kind, id }) => ({ kind, id })) });
     names.set(turn.task, new Map([...previous, ...items]));
+    try {
+      commit(turn.target, { kind: "park", attempt: turn.attempt, grant: turn.grant,
+        open, waitFor: open.map(({ kind, id }) => ({ kind, id })) });
+    } catch (error) {
+      names.set(turn.task, previous);
+      throw error;
+    }
   }
 
   /** @param {Task} task @param {Start} turn @param {AbortSignal} signal */
@@ -219,7 +245,13 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, managed) {
     const remote = managed?.remote.has(turn.target);
     const pending = state.pending.find(a => a.id === action);
     if (!pending) throw new Error("Missing dispatch");
-    if (remote) pending.state = "inflight";
+    if (journal && domain) {
+      const graph = { ...state, revision: state.revision + 1,
+        pending: state.pending.map(a => a.id === action ? { ...a, state: /** @type {const} */ ("inflight") } : a) };
+      journal.save({ ...domain, graph }, checkpoint(), state.revision);
+      state = graph;
+      domain = { ...domain, graph };
+    } else if (remote) pending.state = "inflight";
     else commit(HOST, { kind: "receipt", action, evidence: "accepted" });
     try {
       const worker = workers.get(turn.target);
@@ -244,7 +276,7 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, managed) {
       }
       text(outcome.text);
       commit(turn.target, { kind: "report", attempt: turn.attempt, grant: turn.grant,
-        result: outcome.text, outcome: "succeeded" });
+        result: outcome.text, outcome: "succeeded" }, [HOST, { kind: "release", grant: turn.grant }]);
     } catch (error) {
       if (remote && error instanceof Error && "code" in error && error.code === "uncertain") {
         errors.set(turn.task, error);
@@ -255,13 +287,13 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, managed) {
           result: "worker_failed", outcome: "failed" };
         const budget = remaining.get(turn.task) ?? 0;
         if (budget && error instanceof RetryableFailure) {
-          commit(turn.target, report, [HOST, { kind: "release", grant: turn.grant }],
-            [CALLER, { kind: "retry", task: turn.task, epoch: lookup(turn.task).epoch }]);
           remaining.set(turn.task, budget - 1);
           names.delete(turn.task);
+          commit(turn.target, report, [HOST, { kind: "release", grant: turn.grant }],
+            [CALLER, { kind: "retry", task: turn.task, epoch: lookup(turn.task).epoch }]);
         } else {
           errors.set(turn.task, error instanceof RetryableFailure ? error.cause : error);
-          commit(turn.target, report);
+          commit(turn.target, report, [HOST, { kind: "release", grant: turn.grant }]);
         }
       }
     } finally {
@@ -283,10 +315,11 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, managed) {
   }
 
   function schedule() {
-    if (scheduled) return;
+    if (scheduled || closed) return;
     scheduled = true;
     queueMicrotask(() => {
       scheduled = false;
+      if (closed) return;
       while (active.size < concurrency) {
         const starts = commit(HOST, { kind: "tick" }).filter(a =>
           a.intent.kind === "start" || a.intent.kind === "resume");
@@ -299,13 +332,25 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, managed) {
     });
   }
 
-  /** @param {Job} job @param {number} [retries] @returns {Handle} */
-  function submit({ to, input, after = [] }, retries = 0) {
+  /** @param {Job} job @param {number} [retries] @param {Id} [key] @param {string} [payload] */
+  function submit({ to, input, after = [] }, retries = 0, key, payload = "") {
     requireAgent(to);
     const task = allocate("task");
-    commit(CALLER, { kind: "submit", task, lane: task, to, input, after });
     if (retries) remaining.set(task, retries);
+    if (key) submissions.set(key, { payload, task, retries });
+    try {
+      commit(CALLER, { kind: "submit", task, lane: task, to, input, after });
+    } catch (error) {
+      remaining.delete(task);
+      if (key) submissions.delete(key);
+      throw error;
+    }
     schedule();
+    return handle(task);
+  }
+
+  /** @param {Id} task @returns {Handle} */
+  function handle(task) {
     return {
       id: task,
       result: options => result(task, options?.signal),
@@ -401,8 +446,7 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, managed) {
     const task = lookup(taskId);
     const current = state.attempts.find(a => a.id === attempt);
     if ((task.status !== "uncertain" && task.status !== "stopping") || task.current !== attempt || !current ||
-        active.has(attempt) ||
-        !grant || current.grant !== grant || !managed?.remote.has(task.target)) {
+        active.has(attempt) || !grant || current.grant !== grant || (!journal && !managed?.remote.has(task.target))) {
       throw new Error("Stale session evidence");
     }
     if (outcome === "stopped" && current.stopRequested) {
@@ -418,5 +462,29 @@ export function createDriver({ agents, concurrency, maxDepth = 32 }, managed) {
     errors.delete(taskId);
     schedule();
   }
-  return { team, submit, inspect, reconcile };
+  function recover() {
+    if (!local) return;
+    for (const action of state.pending) {
+      if (action.state !== "inflight") continue;
+      commit(HOST, { kind: "receipt", action: action.id, evidence: "unknown" });
+    }
+    for (const { id, state: phase, intent } of state.pending) {
+      if (phase === "ready" && (intent.kind === "start" || intent.kind === "resume")) {
+        void run(intent, id);
+      }
+    }
+    if (state.tasks.some(t => t.status === "ready")) schedule();
+  }
+
+  function list() {
+    return state.tasks.filter(t => t.id === t.lane).map(t => inspect(t.id));
+  }
+
+  function close() {
+    if (active.size) throw new Error("Cannot close while a callback is running");
+    closed = true;
+    journal?.close();
+  }
+
+  return { team, submit, inspect, reconcile, handle, submissions, recover, list, close };
 }
