@@ -160,3 +160,19 @@ HP15 的单线程试验依次遇到[零请求超时](844af10/paseo/)、[启动�
 判分器拒绝 68 项破坏。三轮的 6 次真实工具调用合计 15 次模型请求、5,528 个输入及 340 个输出 token。归档 `ak-review-0.2.0-g2a.1.tar.gz` 的 SHA-256 为 `2186c2031db8fda287e1339506a6985e98f168db514e341d2e7efdc9c68d0515`。配合 [G1R.5 SDK 的安装和契约](https://github.com/xxwtiancai/AgentKernel/actions/runs/52811764452)、[通用 CI](https://github.com/xxwtiancai/AgentKernel/actions/runs/52811859218)与[嵌入验证](https://github.com/xxwtiancai/AgentKernel/actions/runs/52811868714)通过。插件仍依赖固定宿主补丁。本项是单个 Codex 客户端的 E3，不能抵扣双客户端协作、端到端成本或平台接管。
 
 [U01 原版目录实测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52812945778)没有加载 AgentKernel。对照[冻结的 71 个名称](ec57663/paseo/visibility.jsonl)，本机所有者通道列出 40 项。所有者和受限设备创建的 Agent 各列出 47 项。修改提供方策略后，已启动者仍为 47 项，新建者为 46 项。再关闭计划组后为 35 项。没有调用任何工具。仅证明临时实例能发现的目录，设备能力、真实执行与远端授权仍未决。
+
+## G2 双客户端与 G3 通信恢复
+
+[历史分组任务](4211797/paseo/grouping.json)已用旧版 0.22.4 和主版的 36 个单项输入校准。旧版正确 34 项，主版 36 项。上游修复不计入 AgentKernel 收益。模型给出的表达式只按限定文法解释，不执行模型返回的任意脚本。
+
+- [第一次](c3e6803/paseo/pair/)读取 Claude Code 的 PID 过早，后改为等待宿主报告进程启动。[第二次](5d06be8/paseo/)核实了客户端身份，但计量器拒绝了连接检查。[独立拒绝器](c48d85c/paseo/routes.json)识别到 HEAD 根路径探测和随后的 POST。只有根路径、无查询且无正文的 HEAD 可在本地单独拒绝，不转发给模型，不计推理。
+- [首次两端均有用量的运行](https://github.com/xxwtiancai/AgentKernel/actions/runs/52818699821)使用同一 Paseo 0.23.1 守护进程的 Codex 0.180.0 与 Claude Code 2.1.150，均由 Qwen3 4B Instruct 2507 Q4_K_M 提供推理。[记录](2aa36db/paseo/pair.json)中两端各一次调用，共 572 输入及 37 输出 token。提案只调整了顺序，仍错两项，审查反例无效。该次失败。已加载正式插件，消息由真实设备直接调用原生发送。两条会话间传递内容仍由试验控制器负责，未完成受管组对照、真实仓库编辑和整套协作。
+- [G2a 再验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52816739408)先回放 52815729187，后[重新测量三组](2b52aae/paseo/)。同一消息的输入事件可早于 RPC 回复。两者必须在同一次发送与其结果之间各出现一次，均独立核对 PID、线程、轮次与消息号。72 处破坏被拒绝。
+
+[初始重放核对](g3-replay.tsv)以 [4e42317](4e42317/) 为时间截面，逐项保留七步交接、十六个跨宿主用例与 R01 至 R12。重叠场景不相加。后续版本另存证据。
+
+[90f71e9 的安装包](https://github.com/xxwtiancai/AgentKernel/actions/runs/52819499861)与[PostgreSQL 作业](https://github.com/xxwtiancai/AgentKernel/actions/runs/52819499701)的原始 tgz 字节一致。版本 0.2.0-g3.6，SHA-256 为 `e7d1bce1e9f29f48f65981994e181d016339862f985a2a88c3fa6f79ac343028`。Node 18 与 24 分别通过 [163](90f71e9/18.20.8/sdk.tap) 与 [165](90f71e9/24.14.0/sdk.tap) 项 SDK 验证。独立审查后的 OR07 修复要求资源来源可达，使用 1,440 组双节点和 540 组三节点与原版 Orca 决策核对。OR08 选批按优先级，批内按到达顺序，隐藏项不能复用可见信件的位置。
+
+- [SQLite 的 67 项实测](90f71e9/24.14.0/storage.tap)包括同库跨域争位、宿主回滚、停止后的迟报键冲突与 R07。60 和 70 两次重开均未重试，100 时零容量仍不派发，有空位时只认领一个新尝试。旧的迟报不能用同一号改写正文、结算另一任务或变成普通信件。反向依赖的两进程测试在 Node 24 的 SDK 组。
+- [PostgreSQL 17.12 七项实测](90f71e9/postgres/postgres.tap)使用无网络的服务进程与 Unix 套接字。测试适配器使用 runner 已有的 [libpq 参数绑定](https://www.postgresql.org/docs/17/libpq-exec.html)。双进程跨域争一位只有一次外部写入。确认退出前保留占用，事务写入失败时整组回滚，迟报保留原命令号。
+- [R12、M05.3](90f71e9/24.14.0/sdk.tap)的双向订阅收到两项成功后仅发起一次通知轮，通知轮本身不触发反向通知。真实问题和具名关卡不被代答。另验 SQLite 重开后撤销与多名订阅者分组。完整多端恢复与故障矩阵尚未验收。

@@ -78,3 +78,6 @@ ts	phase	decision	why	evidence	result
 2026-12-30T19:02:05Z	G3	引入可选 PostgreSQL 17.12 驱动	同一数据库不同域同一物理占用上限	https://github.com/xxwtiancai/AgentKernel/actions/runs/52817253214	4e42317 六项通过。竞争、回滚、断连、事务接管拒绝、迟报。跨命令键冲突待补
 2026-12-30T19:02:05Z	G3	SQLite 同库共享容量持久化	无配置或错误配置不能重新取得已有池内名额	https://github.com/xxwtiancai/AgentKernel/actions/runs/52818097384	8ce452b 共享池双进程竞争和宿主回滚通过。跨池公平性另验
 2026-12-30T19:02:05Z	G3	增加 R07 和 F02 的持久反例	迟报命令键不得被新尝试重用，重试前需按权威时间重新核对	https://github.com/xxwtiancai/AgentKernel/actions/runs/52818499350	29c49ff 错误正文被当作普通迟报，重试缺少时间字段
+2026-12-30T19:08:13Z	G2	区分不带正文的连接探测与计量请求	仅向回环推理端转发合法 POST	https://github.com/xxwtiancai/AgentKernel/actions/runs/52818699821	2aa36db 两端用量与真实回复匹配，提案 34/36，审查用例无效，未通过
+2026-12-30T19:08:13Z	G3	两种持久存储共用迟报命令校验	停止后的原命令号不能被其他作业重用	https://github.com/xxwtiancai/AgentKernel/actions/runs/52818959733	cf9b4f0 PostgreSQL 七项通过，SQLite 52818959741 同期通过，R07 两次重开只重试一次
+2026-12-30T19:08:13Z	G3	同一订阅的相邻成功可合并，互相订阅不循环	保留原始结果引用，问题和失败分别处理	https://github.com/xxwtiancai/AgentKernel/actions/runs/52819499861	90f71e9 两个 Node 版本 SDK 163 和 165 项通过，SQLite 67 项，PostgreSQL 52819499701 七项。完整 G3 未验收
