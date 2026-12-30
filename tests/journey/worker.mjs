@@ -61,7 +61,7 @@ if (role === "edit") {
   record("review", { revisions: Object.values(input.proposals).map(p => p.revision), findings });
   process.stdout.write(JSON.stringify(findings));
 } else if (role === "approval") {
-  const authority = { ...actor("ci-approver"), human: true };
+  const authority = actor("ci-approver");
   const { flows, ticket, db } = workerTicket(authority);
   const selected = flows.read(ticket.step.run).outputs.review.review.linear;
   assert.equal(selected.version, input.version);

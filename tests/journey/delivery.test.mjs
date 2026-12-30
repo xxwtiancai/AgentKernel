@@ -21,7 +21,7 @@ const definition = {
     edit: { id: "edit", worker: "author", items: ["linear", "sorted"], maxLoops: 2,
       resultFields: { revision: "string" }, on: { ready: { next: "review" } } },
     review: { id: "review", worker: "reviewer", on: { revise: { next: "edit" }, passed: { next: "approval" } } },
-    approval: { id: "approval", worker: "ci-approver", approval: true,
+    approval: { id: "approval", worker: "ci-approver",
       on: { approved: { next: "publish" }, rejected: { terminal: "cancelled" } } },
     publish: { id: "publish", worker: "publisher", on: { applied: { terminal: "done" } } },
   },
@@ -176,12 +176,12 @@ for (const trial of ["control", "lost-1", "lost-2", "lost-3"]) {
     assert.equal(git(work.linear.directory, "rev-parse", "HEAD^"), prior.proposals.linear.revision);
     const [gate] = flows.read(run).pending;
     assert.equal(gate.state, "approval");
-    assert.throws(() => flows.claim(gate, actor("ci-approver")), /Unauthorized/);
-    const signed = spawnSync(process.execPath, [agent, "approval"], {
+    assert.throws(() => flows.claim(gate, actor("reviewer")), /Unauthorized/);
+    const decision = spawnSync(process.execPath, [agent, "approval"], {
       env: env.processEnv, input: JSON.stringify({ file, step: gate, journal, version: selected.version }),
       encoding: "utf8", timeout: 5000,
     });
-    assert.equal(signed.status, 0, signed.stderr);
+    assert.equal(decision.status, 0, decision.stderr);
     const approval = flows.read(run).outputs.approval.approval;
     assert.equal(approval.actor, "ci-approver");
     assert.equal(approval.version, selected.version);
@@ -248,7 +248,7 @@ for (const trial of ["control", "lost-1", "lost-2", "lost-3"]) {
     assert.deepEqual(events.map(event => event.phase).sort(),
       ["ci-approval", "edit:linear", "edit:linear", "edit:sorted", "publish", "review", "review"]);
     assert.equal(events.at(-1).revision, revision);
-    t.diagnostic(JSON.stringify({ trial, controlledApproval: approval.actor, events, receipt,
+    t.diagnostic(JSON.stringify({ trial, controlledApproval: approval.actor, approvalSource: "automation", events, receipt,
       interruption: effect.signal, conflict: conflict.paths, board: arrival.id }));
   });
 }
