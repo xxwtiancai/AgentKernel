@@ -243,6 +243,7 @@ test("HP15 raw provider provenance never falls back to text or the first message
   assert.equal(one.outcome, "bound");
   assert.equal(two.outcome, "bound");
   f.reopen();
+  f.denied(() => f.report(one.caller, { ...a.report, result: "changed after invocation" }));
   f.denied(() => f.report(one.caller, b.report));
   assert.equal(f.report(two.caller, b.report).outcome, "applied");
   assert.equal(f.report(one.caller, a.report).outcome, "applied");

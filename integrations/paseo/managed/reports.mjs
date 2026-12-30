@@ -39,6 +39,12 @@ export function openReports(db, scope) {
     VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
   const attach = db.prepare(`UPDATE paseo_operations SET invocation=?
     WHERE scope=? AND message=? AND invocation IS NULL`);
+  db.exec(`CREATE TABLE IF NOT EXISTS paseo_tool_calls (
+    scope TEXT NOT NULL, invocation TEXT NOT NULL, item TEXT NOT NULL, message TEXT NOT NULL,
+    payload TEXT NOT NULL, PRIMARY KEY(scope, invocation), UNIQUE(scope, item)
+  ) STRICT`);
+  const call = db.prepare("SELECT * FROM paseo_tool_calls WHERE scope=? AND invocation=?");
+  const record = db.prepare("INSERT INTO paseo_tool_calls VALUES (?,?,?,?,?)");
 
   function authorize(facts, actor, epoch) {
     required(actor, facts.instance, facts.namespace);
@@ -103,12 +109,53 @@ export function openReports(db, scope) {
     });
   }
 
+  // Only the host supplies raw app-server frames and the exact accepted message subset.
+  // Never build this record from timeline text, plugin parameters or a batch's first ID.
+  function bindCodex(source, facts) {
+    return transaction(db, () => {
+      const { account, epoch, agent, instance, threadId, turnId, requestId, inputs, submitted, tool } = source;
+      authorize(facts, "@host", epoch);
+      const unknown = { outcome: "unknown" };
+      if (!Array.isArray(inputs) || inputs.length !== 1 ||
+          !Array.isArray(submitted) || submitted.length !== 1) return unknown;
+      const [raw] = inputs;
+      if (raw?.threadId !== threadId || raw.turnId !== turnId || raw.item?.type !== "userMessage" ||
+          !raw.item.clientId || raw.item.clientId !== submitted[0] || tool?.threadId !== threadId ||
+          tool.turnId !== turnId || tool.tool !== "ak_report" || tool.namespace != null) return unknown;
+      required(agent, instance, threadId, turnId, raw.item.id, tool.callId);
+      if (!Number.isSafeInteger(requestId)) required(requestId);
+      const messageId = raw.item.clientId;
+      const row = byMessage.get(scope, messageId);
+      if (!row) return unknown;
+      const { attempt, grant } = JSON.parse(row.binding);
+      const body = tool.arguments;
+      if (body?.attempt !== attempt || body.grant !== grant || typeof body.result !== "string" ||
+          !["succeeded", "failed"].includes(body.outcome) ||
+          Object.keys(body).some(k => !["attempt", "grant", "result", "outcome"].includes(k))) return unknown;
+      const callId = canonical([agent, instance, threadId, turnId, requestId, tool.callId]);
+      const item = canonical([agent, instance, threadId, raw.item.id]);
+      const payload = digest(Buffer.from(canonical(body)));
+      const caller = { agent, instance, account, epoch, callId, artifact: source.artifact.slice() };
+      const prior = call.get(scope, callId);
+      if (prior && (prior.message !== messageId || prior.item !== item || prior.payload !== payload)) {
+        throw new Error("Conflicting tool invocation");
+      }
+      accept({ ...caller, messageId }, facts);
+      if (!prior) record.run(scope, callId, item, messageId, payload);
+      return { outcome: "bound", caller };
+    });
+  }
+
   function report(caller, payload, facts) {
     return transaction(db, () => {
       authorize(facts, caller.agent, caller.epoch);
       required(caller.agent, caller.instance, caller.callId);
       const row = byCall.get(scope, caller.agent, caller.instance, caller.callId);
       checkProof(row, caller);
+      const proof = call.get(scope, caller.callId);
+      if (proof && proof.payload !== digest(Buffer.from(canonical(payload)))) {
+        throw new Error("Tool arguments changed after binding");
+      }
       const { attempt, grant } = JSON.parse(row.binding);
       if (facts.instance !== row.instance || payload.attempt !== attempt || payload.grant !== grant) {
         throw new Error("Report does not match the host invocation");
@@ -120,5 +167,5 @@ export function openReports(db, scope) {
     });
   }
 
-  return { reserve, accept, report };
+  return { reserve, accept, bindCodex, report };
 }
