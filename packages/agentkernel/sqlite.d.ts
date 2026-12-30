@@ -10,6 +10,7 @@ export * from "./budget.js"
 export * from "./flows.js"
 export * from "./triggers.js"
 export * from "./board.js"
+export * from "./context.js"
 
 export interface Connection {
   readonly isTransaction: boolean
