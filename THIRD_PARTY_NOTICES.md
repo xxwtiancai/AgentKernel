@@ -64,3 +64,13 @@ Recheck the upstream [outer rollback](https://github.com/stablyai/orca/blob/8a23
 [inner failure](https://github.com/stablyai/orca/blob/8a238481be32889e88b0c8c1abe4bb4049069fea/src/main/runtime/orchestration/db/messages/message-batch-atomicity.test.ts#L85-L114)
 and [aborted mail write](https://github.com/stablyai/orca/blob/8a238481be32889e88b0c8c1abe4bb4049069fea/src/main/runtime/orchestration/workers/turn-stops/worker-background-waits.test.ts#L346-L361)
 cases when updating the port.
+
+The v2 follow-up and mailbox entries adapt three more files from the
+same Orca revision under the same MIT license. The host supplies an
+authorized snapshot and owns database reads, leases and actual delivery.
+
+- [worker-follow-up-plan.ts](https://github.com/stablyai/orca/blob/8a238481be32889e88b0c8c1abe4bb4049069fea/src/main/runtime/orchestration/db/dispatch-context/worker-follow-up-plan.ts#L15-L93)
+  supplies the successor and resource ownership rules in `packages/core/lineage.js`.
+- [message-priority-order.ts](https://github.com/stablyai/orca/blob/8a238481be32889e88b0c8c1abe4bb4049069fea/src/main/runtime/orchestration/db/messages/message-priority-order.ts#L1-L17)
+  and [role-mailbox-filtered-selection.ts](https://github.com/stablyai/orca/blob/8a238481be32889e88b0c8c1abe4bb4049069fea/src/main/runtime/orchestration/db/messages/role-mailbox-filtered-selection.ts#L83-L118)
+  supply the priority order and audience merge in `packages/core/mailbox.js`.

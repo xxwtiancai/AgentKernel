@@ -48,6 +48,7 @@ jobs:
           git archive "$base:tests" origin cost | tar -x -C "$RUNNER_TEMP/app"
           git diff --binary "$base" HEAD -- packages package.json > "$evidence/production.patch"
           cp -R tests/sdk "$RUNNER_TEMP/app/"
+          cp -R tests/store "$RUNNER_TEMP/app/"
           cp tests/origin/managed.mjs "$RUNNER_TEMP/app/origin/"
           cp tests/cost/candidate.mjs "$RUNNER_TEMP/app/cost/"
           cp examples/coordination.mjs "$RUNNER_TEMP/app/"
@@ -88,6 +89,8 @@ jobs:
             --exactOptionalPropertyTypes --target es2022 --module nodenext --outDir built sdk/*.mts
           node built/v2-types.mjs
           node built/v2-run.mjs
+          node built/v2-lineage.mjs
+          node built/v2-mailbox.mjs
       - name: Check JavaScript source types
         if: always()
         shell: bash
@@ -96,10 +99,9 @@ jobs:
           npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext \
             --allowJs --checkJs packages/{core,runtime}/*.js packages/agentkernel/{coordination,v2}.js
       - name: Exercise the optional SQLite entry in the installed consumer
-        if: matrix.node == '24.14.0'
+        if: always() && matrix.node == '24.14.0'
         shell: bash
         run: |
-          cp -R tests/store "$RUNNER_TEMP/app/"
           cd "$RUNNER_TEMP/app"
           node --input-type=module -e 'import {DatabaseSync} from "node:sqlite";
             const db = new DatabaseSync(":memory:");

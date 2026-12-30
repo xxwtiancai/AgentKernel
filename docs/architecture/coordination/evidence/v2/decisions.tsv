@@ -68,3 +68,4 @@ ts	phase	decision	why	evidence	result
 2026-12-30T18:23:32Z	G2a	复用真实安装代次恢复已受理任务	重启后无新输入时进程环境不能提供上一轮作用域	https://github.com/xxwtiancai/AgentKernel/actions/runs/52811362096	792353f 三次中断，三次由原生队列独立恢复，各 1 条提供方输入、0 条残留。后续模型验收在撤权设备读取通知处失败
 2026-12-30T18:33:45Z	G2a	按主案第 5 节放行 G2 和 G3	独立核对安装包、三处中断各三次和六份收件凭据	https://github.com/xxwtiancai/AgentKernel/actions/runs/52811764293	f9dc43c 九项首路径通过。Qwen3 4B 单客户端 15 次请求，6 次工具调用。无双客户端结论
 2026-12-30T18:33:45Z	U01	对原版部署按六种条件读取 MCP 目录	静态列名不能替代运行时目录，也不能推断工具可执行	https://github.com/xxwtiancai/AgentKernel/actions/runs/52812945778	ec57663 共核对 71 名，实际分别 40、47、47、47、46、35，设备、插件与远端组合仍未闭合
+2026-12-30T18:36:10Z	G3	先按固定上游的寻址与排序语义检查公开包	原有消费入口没有后继查找与按收件者归并能力	https://github.com/xxwtiancai/AgentKernel/actions/runs/52813978401	6e234a3 原 135 项通过。新增两项入口均因缺 JS 和 TS 导出失败，SQLite 材料的复制原受上一步失败影响
