@@ -1,6 +1,8 @@
 # AgentKernel v2 开发与验证记录
 
-**G1、G1R 与三家 G6a 首入口通过。当前推进 G2a。** [阶段清单](stages.tsv)按主案的依赖关系排序。[G1 候选 d5667ee](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153) 在 [Node 18](d5667ee/18.20.8/) 和 [Node 24](d5667ee/24.14.0/) 各通过 135 项 SDK 测试、11 项判分器检查和 7 项来源检查，零跳过。包含断联后确认停止、同名新成员不能继承原结果的[失败后复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771)。[嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790443925)通过。两端包 `agentkernel-scheduler-0.2.0-g1.5.tgz` 的 SHA-256 均为 `1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446`。G1 仅签收主案第 5 节的当期要求。
+**G1、G1R、三家 G6a 和 Paseo G2a 首路径通过。当前并行推进 G2 和 G3。** [阶段清单](stages.tsv)按主案依赖关系排序。参见 [Paseo 九项核对](paseo.tsv)和[最新的宿主中断实测](#g2a-exit)。
+
+[G1 候选 d5667ee](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153) 在 [Node 18](d5667ee/18.20.8/) 和 [Node 24](d5667ee/24.14.0/) 各通过 135 项 SDK 测试、11 项判分器检查和 7 项来源检查，零跳过。包含断联后确认停止、同名新成员不能继承原结果的[失败后复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771)。[嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790443925)通过。两端包 `agentkernel-scheduler-0.2.0-g1.5.tgz` 的 SHA-256 均为 `1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446`。G1 仅签收主案第 5 节的当期要求。
 
 G1 退出时的 [B0 配对](d5667ee/24.14.0/candidate.jsonl)中，Node 24 原生 4 行，接入 6 行。六次首个成功输入原生 0.069 至 0.118 ms，接入 5.905 至 6.195 ms。进程峰值内存原生 45,024 至 45,212 KiB，接入 48,392 至 48,928 KiB。仅为同一批小函数的实际开销。
 
@@ -142,3 +144,19 @@ HP15 的单线程试验依次遇到[零请求超时](844af10/paseo/)、[启动�
 | [HP15 忙碌队列](02fb071/paseo/queue/) | 0.62、0.62、0.63 | 0.76、0.75、0.74 | 144,776 与 143,972 |
 
 忙碌队列为隔离受管项新增派发批次，三次都更慢。P.X01 工作区中断第三次也更慢。两类结果都保留。申请代答的[同负载设备组](423d977/paseo/)只有一次直接对照，原生 5.26 秒、569,088 KiB，受管 4.59 秒、533,312 KiB。后续增加策略检查的组不能拼入该对照。
+
+<a id="g2a-exit"></a>
+
+## G2a 首路径验收
+
+[f9dc43c 的 Actions](https://github.com/xxwtiancai/AgentKernel/actions/runs/52811764293) 从私有包解压安装插件。三次独立入队后中断均无需重提，提供方各收到一次，队列清空，模型端点由拒绝器替代。[随后三轮 Qwen3 4B Instruct 2507 Q4_K_M](f9dc43c/paseo/) 每轮使用新的设备、目录和会话，分别在收取前和结果入库后终止真实守护进程。旧负责人不能再收取或停止，继任者每轮只收到 T1、T0 各一条。派发前已停止的第三项无执行尝试。具名答复、重放和冲突、撤权与重装均核对了真实入口。
+
+| 样本 | 推理请求 | 输入与输出 token | 秒 | 峰值内存 KiB |
+| --- | --- | --- | --- | --- |
+| [1](f9dc43c/paseo/trial-1/) | 5 | 1,862 与 123 | 45.82 | 7,280,500 |
+| [2](f9dc43c/paseo/trial-2/) | 5 | 1,830 与 107 | 44.12 | 7,280,296 |
+| [3](f9dc43c/paseo/trial-3/) | 5 | 1,836 与 110 | 45.17 | 7,280,768 |
+
+判分器拒绝 68 项破坏。三轮的 6 次真实工具调用合计 15 次模型请求、5,528 个输入及 340 个输出 token。归档 `ak-review-0.2.0-g2a.1.tar.gz` 的 SHA-256 为 `2186c2031db8fda287e1339506a6985e98f168db514e341d2e7efdc9c68d0515`。配合 [G1R.5 SDK 的安装和契约](https://github.com/xxwtiancai/AgentKernel/actions/runs/52811764452)、[通用 CI](https://github.com/xxwtiancai/AgentKernel/actions/runs/52811859218)与[嵌入验证](https://github.com/xxwtiancai/AgentKernel/actions/runs/52811868714)通过。插件仍依赖固定宿主补丁。本项是单个 Codex 客户端的 E3，不能抵扣双客户端协作、端到端成本或平台接管。
+
+[U01 原版目录实测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52812945778)没有加载 AgentKernel。对照[冻结的 71 个名称](ec57663/paseo/visibility.jsonl)，本机所有者通道列出 40 项。所有者和受限设备创建的 Agent 各列出 47 项。修改提供方策略后，已启动者仍为 47 项，新建者为 46 项。再关闭计划组后为 35 项。没有调用任何工具。仅证明临时实例能发现的目录，设备能力、真实执行与远端授权仍未决。
