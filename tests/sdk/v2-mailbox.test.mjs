@@ -60,7 +60,7 @@ test("M04.5 the read grant, recipient generation and message visibility all cons
     envelope("secret", 3, "urgent", "note", { visible: false }),
     envelope("read", 4, "urgent", "note", { unread: false }),
     envelope("other-team", 5, "urgent", "note", { scope: "elsewhere" }),
-    envelope("mine", 6, "normal", "note", { get body() { throw new Error("unexpected body read"); } }),
+    { ...envelope("mine", 6), get body() { throw new Error("unexpected body read"); } },
   ]);
   assert.deepEqual(selectMail(inbox, query), { kind: "selected", messageIds: ["mine"], hasMore: false });
   for (const change of [{ scope: "another" }, { actor: "other" }, { generation: 1 }, { instance: "device-2" }]) {

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { planFollowUp } from "agentkernel-scheduler/v2";
 
@@ -14,6 +16,14 @@ function plan(view, dispatch = "A", type = "status", authority = grant) {
   return planFollowUp(view, { dispatch, type }, authority);
 }
 const terminal = { id: "terminal", origin: "A", owner: "A", former: [] };
+
+test("OR07 the two reference functions match the frozen Orca source inventory", () => {
+  const path = new URL("./v2-lineage-origin.mts", import.meta.url);
+  const lines = readFileSync(path, "utf8").split(/\r?\n/);
+  const hash = (start, end) => createHash("sha256").update(lines.slice(start - 1, end).join("\n")).digest("hex");
+  assert.equal(hash(15, 64), "4f3a2c04531daee72cdf0e26c158446b391ed1729c2fd226817b440abedf593b");
+  assert.equal(hash(66, 93), "906764d7d8a430d61b9243d014a6efad10dcbfc66e42afedd596c00689a66c29");
+});
 
 test("OR07 broken chains, forks and cycles cannot select even an active destination", () => {
   for (const view of [
