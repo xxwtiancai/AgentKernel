@@ -1,0 +1,72 @@
+name: Read public GitHub issues and pull requests into an isolated board
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/github-board.yml'
+      - 'tests/github/**'
+      - 'tests/store/github.test.mjs'
+      - 'packages/store/github.js'
+      - 'packages/store/board.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  receive:
+    if: github.repository == 'xxwtiancai/AgentKernel'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Exercise rejected observations before importing a real record
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/receipts" "$RUNNER_TEMP/app"
+          out="$RUNNER_TEMP/receipts"
+          npm pack --silent --ignore-scripts --pack-destination "$out"
+          (cd "$out"; sha256sum *.tgz > SHA256SUMS)
+          git rev-parse HEAD > "$out/environment.txt"
+          node --version >> "$out/environment.txt"
+          gh --version >> "$out/environment.txt"
+          cp tests/store/github.test.mjs tests/github/read.mjs "$RUNNER_TEMP/app"
+          cd "$RUNNER_TEMP/app"
+          printf '%s\n' '{"private":true,"type":"module"}' > package.json
+          npm install --offline --ignore-scripts --no-save --no-fund --no-audit "$out"/*.tgz
+          node --test github.test.mjs | tee "$out/controls.tap"
+      - name: Fetch read-only repository observations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP/app"
+          base=repos/xxwtiancai/AgentKernel
+          gh api --method GET "$base" > repository.json
+          for n in 1 8; do
+            gh api --method GET "$base/issues/$n" > "issue-$n.json"
+            gh api --method GET "$base/pulls/$n" > "pull-$n.json"
+            gh api --method GET "$base/issues/$n/comments?per_page=100" > "comments-$n.json"
+          done
+      - name: Reopen the installed consumer and check the absence of work
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/app"
+          env -i "PATH=$PATH" GITHUB_ACTIONS=true node read.mjs | tee "$RUNNER_TEMP/receipts/observations.jsonl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: github-observations-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/receipts/
+          if-no-files-found: warn
+          retention-days: 14

@@ -185,6 +185,7 @@ export function openBoardDriver(db, scope, source, options) {
             case "reopen": card.closed = false; break;
             case "hold": id(event.reason); card.hold = event.reason; break;
             case "release": delete card.hold; break;
+            case "edit": id(event.title); card.config = { ...card.config, title: event.title }; break;
             case "assign": id(event.owner); card.config = { ...card.config, owner: event.owner }; break;
             case "head":
               if (!card.head) refuse("invalid");

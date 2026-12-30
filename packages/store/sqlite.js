@@ -19,6 +19,8 @@ export { openBudget } from "./budget.js";
 export { openFlows } from "./flows.js";
 export { runFlowPreflight } from "./flow-runner.js";
 export { openTriggers } from "./triggers.js";
+export { openGitHubInbox } from "./github.js";
+export { openHandover } from "./handover.js";
 export { openBoard } from "./board.js";
 export { openContext } from "./context.js";
 export { openCheckpoints } from "./checkpoints.js";

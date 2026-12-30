@@ -35,6 +35,7 @@ export type BoardEvent = { readonly id: string; readonly item: string } & (
   | ({ readonly kind: "create"; readonly revision: number; readonly head?: string } & BoardTask)
   | { readonly kind: "comment"; readonly body: string }
   | { readonly kind: "head"; readonly revision: number; readonly head: string }
+  | { readonly kind: "edit"; readonly revision: number; readonly title: string }
   | { readonly kind: "assign"; readonly revision: number; readonly owner: string }
   | { readonly kind: "hold"; readonly revision: number; readonly reason: string }
   | { readonly kind: "release" | "close" | "reopen" | "retry"; readonly revision: number }
