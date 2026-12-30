@@ -155,12 +155,13 @@ if (Number(process.versions.node.split(".")[0]) >= 24) {
       const ready = once(child, "message");
       child.send({ command: event("owner", "edit-" + task, edit(task, revision, [task === "A" ? "B" : "A"])),
         facts: facts("owner") });
-      assert.deepEqual(await ready, [revision]);
+      const [observedRevision] = await ready;
+      assert.equal(observedRevision, revision);
     }
-    const results = writers.map(child => once(child, "message"));
+    const results = writers.map(child => once(child, "message").then(([outcome]) => outcome));
     const exits = writers.map(child => once(child, "exit"));
     for (const child of writers) child.send("commit");
-    assert.deepEqual((await Promise.all(results)).flat().sort(), ["applied", "stale"]);
+    assert.deepEqual((await Promise.all(results)).sort(), ["applied", "stale"]);
     assert.deepEqual(await Promise.all(exits), [[0, null], [0, null]]);
     store.close();
     store = openStore(file, scope);
