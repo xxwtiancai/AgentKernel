@@ -5,11 +5,14 @@ import { baseline, digest, negativeControl, render, tests, unwrap, validateSourc
 
 const instructions = [
   "Return exactly three JavaScript const declarations, each on its own line. No prose or tools.",
-  "Edit only the right sides of the three declarations below. Each line must start with const and end with a semicolon.",
-  "First, const cells must assign an array literal of the original bare variable names in column order. field() already handles nulls. No map or filter.",
-  "Second, const quote must assign one regular expression character class followed by .test(text). Use no flags or extra capturing groups.",
-  "Third, const escaped must call text.replaceAll with two single-quoted string literals and no callback.",
-  "Do not redeclare text, change the template, or include Markdown.",
+  "Write the three corrected declarations only. No function, no Markdown.",
+  "cells must contain the row values, not string labels. Retain zero and null in their original positions.",
+  "quote must be a boolean. Use a JavaScript regex character class like /[abc]/.test(text) with the actual CSV delimiters instead of abc.",
+  "escaped must double the double-quote character (ASCII 34) using text.replaceAll. Preserve apostrophes.",
+  "Return exactly these three lines with each placeholder replaced by your own JavaScript expression.",
+  "const cells = <array of unquoted variables>;",
+  "const quote = <regex test>;",
+  "const escaped = <string replacement>;",
 ].join("\n");
 
 function put(dir, name, text) {
@@ -46,8 +49,8 @@ export function implement(dir) {
   return [
     "Repair this CSV export. A zero or an empty value currently shifts columns. Preserve every field.",
     "The output must quote fields containing commas or double quotes and double embedded quotes.",
-    "Keep all working behavior, the public API and line endings. Here are the repository files.",
-    baseline, tests, instructions,
+    "Keep the public API, column order, header and existing line endings.",
+    baseline, instructions,
   ].join("\n");
 }
 

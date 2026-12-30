@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { openStore, backupStore, migrateStore } from "agentkernel-scheduler/sqlite";
+import { openStore, openProjection, backupStore, migrateStore } from "agentkernel-scheduler/sqlite";
 
 const scope = "build";
 const host = "@host";
@@ -148,4 +148,17 @@ test("F10 refuse unknown obligations before a rollback can discard them", t => {
   assert.throws(() => migrateStore(db, { kind: "rollback", id: "back", expected: upgraded }, transfer(2)));
   assert.equal(db.prepare("SELECT json_extract(data, '$.domain.graph.pending[0].intent.kind') AS kind FROM agentkernel_v2")
     .get().kind, "future");
+});
+
+test("F10 a cutover keeps pending work visible only at the new projection generation", t => {
+  const { db } = fixture(t);
+  const view = openProjection(db, scope);
+  const { watermark } = backupStore(db, scope, facts(1));
+  assert.equal(view.sync(watermark).view.counts.ready, 1);
+  const current = migrateStore(db, { kind: "upgrade", id: "up", expected: watermark }, transfer(1));
+  assert.equal(view.read(watermark).kind, "blocked");
+  assert.equal(view.sync(current).view.counts.ready, 1);
+  const previous = migrateStore(db, { kind: "rollback", id: "down", expected: current }, transfer(2));
+  assert.equal(view.replay(current).kind, "blocked");
+  assert.equal(view.sync(previous).view.counts.ready, 1);
 });
