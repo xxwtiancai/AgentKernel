@@ -1,0 +1,57 @@
+c0accf5796c054f3c5a7efb20db2e85ea9af049e
+{
+  node: '24.16.0',
+  acorn: '8.16.0',
+  ada: '3.4.4',
+  amaro: '1.1.9',
+  ares: '1.34.6',
+  brotli: '1.2.0',
+  cldr: '48.0',
+  icu: '78.3',
+  llhttp: '9.4.1',
+  merve: '1.2.2',
+  modules: '137',
+  napi: '10',
+  nbytes: '0.1.4',
+  ncrypto: '0.0.1',
+  nghttp2: '1.68.0',
+  nghttp3: '',
+  ngtcp2: '',
+  openssl: '3.5.6',
+  simdjson: '4.6.1',
+  simdutf: '6.4.0',
+  sqlite: '3.53.0',
+  tz: '2026b',
+  undici: '7.25.0',
+  unicode: '17.0',
+  uv: '1.52.1',
+  uvwasi: '0.0.23',
+  v8: '13.6.233.17-node.49',
+  zlib: '1.3.1-e00f703',
+  zstd: '1.5.7'
+}
+11.13.0
+905d4b90a5971824c18eacb1a936874284d1e881ba67ac562db958d367996c18  package-lock.json
+79d5aedce6aa0adc547336dc1bd34c5cc9308ba110fac7079ed97515ee573ad3  LICENSE
+a6d30b29555a0cb885d59e4d4514891ef4dc52e4d8a1447e402bc8288ca48795  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/managed/legacy/run.sh
+a8f32d3472e41d6b8b60d4cd52c614658f915726592761d6a2319adc89614cfd  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/managed/legacy/control.mjs
+51266f15f556995a8f6aebb17affb2cc7840841ee3929a06f59976717b92d205  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/managed/legacy/owner.mjs
+513d331d8a159f8d75bba980fb70d8873e2b2109d36abc40b12041094c00257a  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/managed/legacy/judge.mjs
+4c5a4e77b1c905bdbe89ed67565f3f9e9bd82b0c85621ce48347f2d48b1e3c7d  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/managed/legacy/plugin/index.server.ts
+516f34e6603bdb7d925b303cae1bf99bb984ed3fcb62851887b10e7a6a87c8a8  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/managed/legacy/plugin/paseo-plugin.json
+05b28ac5be64ee05ae6573bbf67ed7b515f2577e52f4550902811a11529639bf  /home/runner/work/_temp/g1/agentkernel-scheduler-0.2.0-g1r.4.tgz
+true
+true
+true
+true
+packages/server/src/server/owner-ipc.ts: OK
+packages/server/src/server/daemon-worker.ts: OK
+packages/server/src/server/authorization/operation-permissions.ts: OK
+packages/plugin/src/server/contracts.ts: OK
+packages/server/src/server/plugins/plugin-process.ts: OK
+packages/server/src/server/schedule/service.ts: OK
+packages/server/src/server/connected-clients.ts: OK
+packages/server/src/server/session.ts: OK
+packages/client/src/daemon-client-core.ts: OK
+packages/server/src/server/websocket-server.ts: OK
+86abff93e9df5adea519bc3481228464708eeb559a018801699d924bcf714dda  src/server/schedule/service.ts

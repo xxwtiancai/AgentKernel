@@ -44,3 +44,7 @@ ts	phase	decision	why	evidence	result
 2026-12-30T17:24:01Z	G2a	复核离线终态是否会在 30 秒内返回	若仅缺网络重试设置，关闭重试后应有明确失败记录	https://github.com/xxwtiancai/AgentKernel/actions/runs/52801433294	设置关闭重试仍无终态。两次都在原对照提前停止，尚无转发组结果
 2026-12-30T17:24:04Z	G2a	用宿主设置绑定安装代次，重载与重装分开处理	安装目录不能代表一次安装，原目录也可能重复使用	https://github.com/xxwtiancai/AgentKernel/actions/runs/52801486692	a516d10 同目录和不同目录重装均拒旧，旧任务仍在。管理员离线恢复仍未验
 2026-12-30T17:29:06Z	G2a	在隔离回环入口拒绝请求并读取实际原始输入事件	把输入关联与离线失败分开观察，同时保留两侧输出	https://github.com/xxwtiancai/AgentKernel/actions/runs/52802203916	04be193 原版 clientId 缺失，转发后与真实入队项一致。两组各拒绝一次，模型未调用
+2026-12-30T17:36:30Z	G2a	以新输入解除合法消息的暂停并测试编辑竞争	手动提升不足以说明自动重开	https://github.com/xxwtiancai/AgentKernel/actions/runs/52803652777	6938653 删除指定取消项后，原生队列按原顺序交给独立进程，正在派发的编辑未覆盖草稿
+2026-12-30T17:38:07Z	U03	复核 P31 桌面和浏览器代理	云端声明缺少客户端路由及登录态刷新写入	docs/architecture/coordination/evidence/v2/u03/p31.md	11 个候选操作有 E0 记录，服务器端授权未确认，不关闭 U03
+2026-12-30T17:40:04Z	G2a	单测旧版同权限上限与原生 IPC	旧插件只有服务身份，不能将回报正文当作最终用户	https://github.com/xxwtiancai/AgentKernel/actions/runs/52804291467	1d1e7ae 0.22.4 拒绝无可信来源的写入，宿主恢复同一成功句柄
+2026-12-30T17:40:04Z	G2a	重开后校验取消凭据和目标代次	已领取动作不能当作未开始撤回	https://github.com/xxwtiancai/AgentKernel/actions/runs/52804063585	e5b1388 原生、补强和接入组均按序，未改写未提交草稿

@@ -94,3 +94,9 @@ T3 的附件清理与 TC07 的完成投递是两个不同入口。后者的原�
 [HP13 原路径重装](https://github.com/xxwtiancai/AgentKernel/actions/runs/52801486692)改用宿主设置保存安装代次。[实测](a516d10/paseo/)在同目录重装、不同目录重装和回写旧代次时均拒绝旧操作，重载及停用再启用保留当前代次。旧记录仍在，第二个安装未继承它们的控制权。
 
 [单条真实输入](https://github.com/xxwtiancai/AgentKernel/actions/runs/52802203916)在隔离网络中走过固定版 Paseo 和 Codex 0.180.0。原版入队有号，原始 userMessage.clientId 为空。[补丁](../../../../../integrations/paseo/managed/codex-input/forward.patch)保留已有消息号，[原始事件](04be193/paseo/forwarded.json)与入队回执、线程、进程、轮次匹配。两组都被回环拒绝器拒绝一次。只计 E3 输入关联，不计工具调用或模型成果。
+
+[旧版 HP13 验证](https://github.com/xxwtiancai/AgentKernel/actions/runs/52804291467)与主版分开。0.22.4 的插件只取得服务句柄。身份不明时不允许写入。核验本机所有者连接的[受限桥接](1d1e7ae/paseo/)与直接调用各暂停一次。重启后原句柄保留，受限 IPC 和普通回环连接均不能替代所有者。
+
+[P.X03 加测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52804063585)在进程中断前保留暂停的队列。恢复后按原凭据撤回取消项，随后插入新输入。独立收件记录只含 keep-a、keep-b、new，顺序相同。已派发项的编辑未覆盖原草稿。[归档](e5b1388/paseo/)使用原生队列与固定版编辑函数，未验证渲染界面。
+
+U03 另有 [P31 反查](u03/p31.md)。客户端来源多出 11 个需逐项核对的操作，服务端授权未证实，没有静默改动原清单。
