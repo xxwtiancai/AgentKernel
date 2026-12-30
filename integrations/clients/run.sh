@@ -65,5 +65,11 @@ timeout -k 5s "${left}s" bash "$tool/prepare-model.sh" "$work/model" "$OUT"
 isolated /usr/bin/time -o "$OUT/run.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
   timeout -k 5s 1200s bash "$tool/serve-model.sh" "$work/model" "$OUT" \
   node "$work/app/review.mjs" "$CLIENT" "$binary" "$OUT" "$work/project"
-jq -e '.ok and .phase == "complete" and .task == .replayed and .requests == 1 and
-  .inputTokens > 0 and .outputTokens > 0 and .inputTokens + .outputTokens <= 32768' "$OUT/observation.json"
+jq -e --arg client "$CLIENT" --slurpfile log "$OUT/chat.jsonl" '
+  .ok and .phase == "complete" and .name == $client and .task == .replayed and .requests == 1 and
+  .inputTokens > 0 and .outputTokens > 0 and .inputTokens + .outputTokens <= 32768 and
+  .reply == (.queue | map(select(.ready)) | min_by(.order) | .name) and
+  ($log | map(.event)) == ["request","response"] and
+  .prompt == $log[0].input and .replyHash == $log[1].output and
+  .inputTokens == $log[1].inputTokens and .outputTokens == $log[1].outputTokens and
+  ($client != "pi" or (.system != null and .system == $log[0].system))' "$OUT/observation.json"

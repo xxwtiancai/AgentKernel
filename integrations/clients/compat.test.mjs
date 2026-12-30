@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clientResult, judge } from "./adapter.mjs";
-import { inspect, model, stream } from "./meter.mjs";
+import { clientResult, judge, openCodeConfig, cliFailure, instruction } from "./adapter.mjs";
+import { hash, inspect, model, stream } from "./meter.mjs";
 
 const prompt = "Find the earliest job.";
 const input = { model, messages: [{ role: "user", content: prompt }], stream: true,
@@ -53,9 +53,55 @@ test("Pi requires the final assistant message and a settled session", () => {
     assert.throws(() => clientResult("pi", change, prompt));
   }
   const measured = measure(chunks);
+  const prelude = { type: "message_end", message: { role: "system", content: "",
+    sections: { preamble: instruction, cwd: "<cwd>\n/tmp/isolated\n</cwd>" } } };
+  const system = hash(instruction + "\n\n" + prelude.message.sections.cwd);
+  const transcript = [rows[0], prelude, ...rows.slice(1)];
+  const result = clientResult("pi", transcript, prompt);
+  assert.equal(result.system, system);
+  assert.equal(result.text, "任务");
+  judge(result, { ...measured, system }, "任务");
+  assert.throws(() => judge(result, { ...measured, system: hash("changed") }, "任务"));
+  for (const altered of [
+    [rows[0], prelude, ...transcript.slice(1)], [rows[0], rows[1], prelude, ...rows.slice(2)],
+    transcript.with(1, { ...prelude, message: { ...prelude.message, toolsAdded: [{}] } }),
+    transcript.with(1, { ...prelude, message: { ...prelude.message, sections: { preamble: "wrong" } } }),
+    transcript.with(3, { type: "message_end", message: { role: "user", content: "another" } }),
+    transcript.with(4, { type: "message_update", assistantMessageEvent: { type: "toolcall_start" } }),
+  ]) assert.throws(() => clientResult("pi", altered, prompt));
   assert.throws(() => judge(valid, measured, "other"));
   assert.throws(() => judge({ ...valid, text: "other" }, measured, "other"));
   judge(valid, measured, "任务");
+});
+
+test("OpenCode keeps one step and only its pinned last-step notice may follow the user", () => {
+  const baseURL = "http://127.0.0.1:11435/v1";
+  const config = openCodeConfig(baseURL);
+  assert.equal(config.agents.reviewer.steps, 1);
+  assert.equal(config.providers.ollama.settings.baseURL, "");
+  assert.equal(config.providers["ak-local"].settings.baseURL, baseURL);
+  assert.equal(config.providers["ak-local"].settings.apiKey, false);
+  assert.equal(config.model, "ak-local/" + model);
+  assert.equal(config.providers["ak-local"].models[model].limit.context, 32768);
+  assert.throws(() => openCodeConfig("https://example.com/v1"));
+  const suffix = { role: "assistant",
+    content: "This is your last step: tools won't run. Reply with what you did, what's left, and what to do next." };
+  const enveloped = { ...input, messages: [...input.messages, suffix] };
+  assert.equal(inspect(enveloped, prompt, "opencode"), 32);
+  assert.throws(() => inspect(enveloped, prompt, "pi"));
+  for (const altered of [
+    [suffix, ...input.messages], [...enveloped.messages, suffix],
+    [...input.messages, { ...suffix, content: suffix.content + " " }],
+    [...input.messages, { ...suffix, tool_calls: [{}] }],
+    [...input.messages, { ...suffix, role: "user" }],
+    [{ role: "user", content: prompt + " answer" }, suffix],
+  ]) assert.throws(() => inspect({ ...input, messages: altered }, prompt, "opencode"));
+});
+
+test("A failed client reports a category without echoing untrusted error text", () => {
+  const message = "Model not found: private model";
+  assert.equal(cliFailure(JSON.stringify({ type: "error", error: { message } }), ""), "model_unavailable");
+  assert.equal(cliFailure("not json", "private text"), "client_exit");
 });
 
 test("OpenCode binds text to its own final step, refuses retries and tool events", () => {

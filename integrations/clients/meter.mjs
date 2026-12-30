@@ -12,11 +12,31 @@ function check(ok, reason) {
 }
 const positive = n => Number.isSafeInteger(n) && n >= 1 && n <= context;
 
-export function inspect(input, prompt) {
+// OpenCode 0bca64a0 appends MAX_STEPS_PROMPT for its one-step run.
+const lastStep = "5fc7e6857f4e95f500dfb7742460f4d75ff0f287d96b6aa0a80619f15fa938c8";
+function question(messages, client) {
+  check(Array.isArray(messages) && messages.length > 0, "history");
+  const end = messages.at(-1);
+  if (client !== "opencode" || end.role !== "assistant") return messages;
+  check(Object.keys(end).length === 2 && typeof end.content === "string" &&
+    hash(end.content) === lastStep, "unknown_postscript");
+  return messages.slice(0, -1);
+}
+
+function systemHash(messages) {
+  check(messages.length === 2 && messages[0].role === "system", "system_envelope");
+  const body = messages[0].content;
+  if (typeof body === "string") return hash(body);
+  check(Array.isArray(body) && body.length === 1 && body[0].type === "text" &&
+    typeof body[0].text === "string", "system_content");
+  return hash(body[0].text);
+}
+
+export function inspect(input, prompt, client) {
   check(input?.model === model && input.stream === true && input.stream_options?.include_usage === true, "wrong_route");
   check((input.n ?? 1) === 1 && [input.tools, input.functions].every(t => t == null ||
     Array.isArray(t) && !t.length) && [input.tool_choice, input.function_call].every(t => t == null || t === "none"), "tools");
-  const list = input.messages;
+  const list = question(input.messages, client);
   check(Array.isArray(list) && list.length > 0 && list.slice(0, -1).every(m =>
     ["system", "developer"].includes(m.role)) && list.at(-1).role === "user", "history");
   const content = list.at(-1).content;
@@ -78,7 +98,7 @@ export function stream() {
   };
 }
 
-export async function meter(file, prompt) {
+export async function meter(file, prompt, client) {
   check(process.env.GITHUB_ACTIONS === "true" && process.platform === "linux" && process.getuid() !== 0,
     "isolated_runner_required");
   const start = performance.now();
@@ -88,6 +108,10 @@ export async function meter(file, prompt) {
   let requests = 0, failure, observed;
   const server = createServer(async (req, res) => {
     const index = ++requests;
+    const method = ["GET", "POST", "HEAD"].includes(req.method) ? req.method : "other";
+    const path = ["/api/tags", "/api/show", "/v1/models", "/v1/chat/completions", "/v1/responses"]
+      .includes(req.url) ? req.url : "other";
+    let envelope;
     try {
       check(index === 1, "extra_request");
       check(req.method === "POST" && req.url === "/v1/chat/completions" &&
@@ -101,11 +125,17 @@ export async function meter(file, prompt) {
       }
       const body = Buffer.concat(chunks);
       const input = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
-      record("request", { request: hash(body), model: input.model, input: hash(prompt),
-        count: input.messages?.length, tools: input.tools?.length ?? 0,
-        outputLimit: input.max_tokens ?? input.max_completion_tokens ?? context,
-        usage: input.stream_options?.include_usage === true });
-      const limit = inspect(input, prompt);
+      envelope = {
+        roles: Array.isArray(input?.messages) ? input.messages.map(m =>
+          ["user", "assistant", "system", "developer", "tool"].includes(m?.role) ? m.role : "other") : [],
+        stream: input?.stream === true, usage: input?.stream_options?.include_usage === true,
+        tools: Array.isArray(input?.tools) ? input.tools.length : 0,
+        matchedModel: input?.model === model,
+      };
+      const limit = inspect(input, prompt, client);
+      const system = client === "pi" ? systemHash(input.messages) : undefined;
+      record("request", { request: hash(body), model, input: hash(prompt), system,
+        count: input.messages.length, ...envelope, outputLimit: limit });
       const response = await fetch("http://127.0.0.1:11434/v1/chat/completions", {
         method: "POST", body, headers: { "Content-Type": "application/json" },
         signal: stop.signal, redirect: "error",
@@ -119,14 +149,14 @@ export async function meter(file, prompt) {
           parser.push(bytes);
           yield bytes;
         }
-        observed = parser.finish();
+        observed = { ...parser.finish(), system };
         const { id, text, inputTokens, outputTokens } = observed;
         record("response", { response: hash(id), output: hash(text), inputTokens, outputTokens });
         check(outputTokens <= limit, "output_overrun");
       }, res, { signal: stop.signal });
     } catch (error) {
       failure ??= /^[a-z_]+$/u.test(error.message) ? error.message : "invalid_exchange";
-      record("rejected", { index, failure });
+      record("rejected", { index, failure, method, path, envelope });
       if (res.headersSent) res.destroy();
       else res.writeHead(400).end();
     }
@@ -135,6 +165,9 @@ export async function meter(file, prompt) {
   await once(server, "listening");
   return {
     url: "http://127.0.0.1:" + server.address().port + "/v1",
+    status() {
+      return { requests, failure, measured: observed !== undefined };
+    },
     async close() {
       stop.abort();
       server.closeAllConnections();

@@ -5,6 +5,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { hash, model } from "./meter.mjs";
 
+export const instruction = "Answer the supplied queue question using only the job name. Do not call tools.";
+
 function content(parts) {
   if (typeof parts === "string") return parts;
   assert.ok(Array.isArray(parts) && parts.every(p => p.type === "text" && typeof p.text === "string"));
@@ -17,8 +19,22 @@ export function clientResult(name, rows, prompt) {
     const [header] = rows;
     assert.ok(header.type === "session" && typeof header.id === "string" && header.id);
     assert.equal(rows.filter(row => row.type === "session").length, 1);
-    assert.ok(!rows.some(row => /^(tool_|auto_retry|error)/u.test(row.type)));
+    assert.ok(!rows.some(row => /^(tool_|auto_retry|error)/u.test(row.type) ||
+      /^toolcall_/u.test(row.assistantMessageEvent?.type)));
     const ends = rows.filter(row => row.type === "message_end");
+    let system;
+    if (ends[0]?.message.role === "system") {
+      const prelude = ends.shift().message;
+      assert.ok([prelude.toolsAdded, prelude.toolsRemoved].every(t => t === undefined || Array.isArray(t) && !t.length));
+      const parts = [content(prelude.content)];
+      for (const [key, value] of Object.entries(prelude.sections ?? {})) {
+        assert.ok(["preamble", "model", "cwd"].includes(key) && typeof value === "string");
+        parts.push(value);
+      }
+      const rendered = parts.filter(Boolean);
+      assert.equal(rendered[0], instruction);
+      system = hash(rendered.join("\n\n"));
+    }
     assert.deepEqual(ends.map(row => row.message.role), ["user", "assistant"]);
     assert.equal(content(ends[0].message.content), prompt);
     const reply = ends[1].message;
@@ -28,8 +44,11 @@ export function clientResult(name, rows, prompt) {
     const settled = rows.filter(r => r.type === "agent_settled");
     assert.equal(settled.length, 1);
     assert.equal(settled[0].aborted, false);
-    assert.ok(rows.indexOf(settled[0]) > rows.indexOf(ends[1]));
-    return { session: header.id, text: content(reply.content) };
+    assert.equal(rows.at(-1), settled[0]);
+    const closed = rows.filter(row => row.type === "agent_end");
+    assert.equal(closed.length, 1);
+    assert.ok(rows.indexOf(closed[0]) > rows.indexOf(ends[1]));
+    return { session: header.id, text: content(reply.content), ...(system && { system }) };
   }
   assert.equal(name, "opencode");
   const [start] = rows;
@@ -47,6 +66,7 @@ export function clientResult(name, rows, prompt) {
 
 export function judge(observed, measured, expected) {
   assert.ok(measured.text.trim().length > 0);
+  assert.equal(observed.system, measured.system);
   assert.equal(hash(observed.text), hash(measured.text));
   assert.equal(observed.text.trim(), expected);
 }
@@ -60,22 +80,54 @@ function prepare(name, home, url) {
       models: [{ id: model, contextWindow: 32768, maxTokens: 1024 }],
     } } }), { flag: "wx", mode: 0o600 });
     return { args: ["--offline", "--no-approve", "--no-extensions", "--no-mcp", "--no-tools",
-      "--no-skills", "--no-prompt-templates", "--mode", "json", "--provider", "ollama", "--model", model],
+      "--no-skills", "--no-prompt-templates", "--mode", "json", "--provider", "ollama", "--model", model,
+      "--system-prompt", instruction],
     env: { PI_CODING_AGENT_DIR: dir } };
   }
   assert.equal(name, "opencode");
-  const config = {
-    model: "ollama/" + model, update: "disable", share: "disabled",
-    permissions: [{ action: "*", resource: "*", effect: "deny" }],
-    agents: { reviewer: { mode: "primary", steps: 1, system: "Answer the supplied question without tools." } },
-    providers: { ollama: { package: "@opencode/ai/providers/openai-compatible", name: "Ollama",
-      settings: { baseURL: url }, models: { [model]: {
-        name: model, capabilities: { tools: false, reasoning: { supported: false } },
-        limit: { context: 32768, input: 30720, output: 1024 },
-      } } } },
-  };
+  const config = openCodeConfig(url);
   return { args: ["--standalone", "run", "--title", "Queue review", "--format", "json",
     "--agent", "reviewer", "--model", config.model], env: { OPENCODE_CONFIG_CONTENT: JSON.stringify(config) } };
+}
+
+export function openCodeConfig(url) {
+  assert.match(url, /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/v1$/u);
+  return {
+    model: "ak-local/" + model, update: "disable", share: "disabled",
+    permissions: [{ action: "*", resource: "*", effect: "deny" }],
+    policies: [{ action: "provider.use", resource: "*", effect: "deny" },
+      { action: "provider.use", resource: "ak-local", effect: "allow" },
+      { action: "tool.use", resource: "*", effect: "deny" }],
+    agents: { reviewer: { mode: "primary", steps: 1, system: instruction } },
+    providers: {
+      ollama: { settings: { baseURL: "" } },
+      "ak-local": {
+        package: "@opencode/ai/providers/openai-compatible", name: "Metered local inference",
+        settings: { baseURL: url, apiKey: false, transport: "http", encoding: "none" },
+        models: { [model]: {
+          name: model, capabilities: { tools: false, reasoning: { supported: false } },
+          limit: { context: 32768, input: 30720, output: 1024 },
+        } },
+      },
+    },
+  };
+}
+
+export function cliFailure(stdout, stderr) {
+  let detail = stderr;
+  for (const line of stdout.trim().split("\n")) {
+    try {
+      const row = JSON.parse(line);
+      if (row.type === "error" && typeof row.error?.message === "string") detail = row.error.message;
+    } catch {}
+  }
+  if (/model.*(not found|unavailable|unknown)|unknown model/iu.test(detail)) return "model_unavailable";
+  if (/api.?key|credentials?|authentication/iu.test(detail)) return "provider_auth";
+  if (/permission|forbidden/iu.test(detail)) return "permission";
+  if (/invalid config|configuration.*invalid/iu.test(detail)) return "configuration";
+  if (/context.*(limit|length|overflow)/iu.test(detail)) return "context";
+  if (/provider|request|response|fetch|http/iu.test(detail)) return "provider_error";
+  return "client_exit";
 }
 
 export function cliSession({ name, binary, home, cwd, url, observe }) {
@@ -116,12 +168,14 @@ export function cliSession({ name, binary, home, cwd, url, observe }) {
         const [code, signal] = await close;
         observe({ code, signal, stdoutHash: hash(stdout), stderrHash: hash(stderr) });
         if (code || signal) {
-          console.error(name, "client failed", code, signal, stderr.slice(0, 900));
-          throw new Error("client_exit");
+          const reason = cliFailure(stdout, stderr);
+          observe({ clientFailure: reason });
+          throw new Error(reason);
         }
         context.signal.throwIfAborted();
+        observe({ phase: "cli_events" });
         const events = stdout.trim().split("\n").map(line => JSON.parse(line));
-        observe({ events: events.map(r => r.type) });
+        observe({ events: events.map(r => /^[a-z_]{1,48}$/u.test(r.type) ? r.type : "other") });
         return clientResult(name, events, prompt);
       } finally {
         context.signal.removeEventListener("abort", stop);
