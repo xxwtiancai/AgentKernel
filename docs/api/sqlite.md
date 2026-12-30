@@ -105,7 +105,8 @@ does not guarantee fair selection across domains.
 
 ## Keep a late report separate
 
-A verified result received after a stop remains in the audit history.
+A verified result received after a stop or from a superseded attempt
+remains in the audit history.
 It occupies its original command key. The same report stays stale after
 reconnect. Reusing its ID in the same scope, namespace and actor with a
 different payload is a conflict, even for a different task. The active

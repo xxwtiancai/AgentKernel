@@ -49,7 +49,8 @@ export function decideWithLate(state, event, facts, rows) {
   const original = state.graph.attempts.find(a => a.id === attempt);
   const task = state.graph.tasks.find(t => t.id === original?.task);
   const turn = state.instances.find(i => i.attempt === attempt && i.grant === grant);
-  if (!original?.stopRequested || task?.target !== event.actor || !turn ||
+  const superseded = original?.phase === "ended" && task?.current !== original.id;
+  if ((!original?.stopRequested && !superseded) || task?.target !== event.actor || !turn ||
       turn.instance !== facts.instance || turn.generation !== facts.memberGeneration ||
       !Object.hasOwn(facts.targets, event.actor) || facts.targets[event.actor].instance !== turn.instance) {
     return { decision };

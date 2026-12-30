@@ -41,6 +41,8 @@ export function decidePart(input) {
     return selected ? { kind: "select", task: selected.id } : { kind: "wait" };
   }
   if (input.kind === "delivery") {
+    if (input.message.kind === "answer" &&
+        (typeof input.message.replyTo !== "string" || !input.message.replyTo.trim())) return { kind: "unknown" };
     const route = deliveryRoute(input.message, input.target);
     return route ? { kind: "deliver", route, target: input.message.to, message: input.message.id }
       : { kind: "wait" };
