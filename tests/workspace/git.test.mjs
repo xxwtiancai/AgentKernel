@@ -231,3 +231,33 @@ test("M11.4 rejects checked-out targets, ambiguous references and an unowned sta
   assert.throws(() => openWorkspaces({ repository, root: foreign }), { code: "root" });
   assert.deepEqual(readFileSync(file), before);
 });
+
+for (const operation of ["apply", "rollback"]) {
+  test("M11.4 " + operation + " does not write Git refs if approval expires behind another writer", async t => {
+    const { manager, root, repository, base } = fixture(t);
+    const item = manager.prepare(owner, { id: "candidate", base });
+    commit(item.directory, "ready for integration");
+    const review = manager.preview(owner, item, target);
+    const artifact = operation === "apply" ? review : manager.apply(item, review, permit(review));
+    const references = () => git(repository, "for-each-ref", "--format=%(refname) %(objectname)",
+      "refs/heads", "refs/agentkernel/receipts");
+    const before = references();
+    const child = fork(fileURLToPath(new URL("./hold-writer.mjs", import.meta.url)),
+      [join(root, "workspaces.sqlite")], { execArgv: [], timeout: 10000 });
+    const exit = once(child, "exit");
+    t.after(() => { if (child.exitCode === null && !child.signalCode) child.kill(); });
+    const [lock] = await Promise.race([once(child, "message"), exit]);
+    assert.equal(lock.pid, child.pid);
+    const grant = { ...permit(artifact, operation), expiresAtMs: lock.expiresAtMs };
+    const entered = Date.now();
+    assert.ok(grant.expiresAtMs - entered > 500, "Must exercise an initially valid grant");
+    assert.throws(() => operation === "apply" ? manager.apply(item, review, grant) :
+      manager.rollback(artifact, grant), { code: "denied" });
+    assert.ok(Date.now() >= grant.expiresAtMs);
+    assert.deepEqual(await exit, [0, null]);
+    assert.equal(references(), before);
+    const fresh = { ...permit(artifact, operation), id: "fresh-" + operation };
+    const result = operation === "apply" ? manager.apply(item, review, fresh) : manager.rollback(artifact, fresh);
+    assert.equal(git(repository, "rev-parse", target), result.revision);
+  });
+}
