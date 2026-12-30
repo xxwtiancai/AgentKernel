@@ -6,7 +6,12 @@ here=$(cd "$(dirname "$0")" && pwd)
 source=$(realpath "$1")
 output=$(realpath "$2")
 build=$(mktemp -d "${RUNNER_TEMP:?}/review-build.XXXXXXXX")
-name=ak-review-0.2.0-g2a.1.tar.gz
+version=$(jq -er '.version' "$source/agentkernel-scheduler/package.json")
+case "$version" in
+  0.2.0-g1r.5) name=ak-review-0.2.0-g2a.1.tar.gz ;;
+  0.2.0-g3.13) name=ak-review-0.2.0-g3.13.tar.gz ;;
+  *) echo "Unregistered review build" >&2; exit 1 ;;
+esac
 cd "$build"
 mkdir -p review/{node_modules,server/{review,receipts}}
 cp "$here"/{paseo-plugin.json,index.server.ts} review/
