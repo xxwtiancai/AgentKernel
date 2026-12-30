@@ -101,7 +101,7 @@ function decision(reply, verdict) {
   const structured = verdict === "request_changes" && Array.isArray(value?.lines);
   const count = structured ? 4 : 3;
   const correct = verdict === "approve"
-    ? value?.before === "request_changes" && value?.after === "approve"
+    ? value?.before === false && value?.after === true
     : value?.decision === verdict;
   if (keys.length !== count || !correct || value.quote !== true ||
       Object.keys(value).length !== count) throw new TypeError("Incorrect reviewer decision");
@@ -159,8 +159,8 @@ export function confirm(dir) {
     "Expected = " + JSON.stringify('id,note,tail\r\n1,"' + note + '",ok\r\n'),
     "Before = " + JSON.stringify(reviewOutput(reference, note)),
     "After = " + JSON.stringify(reviewOutput(revision, note)),
-    'Return JSON with three keys: "before", "after" and "quote".',
-    'Vote separately for each version. Choose "request_changes" if the string differs from Expected and "approve" if equal.',
+    'Return JSON with exactly three boolean fields "before", "after" and "quote". Use true or false without quotes.',
+    'For each version return true to approve an exact match with Expected, false to reject a mismatch.',
     'For quote give a boolean saying whether this note requires quotes.',
   ].join("\n");
 }
