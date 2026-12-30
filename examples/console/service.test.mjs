@@ -83,7 +83,11 @@ test("M16.5 a handoff invalidates old controls and a rejected review gets a fres
   fresh.act(command(fresh, "verify", "cancel", "stop"));
   assert.equal(task(fresh.read(), "verify").status, "cancelled");
   assert.equal(task(fresh.read(), "export").status, "blocked");
-  assert.deepEqual(open().read(), fresh.read());
+  const restored = open().read();
+  assert.deepEqual(restored, fresh.read());
+  assert.ok(restored.history.length > 10);
+  assert.deepEqual(restored.history.map(event => event.id),
+    restored.history.map((_, index) => String(index + 1)));
 });
 
 test("A request cannot override the actor, force an unknown command or use an empty replay key", t => {

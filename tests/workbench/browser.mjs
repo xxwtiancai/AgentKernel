@@ -89,6 +89,19 @@ try {
   await mobile.act("approve");
   await desktop.click("nav button");
   await desktop.expect('root.querySelector("[data-task=review] .status").textContent === "succeeded"');
+  await desktop.click(".tabs button:nth-child(2)");
+  assert.deepEqual(await desktop.query('Array.from(root.querySelectorAll(".trail li"), item => item.textContent)'), [
+    "Review the export patch assigned to Maya.",
+    "Maya received the review request.",
+    "Maya handed the task to Jordan.",
+    "Jordan returned a decision.",
+    "Jordan requested changes.",
+    "Jordan retried the task.",
+    "Jordan received the review request.",
+    "Jordan returned a decision.",
+    "Jordan approved the export patch."
+  ]);
+  await desktop.capture("history");
   await desktop.click("[data-task=verify]");
   await desktop.act("run");
   await desktop.click("[data-task=export]");

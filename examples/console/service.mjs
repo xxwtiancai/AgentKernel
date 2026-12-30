@@ -56,7 +56,7 @@ export function openDesk(file) {
       id INTEGER PRIMARY KEY, task TEXT NOT NULL, text TEXT NOT NULL, key TEXT UNIQUE, command TEXT
     ) STRICT`);
   const store = openStore(db, scope);
-  const history = db.prepare("SELECT CAST(id AS TEXT) AS id, task, text FROM desk_history ORDER BY id");
+  const history = db.prepare("SELECT CAST(id AS TEXT) AS id, task, text FROM desk_history ORDER BY desk_history.id");
   const previous = db.prepare("SELECT command FROM desk_history WHERE key=?");
   const record = db.prepare("INSERT INTO desk_history(task,text,key,command) VALUES (?,?,?,?)");
   const log = (task, text) => record.run(task, text, null, null);
