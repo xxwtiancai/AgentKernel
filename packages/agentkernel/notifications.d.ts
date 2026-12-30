@@ -60,7 +60,9 @@ export interface Notifications {
   mark(links: readonly NoticeLink[]): "applied" | "duplicate"
   take(request: string): Extract<NoticeAction, { kind: "display" }> | undefined
   focus(request: string, link: NoticeLink): Extract<NoticeAction, { kind: "focus" }> | undefined
-  record(request: string, reference: string): "applied" | "rejected" | "duplicate" | "unknown"
+  /** Read the original pending intent for verification only. Never dispatch it again. */
+  inspect(request: string): NoticeAction | undefined
+  record(request: string, reference: string): "applied" | "rejected" | "duplicate" | "unknown" | "stale"
   close(): void
 }
 export declare function openNotifications(db: Connection, scope: string, options: NotificationOptions): Notifications

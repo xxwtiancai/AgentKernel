@@ -50,11 +50,26 @@ export function openTerminal(db, options, current) {
       through INTEGER NOT NULL DEFAULT 0, receipt TEXT, occupied INTEGER NOT NULL DEFAULT 1,
       UNIQUE(slot,generation)
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS agentkernel_terminal_deliveries (
+      address TEXT NOT NULL, sequence INTEGER NOT NULL, message TEXT NOT NULL,
+      submitted INTEGER NOT NULL DEFAULT 0, acknowledged INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY(address,sequence)
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS agentkernel_terminal_frames (
       address TEXT NOT NULL, offset INTEGER NOT NULL, kind TEXT NOT NULL, value TEXT NOT NULL,
       PRIMARY KEY(address,offset)
     ) STRICT`);
   const read = db.prepare("SELECT * FROM agentkernel_terminals WHERE address=?");
+  // Older archives retain the committed stream position but have no transport receipts.
+  const priorPosition = Number(inputs.read(source));
+  const reserve = db.prepare("INSERT INTO agentkernel_terminal_deliveries(address,sequence,message) VALUES (?,?,?)");
+  const submitted = db.prepare("UPDATE agentkernel_terminal_deliveries SET submitted=1 WHERE address=? AND sequence=?");
+  const acknowledge = db.prepare(`UPDATE agentkernel_terminal_deliveries SET submitted=1,acknowledged=1
+    WHERE address=? AND sequence=? AND message=?`);
+  const deliveryHead = db.prepare(`SELECT COALESCE(MAX(sequence),0) AS reserved,
+    COALESCE(MIN(CASE WHEN submitted=0 THEN sequence END)-1,MAX(sequence),0) AS submitted,
+    COALESCE(MIN(CASE WHEN acknowledged=0 THEN sequence END)-1,MAX(sequence),0) AS acknowledged
+    FROM agentkernel_terminal_deliveries WHERE address=?`);
   const advance = db.prepare("UPDATE agentkernel_terminals SET through=through+1 WHERE address=? RETURNING through");
   const append = db.prepare("INSERT INTO agentkernel_terminal_frames VALUES (?,?,?,?)");
   const prune = db.prepare("DELETE FROM agentkernel_terminal_frames WHERE address=? AND offset<=?");
@@ -109,7 +124,11 @@ export function openTerminal(db, options, current) {
       const frames = db.prepare("SELECT offset,kind,value FROM agentkernel_terminal_frames WHERE address=? AND offset>? ORDER BY offset")
         .all(key, String(offset));
       if (frames.length !== through - offset) fail("gap");
+      const mark = deliveryHead.get(key);
+      if (!mark) fail("missing");
       return {
+        input: { reservedThrough: Math.max(priorPosition, Number(mark.reserved)), submittedThrough: Number(mark.submitted),
+          acknowledgedThrough: Number(mark.acknowledged) },
         cursor: { terminal: key, through, sizeVersion: who.size }, first,
         entries: frames.map(frame => ({ offset: Number(frame.offset),
           kind: /** @type {"queued" | "progress" | "result"} */ (frame.kind), value: JSON.parse(String(frame.value)) })),
@@ -118,7 +137,7 @@ export function openTerminal(db, options, current) {
     });
   }
 
-  /** @type {((input: unknown) => void) | undefined} */
+  /** @type {((input: unknown, reserve: () => boolean) => void) | undefined} */
   let write;
   /** @type {ProcessBinding | undefined} */
   let binding;
@@ -147,7 +166,14 @@ export function openTerminal(db, options, current) {
     try {
       result = await session.run(JSON.parse(initial), { scope, sessionId, taskId, rootTaskId, attemptId, grant,
         notes: [], signal: new AbortController().signal,
-        progress: value => transaction(db, () => record("progress", value)) });
+        progress: value => transaction(db, () => {
+          if (value && typeof value === "object" && "received" in value && "id" in value) {
+            const { received, id: message } = value;
+            if (typeof received !== "number" || !Number.isSafeInteger(received) || typeof message !== "string" ||
+                Number(acknowledge.run(key, received, canonical(message)).changes) !== 1) fail("conflict");
+          }
+          record("progress", value);
+        }) });
     } catch {
       // Only the launcher's bound receipt can distinguish failure from an unknown outcome.
     } finally {
@@ -175,24 +201,37 @@ export function openTerminal(db, options, current) {
     count(sequence, 4096);
     const next = { id: message, sequence, choice };
     if (new TextEncoder().encode(canonical({ binding, input: next }) + "\n").byteLength > 4095) fail("invalid");
-    const position = inputs.read(source);
-    if (typeof position !== "number" || sequence > position + 1) fail("gap");
-    const status = transaction(db, () => {
-      const row = verify(who);
-      if (row.holder !== who.holder || row.lease !== who.lease || row.size !== who.size || row.receipt !== null) fail("stale");
-      const committed = inputs.commit({ kind: "item", id: message, sequence, value: choice },
-        { ...source, expected: position }, () => {
-          record("queued", next);
+    const before = inputs.read(source);
+    if (typeof before !== "number" || sequence > before + 1) fail("gap");
+    let reserved = false;
+    try {
+      write(next, () => {
+        reserved = transaction(db, () => {
+          const row = verify(who);
+          if (row.holder !== who.holder || row.lease !== who.lease || row.size !== who.size || row.receipt !== null) fail("stale");
+          const mark = deliveryHead.get(key);
+          if (mark?.submitted !== before || mark.reserved !== before) fail("uncertain");
+          const committed = inputs.commit({ kind: "item", id: message, sequence, value: choice },
+            { ...source, expected: before }, () => {
+              reserve.run(key, sequence, canonical(message));
+              return true;
+            });
+          if (committed.outcome === "duplicate") return false;
+          if (committed.outcome !== "applied" || committed.applied !== 1) fail("conflict");
           return true;
         });
-      if (committed.outcome === "duplicate") return "duplicate";
-      if (committed.outcome !== "applied" || committed.applied !== 1) fail("conflict");
+        return reserved;
+      });
+      if (!reserved) return "duplicate";
+      transaction(db, () => {
+        if (Number(submitted.run(key, sequence).changes) !== 1) fail("missing");
+        record("queued", next);
+      });
       return "queued";
-    });
-    if (status === "duplicate") return status;
-    // An input with no return receipt remains reserved even if the transport fails.
-    try { write(next); } catch { fail("uncertain"); }
-    return "queued";
+    } catch (error) {
+      if (reserved) fail("uncertain");
+      throw error;
+    }
   }
 
   return {

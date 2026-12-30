@@ -187,3 +187,94 @@ test("M16.2 a withdrawal between reservation and launch blocks the worker", asyn
   assert.equal(receipt.pid, null);
   assert.deepEqual(log(), []);
 });
+
+test("M16.2 an oversized initial packet fails before launch and frees the one available slot", async t => {
+  const { service, terminal, open, log } = setup(t, { capacity: 1, input: { mode: "长".repeat(1400) } });
+  const receipt = await service.start();
+  assert.equal(receipt.status, "failed");
+  assert.equal(receipt.reason, "input_limit");
+  assert.equal(receipt.pid, null);
+  assert.equal(receipt.exit, null);
+  assert.deepEqual(log(), []);
+  const address = { ...terminal, instance: "second", generation: 2, grant: "next", attemptId: "next" };
+  const next = open(undefined, { terminal: address, input: { mode: "total" } }, () => ({ ...actor, terminal: address }));
+  const done = next.start();
+  await ready(next);
+  next.attach().send({ ...last, sequence: 1 });
+  assert.equal((await done).status, "succeeded");
+  assert.equal(log().filter(row => row.tty).length, 1);
+});
+
+test("P07.U05 withdrawal on the last authorization check leaves the missing sequence repairable", async t => {
+  const { auth, open, log } = setup(t);
+  let checks = 0;
+  const terminal = open(undefined, {}, () => {
+    if (checks && --checks === 0) return { ...auth, authorized: false };
+    return auth;
+  });
+  const done = terminal.start();
+  await ready(terminal);
+  const view = terminal.attach();
+  checks = 2;
+  assert.throws(() => view.send(first), { code: "denied" });
+  assert.equal(view.history().input.reservedThrough, 0);
+  assert.throws(() => view.send(last), { code: "gap" });
+  assert.equal(view.send(first), "queued");
+  assert.equal(view.send(first), "duplicate");
+  view.send(last);
+  assert.equal((await done).status, "succeeded");
+  assert.deepEqual(log().slice(1), [first, last]);
+});
+
+test("P19.U20 a one-frame replay retains the input watermark across a reconnect and restart", async t => {
+  const { auth, open, service, log, file } = setup(t, { retain: 1 });
+  const done = service.start();
+  await ready(service);
+  const view = service.attach();
+  assert.equal(view.send(first), "queued");
+  assert.deepEqual(view.history().input, { reservedThrough: 1, submittedThrough: 1, acknowledgedThrough: 0 });
+  await ready(service);
+  Object.assign(auth, { lease: 2, connection: "next" });
+  const observer = service.attach();
+  const replay = observer.history();
+  assert.deepEqual(replay.entries.map(e => e.kind), ["progress"]);
+  assert.deepEqual(replay.input, { reservedThrough: 1, submittedThrough: 1, acknowledgedThrough: 1 });
+  observer.send({ ...last, sequence: replay.input.reservedThrough + 1 });
+  assert.equal((await done).status, "succeeded");
+  const db = new DatabaseSync(file);
+  try {
+    const history = open(db).history();
+    assert.deepEqual(history.entries.map(e => e.kind), ["result"]);
+    assert.deepEqual(history.input, { reservedThrough: 2, submittedThrough: 2, acknowledgedThrough: 1 });
+    assert.deepEqual(log().slice(1), [first, last]);
+  } finally { db.close(); }
+});
+
+test("P07.U05 an uncertain write blocks replay and successors until the original receipt arrives", async t => {
+  const { db, service, log } = setup(t);
+  const done = service.start();
+  await ready(service);
+  const view = service.attach();
+  db.exec(`CREATE TEMP TRIGGER interrupt_receipt BEFORE UPDATE OF submitted ON agentkernel_terminal_deliveries
+    BEGIN SELECT RAISE(ABORT, 'interrupted'); END;`);
+  assert.throws(() => view.send(first), { code: "uncertain" });
+  assert.deepEqual(view.history().input, { reservedThrough: 1, submittedThrough: 0, acknowledgedThrough: 0 });
+  assert.throws(() => view.send(first), { code: "uncertain" });
+  assert.throws(() => view.send(last), { code: "uncertain" });
+  db.exec("DROP TRIGGER interrupt_receipt");
+  await ready(service, 2);
+  assert.deepEqual(view.history().input, { reservedThrough: 1, submittedThrough: 1, acknowledgedThrough: 1 });
+  assert.equal(view.send(first), "duplicate");
+  view.send(last);
+  await done;
+  assert.deepEqual(log().slice(1), [first, last]);
+});
+
+test("P07.U05 another input ID cannot acknowledge the one submitted to the worker", async t => {
+  const { service } = setup(t, { input: { mode: "wrong-receipt" } });
+  const done = service.start();
+  await ready(service);
+  service.attach().send(first);
+  assert.equal((await done).status, "unknown");
+  assert.deepEqual(service.history().input, { reservedThrough: 1, submittedThrough: 1, acknowledgedThrough: 0 });
+});

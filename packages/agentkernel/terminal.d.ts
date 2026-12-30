@@ -38,6 +38,12 @@ export interface TerminalCursor {
   readonly through: number
 }
 export interface TerminalHistory {
+  /** Sequential reservations, local transport submissions, and explicit worker receipts. */
+  readonly input: {
+    readonly reservedThrough: number
+    readonly submittedThrough: number
+    readonly acknowledgedThrough: number
+  }
   readonly cursor: TerminalCursor
   readonly first: number
   readonly entries: readonly {

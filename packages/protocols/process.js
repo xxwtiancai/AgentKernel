@@ -195,13 +195,17 @@ export function createProcessSession(options) {
       else if (child.pid) {
         try {
           child.stdin.write(packet);
-          interactive.attach(structuredClone(receipt.binding), input => {
+          interactive.attach(structuredClone(receipt.binding), (input, reserve) => {
             if (closed || signal.aborted || receipt.reason || result || receipt.exit) {
               throw refusal("terminal closed", "closed");
             }
             const frame = canonical({ binding: receipt.binding, input }) + "\n";
             if (new TextEncoder().encode(frame).byteLength > 4095) throw refusal("input limit", "failed");
             if (interactive.authorize() !== true) throw refusal("terminal input denied", "denied");
+            if (closed || signal.aborted || receipt.reason || result || receipt.exit) {
+              throw refusal("terminal closed", "closed");
+            }
+            if (reserve && reserve() !== true) return;
             child.stdin.write(frame);
           });
         } catch {
@@ -238,12 +242,20 @@ export function createProcessSession(options) {
       if (attempts.has(attempt)) throw refusal("reused attempt", "conflict");
       const binding = { ...identity, requestId: randomUUID() };
       const packet = canonical({ binding, input }) + "\n";
-      if (new TextEncoder().encode(packet).byteLength > (transport === "terminal" ? 4095 : 1048576)) {
+      const oversized = new TextEncoder().encode(packet).byteLength > (transport === "terminal" ? 4095 : 1048576);
+      if (oversized && !interactive) {
         throw refusal("input limit", "failed");
       }
       /** @type {Receipt} */
       const receipt = { binding, transport, status: "running", pid: null, exit: null };
-      const completion = Promise.resolve().then(() => execute(context, receipt, packet, launchBeforeMs));
+      const completion = Promise.resolve().then(() => {
+        if (oversized) {
+          receipt.status = "failed";
+          receipt.reason = "input_limit";
+          throw refusal("input limit", "failed");
+        }
+        return execute(context, receipt, packet, launchBeforeMs);
+      });
       attempts.add(attempt);
       grants.set(grant, { request, receipt, completion });
       return structuredClone(await completion);

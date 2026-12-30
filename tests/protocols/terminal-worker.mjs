@@ -20,6 +20,10 @@ for await (const line of lines) {
   assert.deepEqual(frame.binding, binding);
   const { id, sequence, choice } = frame.input;
   log({ id, sequence, choice });
+  if (mode === "wrong-receipt") {
+    reply("progress", { received: sequence, id: "wrong" });
+    break;
+  }
   if (mode === "echo") {
     process.stdout.write(line + "\n");
     break;

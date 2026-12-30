@@ -10,7 +10,8 @@ export interface ProcessOptions {
   /** Host-only PTY support. The initial request precedes all further bound input frames. */
   readonly interactive?: {
     authorize(): boolean
-    attach(binding: ProcessBinding, write: (input: unknown) => void): void
+    /** Reserve synchronously after authorization. Returning false skips a duplicate write. */
+    attach(binding: ProcessBinding, write: (input: unknown, reserve?: () => boolean) => void): void
   }
   readonly maxOutputBytes?: number
   readonly timeoutMs?: number

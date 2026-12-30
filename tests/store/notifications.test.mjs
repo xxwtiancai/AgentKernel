@@ -66,10 +66,11 @@ function fixture(t) {
     clients.add(connection);
     return connection;
   }
-  function deliver(action, reference) {
+  function deliver(action, reference, outcome = "applied", late = false) {
     const child = spawnSync(process.execPath, [fileURLToPath(new URL("./notifications-device.mjs", import.meta.url)),
-      displays, reference], { input: JSON.stringify(action), timeout: 4000 });
-    assert.equal(child.signal, "SIGKILL", child.stderr.toString());
+      displays, reference, outcome], { input: JSON.stringify(action), timeout: 4000 });
+    if (late) assert.equal(child.status, 2, child.stderr.toString());
+    else assert.equal(child.signal, "SIGKILL", child.stderr.toString());
   }
   t.after(() => {
     for (const client of clients) client.close();
@@ -202,7 +203,8 @@ test("P07.U12 P19.U18 a stale link cannot follow a new pane, policy, installatio
     assert.throws(() => client.focus("new", { ...link, ...patch }), stale);
   }
   access.routes = [{ ...route, instance: "tty-2" }];
-  assert.throws(() => client.record("tap", "seen"), stale);
+  assert.equal(client.record("tap", "seen"), "stale");
+  assert.deepEqual(client.view().pending, []);
   assert.throws(() => client.focus("new", link), stale);
   access.routes = [route];
   access.facts.policy = "restricted";
@@ -268,4 +270,97 @@ test("M16.4 a cold start restores the exact question destination and rechecks me
   assert.throws(() => restored.client.mark([link]), denied);
   assert.equal(store.read().graph.tasks[0].status, "waiting");
   assert.deepEqual(store.read().inbox ?? [], []);
+});
+
+test("M16.4 an abandoned display is inspectable after restart, and only a receiver fence permits a replacement", t => {
+  const { post, connect, deliver, clock, proofs } = fixture(t);
+  post("old");
+  const first = connect("phone");
+  const original = first.client.take("first");
+  first.close();
+  post("arrived-later");
+  clock.nowMs += 20;
+  const { client, access } = connect("phone");
+  assert.deepEqual(client.view().pending, ["first"]);
+  access.permissions = ["view"];
+  assert.throws(() => client.inspect("first"), denied);
+  access.permissions = ["view", "notify"];
+  const recovered = client.inspect("first");
+  assert.deepEqual(recovered, original);
+  assert.equal(client.take("first"), undefined);
+  proofs.set("unknown", undefined);
+  assert.equal(client.record("first", "unknown"), "unknown");
+  assert.deepEqual(client.take("unrelated").links.map(link => link.message), ["arrived-later"]);
+  deliver(recovered, "fenced", "rejected");
+  deliver(recovered, "too-late", "applied", true);
+  assert.equal(client.record("first", "fenced"), "rejected");
+  assert.equal(client.inspect("first"), undefined);
+  clock.nowMs += 10;
+  assert.deepEqual(client.take("replacement").links, original.links);
+});
+
+test("P19.U18 channels may reuse a request ID but share device preferences, rate, and delivery holds", t => {
+  const { post, connect, proofs, clock } = fixture(t);
+  post("first");
+  const a = connect("phone");
+  const b = connect("phone");
+  b.access.facts.namespace = "elsewhere";
+  const first = a.client.take("same");
+  proofs.set("shown", { action: first, outcome: "applied" });
+  assert.deepEqual(b.client.view().pending, []);
+  assert.equal(b.client.inspect("same"), undefined);
+  assert.throws(() => b.client.record("same", "shown"), stale);
+  post("second");
+  assert.equal(b.client.take("same"), undefined);
+  clock.nowMs += 10;
+  a.client.mute(a.client.view().settings, true);
+  assert.equal(b.client.view().settings.muted, true);
+  assert.equal(b.client.take("same"), undefined);
+  b.client.mute(b.client.view().settings, false);
+  const second = b.client.take("same");
+  assert.deepEqual(second.links.map(link => link.message), ["second"]);
+  assert.throws(() => b.client.record("same", "shown"), conflict);
+  proofs.set("refused", { action: second, outcome: "rejected" });
+  assert.equal(b.client.record("same", "refused"), "rejected");
+  clock.nowMs += 10;
+  assert.deepEqual(a.client.take("retry").links.map(l => l.message), ["second"]);
+  assert.equal(a.client.record("same", "shown"), "applied");
+});
+
+test("P19.U18 recheck the connection after looking up a receipt", t => {
+  const { post, connect, proofs } = fixture(t);
+  post("status");
+  const device = connect("phone", "A", reference => {
+    device.access.facts.namespace = "other";
+    return proofs.get(reference);
+  });
+  const action = device.client.take("display");
+  proofs.set("seen", { action, outcome: "applied" });
+  assert.throws(() => device.client.record("display", "seen"), stale);
+  assert.deepEqual(device.client.view().pending, []);
+  device.access.facts.namespace = "notice-tests";
+  assert.deepEqual(device.client.inspect("display"), action);
+});
+
+test("P07.U11 a verified focus for a replaced pane settles once but never consumes the question", t => {
+  const { question, connect, deliver } = fixture(t);
+  const old = question();
+  const before = connect("phone");
+  before.access.routes = [old];
+  const [link] = before.client.view().unread;
+  const action = before.client.focus("open", link);
+  deliver(action, "seen-on-old-pane");
+  before.close();
+  const next = connect("phone");
+  next.access.routes = [{ ...old, instance: "tty-2" }];
+  assert.throws(() => next.client.inspect("open"), stale);
+  assert.equal(next.client.record("open", "seen-on-old-pane"), "stale");
+  assert.deepEqual(next.client.view().pending, []);
+  assert.equal(next.client.inspect("open"), undefined);
+  next.close();
+  const restored = connect("phone");
+  restored.access.routes = [old];
+  assert.equal(restored.client.record("open", "seen-on-old-pane"), "duplicate");
+  assert.deepEqual(ids(restored.client), ["ask"]);
+  assert.equal(restored.client.focus("open", link), undefined);
 });

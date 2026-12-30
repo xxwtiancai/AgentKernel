@@ -35,7 +35,7 @@ export function openNotifications(db, scope, { current, verify, batchSize, inter
   const prefs = db.prepare("SELECT * FROM agentkernel_notice_devices WHERE device=?");
   const save = db.prepare("INSERT OR REPLACE INTO agentkernel_notice_devices VALUES (?,?,?,?)");
   const find = db.prepare("SELECT * FROM agentkernel_notice_actions WHERE device=? AND request=?");
-  const pending = db.prepare(`SELECT request FROM agentkernel_notice_actions
+  const pending = db.prepare(`SELECT action FROM agentkernel_notice_actions
     WHERE device=? AND outcome IS NULL ORDER BY rowid`);
   const reserve = db.prepare("INSERT INTO agentkernel_notice_actions VALUES (?,?,?,NULL,NULL)");
   const settle = db.prepare(`UPDATE agentkernel_notice_actions SET outcome=?, proof=?
@@ -91,9 +91,9 @@ export function openNotifications(db, scope, { current, verify, batchSize, inter
 
   /** @typedef {ReturnType<typeof access>} View */
   /** @param {View} view @param {NoticeLink} link */
-  function exact(view, link) {
+  function matches(view, link) {
     const expected = view.links.get(link.message);
-    if (!expected || canonical(expected) !== canonical(link)) fail("stale");
+    return !!expected && canonical(expected) === canonical(link);
   }
 
   /** @param {View} view @param {readonly NoticeLink[]} links @returns {"applied" | "duplicate"} */
@@ -102,7 +102,7 @@ export function openNotifications(db, scope, { current, verify, batchSize, inter
     const { facts } = view.auth;
     const revision = view.state.graph.revision;
     if (!Array.isArray(links) || !links.length) throw new TypeError("Expected notifications");
-    for (const link of links) exact(view, link);
+    for (const link of links) if (!matches(view, link)) fail("stale");
     const messages = links.map(l => l.message);
     uniqueIds(messages);
     const event = canonical(["notice-read", view.key, revision, messages]);
@@ -113,12 +113,26 @@ export function openNotifications(db, scope, { current, verify, batchSize, inter
   }
 
   /** @param {View} view @param {string} request */
-  function command(view, request) {
+  function requestKey(view, request) {
     id(request);
-    const row = find.get(view.key, canonical(request));
+    return canonical([view.preference.namespace, request]);
+  }
+
+  /** @param {NoticeAction} action */
+  function original(action) {
+    return action.kind === "focus" ? action.link : action.links[0];
+  }
+
+  /** @param {View} view @param {string} request */
+  function command(view, request) {
+    // Older rows use a string key. The stored action still identifies its originating connection.
+    const row = find.get(view.key, requestKey(view, request)) ?? find.get(view.key, canonical(request));
     if (!row) return;
     const action = /** @type {NoticeAction} */ (JSON.parse(String(row.action)));
-    return { action, outcome: row.outcome, proof: row.proof };
+    const link = original(action);
+    if (link.namespace !== view.preference.namespace) return;
+    if (link.policy !== view.preference.policy || link.generation !== view.preference.generation) fail("stale");
+    return { action, outcome: row.outcome, proof: row.proof, requestKey: String(row.request) };
   }
 
   /** @param {NoticeAction} action */
@@ -132,7 +146,10 @@ export function openNotifications(db, scope, { current, verify, batchSize, inter
       return write(() => {
         const { key, preference, unread, nextAtMs } = access("view");
         return { settings: preference, unread, nextAtMs,
-          pending: pending.all(key).map(row => String(JSON.parse(String(row.request)))) };
+          pending: pending.all(key).flatMap(row => {
+            const action = /** @type {NoticeAction} */ (JSON.parse(String(row.action)));
+            return original(action).namespace === preference.namespace ? [action.request] : [];
+          }) };
       });
     },
     mute(expected, muted) {
@@ -173,8 +190,9 @@ export function openNotifications(db, scope, { current, verify, batchSize, inter
         if (!selected.messageIds.length) return;
         const links = selected.messageIds.map(message => view.links.get(message) ?? fail("stale"));
         const action = { kind: /** @type {const} */ ("display"), request, links };
-        reserve.run(key, canonical(request), canonical(action));
-        for (const link of links) hold.run(key, canonical(link.message), canonical(request));
+        const token = requestKey(view, request);
+        reserve.run(key, token, canonical(action));
+        for (const link of links) hold.run(key, canonical(link.message), token);
         positive(now + intervalMs);
         save.run(key, preference.revision, 0, now + intervalMs);
         return action;
@@ -185,15 +203,27 @@ export function openNotifications(db, scope, { current, verify, batchSize, inter
       return write(() => {
         const view = access("focus");
         if (!view.auth.permissions.includes("mark") || view.auth.connected !== true) fail("denied");
-        exact(view, link);
-        if (link.task && !link.route) fail("stale");
+        if (!matches(view, link) || link.task && !link.route) fail("stale");
         const action = { kind: /** @type {const} */ ("focus"), request, link };
         const prior = command(view, request);
         if (prior) {
           if (canonical(prior.action) !== canonical(action)) fail("conflict");
           return;
         }
-        reserve.run(view.key, canonical(request), canonical(action));
+        reserve.run(view.key, requestKey(view, request), canonical(action));
+        return action;
+      });
+    },
+    inspect(request) {
+      if (db.isTransaction) fail("uncommitted");
+      return write(() => {
+        const view = access("view");
+        const prior = command(view, request);
+        if (!prior || prior.outcome !== null) return;
+        const { action } = prior;
+        if (!view.auth.permissions.includes(permission(action))) fail("denied");
+        const links = action.kind === "display" ? action.links : [action.link];
+        for (const link of links) if (!matches(view, link)) fail("stale");
         return action;
       });
     },
@@ -212,19 +242,24 @@ export function openNotifications(db, scope, { current, verify, batchSize, inter
         }
         const proof = verify(reference);
         const live = access(required);
-        if (live.key !== initial.key) fail("stale");
+        if (live.key !== initial.key || live.preference.namespace !== initial.preference.namespace ||
+            live.preference.generation !== initial.preference.generation ||
+            live.preference.policy !== initial.preference.policy) fail("stale");
         if (!proof) return "unknown";
         if (canonical(proof.action) !== canonical(action) ||
             (proof.outcome !== "applied" && proof.outcome !== "rejected")) fail("conflict");
-        if (action.kind === "focus" && proof.outcome === "applied") {
-          if (live.auth.connected !== true) fail("denied");
-          mark(live, [action.link]);
+        /** @type {"applied" | "rejected" | "stale"} */
+        let outcome = proof.outcome;
+        if (action.kind === "focus" && outcome === "applied") {
+          if (live.auth.connected !== true || !live.auth.permissions.includes("mark")) fail("denied");
+          if (matches(live, action.link)) mark(live, [action.link]);
+          else outcome = "stale";
         }
-        if (action.kind === "display" && proof.outcome === "rejected") release.run(live.key, canonical(request));
-        if (Number(settle.run(proof.outcome, canonical(reference), live.key, canonical(request)).changes) !== 1) {
+        if (action.kind === "display" && outcome === "rejected") release.run(live.key, prior.requestKey);
+        if (Number(settle.run(outcome, canonical(reference), live.key, prior.requestKey).changes) !== 1) {
           fail("conflict");
         }
-        return proof.outcome;
+        return outcome;
       });
     },
     close: store.close

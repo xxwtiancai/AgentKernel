@@ -52,7 +52,19 @@ const archive = terminal.history();
 
 `currentAccess()` must return `authorized: true`, the exact `terminal` address, the `actor` and `connection` IDs, positive integer `lease` and `sizeVersion`, and a list of `permissions`. Grant `read`, `start`, `input`, and `release` separately. Increase the lease when another connection or actor takes over. A changed lease or screen version invalidates previous views. The host manages screen dimensions. This adapter validates version changes and retains structured frames. It does not emulate a raw terminal screen.
 
-The first input sequence is 1. A gap fails without a write. Retrying an identical input returns `duplicate`. A reused ID with a different choice or position conflicts. A successful reservation returns `queued`. This records a committed input before the transport write. Inspect the worker's independent progress and result before deciding what it did. If the supervisor dies between these steps, reconcile the original attempt externally. Never send the same command with a new ID on that evidence alone.
+The first input sequence is 1. A gap fails without a write. Retrying an identical input returns `duplicate`. A reused ID with a different choice or position conflicts. A failed final authorization check leaves the sequence free for the original request after authorization returns. A successful local submission returns `queued`.
+
+Inspect `history().input` independently of the retained output window.
+
+| Field | What the position proves |
+| --- | --- |
+| `reservedThrough` | SQLite reserved the stream positions through this number. |
+| `submittedThrough` | The transport took each of these frames or the worker confirmed receipt. |
+| `acknowledgedThrough` | The worker reported every corresponding input ID and sequence. |
+
+A worker can acknowledge an input with a bound progress frame whose value contains `{received: sequence, id}`. The receipt confirms input only. Verify the business result separately. A mismatched ID leaves the operation uncertain. The positions survive truncation of the visible history.
+
+A submission error after reservation blocks both a replay and the next input with `uncertain`. A matching worker receipt can repair the submission record. After supervisor loss, reconcile the original attempt externally. Never send the same command with a new ID on that evidence alone.
 
 Only a bound final result and exit code zero produce a result entry. A terminal echo provides no business receipt. `detach()` leaves the worker alive. `release()` closes the supervisor's transport and interrupts an active launcher. An unconfirmed process remains occupied. The host must establish an independent stop before recycling its resources.
 
