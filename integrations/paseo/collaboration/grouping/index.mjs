@@ -20,9 +20,10 @@ export function taskFromSource(sourceText) {
   return {
     implement: [
       request,
-      "Fix the bug while preserving the other behavior. Do not repeat the faulty line.",
-      "Check what your new expression returns when entry.source is an object and the prompt is a command.",
-      "Reply with one return statement on one line. Use only the same identifiers and calls, parentheses, !, && or ||.",
+      "The queue must treat slash commands consistently across senders. An agent can send a real command too.",
+      "Preserve the provider-switch behavior and allow consecutive ordinary prompts to share a batch.",
+      "Simplify the expression by removing the condition that wrongly exempts one sender. Do not just reorder it.",
+      "Reply with one TypeScript return statement on one line, using only identifiers and calls from the original.",
       "Do not use tools or include explanations.",
     ].join("\n"),
     review(patchText) {
@@ -31,10 +32,11 @@ export function taskFromSource(sourceText) {
         request,
         "Here is the proposed replacement line.",
         line,
-        "Write one regression case that exposes the bug. Use two prompts from the same sender.",
+        "Design a regression case that fails against the original and passes with the replacement.",
+        "Choose the sender that originally suffered the bug. Use two different prompts from that same sender.",
         "The first is a concrete slash command. The second is an ordinary message. No provider or mode change occurs.",
-        "Predict the correct number of dispatch groups. Reply only with a JSON object.",
-        "Use exactly three keys. sender is either human or agent, messages is an array of two strings, and groups is an integer.",
+        "Count the batches required to deliver both messages safely. Use the corrected behavior for that count.",
+        'Reply only with valid JSON. The keys are "sender" (string "human" or "agent"), "messages" (two strings), and "groups" (integer).',
         "Do not use tools or include explanations.",
       ].join("\n");
     },
