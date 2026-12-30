@@ -155,12 +155,12 @@ export function confirm(dir) {
   return [
     "Review the replacement patch independently. Re-evaluate your earlier decision using the new output.",
     revision, "Your test row follows.", JSON.stringify({ id: 1, note, tail: "ok" }),
-    "Actual output before revision:", reviewOutput(reference, note),
-    "Actual output after revision:", reviewOutput(revision, note),
-    "Judge the two outputs separately. A valid CSV row surrounds the whole multiline note with double quotes.",
-    "A line break inside a pair of double quotes is legal. A bare line break between the words splits the row.",
+    "Compare the output strings from your own test. They are shown as JSON strings to make line endings visible.",
+    "Expected = " + JSON.stringify('id,note,tail\r\n1,"' + note + '",ok\r\n'),
+    "Before = " + JSON.stringify(reviewOutput(reference, note)),
+    "After = " + JSON.stringify(reviewOutput(revision, note)),
     'Return JSON with three keys: "before", "after" and "quote".',
-    'For each of before and after, say "approve" for a valid CSV record and "request_changes" for an invalid one.',
+    'Vote separately for each version. Choose "request_changes" if the string differs from Expected and "approve" if equal.',
     'For quote give a boolean saying whether this note requires quotes.',
   ].join("\n");
 }

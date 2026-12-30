@@ -128,8 +128,10 @@ test("Counterexample fails on old and reviewed versions, then passes with the ac
   assert.notEqual(proposal, repaired);
   const recheck = confirm(dir);
   assert.ok(recheck.includes(read(dir)));
-  assert.ok(recheck.includes("1,blue\nsky,ok\r\n"));
-  assert.ok(recheck.includes('1,"blue\nsky",ok\r\n'));
+  const expected = JSON.stringify('id,note,tail\r\n1,"blue\nsky",ok\r\n');
+  assert.ok(recheck.includes("Before = " + JSON.stringify("id,note,tail\r\n1,blue\nsky,ok\r\n")));
+  assert.ok(recheck.includes("After = " + expected));
+  assert.ok(recheck.includes("Expected = " + expected));
   assert.throws(() => grade(dir, '{"decision":"request_changes","quote":true}'));
   const result = grade(dir, approval);
   assert.equal(result.passed, true);
@@ -165,6 +167,8 @@ test("A passed review cannot cover a missing CR or an edited test", t => {
   edit(dir, first);
   addRegression(dir, request);
   edit(dir, fix.replace("\\r", ""));
+  const publicExample = confirm(dir);
+  assert.doesNotMatch(publicExample, /标题|豆|left, right|3ca3127373d190c7/);
   assert.equal(grade(dir, approval).passed, false);
   writeFileSync(join(dir, "public.test.mjs"), "");
   assert.throws(() => grade(dir, approval));
