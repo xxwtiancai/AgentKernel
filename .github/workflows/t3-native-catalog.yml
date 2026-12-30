@@ -1,0 +1,45 @@
+name: T3 Code native MCP catalog visibility
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/t3-native-catalog.yml'
+      - 'integrations/t3code/native-catalog/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: pingdotgg/t3code
+          ref: d162d2b47b5fcc405cb5aea78ade8af5dca27faf
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26.15.1'
+          package-manager-cache: false
+      - name: Compare isolated native listings to the frozen visibility matrix
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/isolated" "$RUNNER_TEMP/out"
+          env -i "PATH=$PATH" "HOME=$RUNNER_TEMP/isolated" CI=true GITHUB_ACTIONS=true RUNNER_OS=Linux \
+            "RUNNER_TEMP=$RUNNER_TEMP" "OUT=$RUNNER_TEMP/out" "HOST_SRC=$GITHUB_WORKSPACE/upstream" \
+            bash integrations/t3code/native-catalog/run.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: t3-native-catalog-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 14
