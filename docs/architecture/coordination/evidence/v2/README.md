@@ -1,8 +1,8 @@
 # AgentKernel v2 开发与验证记录
 
-**当前推进 G1R 与 G6a。** [阶段清单](stages.tsv)按主案的依赖关系排序。[G1 候选 d5667ee](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153) 在 [Node 18](d5667ee/18.20.8/) 和 [Node 24](d5667ee/24.14.0/) 各通过 135 项 SDK 测试、11 项判分器检查和 7 项来源检查，零跳过。包含断联后确认停止、同名新成员不能继承原结果的[失败后复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771)。[嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790443925)通过。两端包 `agentkernel-scheduler-0.2.0-g1.5.tgz` 的 SHA-256 均为 `1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446`。G1 仅签收主案第 5 节的当期要求。
+**G1 和 G1R 首条路径已通过。当前推进 G6a。** [阶段清单](stages.tsv)按主案的依赖关系排序。[G1 候选 d5667ee](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153) 在 [Node 18](d5667ee/18.20.8/) 和 [Node 24](d5667ee/24.14.0/) 各通过 135 项 SDK 测试、11 项判分器检查和 7 项来源检查，零跳过。包含断联后确认停止、同名新成员不能继承原结果的[失败后复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771)。[嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790443925)通过。两端包 `agentkernel-scheduler-0.2.0-g1.5.tgz` 的 SHA-256 均为 `1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446`。G1 仅签收主案第 5 节的当期要求。
 
-最新 [B0 配对](d5667ee/24.14.0/candidate.jsonl)中，Node 24 原生 4 行，接入 6 行。六次首个成功输入原生 0.069 至 0.118 ms，接入 5.905 至 6.195 ms。进程峰值内存原生 45,024 至 45,212 KiB，接入 48,392 至 48,928 KiB。仅为同一批小函数的实际开销。
+G1 退出时的 [B0 配对](d5667ee/24.14.0/candidate.jsonl)中，Node 24 原生 4 行，接入 6 行。六次首个成功输入原生 0.069 至 0.118 ms，接入 5.905 至 6.195 ms。进程峰值内存原生 45,024 至 45,212 KiB，接入 48,392 至 48,928 KiB。仅为同一批小函数的实际开销。
 
 设计基线为 [3efcb0d](https://github.com/xxwtiancai/AgentKernel/tree/3efcb0dbcdc013af8b4b098a7b71d618d60f7fde)。用户已授权在本仓开发分支执行 G1 至 G8。原方案中的授权状态仅描述当时的设计阶段。执行顺序与退出条件沿用[主案第 5 节](../../../../roadmap/prd-agentkernel-v2.md)和[验证规范](../../../../roadmap/test-spec-agentkernel-v2.md)。不合并主分支，不公开发布，不进入 G9。
 
@@ -48,3 +48,18 @@ B0 每个进程按固定顺序执行两项成功输入和两种失败输入。�
 | [Paseo](816d8f9/paseo/) | PA03 生产 SQLite 队列，无旁路和旁路各 13 次变更，摘要相同。先等待，解除后选择 M1，重复认领为空 | [完整 daemon、实际权限与外发](../../../../../integrations/paseo/preflight/README.md) |
 | [Orca](816d8f9/orca/) | OR01、OR02 和 OR04 真实编排库，两种顺序各一份 Dispatch。未读进度仍在，观察器不额外分配标识 | [终端、CLI、配对端和物理执行](../../../../../integrations/orca/preflight/README.md) |
 | [T3 Code](816d8f9/t3code/) | 原生 wake-policy 测试，投递认领一致。两侧各一次分配，一次 offer，SQLite 变更从 320 到 329 | [该用例停用了 EffectWorker，未证明实际外发](../../../../../integrations/t3code/preflight/README.md) |
+
+## G1R 退出检查
+
+[bffb423](https://github.com/xxwtiancai/AgentKernel/actions/runs/52794079871) 对应 `agentkernel-scheduler-0.2.0-g1r.4.tgz`，两个安装包的 SHA-256 均为 `05b28ac5be64ee05ae6573bbf67ed7b515f2577e52f4550902811a11529639bf`。[Node 18.20.8](bffb423/18.20.8/) 与 [Node 24.14.0](bffb423/24.14.0/) 各通过 135 项 SDK 检查。Node 24 另通过 60 项存储检查、JS 严格类型检查和独立 TS 消费。参见[存储用法](../../../../api/sqlite.md)。
+
+- M04、M07、M18 在真实文件中保存问题与本地名称、业务键与回执。进程结束后从原编号取回。未决结果不自动重做，人工证据须绑定原尝试和许可。
+- M05、M09、M17 由原生外层事务提交，认领时复查执行实例、代次、停止与有效期。用另一连接读取外层回滚和失败后的原状态。R10 与 R11 分别核对断联和停止迟报。迟报历史单独保存，停止后不能重送未知通知。
+- C01 七步交接和 C04 首条派发至通知路径见[存储流水](bffb423/24.14.0/storage.tap)。七处中断分别测试可查询与可去重的四种组合，每种三次，共 84 次 SIGKILL，另有 12 次未中断对照。96 份外部记录各有一次工作和一次通知。6 份在去重有效期内重传了原通知，接收方只应用一次。失联查空不触发重派，证据不足时列出人工核对项。
+- 外部接收者为隔离 IPC 测试进程。仅评价本机 SQLite 和已列路径。进度流历史、异常对象和用户函数的局部变量不跨进程恢复。多库、网络分区、全动作矩阵和真实平台仍需各自取证。
+
+## G6a 扩展预检
+
+[Paseo PA09](https://github.com/xxwtiancai/AgentKernel/actions/runs/52793485151) 使用真实 daemon 与 WebSocket，对同一暂停计划的两个副本执行查询、恢复、暂停、重复暂停。[两组结果](fe85c95/paseo/)一致。历史计数及最终队列状态不足以排除执行边界上的临时调用，需补独立命中记录。
+
+[T3 的原生执行器](https://github.com/xxwtiancai/AgentKernel/actions/runs/52795736218) 分别运行原版、加观测点的原生和只读旁路。两个有记录的组各生成一个事件号，一次认领和一次清理，仍被历史引用的附件内容不变，另一份实际从临时目录删除。第二次取待办为零。[独立读回](1efb53e/t3code/)仅覆盖该工作项。没有证据证明客户端或模型已执行。

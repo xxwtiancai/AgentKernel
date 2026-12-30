@@ -1,0 +1,24 @@
+d162d2b47b5fcc405cb5aea78ade8af5dca27faf
+v26.15.1
+11.21.3
+e0569424aa506e0ef07d68fa0ba417c0edcd08ac1c59ac2fd3a83d867d432511  pnpm-lock.yaml
+b884cf1a6ecd49b1378b04b399a45460d742c82dcf0b0031cb6b497f5a8a713b  pnpm-workspace.yaml
+935d8f2af0c703f9c39517ee57cc4930b19d02d533be930b63f0e82f93614b43  LICENSE
+79ebecea33f32a52e75d6dc94b9956f15c5139a8de695dd7544ed7347d8e1fa1  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/preflight/runtime/judge.mjs
+d1b6e0c94b2b60ff5133676d3ea89960c2220e4adc812ef8dda4ebae327bace6  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/preflight/runtime/instrument.mjs
+f6f89b4c2f55f1660cc07f2653429ed487b7ff746951579c477a23b5a090d6d2  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/preflight/runtime/observer.mjs
+7f3db17505c100157d8696d662b94fddd77a8dd269b6b1254d1ddb44623729e2  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/preflight/runtime/run.sh
+apps/server/src/orchestration-v2/runtimeLayer.test.ts: OK
+apps/server/src/orchestration-v2/EffectWorker.ts: OK
+apps/server/src/orchestration-v2/EffectOutbox.ts: OK
+apps/server/src/orchestration-v2/ResourceCleanupService.ts: OK
+apps/server/src/attachmentStore.ts: OK
+packages/provider-core/src/server/IdAllocator.ts: OK
+12.26.0
+66dc3682f3a4506e44f92958cf171593bc1420a2232c9d7bd43cbf1010926489  /home/runner/work/_temp/out/native.json
+dc8dac677de0b90427ddbc997e001110cc3f3f082a9135fb4d5b03a122a2b1bc  /home/runner/work/_temp/t3-runtime.XCH9SfiV/host/apps/server/src/orchestration-v2/runtimeLayer.test.ts
+31ce2163767c78892ef620f786abcd30a50c95c30c20b0f0f246420b4a4f5637  /home/runner/work/_temp/t3-runtime.XCH9SfiV/host/apps/server/src/orchestration-v2/EffectWorker.ts
+4deab0baad4812b9a423bbb774d26563568b3cf028ca5ca93a1e144804d1ba56  /home/runner/work/_temp/t3-runtime.XCH9SfiV/host/apps/server/src/orchestration-v2/../attachmentStore.ts
+6d7f0854d8e256db4a31bf0ed2b2d2098c44070bd5eebbe50432fbe635d3744c  /home/runner/work/_temp/t3-runtime.XCH9SfiV/host/packages/provider-core/src/server/IdAllocator.ts
+1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446  /home/runner/work/_temp/g1/agentkernel-scheduler-0.2.0-g1.5.tgz
+efaea044948bc037399dae2d70b8cbb5f167228cdb4f48c9830f45f81c101bbb  /home/runner/work/_temp/t3-runtime.XCH9SfiV/host/apps/server/src/orchestration-v2/runtimeLayer.test.ts

@@ -1,0 +1,1 @@
+{"facts":{"commands":["create","pause"],"states":["active","paused"],"armed":[true,false],"stored":{"schedules":1,"count":0,"paused":true,"mailbox":0,"allocators":0,"agents":0}},"advice":[],"identity":"f48d038f6731a293705849966b3e330b4f8363fd7bc0d56153e5953280d30189","elapsedNs":5022852479,"maxRSSKiB":125404,"sqlite":"3.53.0"}

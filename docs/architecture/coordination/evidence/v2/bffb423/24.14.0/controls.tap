@@ -1,0 +1,19 @@
+✔ F18 accepts a complete independent trace (1.122731ms)
+✔ F18 rejects missing order (5.442547ms)
+✔ F18 rejects duplicate order (0.667802ms)
+✔ F18 rejects missing observation (1.19746ms)
+✔ F18 rejects premature readiness (0.405066ms)
+✔ F18 rejects duplicate advance (0.397891ms)
+✔ F18 rejects accepted conflict (0.386867ms)
+✔ F18 rejects overwritten answer (0.776551ms)
+✔ F18 rejects swapped answers (0.547918ms)
+✔ F18 rejects all refused (0.623418ms)
+✔ F18 rejects all unknown (0.480505ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 55.11615

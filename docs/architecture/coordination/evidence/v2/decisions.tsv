@@ -16,3 +16,12 @@ ts	phase	decision	why	evidence	result
 2026-12-30T16:28:39Z	G1R	复用 Orca 保存点并在外层提交后开放条件认领	内层结束仍可能整体回滚	https://github.com/xxwtiancai/AgentKernel/actions/runs/52791801200	bfa89a2 事务、七步交接等 15 项通过，团队重开 3 项失败
 2026-12-30T16:29:10Z	G6a	用原生入口输出和只读建议配对	不触发额外发现、取信和标识分配	https://github.com/xxwtiancai/AgentKernel/actions/runs/52791926410	816d8f9 三家生产模块预检通过。限定范围见各家 README，未关闭 G6a
 2026-12-30T16:31:29Z	G1R	将等待映射、业务键和任务图同批保存	进程丢失后无法恢复局部变量，未确认写入必须等待核对	https://github.com/xxwtiancai/AgentKernel/actions/runs/52792307422	e0ab169 Node 24 通过 18 项真库测试，七处独立中断仍待验
+2026-12-30T16:33:43Z	G1R	要求恢复失联认领并保留停止后的迟报	未知效果不能自动重做	https://github.com/xxwtiancai/AgentKernel/actions/runs/52792705135	850c3f5 缺少 recover 和 history
+2026-12-30T16:34:24Z	G1R	重开后替换目标实例并核查已完成任务的停止	仅在授权时核对不够，领取也要防止过期执行	https://github.com/xxwtiancai/AgentKernel/actions/runs/52792830019	8a2eb61 六项失败
+2026-12-30T16:35:50Z	G1R	把实例代次绑定到待办并按原键核对	停止和查询不能指向新进程	https://github.com/xxwtiancai/AgentKernel/actions/runs/52793091246	37f01b4 通过首轮 58 项存储检查
+2026-12-30T16:39:43Z	G6a	用 daemon 复核 PA09 控制路径	原生队列不能证明真实连接行为	https://github.com/xxwtiancai/AgentKernel/actions/runs/52793485151	fe85c95 真实 RPC、计划文件、信箱和最终状态通过，尚需观察瞬时分配和执行边界
+2026-12-30T16:40:11Z	G1R	增加重送和查询进程中断反例	独立复核发现未知通知和未决查证遗漏	https://github.com/xxwtiancai/AgentKernel/actions/runs/52793839796	5230325 两项失败
+2026-12-30T16:41:29Z	G1R	停止同时抑制未知通知，未能取得证据时展示待核对项	避免停止后重复发送，保证失联可查	https://github.com/xxwtiancai/AgentKernel/actions/runs/52794079871	bffb423 135 项 SDK、60 项存储和 TS 消费通过，独立复核通过首条路径
+2026-12-30T16:43:03Z	G6a	按真实环境装配 T3 EffectWorker	原完成投递用例只验证认领	https://github.com/xxwtiancai/AgentKernel/actions/runs/52794277127	268f30c 原生用例通过，插入观察点未匹配检查点层
+2026-12-30T16:44:30Z	G6a	通过 Orca 原生 RPC 服务观察派发	单独数据库不足以观察运行时入口	https://github.com/xxwtiancai/AgentKernel/actions/runs/52794554521	75d09d0 缺 process-host 构建
+2026-12-30T16:51:39Z	G6a	把 T3 实际附件清理与队列改动配对	原生投递测试停用了执行器，另取实际耗用待办的用例	https://github.com/xxwtiancai/AgentKernel/actions/runs/52795736218	1efb53e 两侧均只清理一个废弃附件，保留共享文件，第二次取件为空
