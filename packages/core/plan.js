@@ -326,7 +326,8 @@ class Transition {
   withdraw(m) {
     for (const a of this.pending.values()) {
       if (a.state === "ready" && a.intent.kind === "deliver" && a.intent.message === m.id) {
-        this.remove(a.id);
+        if (this.managed && a.redeliveryUntilMs !== undefined) a.state = "unknown";
+        else this.remove(a.id);
       }
     }
     for (const task of this.tasks.values()) {
@@ -584,7 +585,7 @@ class Transition {
 
   // A response to a parked worker belongs to its resume, not to a
   // separately scheduled prompt. Plain notes never start a model turn.
-  /** @param {(mail: Mail, task?: Task) => boolean} [canReceive] */
+  /** @param {(mail: Mail, task?: Task) => boolean | "defer"} [canReceive] */
   route(canReceive) {
     const scheduled = this.reservedMessages();
     for (const t of this.tasks.values()) {
@@ -600,7 +601,9 @@ class Transition {
     for (const m of this.mail.values()) {
       if (m.delivery !== "pending" || scheduled.has(m.id)) continue;
       const task = m.kind === "note" ? undefined : get(this.tasks, m.task);
-      if (canReceive && !canReceive(m, task)) {
+      const eligible = canReceive?.(m, task);
+      if (eligible === "defer") continue;
+      if (eligible === false) {
         m.delivery = "suppressed";
         this.reason(m.id, "recipient_changed");
         continue;

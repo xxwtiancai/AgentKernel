@@ -162,3 +162,43 @@ test("F02 stale, cross-run and revoked inputs never expose a cursor or repeat a 
   assert.throws(() => stream.commit(packet(2), a, persist), { code: "stale" });
   assert.deepEqual(ids(), ["m-1", "m-1", "m-1"]);
 });
+
+test("M07.5 a restored database behind the independent host position stays frozen", t => {
+  const { db, ids, persist } = fixture(t);
+  const stream = openStream(db, dense);
+  const a = auth(dense);
+  const newer = { ...a, expected: 2 };
+  assert.equal(stream.commit(packet(1), a, persist).position, 1);
+  assert.throws(() => stream.commit(packet(2), newer, persist), { code: "stale" });
+  assert.throws(() => stream.read(newer), { code: "stale" });
+  assert.deepEqual(ids(), ["m-1"]);
+  const current = { ...a, expected: 1 };
+  assert.equal(stream.commit(packet(2), current, persist).position, 2);
+  assert.equal(stream.read(newer), 2);
+  assert.deepEqual(ids(), ["m-1", "m-2"]);
+});
+
+test("F09 authority never turns a skipped dense item into a valid sparse page", t => {
+  const { db, ids, persist } = fixture(t);
+  const stream = openStream(db, dense);
+  const bad = { kind: "page", after: 0, next: 10, items: [item(10)] };
+  assert.throws(() => stream.commit(bad, auth(dense, bad), persist));
+  assert.equal(stream.read(auth(dense)), 0);
+  assert.deepEqual(ids(), []);
+});
+
+test("F09 reentry on the same stream cannot strand the next item behind a provisional cursor", t => {
+  const { db, ids, persist } = fixture(t);
+  const outer = openStream(db, dense);
+  const nested = openStream(db, dense);
+  const a = auth(dense);
+  assert.throws(() => outer.commit(packet(1), a, row => {
+    persist(row);
+    nested.commit(packet(2), a, persist);
+    return true;
+  }), { code: "conflict" });
+  assert.equal(outer.read(a), 0);
+  assert.deepEqual(ids(), []);
+  assert.equal(outer.commit(packet(1), a, persist).position, 1);
+  assert.equal(nested.commit(packet(2), a, persist).position, 2);
+});

@@ -166,6 +166,7 @@ export function decide(state, input, ctx) {
       next.approvals = update;
     }
     next.graph = { ...state.graph, revision: expectedRevision + 1 };
+    if (state.subscriptions) next.subscriptions = { ...state.subscriptions, boundary: next.graph.revision };
     return applied();
   }
   /** @type {Fact} */
@@ -274,16 +275,16 @@ export function decide(state, input, ctx) {
     return wait;
   }
 
-  /** @param {Mail} mail @param {Task} [work] */
+  /** @param {Mail} mail @param {Task} [work] @returns {boolean | "defer"} */
   function canReceive(mail, work) {
-    if (!mayNotify(next, mail.id, ctx)) return false;
     if (!ctx.roster) return true;
     const member = active(ctx.roster, mail.to);
     if (member?.visibility !== "managed") return false;
     const endpoint = Object.hasOwn(ctx.targets, mail.to) && ctx.targets[mail.to];
-    if (endpoint && endpoint.instance !== member.instance) return false;
     const bound = next.recipients.find(r => r.message === mail.id && r.to === mail.to);
     if (bound && member.generation !== bound.generation) return false;
+    if (endpoint && endpoint.instance !== member.instance) return "defer";
+    if (!mayNotify(next, mail.id, ctx)) return false;
     if (!work) return true;
     const owner = next.owners.find(o => o.task === work.id && o.epoch === work.epoch);
     if (mail.to === work.owner && owner && owner.generation !== member.generation) return false;

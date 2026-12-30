@@ -3,6 +3,7 @@ import type { Domain, DomainDecision, DomainEvent, Facts } from "./domain.js"
 import type { TeamStorage } from "./agents.js"
 import type { StoreWatermark } from "./migration.js"
 export * from "./projection.js"
+export * from "./stream.js"
 export * from "./migration.js"
 
 export interface Connection {

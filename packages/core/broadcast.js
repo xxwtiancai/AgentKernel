@@ -9,8 +9,7 @@ import { uniqueIds } from "./graph.js";
 function allowed(group, copy, ctx) {
   const member = ctx.roster && active(ctx.roster, copy.to);
   return !!ctx.roster && member?.visibility === "managed" && member.instance === copy.instance &&
-    member.generation === copy.generation && (!Object.hasOwn(ctx.targets, copy.to) ||
-      ctx.targets[copy.to].instance === copy.instance) &&
+    member.generation === copy.generation &&
     checkAccess(ctx.roster, { ...group.sender, action: "send", target: copy.to });
 }
 
@@ -60,9 +59,9 @@ export function prepareBroadcasts(state, event, ctx) {
       const copy = { message, to, instance, generation };
       if (allowed(group, copy, ctx)) recipients.push(copy);
     }
-    if (group.freeze === "delivery" && recipients.length && !recipients.some(({ to }) => {
+    if (group.freeze === "delivery" && recipients.length && !recipients.some(({ to, instance }) => {
       const endpoint = Object.hasOwn(ctx.targets, to) && ctx.targets[to];
-      return endpoint && (endpoint.state === "idle" || endpoint.state === "busy") &&
+      return endpoint && endpoint.instance === instance && (endpoint.state === "idle" || endpoint.state === "busy") &&
         (endpoint.caps.routes.includes("queue") || (endpoint.state === "busy" && endpoint.caps.routes.includes("steer")));
     })) return group;
     for (const { to, message } of recipients) {
@@ -73,9 +72,12 @@ export function prepareBroadcasts(state, event, ctx) {
     return { ...group, recipients, rosterRevision: roster.revision };
   });
   if (!removed.size) return { broadcasts, graph: { ...graph, mail: [...graph.mail, ...mail] } };
-  const pending = graph.pending.filter(action => action.state !== "ready" ||
+  const pending = graph.pending.filter(action => action.state !== "ready" || action.redeliveryUntilMs !== undefined ||
     action.intent.kind !== "deliver" || !removed.has(action.intent.message)).map(action => {
     const intent = action.intent;
+    if (action.state === "ready" && intent.kind === "deliver" && removed.has(intent.message)) {
+      return { ...action, state: /** @type {const} */ ("unknown") };
+    }
     if (action.state !== "ready" || (intent.kind !== "start" && intent.kind !== "resume")) return action;
     if (!action.guard) throw new Error("Missing broadcast execution guard");
     return { ...action, guard: action.guard, intent: {
@@ -83,5 +85,6 @@ export function prepareBroadcasts(state, event, ctx) {
     } };
   });
   return { broadcasts, graph: { ...graph, pending, mail: [...graph.mail.map(m =>
-    removed.has(m.id) && m.delivery === "pending" ? { ...m, delivery: /** @type {const} */ ("suppressed") } : m), ...mail] } };
+    removed.has(m.id) && (m.delivery === "pending" || m.delivery === "unknown")
+      ? { ...m, delivery: /** @type {const} */ ("suppressed") } : m), ...mail] } };
 }

@@ -11,6 +11,7 @@ import { checkJournal, checkWatermark, compatible, installHistory, installSnapsh
 import { transaction } from "./transaction.js";
 export { transaction };
 export { openProjection } from "./projection.js";
+export { openStream } from "./stream.js";
 export { backupStore, migrateStore } from "./migration.js";
 
 /** @param {string | Connection} source @param {string} scope @param {"host" | "team"} mode

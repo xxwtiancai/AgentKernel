@@ -1,6 +1,6 @@
 {
   "name": "agentkernel-scheduler",
-  "version": "0.2.0-g3.13",
+  "version": "0.2.0-g3.14",
   "private": true,
   "description": "Delegate agent tasks, route questions and schedule async tools in your application",
   "license": "MIT",
@@ -46,6 +46,7 @@
     "docs/api/migration.md",
     "docs/api/approval.md",
     "docs/api/redelivery.md",
+    "docs/api/stream.md",
     "docs/api/sqlite.md",
     "docs/api/postgres.md",
     "docs/adapters.md",
