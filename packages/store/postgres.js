@@ -221,7 +221,8 @@ export async function openPostgres(client, scope, options) {
           if (action.state !== "inflight" || action.intent.kind === "inspect") continue;
           const recovered = await transition(state, {
             schema: 2, scope, actor: "@host", id: canonical([action.id, current.graph.revision]),
-            fact: { kind: "receipt", action: action.id, evidence: "unknown" },
+            fact: { kind: "receipt", action: action.id, evidence: "unknown",
+              ...(action.sendGeneration !== undefined && { sendGeneration: action.sendGeneration }) },
           }, { ...facts, namespace: "agentkernel.recovery" });
           state = recovered.next;
         }

@@ -114,7 +114,16 @@ const mail = tagged({
 });
 const job = { to: id, input: text, after: list(id) };
 const requirement = shape({ task: id, condition: oneOf("verdict", "approved"), version: id });
+const call = shape({ task: id, attempt: id, grant: id, version: id, invocation: id, target: id,
+  resource: id, action: id, paramsDigest: id });
 const fact = tagged({
+  approval: { command: tagged({
+    request: { id, call, to: id, requested: oneOf("once", "session", "permanent"), untilMs: count },
+    allow: { id, untilMs: count }, deny: { id }, withdraw: { id }, expire: { id },
+    consume: { id, call },
+  }) },
+  broadcast: { id, body: text, freeze: oneOf("submit", "delivery"), priority: oneOf("urgent", "high", "normal"),
+    audience: tagged({ members: { members: list(id) }, role: { role: id }, team: {} }) },
   inbox: { operation: oneOf("read", "confirm", "quarantine", "restore"), revision: count, messages: list(id) },
   subscribe: { id, source: id, mode: oneOf("once", "continuous"),
     outcomes: list(oneOf("succeeded", "failed", "cancelled")), limit: count },
@@ -129,7 +138,7 @@ const fact = tagged({
   redeliver: { action: id, validUntilMs: count },
   report: { ...turn, result: text, outcome: oneOf("succeeded", "failed") },
   stopped: turn,
-  receipt: { action: id, evidence: oneOf("accepted", "rejected", "unknown", "stopped"),
+  receipt: { action: id, evidence: oneOf("accepted", "rejected", "unknown", "stopped"), sendGeneration: optional(count),
     session: optional(id), run: optional(id) },
   handoff: { ...control, to: id },
   retry: { ...control, notBeforeMs: optional(count) },

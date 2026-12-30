@@ -60,7 +60,7 @@ if (Number(process.versions.node.split(".")[0]) >= 24) {
       recover: () => store.recover(facts()),
       claim: (authority = facts()) => store.claim(id, authority),
       retry: key => store.apply(command(key, retry(id)), facts()),
-      receipt: (key, evidence, generation) => store.apply(command(key, ack(id, evidence, generation)), facts()),
+      receipt: (key, evidence, generation, nowMs) => store.apply(command(key, ack(id, evidence, generation)), facts(host, nowMs)),
     };
   }
 
@@ -109,5 +109,17 @@ if (Number(process.versions.node.split(".")[0]) >= 24) {
     assert.equal(h.receipt("refused", "rejected", 3).outcome, "applied");
     assert.equal(h.read().graph.mail[0].delivery, "rejected");
     assert.deepEqual(h.read().graph.pending, []);
+  });
+
+  test("F13 positive proof of the original effect can still reconcile a claimed resend after expiry", t => {
+    const h = open(t);
+    h.retry("resend");
+    assert.equal(h.claim().sendGeneration, 2);
+    h.reopen();
+    assert.equal(h.receipt("proof", "accepted", 1, 101).outcome, "applied");
+    assert.equal(h.receipt("second-failed", "rejected", 2, 102).outcome, "stale");
+    assert.equal(h.read().graph.mail[0].delivery, "accepted");
+    assert.deepEqual(h.read().graph.pending, []);
+    assert.equal(h.claim(), undefined);
   });
 }

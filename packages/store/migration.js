@@ -53,7 +53,7 @@ function known(record, allowed) {
 
 /** @param {Domain} state */
 export function compatible(state) {
-  known(state, "schema generation graph endpoints rosterRevision owners recipients gates holds plans reviews instances receipts inbox subscriptions");
+  known(state, "schema generation graph endpoints rosterRevision owners recipients gates holds plans reviews instances receipts inbox subscriptions broadcasts approvals");
   const { graph } = state;
   known(graph, "schema scope revision tasks attempts mail pending lastLane laneOrder hostGrants");
   if (![graph.tasks, graph.attempts, graph.mail, graph.pending, state.endpoints, state.owners,
@@ -69,7 +69,7 @@ export function compatible(state) {
     throw new Error("Missing action endpoint");
   }
   for (const action of graph.pending) {
-    known(action, "id state intent guard redeliveryUntilMs");
+    known(action, "id state intent guard redeliveryUntilMs sendGeneration");
     if (!actions.has(action.id) || !["ready", "inflight", "unknown"].includes(action.state)) {
       throw new Error("Unrecognized action state");
     }

@@ -159,7 +159,8 @@ export type Fact =
   | { kind: "redeliver"; action: Id; validUntilMs: number }
   | { kind: "report"; attempt: Id; grant?: Id; result: Ref; outcome: "succeeded" | "failed" }
   | { kind: "stopped"; attempt: Id; grant: Id }
-  | { kind: "receipt"; action: Id; evidence: "accepted" | "rejected" | "unknown" | "stopped"; session?: Id; run?: Id }
+  | { kind: "receipt"; action: Id; evidence: "accepted" | "rejected" | "unknown" | "stopped"
+      session?: Id; run?: Id; sendGeneration?: number }
   | { kind: "handoff"; task: Id; epoch: number; to: AgentId }
   | { kind: "retry" | "stop"; task: Id; epoch: number }
   | { kind: "tick" }
@@ -180,6 +181,8 @@ type Guard = { task: Id; epoch: number; attempt?: Id }
 export type Action = {
   id: Id
   state: "ready" | "inflight" | "unknown"
+  /** Managed deliveries start at one. Each authorized retransmission keeps the ID and advances this count. */
+  sendGeneration?: number
   redeliveryUntilMs?: number
 } & (
   | { intent: PlannedIntent; guard: Guard }

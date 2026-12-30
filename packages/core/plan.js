@@ -38,8 +38,9 @@ class Transition {
   actions = [];
   sequence = 0;
 
-  /** @param {Snapshot} state @param {Event} event @param {Context} context */
-  constructor(state, event, context) {
+  /** @param {Snapshot} state @param {Event} event @param {Context} context @param {boolean} managed */
+  constructor(state, event, context, managed) {
+    this.managed = managed;
     this.event = event;
     this.context = context;
     this.tasks = index(state.tasks);
@@ -71,6 +72,7 @@ class Transition {
     const action = /** @type {Action} */ ({
       id: this.key("action"), state: "ready", intent, ...(guard && { guard }),
     });
+    if (this.managed && intent.kind === "deliver") action.sendGeneration = 1;
     if (this.pending.has(action.id)) throw new Error("Action id collision");
     this.pending.set(action.id, action);
     this.actions.push(action);
@@ -408,6 +410,16 @@ class Transition {
       throw new Error("Unknown evidence");
     }
     if (intent.kind === "inspect") throw new Error("Submit evidence for the original action");
+    if (this.managed && (intent.kind === "deliver" || fact.sendGeneration !== undefined)) {
+      const current = a.sendGeneration ?? 1;
+      const observed = fact.sendGeneration ?? 1;
+      if (intent.kind !== "deliver" || observed < 1 || observed > current ||
+          (observed < current && evidence !== "accepted") ||
+          (current > 1 && observed === current && a.state === "ready")) {
+        this.reason(a.id, "stale");
+        return;
+      }
+    }
     const caps = target(this.context, intent.target)?.caps;
     if (evidence === "unknown") {
       a.state = "unknown";
@@ -499,6 +511,11 @@ class Transition {
     }
     this.remove(a.id);
     a.state = "ready";
+    if (this.managed) {
+      const next = (a.sendGeneration ?? 1) + 1;
+      if (!Number.isSafeInteger(next)) throw new RangeError("Invalid send generation");
+      a.sendGeneration = next;
+    }
     a.redeliveryUntilMs = fact.validUntilMs;
     this.pending.set(a.id, a);
     this.actions.push(a);
@@ -662,7 +679,7 @@ class Transition {
 
 /** @param {Snapshot} snapshot @param {Event} event @param {Context} context @returns {Decision} */
 export function plan(snapshot, event, context) {
-  return transition(snapshot, event, context);
+  return transition(snapshot, event, context, false);
 }
 
 /** @param {Snapshot} snapshot @param {Event} event @param {Context} context
@@ -684,13 +701,13 @@ export function managedPlan(snapshot, event, context, held, canReceive) {
         reasons: [{ subject: mail.replyTo, code }] };
     }
   }
-  return transition(snapshot, event, context, held, canReceive);
+  return transition(snapshot, event, context, true, held, canReceive);
 }
 
-/** @param {Snapshot} snapshot @param {Event} event @param {Context} context
+/** @param {Snapshot} snapshot @param {Event} event @param {Context} context @param {boolean} managed
  * @param {Parameters<typeof refresh>[3]} [held]
  * @param {Parameters<Transition["route"]>[0]} [canReceive] @returns {Decision} */
-function transition(snapshot, event, context, held, canReceive) {
+function transition(snapshot, event, context, managed, held, canReceive) {
   if (snapshot.schema !== 1 || event.schema !== 1) throw new Error("Unsupported schema");
   id(snapshot.scope, "scope");
   if (snapshot.scope !== event.scope) throw new Error("Scope mismatch");
@@ -703,7 +720,7 @@ function transition(snapshot, event, context, held, canReceive) {
   if (context.admission !== "kernel" && context.admission !== "host") throw new Error("Invalid admission mode");
   uniqueIds(context.eligible);
 
-  const tx = new Transition(snapshot, event, context);
+  const tx = new Transition(snapshot, event, context, managed);
   tx.apply();
   if (!tx.reasons.some(r => r.code === "stale" || r.code === "conflict")) {
     if (canReceive && event.fact.kind === "stop") {
