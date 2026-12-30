@@ -1,0 +1,30 @@
+diff --git a/packages/server/src/server/session.ts b/packages/server/src/server/session.ts
+--- a/packages/server/src/server/session.ts
++++ b/packages/server/src/server/session.ts
+@@ -1,3 +1,4 @@
+ // New session subsystems live under `session/<domain>/`, not in this file.
++import { withPermissionSession } from "../../named.mjs";
+ import {
+   findCheckoutWorkspace,
+@@ -7177,7 +7178,7 @@
+         agentId,
+         requestId,
+         response,
+-        caller: this.currentCaller(),
++        caller: withPermissionSession(this.currentCaller(), this.authorization),
+         logger: this.sessionLogger,
+       });
+       // COMPAT(ownedSubscriptions): added in v0.8.0, remove after 2027-03-09.
+diff --git a/packages/server/src/server/agent/agent-manager.ts b/packages/server/src/server/agent/agent-manager.ts
+--- a/packages/server/src/server/agent/agent-manager.ts
++++ b/packages/server/src/server/agent/agent-manager.ts
+@@ -1,3 +1,4 @@
++import { checkNamedAnswer } from "../../../named.mjs";
+ import { isDeepStrictEqual } from "node:util";
+ import { setImmediate } from "node:timers/promises";
+ import type {
+@@ -7059,3 +7060,4 @@
+     try {
++      await checkNamedAnswer(this, agentId, requestId, response, options?.caller);
+       const result = await agent.session.respondToPermission(requestId, response);
+       agent.pendingPermissions.delete(requestId);
