@@ -1,0 +1,18 @@
+diff --git a/src/main/runtime/orchestration/db/tasks/task-start-claim.ts b/src/main/runtime/orchestration/db/tasks/task-start-claim.ts
+--- a/src/main/runtime/orchestration/db/tasks/task-start-claim.ts
++++ b/src/main/runtime/orchestration/db/tasks/task-start-claim.ts
+@@ -1,6 +1,6 @@
+ import type { TaskRow, TaskStatus } from '../orchestration-records'
+ import type { OrchestrationDb } from '../orchestration-db'
+ import type { OrchestrationError } from '../../orchestration-error'
+-import { taskNotStartableError } from '../../coordinator/dispatch/task-dispatch-refusal'
++import { taskNotStartableError, unmetTaskDependencies } from '../../coordinator/dispatch/task-dispatch-refusal'
+ import { DISPATCH_CIRCUIT_BREAK_FAILURES } from '../dispatch-context/dispatch-circuit-breaker'
+ import {
+@@ -174,5 +174,5 @@
+ function requireReadyTask(db: OrchestrationDb, task: TaskRow): void {
+-  if (task.status !== 'ready') {
++  if (task.status !== 'ready' || unmetTaskDependencies(db, task).length > 0) {
+     throw taskNotStartableError(
+       db,
+       `Task ${task.id} is ${task.status}; only a ready Task can start.`,

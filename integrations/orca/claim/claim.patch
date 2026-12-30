@@ -1,0 +1,84 @@
+diff --git a/src/main/runtime/orchestration/db/tasks/task-start-claim.ts b/src/main/runtime/orchestration/db/tasks/task-start-claim.ts
+--- a/src/main/runtime/orchestration/db/tasks/task-start-claim.ts
++++ b/src/main/runtime/orchestration/db/tasks/task-start-claim.ts
+@@ -1,3 +1,5 @@
++import type { DispatchCreator } from '../dispatch-depth'
++import { decideStart } from './agentkernel-claim'
+ import type { TaskRow, TaskStatus } from '../orchestration-records'
+ import type { OrchestrationDb } from '../orchestration-db'
+ import type { OrchestrationError } from '../../orchestration-error'
+@@ -21,7 +23,7 @@
+ export function claimTaskForStart(
+   db: OrchestrationDb,
+   task: TaskRow,
+-  start: { retryOf?: string; onServer?: string; retriesAttemptHere?: boolean }
++  start: { creator: DispatchCreator; retryOf?: string; onServer?: string; retriesAttemptHere?: boolean }
+ ): { priorFailures: number } {
+   const placement = getLiveRemotePlacement(db, task.id)
+   if (placement?.state === 'reserved') {
+@@ -31,7 +33,9 @@
+       task
+     )
+   }
+-  if (db.decisionGates.listGates({ taskId: task.id }).some((gate) => gate.status === 'pending')) {
++  const gates = db.decisionGates.listGates({ taskId: task.id })
++  const managed = decideStart(db, task, gates, start)
++  if (!managed && gates.some((gate) => gate.status === 'pending')) {
+     throw taskNotStartableError(
+       db,
+       `Task ${task.id} has a pending decision gate; it cannot start until that gate is answered.`,
+@@ -55,6 +59,6 @@
+   // A retry of an attempt that ran here is checked as a retry here, wherever it is placed.
+   if (start.onServer !== undefined && !start.retriesAttemptHere) {
+     if (start.retryOf === undefined) {
+-      requireReadyTask(db, task)
++      if (!managed) requireReadyTask(db, task)
+       return { priorFailures: 0 }
+     }
+@@ -131,7 +135,7 @@
+     // Only a retry chain inherits failures; a fresh start after a worker exit keeps its own count.
+     priorFailures = prior.failure_count
+-  } else {
++  } else if (!managed) {
+     requireReadyTask(db, task)
+   }
+   retireRemotePlacement(db, task.id)
+   return { priorFailures }
+diff --git a/src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-start.ts b/src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-start.ts
+--- a/src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-start.ts
++++ b/src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-start.ts
+@@ -149,5 +149,6 @@
+           )
+         }
+         const { priorFailures } = claimTaskForStart(this.orchestration, task, {
++          creator: params.creator,
+           retryOf: params.retryOf
+         })
+diff --git a/src/main/runtime/orchestration/db/remote-owned/remote-placements.ts b/src/main/runtime/orchestration/db/remote-owned/remote-placements.ts
+--- a/src/main/runtime/orchestration/db/remote-owned/remote-placements.ts
++++ b/src/main/runtime/orchestration/db/remote-owned/remote-placements.ts
+@@ -9,6 +9,7 @@
+ } from '../dispatch-context/task-dispatch-reconciliation'
+ import { runLifecycleWriteTransaction } from '../lifecycle-write-transaction-runner'
+ import { claimTaskForStart } from '../tasks/task-start-claim'
++import { requireClaimActor } from '../tasks/agentkernel-claim'
+ import {
+   ABANDONED_HERE,
+   getRemoteDispatch,
+@@ -70,6 +71,7 @@
+       existing?.request_key === params.requestKey &&
+       existing.conversation_id === link.conversation_id
+     ) {
++      requireClaimActor(db, link.run_id, params.creator)
+       resendRemoteReservation(db, existing, params.creator, params)
+       const sendAttempt = existing.send_attempt + 1
+       db.db
+@@ -94,7 +96,7 @@
+       })
+     }
+     const { retryOf, retriesAttemptHere } = params
+-    claimTaskForStart(db, task, { retryOf, retriesAttemptHere, onServer: link.environment_id })
++    claimTaskForStart(db, task, { creator: params.creator, retryOf, retriesAttemptHere, onServer: link.environment_id })
+     const creator = resolveRemotePlacementCreator(db, link.run_id, params)
+     db.db
+       .prepare(
