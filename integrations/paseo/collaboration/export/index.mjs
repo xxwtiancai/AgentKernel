@@ -137,10 +137,11 @@ export function revise(dir) {
   return [
     "Repair the reviewed version. Fields with embedded line breaks must stay inside one CSV field.",
     "Handle LF, CR and CRLF. Preserve the quote, comma and empty-column requirements.",
-    description(candidate), "Reviewer test data follows.", read(dir, "regression.json"), instructions,
-    "You are editing a .mjs file directly. A regex literal is not a JSON string.",
-    "For example, the regex literal /[\\t]/ matches a tab. Use exactly one backslash per control character in your regex.",
-    "Double backslashes match literal letters. Check that your expression still leaves ordinary words unquoted.",
+    description(candidate), "Reviewer test data follows.", read(dir, "regression.json"),
+    "For this revision replace the regex with explicit decimal ASCII character checks. Do not use a regex or escape sequences.",
+    "Use a separate text.includes(String.fromCharCode(N)) test for each special CSV character, joined with ||.",
+    "Choose the decimal ASCII code for each character yourself. Keep the row values and the quote escaping intact.",
+    "Return exactly three JavaScript const declarations for cells, quote and escaped in that order. No Markdown or explanation.",
   ].join("\n");
 }
 

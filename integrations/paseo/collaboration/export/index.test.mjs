@@ -79,6 +79,19 @@ test("A regex matching literal backslashes instead of line breaks cannot be inst
   assert.equal(read(dir), before);
 });
 
+test("Decimal character tests can express line endings without evaluating a supplied expression", t => {
+  const dir = fixture(t);
+  edit(dir, first);
+  addRegression(dir, request);
+  const generic = parts => first.replace('/[",]/.test(text)', parts.map(n =>
+    "text.includes(String.fromCharCode(" + n + "))").join(" || "));
+  for (const parts of [[256], [-1], ["10,13"], ["1+2"], ["0xD"], ["process.exit()"], ["010"]]) {
+    assert.throws(() => edit(dir, generic(parts)), /Invalid field expression/);
+  }
+  edit(dir, generic([34, 10, 13, 44]));
+  assert.equal(grade(dir, approval).passed, true);
+});
+
 test("The reviewer must choose an actual CSV line separator and two nonempty lines", t => {
   const dir = fixture(t);
   edit(dir, first);

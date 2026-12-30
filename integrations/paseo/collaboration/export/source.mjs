@@ -26,8 +26,11 @@ export function unwrap(raw, kind) {
 function validQuote(expression) {
   if (/^\/\[(?:[",]|\\[rn"]){1,8}\]\/\.test\(text\)$/u.test(expression)) return true;
   const conditions = expression.split("||");
-  return conditions.length <= 4 && conditions.every(part =>
-    /^text\.includes\((?:'(?:[",]|\\[rn"])'|"(?:,|\\[rn"])")\)$/u.test(part));
+  return conditions.length <= 4 && conditions.every(part => {
+    const decimal = /^text\.includes\(String\.fromCharCode\((0|[1-9]\d{0,2})\)\)$/u.exec(part);
+    if (decimal) return Number(decimal[1]) <= 127;
+    return /^text\.includes\((?:'(?:[",]|\\[rn"])'|"(?:,|\\[rn"])")\)$/u.test(part);
+  });
 }
 
 function validate(name, raw) {
