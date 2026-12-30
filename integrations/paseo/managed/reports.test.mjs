@@ -80,6 +80,7 @@ function fixture(t) {
   }
   return {
     apply, pair, reserve, reopen, denied, read: () => store.read(),
+    bind: source => reports.bindCodex(source, facts(host)),
     queue: index => {
       const bridge = bindReceipts(store, () => facts(host));
       const submission = bridge.submission(starts[index].id);
@@ -210,4 +211,39 @@ test("HP17 E2 a stopped attempt cannot settle after the report store reopens", t
   }
   assert.equal(decision.outcome, "stale");
   assert.deepEqual(f.read(), before);
+});
+
+test("HP15 raw provider provenance never falls back to text or the first message in a batch", t => {
+  const f = fixture(t);
+  const [a, b] = f.pair();
+  const bind = (item, turnId, callId) => ({
+    ...item.caller, threadId: "shared", turnId, requestId: 9,
+    submitted: [item.proof.messageId],
+    inputs: [{ threadId: "shared", turnId, item: {
+      type: "userMessage", id: "item-" + turnId, clientId: item.proof.messageId, content: [{ text: "Review" }],
+    } }],
+    tool: { threadId: "shared", turnId, callId, tool: "ak_report", arguments: item.report },
+  });
+  const first = bind(a, "turn-a", "call-a");
+  const second = bind(b, "turn-b", "call-b");
+  const before = f.read();
+  for (const invalid of [
+    { ...first, submitted: [a.proof.messageId, b.proof.messageId] },
+    { ...first, inputs: [...first.inputs, ...second.inputs] },
+    { ...first, inputs: [{ ...first.inputs[0], item: { ...first.inputs[0].item, clientId: null } }] },
+    { ...first, tool: { ...first.tool, turnId: "turn-b" } },
+    { ...first, tool: { ...first.tool, threadId: "other" } },
+    { ...first, tool: { ...first.tool, tool: "other" } },
+    { ...first, tool: { ...first.tool, arguments: b.report } },
+    { ...first, tool: { ...first.tool, arguments: { ...a.report, callId: "forged" } } },
+  ]) assert.equal(f.bind(invalid).outcome, "unknown");
+  assert.deepEqual(f.read(), before);
+  const one = f.bind(first);
+  const two = f.bind(second);
+  assert.equal(one.outcome, "bound");
+  assert.equal(two.outcome, "bound");
+  f.reopen();
+  f.denied(() => f.report(one.caller, b.report));
+  assert.equal(f.report(two.caller, b.report).outcome, "applied");
+  assert.equal(f.report(one.caller, a.report).outcome, "applied");
 });
