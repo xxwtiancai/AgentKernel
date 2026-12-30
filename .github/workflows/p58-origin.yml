@@ -1,0 +1,46 @@
+name: P58 native durable report withdrawal
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/p58-origin.yml'
+      - 'tests/cost/b6/p58/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  retain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: earendil-works/pi
+          ref: c5896f350e5751bf2a9f95f9b4a4379379635393
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Check observer controls and recover the original report in separate processes
+        run: |
+          mkdir "$RUNNER_TEMP/empty"
+          env -i HOME="$RUNNER_TEMP/empty" PATH="$PATH" CI=true GITHUB_ACTIONS=true RUNNER_OS=Linux \
+            HOST_SRC="$GITHUB_WORKSPACE/upstream" RUNNER_TEMP="$RUNNER_TEMP" OUT="$RUNNER_TEMP/p58" \
+            GITHUB_SERVER_URL="$GITHUB_SERVER_URL" GITHUB_REPOSITORY="$GITHUB_REPOSITORY" \
+            GITHUB_RUN_ID="$GITHUB_RUN_ID" ImageOS="$ImageOS" ImageVersion="$ImageVersion" \
+            bash tests/cost/b6/p58/run.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: p58-origin-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/p58/
+          if-no-files-found: warn
+          retention-days: 14
