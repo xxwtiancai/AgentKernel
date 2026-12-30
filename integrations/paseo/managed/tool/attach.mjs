@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+
+// Only the isolated test worker runs this patch. Never enable a tool for an existing user thread.
+const file = "src/server/agent/providers/codex-app-server-agent.ts";
+let source = readFileSync(file, "utf8");
+function insert(anchor, patch) {
+  assert.equal(source.split(anchor).length, 2, "Pinned provider source changed");
+  source = source.replace(anchor, () => anchor + patch);
+}
+
+insert('    const { params, approvalPolicy, sandbox } = this.buildThreadStartRequest(model);', `
+    if (process.env.AK_REVIEW_AGENT === this.agentId && this.agentId) {
+      params.model = process.env.AK_REVIEW_MODEL;
+      params.isolatedDynamicTools = true;
+      params.ephemeral = true;
+      params.environments = [];
+      params.baseInstructions = "You are a data reviewer. Evaluate the user's data. Use the ak_report function once. Do not ask questions.";
+      params.developerInstructions = "Return the answer with ak_report. No other tools are available. After the tool completes, end your turn.";
+      params.dynamicTools = [{
+        type: "function", name: "ak_report",
+        description: "Deliver the missing identifier for this review. After delivery, stop.",
+        inputSchema: {
+          type: "object", properties: { result: { type: "string", description: "The missing identifier only" } },
+          required: ["result"], additionalProperties: false
+        },
+      }];
+    }`);
+insert('    const rawResponse = await this.client.request("thread/start", params);', `
+    if (process.env.AK_REVIEW_AGENT === this.agentId && this.agentId) {
+      if (toObjectRecord(rawResponse)?.isolatedDynamicTools !== true) throw new Error("Unconfirmed tool isolation");
+      process.send?.({type: "ak:isolated", agent: this.agentId});
+    }`);
+insert('    const turnStart = await this.buildTurnStartParams(effectivePrompt, options);', `
+      if (process.env.AK_REVIEW_AGENT === this.agentId && this.agentId) {
+        turnStart.params.model = process.env.AK_REVIEW_MODEL;
+      }`);
+insert('  private registerRequestHandlers(): void {\n    if (!this.client) return;', `
+    if (process.env.AK_REVIEW_AGENT === this.agentId && this.agentId) {
+      const connection = this.client;
+      connection.setRequestHandler("item/tool/call", (params, requestId) => {
+        const p = toObjectRecord(params);
+        if (connection !== this.client || !p || p.tool !== "ak_report" ||
+            !this.currentThreadId || this.currentThreadId !== p.threadId) throw new Error("Wrong tool source");
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            process.off("message", receive);
+            reject(new Error("Unconfirmed delivery"));
+          }, 10000);
+          const receive = (value: unknown) => {
+            const message = toObjectRecord(value);
+            if (!message || message.type !== "ak:received" || message.requestId !== requestId ||
+                message.callId !== p.callId) return;
+            process.off("message", receive);
+            clearTimeout(timer);
+            resolve({ success: message.accepted === true, contentItems: [
+              { type: "inputText", text: message.accepted ? "Recorded." : "Unconfirmed." }
+            ] });
+          };
+          process.on("message", receive);
+          process.send?.({ type: "ak:report", params, requestId, agent: this.agentId });
+        });
+      });
+    }`);
+writeFileSync(file, source);
+
+const socket = "src/server/websocket-server.ts";
+const gateway = readFileSync(socket, "utf8");
+const point = "      dispatch: async (batch) => {";
+assert.equal(gateway.split(point).length, 2);
+writeFileSync(socket, gateway.replace(point, point + `
+        if (batch.recipientId === process.env.AK_REVIEW_AGENT) {
+          if (batch.messageIds.length !== 1) throw new Error("Ambiguous review batch");
+          process.send?.({ type: "ak:sender", owner: batch.caller.account.id,
+            ids: batch.messageIds, agent: batch.recipientId, body: batch.prompt });
+        }`));

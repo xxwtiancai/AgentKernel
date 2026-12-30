@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_OS:-} == Linux && $(node --version) == v24.16.0 ]]
+: "${HOST_SRC:?}" "${OUT:?}" "${KERNEL_TGZ:?}" "${RUNNER_TEMP:?}"
+here=$(cd "$(dirname "$0")" && pwd)
+host=45e16b0b7e6ab5f51d3eb2784b25d0cab395990c
+[[ $(git -C "$HOST_SRC" rev-parse HEAD) == "$host" ]]
+work=$(mktemp -d "$RUNNER_TEMP/tool.XXXXXXXX")
+mkdir -p "$work"/{host,consumer,clients,home/.codex} "$OUT"
+git -C "$HOST_SRC" archive "$host" | tar x -C "$work/host"
+node --test "$here/meter.test.mjs" | tee "$OUT/meter.tap"
+node "$here/judge.mjs" | tee "$OUT/controls.json"
+node --check "$here/control.mjs"
+cd "$work/host"
+{
+  echo "$host"
+  node -p 'process.versions'
+  sha256sum package-lock.json LICENSE "$KERNEL_TGZ" "$here"/*.{mjs,sh} "$here/../reports.mjs" "$here/../receipts/bridge.mjs"
+  sha256sum -c <<'HASHES'
+9c75f05eef8eb08ab83619173da1773b03418003231c745d699626b427be035a  packages/server/src/server/agent/providers/codex-app-server-agent.ts
+770bccb4a6346364ae430762663fadcd2fb6e4b453ee8f9508a3668a75c4f149  packages/server/src/server/agent/providers/codex/app-server-transport.ts
+ccdb91c41d12beb6f00bb4bceec496f0d314cce36656c02d445421341f62702f  packages/server/src/server/websocket-server.ts
+HASHES
+} | tee "$OUT/tools.txt"
+git apply --check "$here/../codex-input/forward.patch"
+git apply "$here/../codex-input/forward.patch"
+(
+  cd "$work/consumer"
+  printf '%s\n' '{"private":true,"type":"module"}' > package.json
+  npm install --offline --ignore-scripts --no-audit --no-fund --no-save "$KERNEL_TGZ"
+)
+(
+  cd "$work/clients"
+  npm install --no-audit --no-fund --ignore-scripts --no-save @openai/codex@0.180.0
+)
+export PATH="$work/clients/node_modules/.bin:$PATH"
+codex --version | tee "$OUT/client.txt"
+grep -Fq '0.180.0' "$OUT/client.txt"
+npm ci --ignore-scripts --no-fund --no-audit --include-workspace-root \
+  --workspace=@getpaseo/server --workspace=@getpaseo/cli --workspace=@getpaseo/builtin-plugins
+npm run build:server-deps
+cd packages/server
+mkdir -p node_modules managed/receipts
+ln -s "$work/consumer/node_modules/agentkernel-scheduler" node_modules/agentkernel-scheduler
+cp "$here/../reports.mjs" managed/
+cp "$here/../receipts/bridge.mjs" managed/receipts/
+cp "$here/control.mjs" ak-control.mjs
+cp "$here/meter.mjs" .
+node "$here/../codex-input/instrument.mjs"
+node "$here/attach.mjs"
+sha256sum src/server/{websocket-server,agent/providers/codex-app-server-agent,agent/providers/codex/app-server-transport}.ts >> "$OUT/tools.txt"
+cat >"$work/home/.codex/config.toml" <<'TOML'
+model_provider = "ak_local"
+model = "qwen3:4b-instruct-2507-q4_K_M"
+model_context_window = 32768
+sandbox_mode = "read-only"
+[model_providers.ak_local]
+name = "Offline Qwen"
+base_url = "http://127.0.0.1:11435/v1"
+wire_api = "responses"
+requires_openai_auth = false
+request_max_retries = 0
+stream_max_retries = 0
+TOML
+remaining=$((810 - SECONDS))
+(( remaining > 0 ))
+timeout -k 5s "${remaining}s" bash "$here/prepare-model.sh" "$work/models" "$OUT"
+sudo -n /usr/bin/unshare --net /bin/bash -ec '
+  /usr/sbin/ip link set lo up
+  exec /usr/bin/setpriv --reuid="$1" --regid="$2" --clear-groups --no-new-privs "${@:3}"
+' _ "$(id -u)" "$(id -g)" /usr/bin/env -i "HOME=$work/home" "PATH=$PATH" CI=true GITHUB_ACTIONS=true \
+  /usr/bin/time -o "$OUT/tool.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
+  timeout --kill-after=12s 1250s bash "$here/serve-model.sh" "$work/models" "$OUT" node ak-control.mjs "$OUT"
+node "$here/judge.mjs" "$OUT/observed.json" | tee "$OUT/verdict.txt"
