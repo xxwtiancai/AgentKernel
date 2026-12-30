@@ -1,0 +1,44 @@
+name: P48 native FairScheduler callback baseline
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/p48-origin.yml'
+      - 'tests/cost/b6/p48/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  observe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: rlaope/agentbox
+          ref: dcb4fef325768262b8dce60ebab966f2d3714c7a
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Check damaged traces before measuring the original scheduler
+        shell: bash
+        run: |
+          export OUT="$RUNNER_TEMP/p48-results"
+          export HOST_SRC="$GITHUB_WORKSPACE/upstream"
+          bash tests/cost/b6/p48/run.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: p48-origin-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/p48-results/
+          if-no-files-found: warn
+          retention-days: 14
