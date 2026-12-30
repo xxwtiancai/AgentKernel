@@ -1,0 +1,31 @@
+diff --git a/packages/server/src/server/notifications/index.ts b/packages/server/src/server/notifications/index.ts
+--- a/packages/server/src/server/notifications/index.ts
++++ b/packages/server/src/server/notifications/index.ts
+@@ -6,6 +6,12 @@
+ import { AccessError } from "../access/index.js";
+-import { computeNotificationPlan, type ClientPresenceState } from "../agent-attention-policy.js";
++import { computeNotificationPlan, PRESENCE_THRESHOLD_MS, type ClientPresenceState } from "../agent-attention-policy.js";
++import { notificationPolicy } from "../ak-notifications.js";
++
++export const localNotifications = notificationPolicy(
++  process.env.AGENTKERNEL_PASEO_NOTIFY_PLUGIN,
++  process.env.AGENTKERNEL_PASEO_NOTIFY_MODE,
++);
+ import {
+   intersectPermissions,
+   intersectSessionScopes,
+   toWireSessionScope,
+@@ -104,11 +110,11 @@
+     for (const [accountId, account] of this.groupByAccount(clients)) {
+       if (unreadFinish && this.unreadFinishes.hasHeard(accountId, unreadFinish)) continue;
+-      const plan = computeNotificationPlan({
++      const plan = localNotifications.choose(event, accountId, {
+         allStates: account.clients.map((client) => client.presence),
+         focusTarget: content.focusTarget,
+         pushEligible: content.pushEligible,
+         nowMs,
+-      });
++      }, PRESENCE_THRESHOLD_MS, computeNotificationPlan);
+       if (plan.suppressedByFocus) someoneWatching = true;
+       if (plan.inAppRecipientIndex !== null) {
+         notified.add(account.clients[plan.inAppRecipientIndex]);
