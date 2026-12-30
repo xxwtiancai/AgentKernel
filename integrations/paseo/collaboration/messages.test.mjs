@@ -185,3 +185,19 @@ for (const [name, data] of Object.entries({
     }, error => error instanceof Error && !error.message.includes("secret"));
   });
 }
+
+test("A third message proves every earlier turn including the unrelated one", () => {
+  const history = [{ input: hash("job"), output: hash("review") }, { input: hash("chat"), output: hash("topic") }];
+  const whole = { ...request, system: "same",
+    messages: ["job", "review", "chat", "topic", "next"].map((content, i) =>
+      ({ role: i % 2 ? "assistant" : "user", content: [text(content)] })) };
+  const envelope = reviewEnvelope(encode({ ...whole, messages: whole.messages.slice(0, 1) }), hash("job"));
+  const read = sample => inspectRequest(path, encode(sample), 2048, { envelope, input: hash("next"), previous: history });
+  assert.deepEqual(read(whole).previous, history);
+  for (let i = 0; i < 5; i++) {
+    const copy = structuredClone(whole);
+    copy.messages[i].content[0].text += "x";
+    assert.throws(() => read(copy));
+  }
+  assert.throws(() => read({ ...whole, messages: whole.messages.slice(2) }));
+});

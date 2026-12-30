@@ -40,23 +40,23 @@ function textHashes(content) {
 
 function verifyReview(body, inputHash, previous) {
   const { messages } = body;
-  const continued = previous !== undefined;
-  if (!Array.isArray(messages) || messages.length !== (continued ? 3 : 1) ||
+  const history = previous === undefined ? [] : Array.isArray(previous) ? previous : [previous];
+  if (!Array.isArray(messages) || messages.length !== history.length * 2 + 1 ||
       messages[0]?.role !== "user") throw new EvidenceError("unexpected_history");
   const prefix = textHashes(messages[0].content);
-  const firstInput = prefix.pop();
-  let prior;
-  if (continued) {
-    if (messages[1]?.role !== "assistant" || messages[2]?.role !== "user") {
-      throw new EvidenceError("unexpected_history");
-    }
-    const answer = textHashes(messages[1].content);
-    if (answer.length !== 1 || firstInput !== previous?.input || answer[0] !== previous.output ||
-        firstInput === hash("") || answer[0] === hash("")) throw new EvidenceError("changed_history");
-    prior = { input: firstInput, output: answer[0] };
-    const current = textHashes(messages[2].content);
-    if (current.length !== 1 || current[0] !== inputHash) throw new EvidenceError("unexpected_input");
-  } else if (firstInput !== inputHash) throw new EvidenceError("unexpected_input");
+  let current = prefix.pop();
+  for (const [i, turn] of history.entries()) {
+    const assistant = messages[2 * i + 1], next = messages[2 * i + 2];
+    if (assistant?.role !== "assistant" || next?.role !== "user") throw new EvidenceError("unexpected_history");
+    const answer = textHashes(assistant.content);
+    if (answer.length !== 1 || current !== turn?.input || answer[0] !== turn.output ||
+        current === hash("") || answer[0] === hash("")) throw new EvidenceError("changed_history");
+    const following = textHashes(next.content);
+    if (following.length !== 1) throw new EvidenceError("unexpected_input");
+    current = following[0];
+  }
+  if (current !== inputHash) throw new EvidenceError("unexpected_input");
+  const prior = previous;
   const system = typeof body.system === "string" ? [{ type: "text", text: body.system }] : body.system;
   textHashes(system);
   const systemHashes = system.map(({ text }) => hash(text.startsWith("x-anthropic-billing-header:")
@@ -189,7 +189,7 @@ export function messageStream(onUsage) {
     },
   };
 }
-export async function startMessages(out, remaining, expected) {
+export async function startMessages(out, remaining, expected, onFirstRequest) {
   if (process.env.CI !== "true" || process.env.GITHUB_ACTIONS !== "true") {
     throw new Error("Isolated Actions job required");
   }
@@ -246,9 +246,19 @@ export async function startMessages(out, remaining, expected) {
         parts.push(chunk);
       }
       const bytes = Buffer.concat(parts);
-      Object.assign(call, inspectRequest(req.url, bytes, budget.outputTokens - outputTokens, review));
+      const observed = review?.inputs ? {
+        input: review.inputs[call.index], envelope: review.envelope,
+        ...(call.index && { previous: calls.slice(0, -1).map((item, i) => ({
+          input: review.inputs[i], output: item.outputHash,
+        })) }),
+      } : review;
+      Object.assign(call, inspectRequest(req.url, bytes, budget.outputTokens - outputTokens, observed));
       record("request");
       if (violations.size) return reject(503, "budget_closed");
+      if (call.index === 0 && onFirstRequest) {
+        failure = "concurrent_submission";
+        await onFirstRequest();
+      }
       const signal = AbortSignal.any([stop.signal, cancelled.signal]);
       failure = "backend_error";
       const upstream = await fetch("http://127.0.0.1:11434/v1/messages", {

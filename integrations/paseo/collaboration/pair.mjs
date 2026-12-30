@@ -18,7 +18,7 @@ const [, , out, original] = process.argv;
 const inspect = process.argv[4] === "routes";
 const arm = process.argv[4];
 const operation = process.argv[5] ?? "grouping";
-assert.ok(["grouping", "export"].includes(operation));
+assert.ok(["grouping", "export", "handoff"].includes(operation));
 assert.ok(["native", "managed", "routes"].includes(arm));
 const home = process.env.HOME;
 const model = "qwen3:4b-instruct-2507-q4_K_M";
@@ -28,25 +28,31 @@ const codex = randomUUID(), claude = randomUUID();
 let cKey = randomUUID(), aKey = randomUUID();
 const devices = { [codex]: randomUUID(), [claude]: randomUUID() };
 const row = { arm, model, operation, phase: "startup", events: [], codex: {}, claude: {}, denied: [], records: [] };
-const connected = Promise.withResolvers();
+let connected, worker, exited, heartbeat;
+const keys = [];
+const reviewed = Promise.withResolvers();
 let cDone = Promise.withResolvers(), aDone = Promise.withResolvers();
-const worker = fork(resolve("src/server/daemon-worker.ts"), [], {
-  silent: true, execArgv: ["--import", "tsx"], detached: true,
-  env: {
-    PATH: process.env.PATH, HOME: home, USERPROFILE: home, PASEO_HOME: home, CI: "true",
-    CODEX_HOME: join(home, ".codex"), PASEO_LISTEN: "127.0.0.1:0", PASEO_RELAY_ENABLED: "false",
-    PASEO_WEB_UI_ENABLED: "false", PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
-    AK_CODEX_AGENT: codex, AK_CLAUDE_AGENT: claude, AK_REVIEW_MODEL: model,
-    AK_REVIEW_INSTANCES: JSON.stringify(devices),
-    AK_REVIEW_TASK: operation,
-  },
-});
-worker.stdout.resume();
-worker.stderr.resume();
-const exited = once(worker, "exit");
-const heartbeat = setInterval(() => {
-  if (worker.connected) worker.send({ type: "paseo:supervisor-heartbeat" });
-}, 500);
+function launch() {
+  connected = Promise.withResolvers();
+  worker = fork(resolve("src/server/daemon-worker.ts"), [], {
+    silent: true, execArgv: ["--import", "tsx"], detached: true,
+    env: {
+      PATH: process.env.PATH, HOME: home, USERPROFILE: home, PASEO_HOME: home, CI: "true",
+      CODEX_HOME: join(home, ".codex"), PASEO_LISTEN: "127.0.0.1:0", PASEO_RELAY_ENABLED: "false",
+      PASEO_WEB_UI_ENABLED: "false", PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
+      AK_CODEX_AGENT: codex, AK_CLAUDE_AGENT: claude, AK_REVIEW_MODEL: model,
+      AK_REVIEW_INSTANCES: JSON.stringify(devices),
+      AK_REVIEW_TASK: operation,
+    },
+  });
+  worker.stdout.resume();
+  worker.stderr.resume();
+  exited = once(worker, "exit");
+  heartbeat = setInterval(() => {
+    if (worker.connected) worker.send({ type: "paseo:supervisor-heartbeat" });
+  }, 500);
+  worker.on("message", observe);
+}
 const raw = [];
 const frames = [];
 const clients = [];
@@ -55,7 +61,7 @@ function save() {
   writeFileSync(join(out, inspect ? "routes.json" : "pair.json"), JSON.stringify({ ...row,
     responses: meter?.summary(), messages: messages?.summary() }) + "\n", { mode: 0o600 });
 }
-worker.on("message", msg => {
+function observe(msg) {
   if (msg.type === "paseo:ready") connected.resolve(msg);
   if (!msg.type?.startsWith("ak:")) return;
   row.events.push(msg.type === "ak:claude" ? "claude." + msg.step : msg.type);
@@ -65,12 +71,13 @@ worker.on("message", msg => {
     if (msg.step === "spawn") row.launch = { pid: msg.pid, pinned: msg.pinned, empty: msg.emptyTools, strict: msg.strict };
     if (msg.step === "init") row.init = { model: msg.model, version: msg.version, tools: msg.tools, servers: msg.servers };
     if (msg.step === "result" || msg.step === "violation") aDone.resolve(msg);
+    if (msg.step === "violation" || frames.filter(f => f.step === "result").length === 3) reviewed.resolve();
   } else {
     raw.push(msg);
     if (msg.type === "ak:terminal" || (msg.type === "ak:reply" && msg.value.error)) cDone.resolve(msg);
   }
   save();
-});
+}
 
 async function bounded(promise, label, ms = 30000) {
   row.phase = label;
@@ -86,7 +93,7 @@ async function connect(invite) {
   const { createMemoryDeviceKeyStore, generateDeviceKeypair } = await import("@getpaseo/client");
   const client = new DaemonClient({
     url: "ws://" + address + "/ws", clientId: "pair-" + clients.length, appVersion: "0.23.1",
-    deviceKeyStore: createMemoryDeviceKeyStore(generateDeviceKeypair()),
+    deviceKeyStore: keys[clients.length] ??= createMemoryDeviceKeyStore(generateDeviceKeypair()),
     ...(invite && { invite }), reconnect: { enabled: false },
     capabilities: { [CLIENT_CAPS.deviceAuth]: true, [CLIENT_CAPS.evolvableHelloRejection]: true,
       [CLIENT_CAPS.projectlessWorkspaces]: true, [CLIENT_CAPS.ownedSubscriptions]: true },
@@ -211,6 +218,7 @@ async function authenticatedPair() {
   return { admin, user, scope, owner: caller.id };
 }
 try {
+  launch();
   const endpoint = await bounded(Promise.race([connected.promise, exited.then(() => null)]), "listen");
   address = endpoint.listen;
   assert.match(address, /^127\.0\.0\.1:\d+$/);
@@ -229,7 +237,7 @@ try {
     assert.equal(workspace.error, null);
     assert.equal(workspace.creation.agentId, agentId);
   };
-  if (arm === "managed") {
+  if (arm === "managed" && operation !== "handoff") {
     dispatch = openDispatch({ home, scope, devices, user, owner, legacy, records: row.records });
   }
   if (inspect) await inspectRoutes(user, create);
@@ -251,56 +259,71 @@ try {
     const patch = verifyCodex(usage);
     assert.equal(sender(codex).owner, owner);
     if (dispatch) await dispatch.settle(implementation, row.codex, patch, sender(codex));
-    row.phase = "interpret-proposal";
-    save();
-    const review = task.review(patch);
-    row.proposal = patch;
-    const { envelope } = JSON.parse(readFileSync(join(out, "routes.json"), "utf8"));
-    messages = await startMessages(out, { requests: 24 - usage.requests,
-      inputTokens: 262144 - usage.inputTokens, outputTokens: 32768 - usage.outputTokens },
-      { input: digest(review), envelope });
-    await create("claude", claude, "wks_fedcba9876543210");
-    const inspection = dispatch && await bounded(dispatch.issue("review", claude, review,
-      Buffer.from(patch), ["implement"]), "submit-review");
-    if (inspection) aKey = inspection.messageId;
-    const reply = await send(user, claude, aKey, review, aDone, "claude");
-    await messages.close();
-    messagesClosed = true;
-    row.phase = "verify-claude";
-    save();
-    const measured = messages.summary();
-    assert.equal(measured.ok, true);
-    assert.equal(measured.requests, 1);
-    const [call] = measured.calls;
-    assert.deepEqual(call.userHashes, [[...envelope.prefix, digest(review)]]);
-    assert.deepEqual(call.envelope, envelope);
-    const proof = verifyClaude(frames, { agent: claude, client: aKey, input: digest(review), output: call.outputHash });
-    assert.equal(digest(proof.assistant), call.messageHash);
-    assert.equal(digest(reply.text), call.outputHash);
-    assert.notEqual(proof.pid, row.codex.pid);
-    row.claude = { pid: proof.pid, session: digest(proof.session), turn: digest(proof.turn),
-      item: digest(proof.uuid), assistant: call.messageHash, message: digest(aKey),
-      input: digest(review), output: call.outputHash };
-    assert.equal(sender(claude).owner, owner);
-    if (dispatch) await dispatch.settle(inspection, row.claude, reply.text, sender(claude));
-    row.grade = task.grade(patch, reply.text);
-    if (row.grade.reviewPassed) row.regression = reply.text;
-    else {
-      try {
-        const test = JSON.parse(reply.text);
-        row.invalidReview = {
-          keys: Object.keys(test).filter(k => ["sender", "messages", "groups"].includes(k)),
-          fields: Object.keys(test).length,
-          sender: ["human", "agent"].includes(test.sender) ? test.sender : "other",
-          groups: Number.isSafeInteger(test.groups) ? test.groups : null,
-          shape: Array.isArray(test.messages) ? test.messages.slice(0, 4).map(value =>
-            typeof value === "string" ? { length: value.length, slash: value.trimStart().startsWith("/") } : null) : [],
-        };
-      } catch { row.invalidReview = { json: false }; }
+    if (operation === "handoff") {
+      const { runPair } = await import("./handoff/live.mjs");
+      row.proposal = patch;
+      row.fault = process.argv[7] === "crash";
+      assert.ok(["control", "crash"].includes(process.argv[7]));
+      await create("claude", claude, "wks_fedcba9876543210");
+      const invite = await admin.createAccessInvitation({
+        targetKind: "new_account", targetLabel: "Peer", targetPermissions: ["workspace.read", "workspace.write"],
+      });
+      const peer = await connect(invite.token);
+      await runPair({ row, out, home, user, peer, claude, instance: devices[claude], frames, raw,
+        source: readFileSync(original, "utf8"), usage, reviewed, bounded, save, restart,
+        monitor: value => { messages = value; messagesClosed = true; } });
+    } else {
+      row.phase = "interpret-proposal";
+      save();
+      const review = task.review(patch);
+      row.proposal = patch;
+      const { envelope } = JSON.parse(readFileSync(join(out, "routes.json"), "utf8"));
+      messages = await startMessages(out, { requests: 24 - usage.requests,
+        inputTokens: 262144 - usage.inputTokens, outputTokens: 32768 - usage.outputTokens },
+        { input: digest(review), envelope });
+      await create("claude", claude, "wks_fedcba9876543210");
+      const inspection = dispatch && await bounded(dispatch.issue("review", claude, review,
+        Buffer.from(patch), ["implement"]), "submit-review");
+      if (inspection) aKey = inspection.messageId;
+      const reply = await send(user, claude, aKey, review, aDone, "claude");
+      await messages.close();
+      messagesClosed = true;
+      row.phase = "verify-claude";
+      save();
+      const measured = messages.summary();
+      assert.equal(measured.ok, true);
+      assert.equal(measured.requests, 1);
+      const [call] = measured.calls;
+      assert.deepEqual(call.userHashes, [[...envelope.prefix, digest(review)]]);
+      assert.deepEqual(call.envelope, envelope);
+      const proof = verifyClaude(frames, { agent: claude, client: aKey, input: digest(review), output: call.outputHash });
+      assert.equal(digest(proof.assistant), call.messageHash);
+      assert.equal(digest(reply.text), call.outputHash);
+      assert.notEqual(proof.pid, row.codex.pid);
+      row.claude = { pid: proof.pid, session: digest(proof.session), turn: digest(proof.turn),
+        item: digest(proof.uuid), assistant: call.messageHash, message: digest(aKey),
+        input: digest(review), output: call.outputHash };
+      assert.equal(sender(claude).owner, owner);
+      if (dispatch) await dispatch.settle(inspection, row.claude, reply.text, sender(claude));
+      row.grade = task.grade(patch, reply.text);
+      if (row.grade.reviewPassed) row.regression = reply.text;
+      else {
+        try {
+          const test = JSON.parse(reply.text);
+          row.invalidReview = {
+            keys: Object.keys(test).filter(k => ["sender", "messages", "groups"].includes(k)),
+            fields: Object.keys(test).length,
+            sender: ["human", "agent"].includes(test.sender) ? test.sender : "other",
+            groups: Number.isSafeInteger(test.groups) ? test.groups : null,
+            shape: Array.isArray(test.messages) ? test.messages.slice(0, 4).map(value =>
+              typeof value === "string" ? { length: value.length, slash: value.trimStart().startsWith("/") } : null) : [],
+          };
+        } catch { row.invalidReview = { json: false }; }
+      }
+      row.phase = "grade";
+      save();
+      assert.equal(row.grade.passed, true);
     }
-    row.phase = "grade";
-    save();
-    assert.equal(row.grade.passed, true);
   }
   for (const client of clients) await client.close();
   worker.send({ type: "paseo:graceful-shutdown", reason: "test_shutdown" });
@@ -391,4 +414,29 @@ function turnsFor(user, owner) {
     if (dispatch) await dispatch.settle(execution, proof, answer, sender(agent));
     return { task: name, provider, ...proof, reply: answer };
   };
+}
+
+async function restart() {
+  const before = worker.pid;
+  clearInterval(heartbeat);
+  assert.ok(worker.kill("SIGKILL"));
+  assert.deepEqual(await bounded(exited, "interrupt"), [null, "SIGKILL"]);
+  for (const client of clients.splice(0)) await client.close();
+  launch();
+  const endpoint = await bounded(Promise.race([connected.promise, exited.then(() => null)]), "restart");
+  address = endpoint.listen;
+  assert.match(address, /^127\.0\.0\.1:\d+$/);
+  assert.notEqual(before, worker.pid);
+  const admin = await connect();
+  assert.equal((await admin.invokePluginRpc("ak-review", "review.scope", {})).scope, row.scope);
+  const user = await connect();
+  const peer = await connect();
+  for (const [device, expected] of [[user, row.operator], [peer, row.peer]]) {
+    const account = (await device.getAccessStatus()).currentAccount;
+    assert.ok(!account.service && account.permissions.includes("workspace.write"));
+    assert.equal(digest(account.id), expected);
+  }
+  row.interruption = { before, after: worker.pid, signal: "SIGKILL" };
+  save();
+  return { user, peer };
 }

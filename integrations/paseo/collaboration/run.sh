@@ -2,7 +2,13 @@
 set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_OS:-} == Linux && $(node --version) == v24.16.0 ]]
 : "${HOST_SRC:?}" "${OUT:?}" "${KERNEL_TGZ:?}" "${RUNNER_TEMP:?}"
-[[ $OPERATION == grouping || $OPERATION == export ]]
+mode=control
+case "$OPERATION" in
+  handoff-control) OPERATION=handoff ;;
+  handoff-crash-[123]) OPERATION=handoff; mode=crash ;;
+  grouping|export) ;;
+  *) exit 1 ;;
+esac
 here=$(cd "$(dirname "$0")" && pwd)
 host=45e16b0b7e6ab5f51d3eb2784b25d0cab395990c
 [[ $(git -C "$HOST_SRC" rev-parse HEAD) == "$host" ]]
@@ -69,8 +75,8 @@ cd packages/server
 mkdir -p node_modules managed/receipts
 ln -s "$work/consumer/node_modules/agentkernel-scheduler" node_modules/agentkernel-scheduler
 bash "$shared/review/package.sh" "$work/consumer/node_modules" "$OUT"
-echo "2186c2031db8fda287e1339506a6985e98f168db514e341d2e7efdc9c68d0515  $OUT/ak-review-0.2.0-g2a.1.tar.gz" | sha256sum -c
-tar xzf "$OUT/ak-review-0.2.0-g2a.1.tar.gz" -C managed
+echo "87d53d08a8eeeba984bf80adb67e6ef4bf14577d49bc844bf7ab1e3dae470617  $OUT/ak-review-0.2.0-g3.14.tar.gz" | sha256sum -c
+tar xzf "$OUT/ak-review-0.2.0-g3.14.tar.gz" -C managed
 if [[ $host == "$old" ]]; then
   node --test "$here"/legacy/*.test.mjs | tee "$OUT/legacy.tap"
   node "$here/legacy/providers.mjs"
@@ -88,6 +94,13 @@ sha256sum src/server/agent/providers/claude/agent.ts >> "$OUT/tools.txt"
 mkdir -p grouping claude
 cp "$shared/live/prepare.mjs" "$shared/tool/meter.mjs" "$here"/{pair,dispatch,messages,worktree}.mjs .
 cp -R "$here/export" .
+if [[ $OPERATION == handoff ]]; then
+  [[ $HOST_VERSION == 0.23.1 ]]
+  cp -R "$here/handoff" .
+  sha256sum handoff/*.mjs >> "$OUT/tools.txt"
+  sed -i 's@/\^ak2-\[a-f0-9\]@/^(?:ak2|a1)-[a-f0-9]@' src/server/websocket-server.ts
+  grep -Fq '/^(?:ak2|a1)-[a-f0-9]' src/server/websocket-server.ts
+fi
 cp "$here/grouping/"{index,predicate}.mjs grouping/
 cp "$here/claude/receipt.mjs" claude/
 sha256sum src/server/agent/providers/{codex-app-server-agent,codex/app-server-transport}.ts \
@@ -115,6 +128,9 @@ isolated() {
 }
 
 mkdir "$work/check"
+if [[ $OPERATION == handoff ]]; then
+  isolated "$work/check" timeout -k 5s 90s node --test handoff/*.test.mjs | tee "$OUT/handoff.tap"
+fi
 isolated "$work/check" timeout -k 5s 90s node --test "$here"/export/*.test.mjs | tee "$OUT/export.tap"
 isolated "$work/check" timeout -k 8s 135s node pair.mjs "$OUT" "$frozen" routes "$OPERATION" "$HOST_VERSION"
 remaining=$((810 - SECONDS))
@@ -128,11 +144,13 @@ for side in native managed; do
   cp "$OUT/routes.json" "$result/"
   isolated "$work/$side" /usr/bin/time -o "$result/pair.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
     timeout --kill-after=10s 1220s bash "$shared/tool/serve-model.sh" "$work/models" "$result" \
-      node pair.mjs "$result" "$frozen" "$side" "$OPERATION" "$HOST_VERSION" || exitCode=$?
+      node pair.mjs "$result" "$frozen" "$side" "$OPERATION" "$HOST_VERSION" "$mode" || exitCode=$?
   if [[ -s "$result/pair.json" ]]; then sha256sum "$result/pair.json" >> "$OUT/tools.txt"; fi
 done
 node "$here/hosts.mjs" "$OUT" "$HOST_VERSION" | tee "$OUT/host.json"
-if [[ $OPERATION == export ]]; then
+if [[ $OPERATION == handoff ]]; then
+  node handoff/judge.mjs "$OUT" "$frozen" "$mode" | tee "$OUT/verdict.json"
+elif [[ $OPERATION == export ]]; then
   isolated "$work/check" timeout -k 5s 45s node "$here/export/verify.mjs" "$OUT" | tee "$OUT/verdict.json"
 else
   node "$here/compare.mjs" "$OUT" "$frozen" | tee "$OUT/verdict.json"
