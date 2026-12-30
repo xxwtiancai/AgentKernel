@@ -38,6 +38,7 @@ function validate(name, raw) {
   if (name === "cells" && /^\[(?:id|note|tail)(?:,(?:id|note|tail)){0,2}\](?:\.filter\(Boolean\))?$/u.test(expression)) return;
   if (name === "quote" && validQuote(expression)) return;
   if (name === "escaped" && (expression === "text" ||
+    expression === "text.replaceAll(String.fromCharCode(34),String.fromCharCode(34)+String.fromCharCode(34))" ||
     /^text\.(?:replaceAll|replace)\((?:\/"\/g|'"'|'\\"'|"\\""),(?:'""'|'\\"\\"'|"\\"\\"")\)$/u.test(expression))) return;
   throw new TypeError("Invalid field expression");
 }

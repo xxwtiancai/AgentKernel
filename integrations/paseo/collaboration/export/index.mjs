@@ -6,7 +6,8 @@ import { baseline, digest, negativeControl, render, tests, unwrap, validateSourc
 const instructions = [
   "Return exactly three JavaScript const declarations, each on its own line. No prose or tools.",
   "Write the three corrected declarations only. No function, no Markdown.",
-  "cells must contain the row values, not string labels. Retain zero and null in their original positions.",
+  "cells is just an array literal of row variables. No map, filter or conversion. Retain zero and null in their original positions.",
+  "quote and escaped run inside field(), where the only input available is text. Do not refer to cells there.",
   "quote must be a boolean. Use a JavaScript regex character class like /[abc]/.test(text) with the actual CSV delimiters instead of abc.",
   "escaped must double the double-quote character (ASCII 34) using text.replaceAll. Preserve apostrophes.",
   "Return exactly these three lines with each placeholder replaced by your own JavaScript expression.",

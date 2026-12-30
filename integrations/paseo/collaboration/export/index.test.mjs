@@ -92,6 +92,17 @@ test("Decimal character tests can express line endings without evaluating a supp
   assert.equal(grade(dir, approval).passed, true);
 });
 
+test("A pair of decimal quote constants is valid but computed replacements stay outside the grammar", t => {
+  const dir = fixture(t);
+  const value = "String.fromCharCode(34)";
+  const replacement = rhs => fix.replace(/text\.replace.*;/u, () => "text.replaceAll(" + value + ", " + rhs + ");");
+  for (const invalid of ["process.exit()", value + ".repeat(2)", value + "+process.exit()", value + "+" + value + "+text"]) {
+    assert.throws(() => edit(dir, replacement(invalid)), /Invalid field expression/);
+  }
+  edit(dir, replacement(value + " + " + value));
+  assert.equal(inspectSource(read(dir)).passed, true);
+});
+
 test("The reviewer must choose an actual CSV line separator and two nonempty lines", t => {
   const dir = fixture(t);
   edit(dir, first);
