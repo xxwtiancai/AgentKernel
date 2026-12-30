@@ -1,6 +1,6 @@
 # AgentKernel v2 开发与验证记录
 
-**G1、G1R、三家 G6a、Paseo G2a 首路径和 G3 当期要求通过。G2 首条真实协作与 G4 当期要求通过。G6b 的三家指定 L1 职责通过。G5 仍待具名决定和出口复核，G7 准备并行，G6c 尚未开始。** [阶段清单](stages.tsv)按主案依赖关系排序。参见 [Paseo 九项核对](paseo.tsv)和 [G3 的同包复验](#g3-exit)。
+**G1、G1R、三家 G6a、Paseo G2a 首路径和 G3 当期要求通过。G2 首条真实协作与 G4 当期要求通过。G6b 的三家指定 L1 职责通过。[G5 的逐项观察](g5.tsv)已登记，临时库的具名决定待答。G7 准备并行，G6c 尚未开始。** [阶段清单](stages.tsv)按主案依赖关系排序。参见 [Paseo 九项核对](paseo.tsv)和 [G3 的同包复验](#g3-exit)。
 
 [G1 候选 d5667ee](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153) 在 [Node 18](d5667ee/18.20.8/) 和 [Node 24](d5667ee/24.14.0/) 各通过 135 项 SDK 测试、11 项判分器检查和 7 项来源检查，零跳过。包含断联后确认停止、同名新成员不能继承原结果的[失败后复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771)。[嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790443925)通过。两端包 `agentkernel-scheduler-0.2.0-g1.5.tgz` 的 SHA-256 均为 `1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446`。G1 仅签收主案第 5 节的当期要求。
 
@@ -446,3 +446,9 @@ G5 最新独立审查还提出接收后认领前崩溃、执行中重连、MCP �
 **P48 回调队列。** [G5.35](https://github.com/xxwtiancai/AgentKernel/actions/runs/52861789640)、[G5.36](https://github.com/xxwtiancai/AgentKernel/actions/runs/52862074886)、[G5.38](https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482197)均复用同一份原版输入、记录器和判分器，各六对交替顺序，逐例核验回调、上限、超时和错误。G5.36 补上饱和会话之后的轮转、授权前取消和过期水位。G5.38 补上缩容失败后的唤醒。[末组](1e7ddb8/p48/verdict.json)原生新增生产量为零。接入方 22 行，含绑定 16 行和配置 6 行。[完整成本](1e7ddb8/p48/cost.tsv)另列调度器实现。原生与接入七例合计冷耗时中位数 154.74 和 154.67 ms，热耗时 151.71 和 152.42 ms，均包含刻意等待的 150 ms。原生加载 TypeScript，包加载 JavaScript。没有减码或性能领先结论。
 
 **P59 独立文件信箱。** [首轮配对](https://github.com/xxwtiancai/AgentKernel/actions/runs/52862238028)在 G5.37 上完成六对，每侧每对五次正常、三次提交后中断。[结果](23cfcc9/p59/verdict.json)与[原始观察](23cfcc9/p59/observations.tar.gz)包含收件文件、读取、回信和损坏件隔离的核对。按[维护成本](23cfcc9/p59/cost.tsv)，A1 为 50 行，B 宿主侧 7 行加专用实现、类型与导出 160 行，共 167 行，增加 117 行。每八例进程耗时中位数 1.595 至 1.875 秒。保留负结果。A0 仍不可用。
+
+## G5 单项观察索引
+
+[g5.tsv](g5.tsv)保留 M10.1 至 M15.5 的 30 个子项与部分多证据行。状态限定在指定路径，不能据此计算 G8 完成率。G5.38 的[安装包检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279)使用摘要 `9e094860fb2953c8271399ea98b78b1cd1a9ca76e9f0732da4bf497103d79bf8`，通过 Node 18 和 24 的 SDK 233、251 项，SQLite 267、工作区 38、协议 81 和交付 6 项。归档只证明各自已列出的观察，需在同一最终构建复验。
+
+最早的阶段前置仍为 [G5 临时仓库审批](../../../../../tests/journey/README.md)。接收授权人明确决定前，禁止使用目标分支 delivery 的人工批准。策略分支和演示身份均无权代答。完成对应的真实操作回执及阶段复核后才能启动 G6c。此前可继续查验原版目录和无前置冲突的 G7 能力。

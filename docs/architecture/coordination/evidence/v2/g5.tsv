@@ -1,0 +1,36 @@
+编号	状态	已观察范围或待答项	代码	证据	Actions
+M10.1	E2 指定分支	客户端版本、已声明能力和拒绝后的单槽释放	packages/protocols/clients.js	1e7ddb8/24.14.0/protocols.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M10.2	E2 指定分支	命令进程、超时与继承管道关闭	packages/protocols/process.js	1e7ddb8/24.14.0/protocols.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M10.3	E4 指定分支	实际 Pi 和 OpenCode 各两轮、核对独立模型计量	packages/protocols/clients.js	997a3a4/duo/prior/trace.jsonl	https://github.com/xxwtiancai/AgentKernel/actions/runs/52859739931
+M10.3	E4 指定分支	Gemini CLI 经受管网关作一次真实队列决定	packages/protocols/clients.js	216e939/clients/gemini-qwen/observation.json	https://github.com/xxwtiancai/AgentKernel/actions/runs/52854589048
+M10.3	E2 指定分支	真实管道和 PTY。独立输入、提交、确认及退出	packages/protocols/terminal.js	1e7ddb8/24.14.0/protocols.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M10.4	E2 指定分支	ACP、A2A、MCP、CLI、回调的原操作与错误归属	packages/protocols/callback.js	1e7ddb8/24.14.0/protocols.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M10.5	E2 指定分支	已协商模式、撤权、未知类型与断流恢复	packages/protocols/mcp-wire.js	1e7ddb8/24.14.0/protocols.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M11.1	E2 指定分支	建树崩溃、原实例重试与脏工作树保留	packages/workspace/index.js	1e7ddb8/24.14.0/workspace.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M11.2	E2 指定分支	双作者同文件、候选选择和版本变更拒绝	packages/workspace/index.js	1e7ddb8/24.14.0/workspace.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M11.3	E2 指定分支	版本化引用和原始字节核对	packages/workspace/artifacts.js	1e7ddb8/24.14.0/workspace.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M11.4	E2 指定分支	临时库批次、单仓部分失败、过期授权、核对和回滚	packages/workspace/batch.js	1e7ddb8/24.14.0/workspace.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M11.4	受阻	review.md 仅限一次、delivery 临时分支。还没有具名人工决定	packages/store/flows.js	1e7ddb8/24.14.0/journey.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M11.5	E2 指定分支	独立存储、临时文件、上传回执丢失和大小限制	packages/workspace/artifacts.js	1e7ddb8/24.14.0/workspace.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M12.1	E1 指定分支	离线、重装和换代不会静默换机	packages/core/placement.js	1e7ddb8/24.14.0/sdk.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M12.2	E2 指定分支	OpenSSH 同机隔离网络，提交前后及在途断连	packages/protocols/ssh.js	a3605e3/ssh/verdict.json	https://github.com/xxwtiancai/AgentKernel/actions/runs/52855458869
+M12.2	E2 指定分支	不同 runner 的异步交付与提交后失联	packages/store/remote.js	a3605e3/remote/recovered/verdict.json	https://github.com/xxwtiancai/AgentKernel/actions/runs/52855458853
+M12.3	E2 指定分支	共享权威数据库下切换与丢确认，未证明异地双向实时切换	packages/store/handover.js	1e7ddb8/24.14.0/storage.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M12.4	E2 指定分支	临时隔离账号、只读应用、私有工作区、固定命令和配对代次	packages/protocols/ssh.js	a3605e3/ssh/controls.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52855458869
+M12.5	E2 指定分支	先查空、旧连接迟到与未完整观察绑定	packages/store/remote.js	1e7ddb8/24.14.0/storage.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M13.1	E2 指定分支	版本、字段约束及同轮屏障	packages/store/flows.js	1e7ddb8/24.14.0/storage.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M13.2	E2 指定分支	先到信号与已确认检查点只消费一次	packages/store/triggers.js	1e7ddb8/24.14.0/storage.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M13.3	E2 指定分支	重复发生号、时间回拨和漏跑	packages/store/triggers.js	1e7ddb8/24.14.0/storage.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M13.4	E2 指定分支	命令与监督时限分开，未启动命令零效果	packages/store/flow-runner.js	1e7ddb8/24.14.0/storage.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M13.5	E2 指定分支	嵌套路径、轮次、元素、待答号及已完成分支	packages/store/checkpoints.js	1e7ddb8/24.14.0/storage.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M14.1	E2 指定分支	操作权限、独立阻塞与并发认领	packages/store/board.js	1e7ddb8/24.14.0/storage.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M14.2	E2 指定分支	同会话评论增量和关闭后的续办限制	packages/protocols/board-http.js	1e7ddb8/24.14.0/protocols.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M14.3	E2 指定分支	版本变更后旧检查不再授权	packages/store/github.js	1e7ddb8/24.14.0/storage.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M14.3	E2 指定分支	并行作者、独立复核、自动策略和定点返工	packages/store/board.js	1e7ddb8/24.14.0/journey.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M14.4	E2 指定分支	GitHub 已关闭 PR 的只读导入与重放，无线上写入	packages/store/github.js	9ede878/github/observations.jsonl	https://github.com/xxwtiancai/AgentKernel/actions/runs/52856668679
+M14.5	E2 指定分支	追加评论、取消、旧回报和前置换版	packages/store/board.js	1e7ddb8/24.14.0/storage.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M15.1	E2 指定分支	独立复核所需输出版本与私信隔离	packages/store/context.js	1e7ddb8/24.14.0/storage.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M15.2	E2 指定分支	已压缩摘要仍保留未解问题与来源	packages/store/context.js	1e7ddb8/24.14.0/storage.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M15.3	E2 指定分支	作用域隔离、并发版本与删除	packages/store/context.js	1e7ddb8/24.14.0/storage.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M15.4	E2 指定分支	按任务、尝试和次序校验输出流	packages/store/context.js	1e7ddb8/24.14.0/storage.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
+M15.5	E2 指定分支	分叉独立性与撤权后禁止访问	packages/store/context.js	1e7ddb8/24.14.0/storage.tap	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482279
