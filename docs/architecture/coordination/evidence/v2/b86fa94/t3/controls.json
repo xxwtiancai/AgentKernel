@@ -1,0 +1,1 @@
+{"revision":"d162d2b47b5fcc405cb5aea78ade8af5dca27faf","protocol":"2026-07-28","rejected":["outside-delegation","child-as-parent","duplicate-name","deferred-as-proxy","direct-substitution","forge-unknown-as-absent","optional-registrations","lost-link","unknown-alias","foreign-alias"],"frozen":105}

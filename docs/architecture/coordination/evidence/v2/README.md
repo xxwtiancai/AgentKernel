@@ -394,3 +394,14 @@ G5 最新独立审查还提出接收后认领前崩溃、执行中重连、MCP �
 [afbbc53 的 13 项预检](https://github.com/xxwtiancai/AgentKernel/actions/runs/52855186395)包含在 [233 项存储检查](afbbc53/24.14.0/storage.tap)内。M13.4 分开记录子命令超时跳过、外层超时派发失败和无法确认停止。即使事件循环先阻塞到过期，实际 spawn 前仍复核期限。适用直接子进程，进程树的独立停止证明未覆盖。
 
 [a3605e3 的 OpenSSH](https://github.com/xxwtiancai/AgentKernel/actions/runs/52855458869)与[三节点异步传输](https://github.com/xxwtiancai/AgentKernel/actions/runs/52855458853)使用同包 G5.25，SHA-256 为 `40e33fa554620aec3f3a53a3c4ac287c713510411d48552eeec328b06b56ec7a`。SSH 一次正常、三次完成后断联，另有三次接收后未认领就中断和三次执行中被新连接观察。核对[原始写入](a3605e3/ssh/effects.jsonl)、[新增交错](a3605e3/ssh/race-effects.jsonl)与[判定](a3605e3/ssh/verdict.json)，十个任务分别写入一次。三节点组独立得到[四个原任务结果](a3605e3/remote/recovered/verdict.json)。未以单机 SSH 证明生产网络。
+
+## U01 原版可见性补查
+
+- [Orca 主版](https://github.com/xxwtiancai/AgentKernel/actions/runs/52855776827)使用原生目录及调用者条件函数，通过[判分器的 12 个反例](b86fa94/orca/controls.json)。[实测](b86fa94/orca/verdict.json)核对 30 条命令、326 个有序命令参数组合、两个隐藏声明、66 个 RPC 和 32 条能力声明。手机路由 11 个，队友与成员的子集分别为 21 和 7。
+- [T3 首轮](https://github.com/xxwtiancai/AgentKernel/actions/runs/52855776819)的[完整组](b86fa94/t3/full.json)在父线程只观察到 97 项，缺三个 `t3_widget_*`。临时目录测试显式提供原版功能开关解析结果后，[第二次](https://github.com/xxwtiancai/AgentKernel/actions/runs/52856668711)记录[完整组](9ede878/t3/full.json)中环境和继承值均为 false，显式请求和注册值为 true。[默认组](9ede878/t3/defaults.json)四者均为 false。冻结的 105 名称保持原样，完整组父、子、外部、链接调用方分别有 100、98、72、73 项。默认分别 96、94、68、69 项。另有 [23 个仅展示的名称](9ede878/t3/verdict.json)，不可据此认定可执行。
+
+两家均为固定源码配临时条件，不代表真实设备、账户、配对运行或动态搜索。U01 仍未关闭。U02 和 U03 的原始缺口保留。
+
+## G5 GitHub 只读观察
+
+[首轮](https://github.com/xxwtiancai/AgentKernel/actions/runs/52856368321)在[反例校验](cba88df/github/controls.tap.gz)阶段拒绝带毫秒的 UTC 时间。已增加整秒与毫秒的同值复验、非法日期拒绝、旧认领结算和本地状态分歧检查。[第二轮](https://github.com/xxwtiancai/AgentKernel/actions/runs/52856668679)通过[五项检查](9ede878/github/controls.tap)，用只读 GET 取得本仓两个已关闭的 PR、对应工单及三条评论。[观察记录](9ede878/github/observations.jsonl)核对头提交，重开后去重，零认领、零外发。未保存评论原文。独立普通工单的编辑、关单、乱序等输入为本地契约用例。真实平台外部写入仍无证据。[同包测试](https://github.com/xxwtiancai/AgentKernel/actions/runs/52856668672)为 G5.27，摘要 `d41ce8ad77b73228b0b220aa8c26e2b568651187e7415981439e6a7969472ad1`，[SQLite 253 项](9ede878/24.14.0/storage.tap)通过。

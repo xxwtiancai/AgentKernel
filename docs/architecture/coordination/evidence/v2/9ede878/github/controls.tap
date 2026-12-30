@@ -1,0 +1,15 @@
+(node:2467) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ M14.2 two transports and a replay after a rollback produce one native board assignment (13.298594ms)
+✔ M14.3 a new pull head invalidates the active run and an old green check (6.796972ms)
+✔ M14.5 close and comment are atomic, delayed or edited comments cannot reopen the issue (4.761407ms)
+✔ M14.4 cross-repository, incomplete, mismatched and unauthorized observations cannot create a card (3.420978ms)
+✔ M14.5 duplicate remote state cannot acknowledge a locally divergent card (2.929081ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 123.263577

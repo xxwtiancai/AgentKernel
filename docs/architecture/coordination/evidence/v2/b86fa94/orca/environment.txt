@@ -1,0 +1,29 @@
+b86fa94389245f51431c2d5a3d85c1f51e4886d6
+8a238481be32889e88b0c8c1abe4bb4049069fea
+3efcb0dbcdc013af8b4b098a7b71d618d60f7fde
+v24.16.0
+Linux 7.0.0-1020-azure x86_64 GNU/Linux
+7a269467b7649d85ebca6a56714916a5dedf0e86657dad521bed96eb9e16310e  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/native-catalog/grade.mjs
+83c9441bf36b5bbc496cbdee70e7ed629b46be2d4af57670b7afb88e5a9ba548  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/native-catalog/observe.mjs
+eb530127ee0b6cfa3e64098680a059c380e1dc4706705624b04c1b06b9dfe310  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/native-catalog/run.sh
+host/LICENSE: OK
+host/pnpm-lock.yaml: OK
+baseline/orca.md: OK
+baseline/orca-cli.tsv: OK
+b5b1b530b7cca6a7e07759c7552c29e248f4f1006de8e41f1b26992f451c38d8  host/src/cli/discovery/agent-context.ts
+828d9440a8b726dbac7ebebdde1147f0487475b663eedc3f3c9ad5edbd6f50af  host/src/cli/arguments/args.ts
+c4b3daee351371f80ffef66d2d72735a058e72627ae7585f21c7199e6f79aa37  host/src/cli/specs/orchestration-full-record-flag.ts
+395b30763d614a8cf972bcccdc554a99255fbf7199e6433986be32e0297bd26c  host/src/cli/specs/orchestration-gate-specs.ts
+fca10aa316b741e6880e03c755a4be83f2de39863c4dc76add3f617902e4ee13  host/src/cli/specs/orchestration-send-flags.ts
+8bc38ee9b94fa1d793a4312976817f5898d1765285bd9f05aec4cbfa34699bc3  host/src/cli/specs/orchestration-send-spec.ts
+d41312549f778aaca52545ce9eeb91e24f2a5e7c6e0b14346ad1820b8779ae38  host/src/cli/specs/orchestration-worker-specs.ts
+d956a66ca1850c875629bf2f4c007aa9938389f16ff64e2b2dd06641d6bc7fd8  host/src/cli/specs/orchestration.ts
+95996515dad2470cafd3235f099fde5d2bd0af1c5563eece6d3698589ef08676  host/src/main/runtime/rpc/callers/declared-rpc-callers.generated.ts
+df3dde924771bf8e0f7a8a4713b605a06a11722d4ef4fe1b8b008c9eea6cd7c3  host/src/main/runtime/rpc/callers/rpc-caller-scope.ts
+9d54e6f8089eb1776b52c4a623009ad17492ec9bc8b4d16fe0ac2cbdef6ce4e7  host/src/main/runtime/rpc/server/runtime-rpc-mobile-method-routing.ts
+a65d77852e4641843072904dab7c8a084f3636b845ff4187927ff526f1ed8d78  host/src/main/bots/team-share/teammate-rules.ts
+a9de1446797901bd417842d5d808c00d7314c2586917adf2a797280e85ac9720  host/src/shared/rpc-contract/rpc-params-catalog.generated.ts
+92909bd375aa4950a3fa8532bb426c71dce5a9ceffd9984ec84e1e3fa6f2bce8  host/src/shared/orchestration/orchestration-rpc-contract.ts
+09c6ac8c9d35e426327ebb9089b85beebb507d707f77e2da79e977a5ec769335  host/src/shared/orchestration/orchestration-runtime-capabilities.ts
+dfdb2edb9774f5e979917fa70b8839e6bbfddf68e57c50b50477423b18d29660  node_modules/.package-lock.json
+7dfee2c9e580d1199e7aeec549a1cd008677bd32fcbafac830e293d16b584d43  catalog.cjs

@@ -1,0 +1,4 @@
+cba88dfc85db88b240d92af6017daa52bf7a108d
+v24.14.0
+gh version 2.106.0 (2026-11-25)
+https://github.com/cli/cli/releases/tag/v2.106.0

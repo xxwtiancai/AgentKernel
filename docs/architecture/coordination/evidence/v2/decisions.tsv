@@ -167,3 +167,7 @@ ts	phase	decision	why	evidence	result
 2026-12-30T22:45:34Z	G5	M13.4 外层期限要在实际启动前复核	定时器运行前可能已过期	https://github.com/xxwtiancai/AgentKernel/actions/runs/52855186395	afbbc53 13 项预检
 2026-12-30T22:45:34Z	G5	M12 认领前和执行中重连	绑定真实任务，查询不能代替派发	https://github.com/xxwtiancai/AgentKernel/actions/runs/52855458869	a3605e3 10 个任务共 10 次写入
 2026-12-30T22:45:34Z	G5	M12 三节点同包复核	跨机器异步与同机 SSH 分开	https://github.com/xxwtiancai/AgentKernel/actions/runs/52855458853	a3605e3 4 个任务回执
+2026-12-30T22:54:59Z	U01	主版 Orca 调用者条件	分开声明与临时调用者可见性	https://github.com/xxwtiancai/AgentKernel/actions/runs/52855776827	b86fa94 30 命令 66 RPC
+2026-12-30T22:54:59Z	U01	保留 T3 工具集与冻结条件的差异	小组件未进入父线程目录	https://github.com/xxwtiancai/AgentKernel/actions/runs/52855776819	b86fa94 原始差异三项
+2026-12-30T22:54:59Z	U01	明确提供原生功能开关并记录注册值	逐项验证原 105 个名称，不删条件	https://github.com/xxwtiancai/AgentKernel/actions/runs/52856668711	9ede878 构造条件下差异为零
+2026-12-30T22:54:59Z	G5	M14.4 只读消费工单与拉取请求	真实记录重放不派发、不回复	https://github.com/xxwtiancai/AgentKernel/actions/runs/52856668679	9ede878 两个已关闭 PR，三条评论

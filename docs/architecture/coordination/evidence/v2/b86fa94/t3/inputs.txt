@@ -1,0 +1,41 @@
+b86fa94389245f51431c2d5a3d85c1f51e4886d6
+d162d2b47b5fcc405cb5aea78ade8af5dca27faf
+v26.15.1
+11.21.3
+Linux 7.0.0-1020-azure x86_64 GNU/Linux
+dbf928e1e78f6127de1af0a51370f6b5bc4ae6a504af1661c567209906b55f7d  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/native-catalog/judge.mjs
+dc7d04337369404820a2147fda2a2d97a030302c9916f4f11eab12cdd9b3eb9f  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/native-catalog/observe.ts
+e7bdcb87f04c2133fd8f034c4f9a875db1ccd16b7606dada565b44f9cb73feb2  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/native-catalog/run.sh
+1052896be2d04845d6244dd43e7d893a99eff83a13eb3fa8d80137bd8cd92b59  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/native-catalog/../../../docs/architecture/coordination/coverage/t3code/tools.tsv
+e0569424aa506e0ef07d68fa0ba417c0edcd08ac1c59ac2fd3a83d867d432511  pnpm-lock.yaml
+b884cf1a6ecd49b1378b04b399a45460d742c82dcf0b0031cb6b497f5a8a713b  pnpm-workspace.yaml
+935d8f2af0c703f9c39517ee57cc4930b19d02d533be930b63f0e82f93614b43  LICENSE
+6ad1260e032768c8bf5c964dfed4e0bba1be4e04f93c298ab8ee028ffd31330a  apps/server/src/provider/AgentContextBudget.test.ts
+c9516c625cdd473866939393870db2cbfcc36f82c3d6a9283f4218f5ff8e11d9  apps/server/src/mcp/McpHttpServer.ts
+6ee8afa7bb31a331b3a4042d6f6144f34c2082f11ee2c6fc84f48a6c4f030cdc  apps/server/src/mcp/McpInvocationContext.ts
+4aa82ded6301042f6faf87795c02294d5d2b6dc2a77d1850a842a4778c75ca28  apps/server/src/mcp/McpToolExposure.ts
+afe53c1540c27a6eeca2fc51ec927297c4456eff4c49f58e92723a63183f0ef4  apps/server/src/mcp/toolkits/attachment/tools.ts
+4e421fda42c564f7fb44892588ef703be9887217a4cc8254c0f0cdfe410342f3  apps/server/src/mcp/toolkits/device/tools.ts
+a52b16474b71e6bda649383af8dfbba759082727657db2625fef16ee744ce7df  apps/server/src/mcp/toolkits/environment/tools.ts
+9caf9bab84ca20c07b594b1c0c9ae04c4580f8154b9e18d9236eb3eddc8bbcd5  apps/server/src/mcp/toolkits/feedback/tools.ts
+82a32b4cbaa251b0deb757b143c86c90e3bd4dcf730bc4677a21b3de0bf94c2d  apps/server/src/mcp/toolkits/homeWidgets/tools.ts
+242a6f946c5997bdb72c248c087e9ceb451051ead3090575a7a3794bf106bea4  apps/server/src/mcp/toolkits/html/tools.ts
+d8c2846a619f0e75a15b1c3eea7d276fa0909894cbc9580f5e9d53f01eb0f89f  apps/server/src/mcp/toolkits/issues/tools.ts
+42a8299a5b5ca96296d16b3c8262d390fe751213a4861018ef90ff0a530e5973  apps/server/src/mcp/toolkits/message/tools.ts
+4dde9c4014f88bfd409f5cb2bb8a7b31d0778ab05670b0b6e36c89e07c64f5ba  apps/server/src/mcp/toolkits/orchestrator/tools.ts
+363c95c6980b34d979e03948d3fe59ec30f5026010cd906c3abb3c085b806cf1  apps/server/src/mcp/toolkits/preview/tools.ts
+6bb3e0c9883ef463d4c57ae385cd7b84ca197c7f1a56275f8330efe7a70438f8  apps/server/src/mcp/toolkits/previewControls/tools.ts
+cc3bf2d55c17aa3866e12e5bfb73a124543eaa574c4883acc2daa9501cd1f9dc  apps/server/src/mcp/toolkits/project/tools.ts
+4052cd9c4209de189546026127b9f355c94cb0d631f646e865928d6768c87cc7  apps/server/src/mcp/toolkits/pullRequests/tools.ts
+ab3a63e5f6c09cf565f77629cdf39bc3ff310a3e384a33e78ebd075e3f684f2f  apps/server/src/mcp/toolkits/theme/tools.ts
+dc08b87989e4ab97c3646a24d8b801d2cee44bbe8544c7959c50dcc285d9cfbf  apps/server/src/mcp/toolkits/thread/tools.ts
+1d5c6dbb365bc31bed17a4de236ac631c9a021e40d7a6416866e9619a3f37ea5  apps/server/src/mcp/toolkits/toolSearch/tools.ts
+e1b6eb8fa8c8a9f73ed901a6392ebce98dd3e3a1aca11c4d2f2ed74ef0032ca3  apps/server/src/mcp/toolkits/workflow/tools.ts
+235d36575dec07347b34ae421d4b01213cd5fb9cb95a065799c4f381f4ae5509  apps/server/src/mcp/toolkits/worktree/tools.ts
+347508a6f194eede4e8e733d26b1b3902d25006077453f7422d1c8dfdd540c6d  packages/shared/src/FeatureFlags.ts
+ac484c56198986084f230ac44b687d8fc777e194d6702e84c94d72388212c670  packages/shared/src/t3McpToolPresentation.ts
+287a197ca111864239569157e96b883577053ac523f6ed2cb50bdf4029b5f6af  packages/provider-core/src/server/mcpSession.ts
+/home/runner/work/AgentKernel/AgentKernel/integrations/t3code/native-catalog/../../../docs/architecture/coordination/coverage/t3code/tools.tsv: OK
+LICENSE: OK
+12.26.0
+cf8944ae90b9e8bd60bd72ef690cf3052656fd3623c196ac4604355ef3de226f  apps/server/src/provider/U01Catalog.test.ts

@@ -1,0 +1,1 @@
+{"scope":"M08.4 SQLite queue bound","version":"v24.14.0","sharedWriters":2,"fillMs":13189.839047,"elapsedMs":13391.750262,"memoryLimit":10737418240,"maxRSSKiB":115632,"rejection":{"name":"RangeError","code":"queue_full","limit":10000},"queued":10000,"reserved":1,"lastOrder":10002}
