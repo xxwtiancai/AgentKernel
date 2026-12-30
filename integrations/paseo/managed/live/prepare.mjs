@@ -1,10 +1,9 @@
-import { randomUUID } from "node:crypto";
-import { cpSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { settingsRpc } from "@getpaseo/plugin";
 
-const directory = process.argv[2];
-mkdirSync(directory);
-cpSync(new URL("../plugin", import.meta.url), directory, { recursive: true });
-mkdirSync(join(directory, "server"));
-writeFileSync(join(directory, "server", "installation.ts"),
-  'export const installation = "' + randomUUID() + '";\n', { flag: "wx" });
+export async function activate(admin, pluginId) {
+  const { reset } = settingsRpc("installation");
+  const response = await admin.invokePluginRpc(pluginId, reset.name, { revision: "missing" });
+  const result = reset.output.parse(response);
+  if (result.status !== "saved" || !result.values?.id) throw new Error("Activation failed");
+  return result.values;
+}

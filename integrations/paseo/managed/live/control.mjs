@@ -7,7 +7,9 @@ import { DatabaseSync } from "node:sqlite";
 import { createMemoryDeviceKeyStore, generateDeviceKeypair } from "@getpaseo/client";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { CLIENT_CAPS } from "@getpaseo/protocol/client-capabilities";
+import { settingsRpc } from "@getpaseo/plugin";
 import { WebSocket } from "ws";
+import { activate } from "./prepare.mjs";
 
 const [, , plugin, replacement, cwd, file] = process.argv;
 const home = process.env.HOME;
@@ -97,6 +99,7 @@ async function observe() {
   await admin.patchDaemonConfig({ pluginsEnabled: true });
   assert.equal((await admin.installDirectoryPlugin(plugin)).status, "running");
   await admin.setAccessPolicy({ mode: "protected" });
+  const firstInstallation = await activate(admin, pluginId);
   const invite = await admin.createAccessInvitation({
     targetKind: "new_account", targetLabel: "Operator", targetPermissions: permissions,
   });
@@ -192,8 +195,33 @@ async function observe() {
   await admin.enablePlugin(pluginId);
   assert.equal((await command(user, { ...old, op: "inspect" })).status, "ready");
   await admin.removePlugin(pluginId);
-  assert.equal((await admin.installDirectoryPlugin(replacement)).status, "running");
+  assert.equal((await admin.installDirectoryPlugin(plugin)).status, "running");
+  await assert.rejects(command(user, old), /Inactive installation/);
+  denied.push("inactive");
+  await assert.rejects(activate(user, pluginId), { code: "access_denied" });
+  denied.push("operator-activation");
+  const settings = settingsRpc("installation");
+  const replayed = await admin.invokePluginRpc(pluginId, settings.write.name,
+    { revision: "missing", values: firstInstallation });
+  assert.equal(replayed.status, "invalid");
+  denied.push("restored-generation");
+  const secondInstallation = await activate(admin, pluginId);
+  assert.notEqual(secondInstallation.id, firstInstallation.id);
   await assert.rejects(command(user, old), /Unrecognized operation/);
+  denied.push("same-directory");
+  const fresh = await command(user, { ...input, key: "park" });
+  assert.notEqual(fresh.task, old.task);
+  assert.equal(fresh.decision, "applied");
+  assert.equal(fresh.status, "ready");
+  await admin.reloadPlugin(pluginId);
+  assert.equal((await command(user, { ...old, op: "inspect", task: fresh.task })).status, "ready");
+  await assert.rejects(command(user, old), /Unrecognized operation/);
+  await admin.removePlugin(pluginId);
+  assert.equal((await admin.installDirectoryPlugin(replacement)).status, "running");
+  const thirdInstallation = await activate(admin, pluginId);
+  assert.equal(new Set([firstInstallation.id, secondInstallation.id, thirdInstallation.id]).size, 3);
+  await assert.rejects(command(user, old), /Unrecognized operation/);
+  await assert.rejects(command(user, { ...old, task: fresh.task }), /Unrecognized operation/);
   denied.push("previous-installation");
   assert.equal(await schedule(user, b), "active");
   await shutdown();
@@ -203,6 +231,11 @@ async function observe() {
   const db = new DatabaseSync(join(home, "plugin-data", pluginId, "delegations.sqlite"), { readOnly: true });
   const states = db.prepare("SELECT data FROM agentkernel_v2").all().map(row => JSON.parse(row.data).domain.graph);
   db.close();
+  for (const task of [old.task, fresh.task]) {
+    const preserved = states.find(s => s.tasks[0].id === task);
+    assert.equal(preserved.tasks[0].status, "ready");
+    assert.deepEqual(preserved.attempts, []);
+  }
   const stored = states.map(state => {
     assert.equal(state.tasks.length, 1);
     assert.equal(state.tasks[0].owner, accountId);

@@ -8,13 +8,22 @@ The [judge](judge.mjs) checks deliberate failures before the host run.
 
 ## HP13 and HP14
 
-The operator issues a fresh directory with [prepare.mjs](prepare.mjs) for
-each installation. It copies the [server contribution](../plugin/index.server.ts)
-and creates its installation ID. Install the verified kernel tarball in that
-directory. Keep the same directory on reload and restart. Preparing a new
-directory creates a new generation even when the plugin ID is reused.
-Paseo retains the previous SQLite file. Reusing an old directory also reuses
-its generation, so do not restore it as an independent installation.
+Install the verified kernel tarball beside the [server contribution](../plugin/index.server.ts).
+After installing the plugin, the administrator calls
+[`activate(admin, pluginId)`](prepare.mjs) once. This uses Paseo's
+host settings reset RPC, which requires `daemon.manage`. The plugin
+rejects commands until the administrator saves the new installation ID.
+The schedule operator does not receive administrative permissions.
+
+Paseo [retains host settings across reload and disable](https://github.com/getpaseo/paseo/blob/45e16b0b7e6ab5f51d3eb2784b25d0cab395990c/packages/server/src/server/plugins/settings.e2e.test.ts#L170-L183).
+On removal, [the host deletes the settings](https://github.com/getpaseo/paseo/blob/45e16b0b7e6ab5f51d3eb2784b25d0cab395990c/packages/server/src/server/plugins/index.ts#L877-L901)
+and keeps the plugin data directory. When settings are missing, the
+plugin generates a fresh ID before it serves requests. It rejects an
+attempt to write a previous ID through the settings API. Copying the old
+SQLite file or reinstalling the same code cannot reactivate a previous
+handle. Administrators must not restore an old settings file from backup.
+This test covers completed removal through the host API. It does not
+establish recovery after the host fails partway through removal.
 
 The owner enables the plugin and invites an operator with workspace read
 and automation management permissions. The operator authenticates with a
@@ -35,9 +44,12 @@ leaves an unresolved operation for reconciliation.
 The [controller](control.mjs) checks the handle after reconnect, plugin
 reload and daemon restart. It revokes the operator's automation permission,
 checks that the subscription closes, and verifies rejection through both
-native and plugin routes. It also tries another account, a disabled plugin
-and a fresh installation. After shutdown the controller reads the schedule
-files, pause-call log and plugin database independently.
+native and plugin routes. It also tries another account and a disabled
+plugin. It removes and reinstalls the original directory, then repeats
+the installation from a different directory. A new submission with the
+same business key gets a distinct handle. After shutdown the controller
+checks the schedule files and pause-call log. It reads both retained
+pending records from SQLite and confirms neither received an attempt.
 
 A0 supports direct schedule control. The durable task and recovery contract
 requires an expanded A1 comparison before any maintenance claim. This case

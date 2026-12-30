@@ -20,6 +20,9 @@ cd "$work/source"
 1fa595f9a29cccd55131f755511d84261b7511b73cacee78c0f85d7f48ff4223  daemon-worker.ts
 9e5c67047c0b054cb2f58a0d273122cf056a392901a533103464b11353f9ae0b  daemon-worker-main.ts
 65a490db0c6c8c145c164e9e868f053036f0526a40944b967a6e5de264cf0d1d  bootstrap.ts
+3527c0135ff1c721c21105c849d43965bd53af89bef3e402469a10831a766075  plugins/index.ts
+8bb627c0d7ca0c05e5dd86b3600f520026e1b3f51501506f05c82f25e908a67c  plugins/settings/index.ts
+51003e8d46a1245c714af2f45f42161064b9151518dbd289ca8492121947a578  plugins/plugin-process-protocol.ts
 1b1b8ded1b142b7a9d89a876392499ea857a90af9ca60f687aa4c0b7e37daa84  schedule/service.ts
 e0183c9c7bba0809643dd0c56817eb241d79fdf6c0983320bc2437a15721e411  session/schedule/schedule-session.ts
 HASHES
@@ -29,17 +32,18 @@ timeout 20m npm ci --ignore-scripts --no-fund --no-audit --include-workspace-roo
   --workspace=@getpaseo/server --workspace=@getpaseo/cli --workspace=@getpaseo/builtin-plugins
 timeout 10m npm run build:server-deps
 for name in original replacement; do
-  node "$here/prepare.mjs" "$work/$name"
+  cp -R "$here/../plugin" "$work/$name"
   (
     cd "$work/$name"
     printf '%s\n' '{"private":true,"type":"module"}' > package.json
     npm install --offline --ignore-scripts --no-fund --no-audit --no-save "$KERNEL_TGZ"
-    sha256sum server/installation.ts >> "$OUT/inputs.txt"
+    sha256sum index.server.ts paseo-plugin.json >> "$OUT/inputs.txt"
   )
 done
 
 cd packages/server
 cp "$here/control.mjs" ./ak-control.mjs
+cp "$here/prepare.mjs" .
 node --input-type=module <<'JS'
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";

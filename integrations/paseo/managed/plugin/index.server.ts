@@ -1,12 +1,11 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { defineRpc, defineSubscription } from "@getpaseo/plugin";
+import { defineRpc, defineSettings, defineSubscription } from "@getpaseo/plugin";
 import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin/server";
 import { z } from "zod";
 import { openStore, transaction } from "agentkernel-scheduler/sqlite";
 import type { DomainEvent, Facts } from "agentkernel-scheduler/v2";
-import { installation } from "./server/installation";
 
 const key = z.string().min(1).max(128);
 const scopeKey = { key, task: z.string().length(64) };
@@ -39,7 +38,26 @@ function verify(ctx: PluginHandlerContext) {
   return ctx.account.id;
 }
 
-export default function contribute(server: PluginServerContext) {
+export default async function contribute(server: PluginServerContext) {
+  let issued: string | undefined;
+  const settings = server.registerSettings(defineSettings({
+    id: "installation", scope: "host", version: 1,
+    schema: z.object({
+      id: z.string().uuid().default(() => issued ?? randomUUID()).refine(id => !issued || id === issued),
+    }).strict(),
+  }));
+  const initial = await settings.read();
+  if (initial.status !== "ready") throw new Error("Invalid installation settings");
+  const installation = initial.values.id;
+  issued = installation;
+
+  async function requireActivation() {
+    const current = await settings.read();
+    if (current.status !== "ready" || current.revision === "missing" || current.values.id !== installation) {
+      throw new Error("Inactive installation");
+    }
+  }
+
   const path = join(server.dataDir, "delegations.sqlite");
   const db = new DatabaseSync(path);
   db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL");
@@ -47,6 +65,7 @@ export default function contribute(server: PluginServerContext) {
 
   async function operate(input: z.infer<typeof control.input>, ctx: PluginHandlerContext) {
     const owner = verify(ctx);
+    await requireActivation();
     const task = createHash("sha256")
       .update(JSON.stringify([server.host.id, installation, owner, input.key])).digest("hex");
     if (input.op !== "submit" && input.task !== task) throw new Error("Unrecognized operation");
@@ -74,6 +93,7 @@ export default function contribute(server: PluginServerContext) {
       if (!scheduleId) throw new Error("Missing delegation");
       const schedule = await ctx.paseo.schedules.inspect(scheduleId);
       if (schedule.id !== scheduleId) throw new Error("Wrong schedule");
+      await requireActivation();
       if (input.op === "submit") {
         const result = apply("register", owner, {
           kind: "submit", to: target, input: scheduleId, lane: task, task, after: [],

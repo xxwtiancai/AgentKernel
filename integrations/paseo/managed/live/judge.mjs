@@ -9,11 +9,12 @@ const expected = {
   submissions: ["applied", "duplicate", "conflict"],
   recovered: ["ready", "ready", "ready"],
   terminal: ["succeeded", "succeeded", "cancelled"],
-  denied: ["native", "plugin", "other-account", "disabled", "previous-installation"],
+  denied: ["native", "plugin", "other-account", "disabled", "inactive",
+    "operator-activation", "restored-generation", "same-directory", "previous-installation"],
   subscriptionClosed: true,
   nativeWrites: 1,
   managedWrites: 1,
-  stored: ["cancelled", "ready", "succeeded"],
+  stored: ["cancelled", "ready", "ready", "succeeded"],
 };
 
 function judge(row) {
