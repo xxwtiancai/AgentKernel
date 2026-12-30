@@ -46,6 +46,41 @@ reopen. Once the host accepts the cutover, supply its new generation on
 every command and claim. Handles opened before cutover remain stale
 even after rollback.
 
+## Protect a live migrated writer
+
+With a single writer, the supplied opening mark anchors the connection.
+Before `apply`, `claim` or `recover`, the driver checks its last committed
+snapshot and late-report history inside the SQLite write transaction.
+The connection stores only a private revision and digest in a temporary
+table. Rolling back a host transaction also rolls back that position.
+An unexpected replacement, including a changed snapshot at the same
+revision, raises a conflict. This adds a full snapshot and history check
+to each migrated write. Formats 1 and 2 keep their original write path.
+
+If other connections can advance the domain, supply a synchronous,
+read-only `getWatermark` callback in addition to the initial mark.
+
+```js
+const writer = openStore(db, "build", {
+  watermark: current,
+  getWatermark: () => trustedPositions.get("build"),
+});
+```
+
+The host owns `trustedPositions`. Maintain it outside the restore boundary.
+Do not read the expected value from the database being checked. The
+callback runs under the write lock, so use already available local facts.
+Return the latest independently verified mark. Missing evidence blocks
+writes. After each commit, advance the independent authority before
+the next operation. With this callback, perform one store operation per
+outer transaction. Reopen against fresh evidence when a peer appends
+late history without advancing the graph revision.
+
+A local handle cannot detect an unseen peer commit already erased by
+a restore. Without independent current evidence, fence all other
+writers and prohibit live database replacement. Revalidate ownership
+at the external execution boundary before acting on a previous claim.
+
 A repeated migration ID and command return the same committed watermark.
 A changed request under the same operation ID or a stale expected mark
 raises an error with code `conflict`. Read the authoritative position

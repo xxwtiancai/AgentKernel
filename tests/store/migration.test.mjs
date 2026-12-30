@@ -168,7 +168,7 @@ function currentWriter(t) {
   const { watermark } = backupStore(db, scope, facts(1));
   const current = migrateStore(db, { kind: "upgrade", id: "cutover", expected: watermark }, transfer(1));
   const other = open();
-  const row = () => other.prepare("SELECT revision, data FROM agentkernel_v2 WHERE scope=?").get(scope);
+  const row = () => ({ ...other.prepare("SELECT revision, data FROM agentkernel_v2 WHERE scope=?").get(scope) });
   const install = snapshot => {
     assert.equal(other.prepare("UPDATE agentkernel_v2 SET revision=?, data=? WHERE scope=?")
       .run(snapshot.revision, snapshot.data, scope).changes, 1);
@@ -228,4 +228,20 @@ test("F16 host savepoints follow the outer transaction on a migrated live handle
   db.exec("COMMIT");
   assert.deepEqual(writer.read().graph.tasks.map(task => task.id), ["A", "D"]);
   assert.equal(writer.claim(action, facts(2)).state, "inflight");
+});
+
+test("F16 rolling back a late report alone invalidates the writer even at the same revision", t => {
+  const { writer, open, action } = currentWriter(t);
+  const { attempt, grant } = writer.claim(action, facts(2)).intent;
+  writer.apply(event("ack", { kind: "receipt", action, evidence: "accepted" }), facts(2));
+  writer.apply(event("stop", { kind: "stop", task: "A", epoch: 0 }, "owner"), facts(2, "owner"));
+  const revision = writer.read().graph.revision;
+  const late = event("late", { kind: "report", attempt, grant, outcome: "succeeded", result: "after stop" }, "W");
+  assert.equal(writer.apply(late, facts(2, "W")).outcome, "stale");
+  assert.equal(writer.read().graph.revision, revision);
+  assert.equal(writer.history(facts(2)).length, 1);
+  const peer = open();
+  assert.equal(peer.prepare("DELETE FROM agentkernel_late WHERE scope=?").run(scope).changes, 1);
+  assert.throws(() => writer.apply(late, facts(2, "W")), { code: "conflict" });
+  assert.equal(peer.prepare("SELECT count(*) AS n FROM agentkernel_late WHERE scope=?").get(scope).n, 0);
 });

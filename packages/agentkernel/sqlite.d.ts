@@ -33,6 +33,8 @@ export interface SQLiteOptions {
   readonly pool?: { readonly id: string; readonly capacity: number }
   /** The latest independently verified position of a migrated host scope. */
   readonly watermark?: StoreWatermark
+  /** Synchronous independent authority for migrated stores shared with another writer. */
+  readonly getWatermark?: () => StoreWatermark
 }
 export declare function transaction<T>(db: Pick<Connection, "exec" | "isTransaction">,
   write: () => T & (Extract<T, PromiseLike<unknown>> extends never ? unknown : never)): T
