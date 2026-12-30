@@ -9,7 +9,13 @@ interface AllocationOwner {
 export interface AllocationIdentity extends AllocationOwner {
   readonly authorized: boolean
 }
-export interface AllocationRequest extends Omit<WorkCandidate, "order">, AllocationOwner {}
+export interface AllocationRequest extends Omit<WorkCandidate, "order" | "deferred">, AllocationOwner {
+  readonly turnPool?: string
+}
+export interface AllocationQueueFullError extends RangeError {
+  readonly code: "queue_full"
+  readonly limit: 10000
+}
 export interface AllocationCycle {
   readonly id: string
   readonly budget: number
@@ -42,6 +48,7 @@ export interface AllocationState {
   readonly queued: readonly (WorkCandidate & AllocationRequest)[]
   readonly held: readonly {
     readonly grant: AllocationGrant
+    readonly parkedFor?: string
     readonly phase: "reserved" | "inflight" | "running" | "unknown"
   }[]
 }
@@ -52,6 +59,8 @@ export interface Allocator {
   step(cycle: AllocationCycle, nowMs: number, accept?: (grant: AllocationGrant) => boolean,
     blocked?: readonly { readonly id: string; readonly code: string }[]): AllocationStep
   claim(grant: AllocationGrant, nowMs: number, identity: AllocationIdentity): boolean
+  park(grant: AllocationGrant, wait: { readonly child: AllocationRequest; readonly turnReleased: true },
+    identity: AllocationIdentity): boolean
   observe(grant: AllocationGrant, evidence: "running" | "unknown" | "not-started" | "exited",
     identity: AllocationIdentity): boolean
   read(): AllocationState

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { fork } from "node:child_process";
+import { fork, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -334,4 +334,30 @@ test("TC02 temporary restrictions are checked before ranking and can be lifted b
   assert.equal(available.grant.request.scope, "B");
   assert.equal(queue.observe(available.grant, "not-started", owner("B")), true);
   assert.equal(queue.step(cycle("again"), 2).grant.request.scope, "A");
+});
+
+test("F08 reopening a cycle predating B cannot reset B's already earned place", t => {
+  const { open, trace } = setup(t);
+  let queue = open();
+  queue.configure(1, pools());
+  for (let i = 1; i <= 4; i++) queue.enqueue(request("A", String(i)));
+  const cycles = ["old", "new", "old", "new"];
+  for (const [i, name] of cycles.entries()) {
+    if (i === 1) queue.enqueue(request("B", "1"));
+    queue.close();
+    queue = open();
+    const { grant } = queue.step(cycle(name, 2), i);
+    const { scope, id } = grant.request;
+    const actor = owner(scope, id.slice(1));
+    assert.equal(queue.claim(grant, i, actor), true);
+    const child = spawnSync(process.execPath, ["--input-type=module", "-e", `
+      import { appendFileSync } from "node:fs";
+      appendFileSync(process.argv[1], process.argv[2] + "\\n", { flush: true });
+    `, trace, id], { timeout: 3000 });
+    assert.equal(child.status, 0);
+    assert.equal(queue.observe(grant, "exited", actor), true);
+  }
+  assert.deepEqual(readFileSync(trace, "utf8").trim().split("\n"), ["A1", "A2", "A3", "B1"]);
+  assert.equal(queue.step(cycle("old", 2), 4).status, "replay");
+  assert.equal(queue.step(cycle("new", 2), 4).status, "replay");
 });

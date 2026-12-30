@@ -49,6 +49,7 @@ jobs:
           git diff --binary "$base" HEAD -- packages package.json > "$evidence/production.patch"
           cp -R tests/sdk "$RUNNER_TEMP/app/"
           cp -R tests/store "$RUNNER_TEMP/app/"
+          cp -R tests/pressure "$RUNNER_TEMP/app/"
           cp tests/origin/managed.mjs "$RUNNER_TEMP/app/origin/"
           cp tests/origin/t3-pressure*.mjs "$RUNNER_TEMP/app/origin/"
           cp -R tests/origin/g4 "$RUNNER_TEMP/app/origin/"
@@ -125,6 +126,14 @@ jobs:
             console.log(db.prepare("select sqlite_version() as sqlite").get());
             db.close()' | tee "$RUNNER_TEMP/evidence/sqlite-version.txt"
           node --test --test-timeout=30000 store/*.test.mjs | tee "$RUNNER_TEMP/evidence/storage.tap"
+      - name: Verify queue backpressure at the frozen 10000-task boundary
+        if: matrix.node == '24.14.0'
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/app"
+          /usr/bin/time -o "$RUNNER_TEMP/evidence/queue.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
+            timeout -k 5s 595s node pressure/queue-bound.mjs | tee "$RUNNER_TEMP/evidence/queue.json"
       - name: Check SQLite source and run the typed consumer against the installed archive
         if: always() && matrix.node == '24.14.0'
         shell: bash

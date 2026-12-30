@@ -20,6 +20,7 @@ function validate(input, pools) {
     id(item.tenant);
     id(item.parent);
     if (item.blocked !== undefined) id(item.blocked);
+    if (item.deferred !== undefined && typeof item.deferred !== "boolean") throw new TypeError("Invalid watermark flag");
     if (item.manual !== undefined && typeof item.manual !== "boolean") throw new TypeError("Invalid manual flag");
     if (item.priority !== undefined && !Number.isSafeInteger(item.priority)) throw new RangeError("Invalid priority");
     amount(item.order);
@@ -89,7 +90,7 @@ export function selectWork(candidates, pools, options) {
   const eligible = ordered.filter(item => !reasons.has(item.id));
   const fair = policy === "fair";
   const previous = new Map(priorWait.map(w => [w.id, w.remaining]));
-  const round = new Set(eligible.map(item => item.tenant)).size;
+  const round = new Set(eligible.filter(item => !item.deferred).map(item => item.tenant)).size;
   const waiting = [];
   /** @type {Map<string, { id: string, units: number }>} */
   const protectedUnits = new Map();
@@ -100,13 +101,17 @@ export function selectWork(candidates, pools, options) {
     const finite = item.needs.filter(n => limits.get(n.pool)?.capacity !== null);
     if (finite.length < 2 && !finite.some(n => n.units > 1)) continue;
     const left = previous.get(item.id);
-    if (left === undefined && !blocked) continue;
+    if (left === undefined && (!blocked || item.deferred)) continue;
     const remaining = left ?? round;
-    waiting.push({ id: item.id, remaining });
+    waiting.push({ id: item.id, remaining: item.deferred ? remaining : Math.max(0, remaining - 1) });
     if (remaining || finite.some(n => protectedUnits.has(n.pool))) continue;
     for (const { pool, units } of finite) protectedUnits.set(pool, { id: item.id, units });
   }
   const choices = eligible.filter(item => {
+    if (item.deferred) {
+      reasons.set(item.id, { id: item.id, code: "after_watermark" });
+      return false;
+    }
     if (requested !== undefined && requested !== item.id) return false;
     if (!protectedUnits.size) return true;
     for (const { pool, units } of item.needs) {
@@ -120,11 +125,12 @@ export function selectWork(candidates, pools, options) {
     return true;
   });
   if (!choices.length) return { cursor, reasons: [...reasons.values()] };
-  const tenants = rotation(cursor.tenants, eligible.map(item => item.tenant));
+  const rotationMembers = ordered.filter(item => item.deferred || !reasons.has(item.id));
+  const tenants = rotation(cursor.tenants, rotationMembers.map(item => item.tenant));
   const available = new Set(choices.map(item => item.tenant));
   const tenant = [...tenants].find(t => available.has(t));
   const prior = cursor.parents.find(p => p.tenant === tenant);
-  const parents = rotation(prior?.order, eligible.filter(c => c.tenant === tenant).map(c => c.parent));
+  const parents = rotation(prior?.order, rotationMembers.filter(c => c.tenant === tenant).map(c => c.parent));
   const ready = new Set(choices.filter(c => c.tenant === tenant).map(c => c.parent));
   const parent = [...parents].find(p => ready.has(p));
   const lane = fair ? choices.filter(c => c.tenant === tenant && c.parent === parent) : choices;
@@ -141,14 +147,12 @@ export function selectWork(candidates, pools, options) {
   const result = { selected: chosen.id, reasons: [...reasons.values()] };
   if (!fair) return { ...result, cursor };
   const updated = cursor.parents.filter(p => tenants.has(p.tenant) && p.tenant !== chosen.tenant);
-  const old = cursor.parents.find(p => p.tenant === chosen.tenant);
-  const order = rotation(old?.order, eligible.filter(c => c.tenant === chosen.tenant).map(c => c.parent));
-  const used = new Set(old?.manual.filter(p => order.has(p)));
+  const used = new Set(prior?.manual.filter(p => parents.has(p)));
   if (chosen.manual) used.add(chosen.parent);
   else used.delete(chosen.parent);
-  updated.push({ tenant: chosen.tenant, order: moveLast(order, chosen.parent), manual: [...used] });
+  updated.push({ tenant: chosen.tenant, order: moveLast(parents, chosen.parent), manual: [...used] });
   return { ...result, cursor: {
     tenants: moveLast(tenants, chosen.tenant), parents: updated,
-    waiting: waiting.filter(row => row.id !== chosen.id).map(({ id, remaining }) => ({ id, remaining: Math.max(0, remaining - 1) })),
+    waiting: waiting.filter(row => row.id !== chosen.id),
   } };
 }

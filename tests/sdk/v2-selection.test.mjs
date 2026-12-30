@@ -115,3 +115,17 @@ test("Reservation protects capacity but cannot grant an extra turn to a tenant",
     queue.splice(queue.findIndex(row => row.id === expected), 1);
   }
 });
+
+test("An old candidate watermark preserves a later parent and unrelated capacity protection", () => {
+  const cursor = {
+    tenants: ["B", "A"],
+    parents: [{ tenant: "A", order: ["A1", "A0"], manual: ["A1"] }],
+    waiting: [{ id: "B1", remaining: 0 }],
+  };
+  const late = work("B1", 3, { needs: [need("tree", 2)], deferred: true });
+  const queue = [work("A0", 1), work("A1", 2, { deferred: true }), late];
+  const result = next(queue, { cursor }, [...one, pool("tree", 2)]);
+  assert.equal(result.selected, "A0");
+  assert.deepEqual(result.cursor, cursor);
+  assert.equal(next(queue, { cursor, requested: "A1" }).selected, undefined);
+});

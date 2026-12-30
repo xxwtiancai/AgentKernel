@@ -8,8 +8,10 @@ import { selectWork } from "../core/selection.js";
 import { checkJournal } from "./migration.js";
 import { transaction } from "./transaction.js";
 
-/** @typedef {{ serial: number, version: number, nowMs: number, pools: readonly WorkPool[], cursor?: SelectionCursor }} Head */
+/** @typedef {{ serial: number, version: number, nowMs: number, pools: readonly WorkPool[], cursor?: SelectionCursor,
+ *   parked?: { grant: string, child: string }[] }} Head */
 /** @typedef {AllocationState["held"][number]} Held */
+const queueLimit = 10_000;
 
 /** @param {string} value */
 function key(value) {
@@ -30,6 +32,29 @@ function permitted(request, identity) {
     identity.holder === request.holder && identity.instance === request.instance;
 }
 
+/** @param {AllocationState["queued"]} queued @param {readonly Held[]} held @param {readonly WorkPool[]} pools */
+function deadlocks(queued, held, pools) {
+  /** @type {Map<string, string>} */
+  const conflicts = new Map();
+  if (!held.some(entry => entry.parkedFor)) return conflicts;
+  const waiting = new Map(queued.map(request => [request.id, request]));
+  const limits = new Map(pools.map(pool => [pool.id, pool.capacity]));
+  for (const { grant, parkedFor } of held) {
+    const child = parkedFor && waiting.get(parkedFor);
+    if (!child) continue;
+    for (const { pool, units } of grant.request.needs) {
+      if (pool === grant.request.turnPool) continue;
+      const capacity = limits.get(pool);
+      const needed = child.needs.find(need => need.pool === pool)?.units;
+      if (capacity != null && needed && needed <= capacity && needed > capacity - units) {
+        conflicts.set(child.id, pool);
+        break;
+      }
+    }
+  }
+  return conflicts;
+}
+
 /** @param {Connection} db */
 function install(db) {
   checkJournal(db);
@@ -46,6 +71,8 @@ function install(db) {
     WHERE phase <> 'closed';
   CREATE INDEX IF NOT EXISTS agentkernel_pending_requests ON agentkernel_requests(authority, position)
     WHERE phase <> 'closed';
+  CREATE INDEX IF NOT EXISTS agentkernel_queue_size ON agentkernel_requests(authority)
+    WHERE phase = 'queued';
   CREATE TABLE IF NOT EXISTS agentkernel_cycles (
     authority TEXT NOT NULL, id TEXT NOT NULL, config TEXT NOT NULL, receipt TEXT NOT NULL,
     PRIMARY KEY(authority, id)
@@ -77,6 +104,8 @@ export function openAllocator(source, authority) {
   const save = db.prepare("UPDATE agentkernel_allocators SET revision=revision+1, head=? WHERE authority=? AND revision=?");
   const find = db.prepare("SELECT * FROM agentkernel_requests WHERE authority=? AND id=?");
   const active = db.prepare("SELECT * FROM agentkernel_requests WHERE authority=? AND phase <> 'closed' ORDER BY position");
+  const full = db.prepare(`SELECT 1 FROM agentkernel_requests
+    WHERE authority=? AND phase='queued' LIMIT 1 OFFSET ${queueLimit - 1}`);
   const change = db.prepare("UPDATE agentkernel_requests SET phase=? WHERE authority=? AND id=?");
   const cycles = db.prepare("SELECT config, receipt FROM agentkernel_cycles WHERE authority=? AND id=?");
   const refused = new Error("Host refused reservation");
@@ -106,6 +135,7 @@ export function openAllocator(source, authority) {
     const queued = [];
     /** @type {Held[]} */
     const held = [];
+    const parked = new Map(head.parked?.map(item => [item.grant, item.child]));
     const pools = new Map(head.pools.map(pool => [pool.id, { ...pool }]));
     for (const row of active.all(authority)) {
       if (row.phase === "queued") {
@@ -114,8 +144,10 @@ export function openAllocator(source, authority) {
       }
       /** @type {AllocationGrant} */
       const grant = JSON.parse(String(row.grant));
-      held.push({ grant, phase: /** @type {Held["phase"]} */ (row.phase) });
+      const parkedFor = parked.get(grant.id);
+      held.push({ grant, phase: /** @type {Held["phase"]} */ (row.phase), ...(parkedFor && { parkedFor }) });
       for (const { pool, units } of grant.request.needs) {
+        if (parkedFor && pool === grant.request.turnPool) continue;
         const entry = pools.get(pool);
         if (!entry) throw new Error("Missing occupied pool");
         entry.used = integer(entry.used + units);
@@ -143,12 +175,17 @@ export function openAllocator(source, authority) {
       let receipt = stored ? JSON.parse(String(stored.receipt)) : { watermark: head.serial, grants: [], closed: false };
       if (receipt.closed) return { status: "replay", receipt, reasons: [] };
       head.nowMs = integer(nowMs, head.nowMs);
-      const { queued, pools } = snapshot(head);
+      const { queued, pools, held } = snapshot(head);
       const restrictions = new Map(blocked.map(row => [key(row.id), key(row.code)]));
-      const candidates = queued.filter(row => row.order <= receipt.watermark).map(row =>
-        restrictions.has(row.id) ? { ...row, blocked: restrictions.get(row.id) } : row);
-      const { selected, cursor, reasons } = selectWork(candidates, pools,
+      const conflicts = deadlocks(queued, held, pools);
+      const candidates = queued.map(row => {
+        const reason = restrictions.get(row.id) ?? row.blocked ?? (conflicts.has(row.id) ? "deadlock" : undefined);
+        return { ...row, ...(reason && { blocked: reason }), ...(row.order > receipt.watermark && { deferred: true }) };
+      });
+      const { selected, cursor, reasons: obstacles } = selectWork(candidates, pools,
         { nowMs, policy, agingMs, requested, cursor: head.cursor });
+      const reasons = obstacles.map(reason => reason.code === "deadlock" && conflicts.has(reason.id)
+        ? { ...reason, pool: conflicts.get(reason.id) } : reason);
       /** @type {AllocationGrant | undefined} */
       let grant;
       let veto = false;
@@ -215,13 +252,18 @@ export function openAllocator(source, authority) {
       const holder = canonical([key(request.scope), key(request.holder)]);
       key(request.instance);
       key(request.id);
-      if ("order" in request || !request.needs.length) throw new TypeError("Invalid resource request");
+      if ("order" in request || "deferred" in request || !request.needs.length) throw new TypeError("Invalid resource request");
+      if (request.turnPool !== undefined && !request.needs.some(n => n.pool === request.turnPool && n.units === 1)) {
+        throw new TypeError("Expected a single requested turn");
+      }
       return write(head => {
         const prior = find.get(authority, request.id);
         if (prior) {
           if (prior.request !== input) throw new Error("Request conflict");
           return integer(Number(prior.position), 1);
         }
+        if (full.get(authority)) throw Object.assign(new RangeError("Allocation queue full"),
+          { code: "queue_full", limit: queueLimit });
         const order = integer(head.serial + 1);
         selectWork([{ ...request, order }], head.pools, { nowMs: request.enqueuedAtMs });
         db.prepare("INSERT INTO agentkernel_requests VALUES (?,?,?,?,?,NULL,'queued')")
@@ -255,9 +297,22 @@ export function openAllocator(source, authority) {
         return true;
       });
     },
+    park(grant, wait, identity) {
+      if (!permitted(grant.request, identity) || !grant.request.turnPool || wait.turnReleased !== true ||
+          grant.request.scope !== wait.child.scope) return false;
+      return write(head => {
+        const parent = find.get(authority, key(grant.request.id));
+        const child = find.get(authority, key(wait.child.id));
+        if (parent?.phase !== "running" || parent.grant !== canonical(grant) ||
+            child?.phase !== "queued" || child.request !== canonical(wait.child) ||
+            head.parked?.some(p => p.grant === grant.id)) return false;
+        (head.parked ??= []).push({ grant: grant.id, child: wait.child.id });
+        return true;
+      });
+    },
     observe(grant, evidence, identity) {
       if (!permitted(grant.request, identity)) return false;
-      return write(() => {
+      return write(head => {
         const row = find.get(authority, key(grant.request.id));
         if (!row || row.grant !== canonical(grant) || row.phase === "closed") return false;
         if (evidence === "not-started") {
@@ -265,6 +320,7 @@ export function openAllocator(source, authority) {
         } else if (row.phase === "reserved" || row.phase === evidence) return false;
         else if (evidence === "unknown" && row.phase === "running") return false;
         else if (!["running", "unknown", "exited"].includes(evidence)) throw new TypeError("Invalid allocation evidence");
+        if (evidence === "exited" && head.parked) head.parked = head.parked.filter(p => p.grant !== grant.id);
         change.run(evidence === "running" || evidence === "unknown" ? evidence : "closed", authority, grant.request.id);
         return true;
       });

@@ -11,6 +11,8 @@ export interface WorkCandidate {
   readonly expiresAtMs?: number
   readonly needs: readonly { readonly pool: string; readonly units: number }[]
   readonly blocked?: string
+  /** Registered after the current cycle's watermark. Preserve the place without selecting it. */
+  readonly deferred?: boolean
 }
 
 export interface WorkPool {

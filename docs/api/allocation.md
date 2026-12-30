@@ -21,6 +21,8 @@ const result = queue.step(cycle, 20);
 
 The host owns these operations. Authenticate the sender before you register a request. Bind the scope, holder and instance to trusted host records. The request ID names one immutable submission across all domains. Repeating it returns its original order. Changed content raises a conflict. A holder within a scope can have one open request. Include its entire set of shared and exclusive requirements up front. For an exclusive lock, request the whole pool. This disallows incremental acquisition while a holder already occupies resources.
 
+Each authority accepts 10,000 queued requests across all of its domains. At that limit a new submission throws a `RangeError` with `code: "queue_full"` and `limit: 10000`. The exported `AllocationQueueFullError` type describes those fields. Retrying an unchanged request still returns its original order. A committed reservation or a successful cancellation frees one queue entry. A reservation still occupies its resource pools.
+
 ## Set availability
 
 `configure(version, pools)` replaces the full list of pools. Start with a positive integer version. Advance it whenever the host's capacities or external occupancy change. An older version or changed contents at the same version fail. Set `used` to out-of-band occupancy only. A call to `read()` includes occupied grants in its totals, so do not feed those totals back into the next configuration.
@@ -29,7 +31,9 @@ Shrinking or pausing a pool blocks new starts that no longer fit. It leaves exis
 
 ## Commit each decision
 
-`step(cycle, nowMs, accept?)` attempts one reservation. Pass a monotonic host time in milliseconds. The first step freezes the enrollment watermark, budget and policy for the cycle. Keep the cycle ID and arguments stable until the receipt closes. After a restart, continue the open cycle with the current time. Subsequent submissions wait for a new cycle.
+`step(cycle, nowMs, accept?, blocked?)` attempts one reservation. Pass a monotonic host time in milliseconds. The first step freezes the enrollment watermark, budget and policy for the cycle. Keep the cycle ID and arguments stable until the receipt closes. After a restart, continue the open cycle with the current time. Later submissions retain their place in the rotation but wait for a newer cycle. The allocator sets `order` and `deferred`. Callers must omit both when registering a request.
+
+Pass an array of `{ id, code }` for temporary exclusions such as a model window, revoked permission or busy checkout. An excluded item remains queued. Recheck the target and authorization before accepting a reservation.
 
 | Status | Effect |
 | --- | --- |
@@ -52,4 +56,10 @@ Expiry prevents a new claim. It never frees the resources automatically. On rest
 
 `close()` closes a connection opened by path. An injected connection stays with its host. The allocator uses SQLite rollback journals and retains request and cycle history for replay. It reads the open candidate set for each step. The single-database transaction does not cover other databases or an external executor.
 
-Pass a fourth argument to `step` for temporary exclusions such as a model window, revoked permission or busy checkout. Supply an array of `{ id, code }` for the current observation. A blocked item is excluded before ranking and remains queued. The synchronous acceptance check still has to verify the actual target and latest authorization inside the transaction.
+## Yield one turn while retaining a worktree
+
+Declare `turnPool` on the parent request before enqueueing it. Include one unit of that pool and all resident resource requirements in `needs`. Register the child in the same authority and scope before giving up the turn.
+
+Once the execution host confirms that the running parent has yielded its turn, call `queue.park(grant, { child, turnReleased: true }, identity)`. Supply the exact queued child request and the authenticated parent identity. The allocator records the waiting relationship and frees only the declared turn in one transaction. Repeating the call returns false. The parent's other resources remain occupied until evidence of exit.
+
+`read().held` exposes the child ID as `parkedFor`. If the retained parent allocation alone prevents the child from acquiring a required pool, `step` reports `{ id, code: "deadlock", pool }`. A separate snapshot pool allows a read-only child to run without taking the parent's worktree. An unrelated busy holder has no explicit waiting relationship and produces an ordinary capacity constraint. This check covers a direct parent and child on one authority.
