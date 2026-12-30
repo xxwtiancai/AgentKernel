@@ -25,9 +25,9 @@ function positive(input) {
 
 /** @param {unknown} input */
 function clock(input) {
-  if (typeof input !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/u.test(input)) fail("invalid");
+  if (typeof input !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/u.test(input)) fail("invalid");
   const ms = Date.parse(input);
-  if (!Number.isSafeInteger(ms) || new Date(ms).toISOString() !== input.replace("Z", ".000Z")) fail("invalid");
+  if (!Number.isSafeInteger(ms) || new Date(ms).toISOString() !== (input.length === 20 ? input.replace("Z", ".000Z") : input)) fail("invalid");
   return ms;
 }
 
@@ -114,11 +114,14 @@ export function openGitHubInbox(db, scope, options) {
         id(actor.instance);
         const prior = get.get(binding);
         if (prior && prior.policy !== policy) fail("conflict");
-        if (prior?.snapshot === encoded) return "duplicate";
         /** @type {Snapshot | undefined} */
         const old = prior && JSON.parse(String(prior.snapshot));
         if (old && (old.issue !== state.issue || Boolean(old.head) !== Boolean(state.head))) fail("mismatch");
         if (old && state.updated < old.updated) return "stale";
+        const card = old && board.read(item, actor);
+        if (old && card && (card.head !== old.head || card.title !== old.title ||
+            (card.column === "closed") !== old.closed)) fail("conflict");
+        if (prior?.snapshot === encoded) return "duplicate";
         if (old && state.updated === old.updated) fail("conflict");
         const known = new Map(old?.comments.map(row => [row.id, row]));
         for (const row of comments) {
@@ -128,9 +131,6 @@ export function openGitHubInbox(db, scope, options) {
         const ids = new Set(comments.map(c => c.id));
         if (old?.comments.some(c => !ids.has(c.id))) fail("incomplete");
 
-        const card = old && board.read(item, actor);
-        if (card && (card.head !== old?.head || card.title !== old.title ||
-            (card.column === "closed") !== old.closed)) fail("conflict");
         let revision = card?.revision ?? 0;
         const key = canonical([source, state.issue, state.updated]);
         /** @param {BoardEvent} event */

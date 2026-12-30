@@ -41,7 +41,9 @@ test("M14.2 two transports and a replay after a rollback produce one native boar
   }), /rollback/);
   assert.deepEqual(board.list(actor), []);
   assert.equal(inbox.receive(observation), "applied");
-  assert.equal(connect().receive(structuredClone(observation)), "duplicate");
+  const seconds = structuredClone(observation);
+  seconds.issue.updated_at = seconds.issue.updated_at.replace(".000Z", "Z");
+  assert.equal(connect().receive(seconds), "duplicate");
   const run = board.claim(item, actor);
   assert.ok(run);
   assert.equal(board.claim(item, actor), undefined);
@@ -64,7 +66,11 @@ test("M14.3 a new pull head invalidates the active run and an old green check", 
   assert.equal(flows.read(original.id).status, "cancelled");
   assert.equal(board.apply({ kind: "check", item, id: "old", head: sha, revision: original.revision, sequence: 1,
     passed: true }, actor), "stale");
-  assert.equal(board.claim(item, actor).head, observation.pull.head.sha);
+  assert.equal(board.claim(item, actor), undefined);
+  assert.equal(board.finish(item, original.id, actor), "stale");
+  const successor = board.claim(item, actor);
+  assert.equal(successor.head, observation.pull.head.sha);
+  assert.equal(successor.session, original.session);
 });
 
 test("M14.5 close and comment are atomic, delayed or edited comments cannot reopen the issue", t => {
@@ -96,7 +102,7 @@ test("M14.4 cross-repository, incomplete, mismatched and unauthorized observatio
     o => o.repository = { ...repo, id: 19 }, o => o.pull.base.repo = { ...repo, id: 19 },
     o => o.comments[0].issue_url += "2", o => o.issue.comments++, o => o.comments.push(o.comments[0]),
     o => o.pull.state = "closed", o => delete o.pull, o => o.pull.number++,
-    o => o.pull.head.sha = "not-a-commit", o => o.issue.updated_at = "not a timestamp",
+    o => o.pull.head.sha = "not-a-commit", o => o.issue.updated_at = "not a timestamp", o => o.issue.updated_at = "2026-02-31T12:00:00Z",
     o => o.issue.repository_url = "https://example.org/firm/tools",
   ]) {
     const value = source();
@@ -107,4 +113,15 @@ test("M14.4 cross-repository, incomplete, mismatched and unauthorized observatio
   actor.permissions = ["read", "manage"];
   assert.throws(() => inbox.receive(source()), { code: "denied" });
   assert.deepEqual(board.list(actor), []);
+});
+
+test("M14.5 duplicate remote state cannot acknowledge a locally divergent card", t => {
+  const { actor, board, inbox } = setup(t);
+  const value = source(false);
+  value.issue.state = "closed";
+  inbox.receive(value);
+  const revision = board.read(item, actor).revision + 1;
+  board.apply({ kind: "reopen", item, id: "local", revision }, actor);
+  assert.throws(() => inbox.receive(value), { code: "conflict" });
+  assert.equal(board.read(item, actor).revision, revision);
 });
