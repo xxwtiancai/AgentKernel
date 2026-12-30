@@ -34,10 +34,13 @@ interface Gate {
   task: string
   to: string
   answer?: string
+  recipientGeneration?: number
 }
 interface Receipt {
   key: string
   payload: string
+  instance: string
+  memberGeneration?: number
   decisionId: string
   revision: number
 }
@@ -45,11 +48,14 @@ export interface Domain {
   schema: 2
   generation: number
   graph: Snapshot
+  rosterRevision?: number
+  owners: readonly { task: string; epoch: number; generation: number; targetGeneration: number }[]
+  recipients: readonly { message: string; to: string; generation: number }[]
   gates: readonly Gate[]
   holds: readonly { id: string; task: string }[]
   plans: readonly { task: string; version: string; requires: readonly Requirement[]; displayParent?: string }[]
   reviews: readonly Review[]
-  instances: readonly { attempt: string; grant: string; instance: string }[]
+  instances: readonly { attempt: string; grant: string; instance: string; generation?: number }[]
   receipts: readonly Receipt[]
 }
 export interface Facts {

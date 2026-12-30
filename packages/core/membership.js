@@ -18,7 +18,7 @@ export function createRoster(scope) {
 }
 
 /** @param {Roster} roster @param {string} name */
-function active(roster, name) {
+export function active(roster, name) {
   return roster.members.find(m => m.id === name && m.leftAtRevision === undefined);
 }
 
