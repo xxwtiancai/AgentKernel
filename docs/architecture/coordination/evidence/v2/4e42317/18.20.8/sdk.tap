@@ -1,0 +1,795 @@
+TAP version 13
+# Subtest: a replay on the same inputs produces the same reservation without mutating host state
+ok 1 - a replay on the same inputs produces the same reservation without mutating host state
+  ---
+  duration_ms: 4.105173
+  ...
+# Subtest: two slots serve two lanes before a second sibling, regardless of candidate order
+ok 2 - two slots serve two lanes before a second sibling, regardless of candidate order
+  ---
+  duration_ms: 1.265073
+  ...
+# Subtest: arriving lanes cannot indefinitely pass a sibling already in the rotation
+ok 3 - arriving lanes cannot indefinitely pass a sibling already in the rotation
+  ---
+  duration_ms: 1.773377
+  ...
+# Subtest: host admission waits for the host's grant and never launches a second queue on tick
+ok 4 - host admission waits for the host's grant and never launches a second queue on tick
+  ---
+  duration_ms: 0.594319
+  ...
+# Subtest: a successful report unlocks a dependency but only release frees capacity
+ok 5 - a successful report unlocks a dependency but only release frees capacity
+  ---
+  duration_ms: 0.680401
+  ...
+# Subtest: a failure keeps review blocked even after the other prerequisite succeeds
+ok 6 - a failure keeps review blocked even after the other prerequisite succeeds
+  ---
+  duration_ms: 1.50164
+  ...
+# Subtest: a single slot can descend two levels and returns to the original attempts
+ok 7 - a single slot can descend two levels and returns to the original attempts
+  ---
+  duration_ms: 1.016646
+  ...
+# Subtest: a park that creates a dependency cycle leaves the entire batch uncommitted
+ok 8 - a park that creates a dependency cycle leaves the entire batch uncommitted
+  ---
+  duration_ms: 0.633984
+  ...
+# Subtest: a late failure from an old attempt cannot overwrite a retry on the same provider run
+ok 9 - a late failure from an old attempt cannot overwrite a retry on the same provider run
+  ---
+  duration_ms: 0.684644
+  ...
+# Subtest: two cold starts cannot run an ineligible retry before the host opens it
+ok 10 - two cold starts cannot run an ineligible retry before the host opens it
+  ---
+  duration_ms: 0.518774
+  ...
+# Subtest: handoff replaces an unclaimed start without consuming another grant
+ok 11 - handoff replaces an unclaimed start without consuming another grant
+  ---
+  duration_ms: 0.348667
+  ...
+# Subtest: handoff after a host claim does not relaunch an unresolved attempt
+ok 12 - handoff after a host claim does not relaunch an unresolved attempt
+  ---
+  duration_ms: 0.303057
+  ...
+# Subtest: old control is stale after handoff but the original worker can report to the new owner
+ok 13 - old control is stale after handoff but the original worker can report to the new owner
+  ---
+  duration_ms: 0.523474
+  ...
+# Subtest: an unknown start is inspected under its original action id, never relaunched
+ok 14 - an unknown start is inspected under its original action id, never relaunched
+  ---
+  duration_ms: 0.389815
+  ...
+# Subtest: unknown delivery without lookup or dedup survives a restart without guessing
+ok 15 - unknown delivery without lookup or dedup survives a restart without guessing
+  ---
+  duration_ms: 0.328644
+  ...
+# Subtest: a stop with lost confirmation blocks downstream work despite a late success
+ok 16 - a stop with lost confirmation blocks downstream work despite a late success
+  ---
+  duration_ms: 0.493391
+  ...
+# Subtest: an answer to the second of two identical questions cannot close the first
+ok 17 - an answer to the second of two identical questions cannot close the first
+  ---
+  duration_ms: 0.699137
+  ...
+# Subtest: role-addressed questions follow ownership but named questions do not
+ok 18 - role-addressed questions follow ownership but named questions do not
+  ---
+  duration_ms: 0.542077
+  ...
+# Subtest: a rejected steer never consumes the earlier queued message or interrupts the recipient
+ok 19 - a rejected steer never consumes the earlier queued message or interrupts the recipient
+  ---
+  duration_ms: 0.286518
+  ...
+# Subtest: accepting a plain notification creates no automatic reply
+ok 20 - accepting a plain notification creates no automatic reply
+  ---
+  duration_ms: 0.22854
+  ...
+# Subtest: worker results around a pending approval keep separate ids and cannot answer it
+ok 21 - worker results around a pending approval keep separate ids and cannot answer it
+  ---
+  duration_ms: 0.619526
+  ...
+# Subtest: a held owner is not woken after restart and the saved result remains queryable
+ok 22 - a held owner is not woken after restart and the saved result remains queryable
+  ---
+  duration_ms: 0.596078
+  ...
+# Subtest: competing plans for the last slot must be recomputed against the committed revision
+ok 23 - competing plans for the last slot must be recomputed against the committed revision
+  ---
+  duration_ms: 0.308178
+  ...
+# Subtest: cross-scope input, unknown schemas, and forged senders cannot submit actions
+ok 24 - cross-scope input, unknown schemas, and forged senders cannot submit actions
+  ---
+  duration_ms: 0.202803
+  ...
+# Subtest: a late report from an earlier turn cannot finish a resumed attempt
+ok 25 - a late report from an earlier turn cannot finish a resumed attempt
+  ---
+  duration_ms: 0.462552
+  ...
+# Subtest: a claimed handoff never accepts the former owner's answer and waits for stop evidence
+ok 26 - a claimed handoff never accepts the former owner's answer and waits for stop evidence
+  ---
+  duration_ms: 1.243726
+  ...
+# Subtest: a rejected old delivery is never re-queued after stop
+ok 27 - a rejected old delivery is never re-queued after stop
+  ---
+  duration_ms: 0.381004
+  ...
+# Subtest: a stopped attempt without provider cancellation can settle only with host evidence
+ok 28 - a stopped attempt without provider cancellation can settle only with host evidence
+  ---
+  duration_ms: 0.327451
+  ...
+# Subtest: a host grant is a unique turn identity, not a recyclable slot label
+ok 29 - a host grant is a unique turn identity, not a recyclable slot label
+  ---
+  duration_ms: 0.392494
+  ...
+# Subtest: late reports are also fenced if a multi-turn adapter omitted the grant
+ok 30 - late reports are also fenced if a multi-turn adapter omitted the grant
+  ---
+  duration_ms: 0.293297
+  ...
+# Subtest: handoff redirects an owner question before the responder is claimed (reserved=false)
+ok 31 - handoff redirects an owner question before the responder is claimed (reserved=false)
+  ---
+  duration_ms: 7.676813
+  ...
+# Subtest: handoff redirects an owner question before the responder is claimed (reserved=true)
+ok 32 - handoff redirects an owner question before the responder is claimed (reserved=true)
+  ---
+  duration_ms: 1.621241
+  ...
+# Subtest: a retry cannot start a notification turn for the superseded failure
+ok 33 - a retry cannot start a notification turn for the superseded failure
+  ---
+  duration_ms: 0.933613
+  ...
+# Subtest: a stopped worker cannot open new questions while the stop is uncertain (cancel=false)
+ok 34 - a stopped worker cannot open new questions while the stop is uncertain (cancel=false)
+  ---
+  duration_ms: 0.474377
+  ...
+# Subtest: a stopped worker cannot open new questions while the stop is uncertain (cancel=true)
+ok 35 - a stopped worker cannot open new questions while the stop is uncertain (cancel=true)
+  ---
+  duration_ms: 0.534619
+  ...
+# Subtest: cancelling an unclaimed start preserves its note strictly for the original recipient
+ok 36 - cancelling an unclaimed start preserves its note strictly for the original recipient
+  ---
+  duration_ms: 0.748733
+  ...
+# Subtest: an answer arriving before park unlocks the wait without duplicate delivery (consumed=false)
+ok 37 - an answer arriving before park unlocks the wait without duplicate delivery (consumed=false)
+  ---
+  duration_ms: 0.655848
+  ...
+# Subtest: an answer arriving before park unlocks the wait without duplicate delivery (consumed=true)
+ok 38 - an answer arriving before park unlocks the wait without duplicate delivery (consumed=true)
+  ---
+  duration_ms: 0.600225
+  ...
+# Subtest: a rejected notification start does not manufacture endless wake-up tasks
+ok 39 - a rejected notification start does not manufacture endless wake-up tasks
+  ---
+  duration_ms: 0.83711
+  ...
+# Subtest: notification-only turns never turn a receipt into an automatic conversation
+ok 40 - notification-only turns never turn a receipt into an automatic conversation
+  ---
+  duration_ms: 0.750906
+  ...
+# Subtest: a task cannot awaken a second responder after an out-of-band reply
+ok 41 - a task cannot awaken a second responder after an out-of-band reply
+  ---
+  duration_ms: 0.558492
+  ...
+# Subtest: network replay needs a live dedup key and reuses the exact original delivery
+ok 42 - network replay needs a live dedup key and reuses the exact original delivery
+  ---
+  duration_ms: 0.815415
+  ...
+# Subtest: a lost role-addressed message cannot be replayed to its former owner
+ok 43 - a lost role-addressed message cannot be replayed to its former owner
+  ---
+  duration_ms: 0.508381
+  ...
+# Subtest: review waits for both prerequisites, even after a progress note
+ok 44 - review waits for both prerequisites, even after a progress note
+  ---
+  duration_ms: 9.895818
+  ...
+# Subtest: one slot runs both children before resuming the original attempt once
+ok 45 - one slot runs both children before resuming the original attempt once
+  ---
+  duration_ms: 2.819321
+  ...
+# Subtest: a child depending on its waiting parent rejects the entire join
+ok 46 - a child depending on its waiting parent rejects the entire join
+  ---
+  duration_ms: 3.152762
+  ...
+# Subtest: two attempts can use the same local question name with one reviewer and one slot
+ok 47 - two attempts can use the same local question name with one reviewer and one slot
+  ---
+  duration_ms: 3.016145
+  ...
+# Subtest: identical caller questions resolve independently in reverse order, despite notes
+ok 48 - identical caller questions resolve independently in reverse order, despite notes
+  ---
+  duration_ms: 10.825855
+  ...
+# Subtest: an application cannot answer a question directed to an agent
+ok 49 - an application cannot answer a question directed to an agent
+  ---
+  duration_ms: 1.743301
+  ...
+# Subtest: aborting one result wait leaves the worker and other waiters alone
+ok 50 - aborting one result wait leaves the worker and other waiters alone
+  ---
+  duration_ms: 1.140534
+  ...
+# Subtest: a cancelled queued task never starts or unlocks its dependent
+ok 51 - a cancelled queued task never starts or unlocks its dependent
+  ---
+  duration_ms: 1.74478
+  ...
+# Subtest: a failed child rejects the waiting parent without re-entering it
+ok 52 - a failed child rejects the waiting parent without re-entering it
+  ---
+  duration_ms: 1.224671
+  ...
+# Subtest: cancel signals the worker but does not lend its slot until it exits
+ok 53 - cancel signals the worker but does not lend its slot until it exits
+  ---
+  duration_ms: 4.264113
+  ...
+# Subtest: duplicate replies resume only once and conflicting answers are rejected
+ok 54 - duplicate replies resume only once and conflicting answers are rejected
+  ---
+  duration_ms: 1.573368
+  ...
+# Subtest: local answer names cannot resolve inherited properties, even for special keys
+ok 55 - local answer names cannot resolve inherited properties, even for special keys
+  ---
+  duration_ms: 1.114451
+  ...
+# Subtest: worker errors reach late waiters and release capacity for unrelated work
+ok 56 - worker errors reach late waiters and release capacity for unrelated work
+  ---
+  duration_ms: 0.835341
+  ...
+# Subtest: unknown dependencies and inherited agent names cannot start work
+ok 57 - unknown dependencies and inherited agent names cannot start work
+  ---
+  duration_ms: 0.707154
+  ...
+# Subtest: a team needs a positive integer capacity
+ok 58 - a team needs a positive integer capacity
+  ---
+  duration_ms: 0.470077
+  ...
+# Subtest: identical nested questions identify the asking turn and the original delegate
+ok 59 - identical nested questions identify the asking turn and the original delegate
+  ---
+  duration_ms: 9.69095
+  ...
+# Subtest: an invalid wait signal cannot break another waiter or strand the next task
+ok 60 - an invalid wait signal cannot break another waiter or strand the next task
+  ---
+  duration_ms: 0.94138
+  ...
+# Subtest: a note waits for a turn and is consumed once even when a task resumes
+ok 61 - a note waits for a turn and is consumed once even when a task resumes
+  ---
+  duration_ms: 2.8939
+  ...
+# Subtest: empty answers and earlier child results survive later questions without replaying work
+ok 62 - empty answers and earlier child results survive later questions without replaying work
+  ---
+  duration_ms: 2.867922
+  ...
+# Subtest: cancelling a parked parent withdraws its child's question and rejects a late reply
+ok 63 - cancelling a parked parent withdraws its child's question and rejects a late reply
+  ---
+  duration_ms: 2.413147
+  ...
+# Subtest: after a failed prerequisite, explicit cancellation is visible to late waiters
+ok 64 - after a failed prerequisite, explicit cancellation is visible to late waiters
+  ---
+  duration_ms: 0.875555
+  ...
+# Subtest: recursively delegated work is bounded without starving a separate root
+ok 65 - recursively delegated work is bounded without starving a separate root
+  ---
+  duration_ms: 2.264839
+  ...
+# Subtest: a caller question does not require a nested worker
+ok 66 - a caller question does not require a nested worker
+  ---
+  duration_ms: 3.024481
+  ...
+# Subtest: interleaved roots keep one answer per task across repeated bursts
+ok 67 - interleaved roots keep one answer per task across repeated bursts
+  ---
+  duration_ms: 474.52532
+  ...
+# Subtest: FIFO per session, full utilization and turns for late arrivals
+ok 68 - FIFO per session, full utilization and turns for late arrivals
+  ---
+  duration_ms: 3.147581
+  ...
+# Subtest: abort before and immediately after a grant never invokes the callback
+ok 69 - abort before and immediately after a grant never invokes the callback
+  ---
+  duration_ms: 1.477654
+  ...
+# Subtest: callback failure and nested submissions release capacity
+ok 70 - callback failure and nested submissions release capacity
+  ---
+  duration_ms: 0.988176
+  ...
+# Subtest: a running callback retains its permits until it settles
+ok 71 - a running callback retains its permits until it settles
+  ---
+  duration_ms: 1.307636
+  ...
+# Subtest: F02 a host tick cannot use another tenant's otherwise identical roster
+ok 72 - F02 a host tick cannot use another tenant's otherwise identical roster
+  ---
+  duration_ms: 8.525955
+  ...
+# Subtest: K01 a new holder of an owner ID cannot silently inherit queued work
+ok 73 - K01 a new holder of an owner ID cannot silently inherit queued work
+  ---
+  duration_ms: 1.398063
+  ...
+# Subtest: M02.5 a new worker instance cannot ask a question for an earlier instance's attempt
+ok 74 - M02.5 a new worker instance cannot ask a question for an earlier instance's attempt
+  ---
+  duration_ms: 2.707907
+  ...
+# Subtest: F11 a named addressee still needs permission to answer the questioner
+ok 75 - F11 a named addressee still needs permission to answer the questioner
+  ---
+  duration_ms: 4.175066
+  ...
+# Subtest: F02 a replacement worker cannot recover an old report receipt by reusing the command ID
+ok 76 - F02 a replacement worker cannot recover an old report receipt by reusing the command ID
+  ---
+  duration_ms: 2.268332
+  ...
+# Subtest: F02 replacing the owner during execution cannot redirect the old result
+ok 77 - F02 replacing the owner during execution cannot redirect the old result
+  ---
+  duration_ms: 2.21948
+  ...
+# Subtest: M03.1 L2 atomic edge replacement preserves manual blockers and dispatches only on tick
+ok 78 - M03.1 L2 atomic edge replacement preserves manual blockers and dispatches only on tick
+  ---
+  duration_ms: 12.00513
+  ...
+# Subtest: M03.1 L3 atomic edge replacement preserves manual blockers and dispatches only on tick
+ok 79 - M03.1 L3 atomic edge replacement preserves manual blockers and dispatches only on tick
+  ---
+  duration_ms: 5.025563
+  ...
+# Subtest: F15 reversed edits revalidate the whole graph, including verdict and wait edges
+ok 80 - F15 reversed edits revalidate the whole graph, including verdict and wait edges
+  ---
+  duration_ms: 4.133813
+  ...
+# Subtest: M03.4 owner epoch, plan version and prior launches fence edits even after retry
+ok 81 - M03.4 owner epoch, plan version and prior launches fence edits even after retry
+  ---
+  duration_ms: 4.867169
+  ...
+# Subtest: M20.5 dependency deltas require complete, disjoint identifiers and a pinned revision
+ok 82 - M20.5 dependency deltas require complete, disjoint identifiers and a pinned revision
+  ---
+  duration_ms: 1.189154
+  ...
+# Subtest: R01 L2 rotates parent groups and never replays a tick
+ok 83 - R01 L2 rotates parent groups and never replays a tick
+  ---
+  duration_ms: 10.411484
+  ...
+# Subtest: R01 L3 rotates parent groups and never replays a tick
+ok 84 - R01 L3 rotates parent groups and never replays a tick
+  ---
+  duration_ms: 3.450833
+  ...
+# Subtest: R08 only an authorized handoff moves control and the result destination
+ok 85 - R08 only an authorized handoff moves control and the result destination
+  ---
+  duration_ms: 4.705711
+  ...
+# Subtest: F02 authority comes before command replay and keys bind canonical payloads
+ok 86 - F02 authority comes before command replay and keys bind canonical payloads
+  ---
+  duration_ms: 2.257831
+  ...
+# Subtest: F15 a rejection satisfies a verdict dependency only, without clearing manual holds
+ok 87 - F15 a rejection satisfies a verdict dependency only, without clearing manual holds
+  ---
+  duration_ms: 5.62437
+  ...
+# Subtest: F14 one responsibility cannot write state or read an unrelated input
+ok 88 - F14 one responsibility cannot write state or read an unrelated input
+  ---
+  duration_ms: 0.56757
+  ...
+# Subtest: R03 replayed answer cannot activate an unrelated candidate or create a new decision
+ok 89 - R03 replayed answer cannot activate an unrelated candidate or create a new decision
+  ---
+  duration_ms: 3.70814
+  ...
+# Subtest: F14 readiness does not touch the mailbox or allocate a grant
+ok 90 - F14 readiness does not touch the mailbox or allocate a grant
+  ---
+  duration_ms: 0.268606
+  ...
+# Subtest: F14 shadow and single dispatch selection cannot consume a pending question
+ok 91 - F14 shadow and single dispatch selection cannot consume a pending question
+  ---
+  duration_ms: 2.27778
+  ...
+# Subtest: F11 discovery only applies to the same authorized invocation and operation
+ok 92 - F11 discovery only applies to the same authorized invocation and operation
+  ---
+  duration_ms: 1.46739
+  ...
+# Subtest: K01 an idle target and a visible tool cannot replace an actual invocation grant
+ok 93 - K01 an idle target and a visible tool cannot replace an actual invocation grant
+  ---
+  duration_ms: 0.740167
+  ...
+# Subtest: K01 queue admission rechecks the current proof before allocation
+ok 94 - K01 queue admission rechecks the current proof before allocation
+  ---
+  duration_ms: 1.283281
+  ...
+# Subtest: OR07 the two reference functions match the frozen Orca source inventory
+ok 95 - OR07 the two reference functions match the frozen Orca source inventory
+  ---
+  duration_ms: 2.061662
+  ...
+# Subtest: OR07 broken chains, forks and cycles cannot select even an active destination
+ok 96 - OR07 broken chains, forks and cycles cannot select even an active destination
+  ---
+  duration_ms: 1.122784
+  ...
+# Subtest: OR07 absent, partial or stale evidence and revoked destinations cannot create a receiver
+ok 97 - OR07 absent, partial or stale evidence and revoked destinations cannot create a receiver
+  ---
+  duration_ms: 0.488674
+  ...
+# Subtest: OR07 active addresses keep their mailbox and superseded ones redirect to the live dispatch
+ok 98 - OR07 active addresses keep their mailbox and superseded ones redirect to the live dispatch
+  ---
+  duration_ms: 0.382068
+  ...
+# Subtest: HO16 only three message types can nominate a local worker for admission
+ok 99 - HO16 only three message types can nominate a local worker for admission
+  ---
+  duration_ms: 0.314424
+  ...
+# Subtest: OR07 failed descendants inherit the nearest worker but use the latest dispatch
+ok 100 - OR07 failed descendants inherit the nearest worker but use the latest dispatch
+  ---
+  duration_ms: 1.013398
+  ...
+# Subtest: OR07 direct custody transfer and explicit continuations converge on the same receiver
+ok 101 - OR07 direct custody transfer and explicit continuations converge on the same receiver
+  ---
+  duration_ms: 0.231891
+  ...
+# Subtest: OR07 a resource cannot borrow an unrelated worker or reverse the custody chain
+ok 102 - OR07 a resource cannot borrow an unrelated worker or reverse the custody chain
+  ---
+  duration_ms: 0.214349
+  ...
+# Subtest: OR07 an empty failed follow-up carries its predecessor's transfer to the current owner
+ok 103 - OR07 an empty failed follow-up carries its predecessor's transfer to the current owner
+  ---
+  duration_ms: 0.439285
+  ...
+# Subtest: OR07 identical IDs in a different scope, revision or handoff epoch never share a cached route
+ok 104 - OR07 identical IDs in a different scope, revision or handoff epoch never share a cached route
+  ---
+  duration_ms: 0.253418
+  ...
+# Subtest: OR07 malformed facts cannot manufacture eligibility and a long chain needs no recursion
+ok 105 - OR07 malformed facts cannot manufacture eligibility and a long chain needs no recursion
+  ---
+  duration_ms: 25.889351
+  ...
+# Subtest: OR08 priority chooses a bounded batch, then arrival order governs delivery and resume
+ok 106 - OR08 priority chooses a bounded batch, then arrival order governs delivery and resume
+  ---
+  duration_ms: 5.628604
+  ...
+# Subtest: M04.3 merge by type ignores repeated filters and pages across priority boundaries
+ok 107 - M04.3 merge by type ignores repeated filters and pages across priority boundaries
+  ---
+  duration_ms: 0.675257
+  ...
+# Subtest: M04.5 the read grant, recipient generation and message visibility all constrain preview
+ok 108 - M04.5 the read grant, recipient generation and message visibility all constrain preview
+  ---
+  duration_ms: 0.35442
+  ...
+# Subtest: M05.2 an invalid position or incomplete snapshot cannot masquerade as an empty page
+ok 109 - M05.2 an invalid position or incomplete snapshot cannot masquerade as an empty page
+  ---
+  duration_ms: 0.674619
+  ...
+# Subtest: M04.5 a hidden row cannot share a visible item's identity or its position
+ok 110 - M04.5 a hidden row cannot share a visible item's identity or its position
+  ---
+  duration_ms: 0.408592
+  ...
+# Subtest: M04.3 continuation cannot cross readers, filters, revisions or channel order
+ok 111 - M04.3 continuation cannot cross readers, filters, revisions or channel order
+  ---
+  duration_ms: 1.069973
+  ...
+# Subtest: M02.1 F02 replacing a member fences its old identity and inbound grants
+ok 112 - M02.1 F02 replacing a member fences its old identity and inbound grants
+  ---
+  duration_ms: 2.751626
+  ...
+# Subtest: M02.3 F11 observation grants cannot control native children or reveal hidden work
+ok 113 - M02.3 F11 observation grants cannot control native children or reveal hidden work
+  ---
+  duration_ms: 0.501802
+  ...
+# Subtest: M02.4 a conflicting claim cannot replace the committed controller
+ok 114 - M02.4 a conflicting claim cannot replace the committed controller
+  ---
+  duration_ms: 0.438016
+  ...
+# Subtest: M02.4 M02.5 transfer, return and revoke invalidate old control while valid reports survive
+ok 115 - M02.4 M02.5 transfer, return and revoke invalidate old control while valid reports survive
+  ---
+  duration_ms: 0.411288
+  ...
+# Subtest: F13 expiry and clock rollback do not authorize a replacement writer
+ok 116 - F13 expiry and clock rollback do not authorize a replacement writer
+  ---
+  duration_ms: 0.515083
+  ...
+# Subtest: F11 caller-owned metadata and stale operations cannot change a roster
+ok 117 - F11 caller-owned metadata and stale operations cannot change a roster
+  ---
+  duration_ms: 0.271973
+  ...
+# Subtest: K01 admission rejects revoked actors before returning an earlier decision
+ok 118 - K01 admission rejects revoked actors before returning an earlier decision
+  ---
+  duration_ms: 2.896684
+  ...
+# Subtest: M02.2 concurrent observers share the same bounded retry budget, including after exhaustion
+ok 119 - M02.2 concurrent observers share the same bounded retry budget, including after exhaustion
+  ---
+  duration_ms: 14.779604
+  ...
+# Subtest: M01.2 intermediate failure neither ends progress nor permanently blocks a dependent
+ok 120 - M01.2 intermediate failure neither ends progress nor permanently blocks a dependent
+  ---
+  duration_ms: 6.47354
+  ...
+# Subtest: M01.3 losing the session response is not evidence of a failed business effect
+ok 121 - M01.3 losing the session response is not evidence of a failed business effect
+  ---
+  duration_ms: 1.943099
+  ...
+# Subtest: B0 series passes the actual result to the reviewer and preserves the original error
+ok 122 - B0 series passes the actual result to the reviewer and preserves the original error
+  ---
+  duration_ms: 13.778303
+  ...
+# Subtest: M01.3 keyed series resumes completed steps on the same team
+ok 123 - M01.3 keyed series resumes completed steps on the same team
+  ---
+  duration_ms: 2.965582
+  ...
+# Subtest: M01.3 parallel reports keep their names on reverse completion
+ok 124 - M01.3 parallel reports keep their names on reverse completion
+  ---
+  duration_ms: 2.48798
+  ...
+# Subtest: M01.3 map bounds outstanding jobs and keeps input order
+ok 125 - M01.3 map bounds outstanding jobs and keeps input order
+  ---
+  duration_ms: 7.966899
+  ...
+# Subtest: M01.3 bounded retries only repeat the failed branch
+ok 126 - M01.3 bounded retries only repeat the failed branch
+  ---
+  duration_ms: 6.530424
+  ...
+# Subtest: M01.3 a missing remote outcome is never retried as a failed business step
+ok 127 - M01.3 a missing remote outcome is never retried as a failed business step
+  ---
+  duration_ms: 3.365485
+  ...
+# Subtest: M01.3 timeout stops work without a retry or early slot reuse
+ok 128 - M01.3 timeout stops work without a retry or early slot reuse
+  ---
+  duration_ms: 27.486055
+  ...
+# Subtest: M01.3 cancelled stops work without a retry or early slot reuse
+ok 129 - M01.3 cancelled stops work without a retry or early slot reuse
+  ---
+  duration_ms: 3.21284
+  ...
+# Subtest: M01.3 malformed definitions and pre-cancelled runs do not start work
+ok 130 - M01.3 malformed definitions and pre-cancelled runs do not start work
+  ---
+  duration_ms: 1.291605
+  ...
+# Subtest: M02.2 retry preserves the keyed task and replaces only its attempt and grant
+ok 131 - M02.2 retry preserves the keyed task and replaces only its attempt and grant
+  ---
+  duration_ms: 13.759572
+  ...
+# Subtest: M01.3 failure to encode a completed result cannot authorize a second business write
+ok 132 - M01.3 failure to encode a completed result cannot authorize a second business write
+  ---
+  duration_ms: 4.226195
+  ...
+# Subtest: M02.5 a session reassigned during an operation cannot settle it for the next occupant
+ok 133 - M02.5 a session reassigned during an operation cannot settle it for the next occupant
+  ---
+  duration_ms: 2.179019
+  ...
+# Subtest: M01.1 explicitly requesting an unsupported store cannot silently fall back to memory
+ok 134 - M01.1 explicitly requesting an unsupported store cannot silently fall back to memory
+  ---
+  duration_ms: 0.24374
+  ...
+# Subtest: F05 depth limit rejects nested work and releases the sole slot for independent work
+ok 135 - F05 depth limit rejects nested work and releases the sole slot for independent work
+  ---
+  duration_ms: 4.550148
+  ...
+# Subtest: M01.5 detaching a pending progress reader leaves the other reader and result active
+ok 136 - M01.5 detaching a pending progress reader leaves the other reader and result active
+  ---
+  duration_ms: 3.011175
+  ...
+# Subtest: M01.5 losing session evidence remains uncertain to every observer
+ok 137 - M01.5 losing session evidence remains uncertain to every observer
+  ---
+  duration_ms: 1.154803
+  ...
+# Subtest: M01.5 confirmed session evidence resolves the original attempt without resending it
+ok 138 - M01.5 confirmed session evidence resolves the original attempt without resending it
+  ---
+  duration_ms: 2.141467
+  ...
+# Subtest: F06 stop after disconnection retains capacity until confirmed exit
+ok 139 - F06 stop after disconnection retains capacity until confirmed exit
+  ---
+  duration_ms: 12.962626
+  ...
+# Subtest: M01.1 ordinary functions pass structured values without interpreting commands
+ok 140 - M01.1 ordinary functions pass structured values without interpreting commands
+  ---
+  duration_ms: 9.645977
+  ...
+# Subtest: M01.2 a key identifies a submission across concurrent calls and late lookups
+ok 141 - M01.2 a key identifies a submission across concurrent calls and late lookups
+  ---
+  duration_ms: 3.66841
+  ...
+# Subtest: M01.2 identical unkeyed requests and keys in other scopes remain independent
+ok 142 - M01.2 identical unkeyed requests and keys in other scopes remain independent
+  ---
+  duration_ms: 4.067096
+  ...
+# Subtest: M01.2 two progress readers see the same update and one can detach before completion
+ok 143 - M01.2 two progress readers see the same update and one can detach before completion
+  ---
+  duration_ms: 1.259061
+  ...
+# Subtest: M02.2 two calls to one existing session keep their receiver and separate attempts
+ok 144 - M02.2 two calls to one existing session keep their receiver and separate attempts
+  ---
+  duration_ms: 2.844436
+  ...
+# Subtest: M01.5 aborting a wait leaves other readers and the business call intact
+ok 145 - M01.5 aborting a wait leaves other readers and the business call intact
+  ---
+  duration_ms: 1.08514
+  ...
+# Subtest: F06 cancellation keeps a slot until exit and a late value cannot unlock dependents
+ok 146 - F06 cancellation keeps a slot until exit and a late value cannot unlock dependents
+  ---
+  duration_ms: 8.704913
+  ...
+# Subtest: R03 an answered parent waits for actual capacity even after repeated replies
+ok 147 - R03 an answered parent waits for actual capacity even after repeated replies
+  ---
+  duration_ms: 4.151828
+  ...
+# Subtest: R04 same-text questions resolve only by ID and in either order
+ok 148 - R04 same-text questions resolve only by ID and in either order
+  ---
+  duration_ms: 4.060726
+  ...
+# Subtest: M01.3 a single slot runs named children and resumes once with their values
+ok 149 - M01.3 a single slot runs named children and resumes once with their values
+  ---
+  duration_ms: 2.658698
+  ...
+# Subtest: M01.5 late readers distinguish a failed job from its blocked dependent
+ok 150 - M01.5 late readers distinguish a failed job from its blocked dependent
+  ---
+  duration_ms: 2.315306
+  ...
+# Subtest: R08 only an authorized step can move control and route a result to the new owner
+ok 151 - R08 only an authorized step can move control and route a result to the new owner
+  ---
+  duration_ms: 3.460002
+  ...
+# Subtest: R04 unrelated notes and busy status cannot settle either same-text question
+ok 152 - R04 unrelated notes and busy status cannot settle either same-text question
+  ---
+  duration_ms: 4.602619
+  ...
+# Subtest: M20.5 stable JSON preserves text, null, list order and literal numeric keys
+ok 153 - M20.5 stable JSON preserves text, null, list order and literal numeric keys
+  ---
+  duration_ms: 1.310037
+  ...
+# Subtest: M20.5 no silent omission, rounding or user code during serialization
+ok 154 - M20.5 no silent omission, rounding or user code during serialization
+  ---
+  duration_ms: 0.548619
+  ...
+# Subtest: M20.5 decodes a detached v2 event and preserves large string IDs
+ok 155 - M20.5 decodes a detached v2 event and preserves large string IDs
+  ---
+  duration_ms: 1.058908
+  ...
+# Subtest: M20.5 managed commands require every identity field and a supported version
+ok 156 - M20.5 managed commands require every identity field and a supported version
+  ---
+  duration_ms: 0.785342
+  ...
+# Subtest: F18 rejects unknown actions and invalid nested variants before any write
+ok 157 - F18 rejects unknown actions and invalid nested variants before any write
+  ---
+  duration_ms: 1.270779
+  ...
+1..157
+# tests 157
+# suites 0
+# pass 157
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 790.172086

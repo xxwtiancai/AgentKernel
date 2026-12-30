@@ -69,3 +69,12 @@ ts	phase	decision	why	evidence	result
 2026-12-30T18:33:45Z	G2a	按主案第 5 节放行 G2 和 G3	独立核对安装包、三处中断各三次和六份收件凭据	https://github.com/xxwtiancai/AgentKernel/actions/runs/52811764293	f9dc43c 九项首路径通过。Qwen3 4B 单客户端 15 次请求，6 次工具调用。无双客户端结论
 2026-12-30T18:33:45Z	U01	对原版部署按六种条件读取 MCP 目录	静态列名不能替代运行时目录，也不能推断工具可执行	https://github.com/xxwtiancai/AgentKernel/actions/runs/52812945778	ec57663 共核对 71 名，实际分别 40、47、47、47、46、35，设备、插件与远端组合仍未闭合
 2026-12-30T18:36:10Z	G3	先按固定上游的寻址与排序语义检查公开包	原有消费入口没有后继查找与按收件者归并能力	https://github.com/xxwtiancai/AgentKernel/actions/runs/52813978401	6e234a3 原 135 项通过。新增两项入口均因缺 JS 和 TS 导出失败，SQLite 材料的复制原受上一步失败影响
+2026-12-30T19:02:05Z	G3	后继与信件选择对照	补充三节点失败继任和资源来源检查	https://github.com/xxwtiancai/AgentKernel/actions/runs/52815999739	3413766 已核 1440 组双节点和 540 组三节点。子进程回执多一个空 IPC 句柄，整轮失败
+2026-12-30T19:02:05Z	G3	双进程关联修订号而不把 IPC 元数据算成写入者	冲突边必须在重读后再验环	https://github.com/xxwtiancai/AgentKernel/actions/runs/52816275401	c285800 双 Node 分别 157 和 158 项通过，反向改边只有一个提交
+2026-12-30T19:02:05Z	G2	冻结旧版命令任务和无执行的判分协议	新旧均走 36 例，模型结果只按受限文法解析	https://github.com/xxwtiancai/AgentKernel/actions/runs/52814943821	4211797 原版 34，已修版 36。两份均为历史对照，非参试模型答案
+2026-12-30T19:02:05Z	G2	重用原生进程启动通知	Claude 的进程号异步到达	https://github.com/xxwtiancai/AgentKernel/actions/runs/52815729099	c3e6803 Codex 返回旧表达式，Claude 在 PID 就绪前中断
+2026-12-30T19:02:05Z	G2	核对 Claude 的连接前探测	独立计量不可混淆无正文的根路径检查和模型请求	https://github.com/xxwtiancai/AgentKernel/actions/runs/52816555817	5d06be8 进程、版本和空工具集成立，模型请求未被计量。后续 52818043789 证实存在 HEAD / 再 POST
+2026-12-30T19:02:05Z	G2a	保留真实回调的两种到达次序	输入通知和同一 RPC 的回复均需在发送后、工具之前出现	https://github.com/xxwtiancai/AgentKernel/actions/runs/52816739408	2b52aae 回放 52815729187 三份原样本并重新跑三次，均通过。额外 15 次推理、5608 入和 380 出
+2026-12-30T19:02:05Z	G3	引入可选 PostgreSQL 17.12 驱动	同一数据库不同域同一物理占用上限	https://github.com/xxwtiancai/AgentKernel/actions/runs/52817253214	4e42317 六项通过。竞争、回滚、断连、事务接管拒绝、迟报。跨命令键冲突待补
+2026-12-30T19:02:05Z	G3	SQLite 同库共享容量持久化	无配置或错误配置不能重新取得已有池内名额	https://github.com/xxwtiancai/AgentKernel/actions/runs/52818097384	8ce452b 共享池双进程竞争和宿主回滚通过。跨池公平性另验
+2026-12-30T19:02:05Z	G3	增加 R07 和 F02 的持久反例	迟报命令键不得被新尝试重用，重试前需按权威时间重新核对	https://github.com/xxwtiancai/AgentKernel/actions/runs/52818499350	29c49ff 错误正文被当作普通迟报，重试缺少时间字段

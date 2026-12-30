@@ -1,0 +1,19 @@
+(node:4297) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ HP15 a read-only report preview cannot settle, reserve or return executable actions (46.347958ms)
+✔ HP15 the native receipt and report share one message identity and settle independently (20.062141ms)
+✔ HP15 E2 identical text and operation from two accounts settle in reverse across reopen (23.514642ms)
+✔ HP15 E2 the trusted invocation cannot be replaced with another complete valid report (28.495153ms)
+✔ HP15 E2 accepting a callback requires the claimed item and its exact input bytes (18.958425ms)
+✔ HP14 E2 revocation applies before replay and leaves the other account usable (16.85377ms)
+✔ HP15 E2 a reservation is stable on replay and cannot be rebound to altered input (15.020892ms)
+✔ HP17 E2 a stopped attempt cannot settle after the report store reopens (17.274634ms)
+✔ HP15 raw provider provenance never falls back to text or the first message in a batch (20.436769ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 288.000574
