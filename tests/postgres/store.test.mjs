@@ -167,3 +167,25 @@ test("M07.1 a rejected journal append rolls back the pool counter, action and re
   await assert.rejects(openPostgres(sql, scope), /pool/i);
   await assert.rejects(openPostgres(sql, scope, { pool: { ...pool, capacity: 2 } }), /capacity/i);
 });
+
+test("M07.1 a connection with outstanding writes cannot be adopted or committed", async t => {
+  const client = await connect();
+  t.after(() => client.end());
+  await client.query("CREATE TEMPORARY TABLE host_pending (value integer)");
+  const scope = randomUUID();
+  await client.query("BEGIN READ ONLY");
+  await assert.rejects(openPostgres(client, scope), /dedicated idle/);
+  assert.equal((await client.query("SHOW transaction_read_only")).rows[0].transaction_read_only, "on");
+  await client.query("ROLLBACK");
+  await client.query("BEGIN");
+  await assert.rejects(openPostgres(client, scope), /dedicated idle/);
+  await client.query("INSERT INTO host_pending VALUES (1)");
+  await assert.rejects(openPostgres(client, scope), /dedicated idle/);
+  assert.deepEqual((await client.query("SELECT value FROM host_pending")).rows, [{ value: 1 }]);
+  await client.query("ROLLBACK");
+  assert.deepEqual((await client.query("SELECT value FROM host_pending")).rows, []);
+  const store = await openPostgres(client, scope);
+  await assert.rejects(openPostgres(client, randomUUID()), /already in use/);
+  await store.close();
+  assert.deepEqual((await client.query("SELECT 1 AS live")).rows, [{ live: 1 }]);
+});

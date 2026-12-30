@@ -1,6 +1,6 @@
 {
   "name": "agentkernel-scheduler",
-  "version": "0.2.0-g3.2",
+  "version": "0.2.0-g3.3",
   "private": true,
   "description": "Delegate agent tasks, route questions and schedule async tools in your application",
   "license": "MIT",
@@ -14,6 +14,10 @@
     "./sqlite": {
       "types": "./packages/agentkernel/sqlite.d.ts",
       "node": "./packages/store/sqlite.js"
+    },
+    "./postgres": {
+      "types": "./packages/agentkernel/postgres.d.ts",
+      "node": "./packages/store/postgres.js"
     },
     "./v2": {
       "types": "./packages/agentkernel/v2.d.ts",
@@ -37,6 +41,7 @@
     "docs/api/lineage.md",
     "docs/api/mailbox.md",
     "docs/api/sqlite.md",
+    "docs/api/postgres.md",
     "docs/adapters.md",
     "docs/api/membership.md",
     "docs/api/wire.md",
