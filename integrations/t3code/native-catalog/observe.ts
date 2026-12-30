@@ -39,12 +39,29 @@ function profile(role: Role, write = role === "linked"): Profile {
   };
 }
 
+// The optional feature is read when the registrations are built, before any caller exists.
+// Keep the original fixture's inherited value alongside the native parser's explicit input.
+const widgets: Record<string, boolean | null> = {};
+const catalog = Layer.unwrap(Effect.gen(function* () {
+  const inherited = yield* Effect.serviceOption(FeatureFlags.FeatureFlags);
+  widgets.inherited = inherited._tag === "Some" ? inherited.value.homeWidgets : null;
+  widgets.environment = (yield* FeatureFlags.resolve(process.env.T3CODE_FEATURE_FLAGS)).homeWidgets;
+  const requested = yield* FeatureFlags.resolve(mode === "full" ? "home_widgets" : undefined);
+  widgets.requested = requested.homeWidgets;
+  const observe = Layer.effectDiscard(Effect.gen(function* () {
+    widgets.registration = (yield* FeatureFlags.FeatureFlags).homeWidgets;
+  }));
+  return Layer.mergeAll(McpHttpServer.layerTools, McpHttpServer.layerToolSearch, observe).pipe(
+    Layer.provide(Layer.succeed(FeatureFlags.FeatureFlags, requested)),
+  );
+}));
+
 // A Request passed directly to the Effect router never opens a socket. Supply the caller
 // as an Effect service, as for other in-process invocations. No token is issued or consumed.
 const routes = McpServer.layerHttp({
   name: "T3 Code", version: "0.1.18", path: "/mcp",
   protocols: [McpProtocol.v2026_07_28],
-  registrations: Layer.mergeAll(McpHttpServer.layerTools, McpHttpServer.layerToolSearch).pipe(
+  registrations: catalog.pipe(
     Layer.provide(PullRequestSyncReactor.layer),
     Layer.provide(layerPeersAndHandoff),
   ),
@@ -126,7 +143,7 @@ it("records native catalogs without invoking any tool", { timeout: 150_000 }, as
       foreign: resolveT3McpToolId("mcp__different__" + name),
     }]));
     writeFileSync(destination, JSON.stringify({
-      revision: source, protocol, mode, profiles, pages, aliases, displayNames: [...T3_MCP_TOOL_NAMES].sort(),
+      revision: source, protocol, mode, widgets, profiles, pages, aliases, displayNames: [...T3_MCP_TOOL_NAMES].sort(),
     }, null, 2) + "\n", { mode: 0o600, flag: "wx" });
   } finally {
     await app.dispose();

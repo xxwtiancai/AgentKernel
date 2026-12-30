@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 const [, , table, directory] = process.argv;
 const revision = "d162d2b47b5fcc405cb5aea78ade8af5dca27faf";
@@ -40,23 +41,47 @@ for (const [i, role] of roles.entries()) {
 }
 assert.deepEqual(roles.map(key => defaults[key].length), [96, 94, 68, 69]);
 
-function compare(observed, wanted) {
-  assert.deepEqual(Object.keys(observed).sort(), Object.keys(wanted).sort());
-  for (const [key, expected] of Object.entries(wanted)) {
-    const actual = observed[key];
-    assert.ok(Array.isArray(actual));
-    assert.equal(new Set(actual).size, actual.length, "Duplicate in " + key);
-    assert.deepEqual([...actual].sort(), expected, "Unexpected catalog in " + key);
+function differences(observed, wanted) {
+  const mismatch = [];
+  for (const key of new Set([...Object.keys(observed), ...Object.keys(wanted)])) {
+    const actual = observed[key], expected = wanted[key];
+    if (!Array.isArray(actual) || !Array.isArray(expected)) {
+      mismatch.push({ key, cause: expected ? "missing-profile" : "unexpected-profile" });
+      continue;
+    }
+    const removed = expected.filter(name => !actual.includes(name));
+    const changed = {
+      "missing-registration": removed.filter(name => name.startsWith("t3_widget_")),
+      "missing-tool": removed.filter(name => !name.startsWith("t3_widget_")),
+      "unexpected-tool": actual.filter(name => !expected.includes(name)),
+      "duplicate-tool": actual.filter((name, i) => actual.indexOf(name) !== i),
+    };
+    for (const [cause, names] of Object.entries(changed)) {
+      if (names.length) mismatch.push({ key, cause, names });
+    }
   }
+  return mismatch;
+}
+
+function compare(observed, wanted) {
+  assert.deepEqual(differences(observed, wanted), []);
+}
+
+function aliasDifferences(observed) {
+  const mismatch = [];
+  for (const name of new Set([...frozen, ...Object.keys(observed)])) {
+    const presentation = name === "tool_call" ? null : name;
+    const expected = frozen.includes(name) ? { bare: presentation, mcp: presentation,
+      direct: presentation, opencode: presentation, foreign: null } : undefined;
+    if (!isDeepStrictEqual(observed[name], expected)) {
+      mismatch.push({ name, cause: "presentation-alias", expected, actual: observed[name] });
+    }
+  }
+  return mismatch;
 }
 
 function aliases(observed) {
-  assert.deepEqual(Object.keys(observed).sort(), frozen);
-  for (const name of frozen) {
-    const presentation = name === "tool_call" ? null : name;
-    assert.deepEqual(observed[name], { bare: presentation, mcp: presentation,
-      direct: presentation, opencode: presentation, foreign: null }, name);
-  }
+  assert.deepEqual(aliasDifferences(observed), []);
 }
 
 if (!directory) {
@@ -66,7 +91,12 @@ if (!directory) {
   }));
   aliases(valid);
   compare(full, full);
+  const withoutWidgets = full.parent.filter(name => !name.startsWith("t3_widget_"));
+  const damages = differences({ ...full, parent: withoutWidgets, proxy: full.deferred }, full);
+  assert.deepEqual(damages.map(({ key, cause }) => [key, cause]),
+    [["parent", "missing-registration"], ["proxy", "missing-tool"]]);
   const controls = {
+    "missing-home-widgets": () => compare({ ...full, parent: withoutWidgets }, full),
     "outside-delegation": () => compare({ ...full, outside: [...full.outside, "delegate_task"] }, full),
     "child-as-parent": () => compare({ ...full, child: full.parent }, full),
     "duplicate-name": () => compare({ ...full, parent: [...full.parent, full.parent[0]] }, full),
@@ -82,23 +112,35 @@ if (!directory) {
   console.log(JSON.stringify({ revision, protocol, rejected: Object.keys(controls), frozen: frozen.length }));
 } else {
   const verdict = { revision, protocol, evidence: "in-process listing with supplied caller profiles" };
+  const mismatches = [];
   for (const [mode, expected] of Object.entries({ full, defaults })) {
     const actual = JSON.parse(readFileSync(join(directory, mode + ".json"), "utf8"));
     assert.equal(actual.revision, revision);
     assert.equal(actual.protocol, protocol);
     assert.equal(actual.mode, mode);
-    compare(actual.profiles, expected);
+    const diff = differences(actual.profiles, expected);
+    if (actual.widgets?.registration !== (mode === "full") || actual.widgets?.requested !== (mode === "full")) {
+      diff.push({ key: "homeWidgets", cause: "feature-flag", actual: actual.widgets });
+    }
+    if (diff.length) mismatches.push({ mode, widgets: actual.widgets, differences: diff });
     verdict[mode] = Object.fromEntries(Object.entries(actual.profiles).map(([key, list]) => [key, list.length]));
     if (mode === "full") {
       const observedNames = new Set(Object.values(actual.profiles).flat());
-      assert.deepEqual([...observedNames].sort(), frozen);
-      aliases(actual.aliases);
+      const union = differences({ union: [...observedNames] }, { union: frozen });
+      if (union.length) mismatches.push({ mode, differences: union });
+      mismatches.push(...aliasDifferences(actual.aliases));
       verdict.union = observedNames.size;
       const labels = [...actual.displayNames].sort();
-      assert.deepEqual(labels.filter(name => observedNames.has(name)), frozen.filter(name => name !== "tool_call"));
+      const visible = labels.filter(name => observedNames.has(name));
+      const expectedLabels = frozen.filter(name => name !== "tool_call");
+      if (!isDeepStrictEqual(visible, expectedLabels)) {
+        mismatches.push(...differences({ display: visible }, { display: expectedLabels }));
+      }
       verdict.displayOnly = labels.filter(name => !observedNames.has(name));
     }
   }
+  writeFileSync(join(directory, "differences.json"), JSON.stringify(mismatches, null, 2) + "\n");
+  assert.deepEqual(mismatches, []);
   writeFileSync(join(directory, "verdict.json"), JSON.stringify(verdict, null, 2) + "\n");
   console.log(JSON.stringify(verdict));
 }

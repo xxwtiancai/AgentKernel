@@ -20,7 +20,7 @@ fixture=apps/server/src/provider/AgentContextBudget.test.ts
   uname -srmo
   sha256sum "$here"/{judge.mjs,observe.ts,run.sh} "$table" pnpm-lock.yaml pnpm-workspace.yaml LICENSE \
     "$fixture" apps/server/src/mcp/{McpHttpServer,McpInvocationContext,McpToolExposure}.ts \
-    apps/server/src/mcp/toolkits/*/tools.ts packages/shared/src/{FeatureFlags,t3McpToolPresentation}.ts \
+    apps/server/src/mcp/toolkits/*/tools.ts packages/shared/src/{FeatureFlags,HostProcess,t3McpToolPresentation}.ts \
     packages/provider-core/src/server/mcpSession.ts
   echo "1052896be2d04845d6244dd43e7d893a99eff83a13eb3fa8d80137bd8cd92b59  $table" | sha256sum -c
   echo '935d8f2af0c703f9c39517ee57cc4930b19d02d533be930b63f0e82f93614b43  LICENSE' | sha256sum -c
@@ -67,4 +67,4 @@ observe() {
 observe full home_widgets
 observe defaults ""
 node "$here/judge.mjs" "$table" "$OUT"
-(cd "$OUT" && sha256sum inputs.txt controls.json full.json defaults.json verdict.json > SHA256SUMS)
+(cd "$OUT" && sha256sum inputs.txt controls.json full.json defaults.json differences.json verdict.json > SHA256SUMS)
