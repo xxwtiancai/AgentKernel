@@ -117,6 +117,14 @@ jobs:
             --exactOptionalPropertyTypes --target es2022 --module nodenext --outDir built-store \
             store/node-sqlite.d.ts store/types.mts
           node built-store/types.mjs
+      - name: Check the Paseo report boundary using the installed domain and SQLite store
+        if: matrix.node == '24.14.0'
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/app/managed"
+          cp integrations/paseo/managed/reports*.mjs "$RUNNER_TEMP/app/managed/"
+          cd "$RUNNER_TEMP/app"
+          node --test managed/reports.test.mjs | tee "$RUNNER_TEMP/evidence/paseo-reports.tap"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
