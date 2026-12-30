@@ -6,6 +6,7 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { CLIENT_CAPS } from "@getpaseo/protocol/client-capabilities";
 import { WebSocket } from "ws";
 
 const [, , phase, side, output, modulePath] = process.argv;
@@ -95,6 +96,7 @@ async function trial(reopening) {
     client = new DaemonClient({
       url: `ws://${listen}/ws`, clientId: reopening ? "creation-recovery" : "creation-first",
       appVersion: "0.23.1", reconnect: { enabled: false },
+      capabilities: { [CLIENT_CAPS.projectlessWorkspaces]: true },
       webSocketFactory: (url, options) => new WebSocket(url, options?.protocols, { headers: options?.headers }),
     });
     await deadline(client.connect(), "connect");
