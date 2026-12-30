@@ -12,6 +12,7 @@ export * from "./triggers.js"
 export * from "./board.js"
 export * from "./context.js"
 export * from "./remote.js"
+export * from "./forks.js"
 
 export interface Connection {
   readonly isTransaction: boolean

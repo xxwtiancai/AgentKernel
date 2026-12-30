@@ -37,4 +37,8 @@ Duplicate accepted mutations return `duplicate`. Changed payloads can return `co
 
 ## Verify the installed consumers
 
-The [consumer workflow](../../.github/workflows/wire-consumers.yml) creates a single archive, checks malformed inputs, and installs those same bytes into three clean consumer directories. Each compiled client accepts a database path, quantity, and unit price. The workflow checks the result against the supplied numbers and verifies both grants, the question, the answer, and the terminal record in SQLite. Its final job compares the canonical workflow snapshots across languages. Only the isolated Actions workers run the examples in this repository.
+Each compiled example accepts a database path, quantity, and unit price. The examples require quantity, unit price, and total to fit in an unsigned 32-bit integer (0 through 4,294,967,295). Use ASCII decimal digits without a sign, whitespace, or leading zeros. The single digit `0` is valid. These limits apply to the order examples only. The bridge transports task input and replies as strings.
+
+For example, `65535 × 65537` produces `4294967295`. With `65536 × 65536`, the client reports `invalid order` and exits with status 2 before starting the bridge. After a valid order resumes, the worker checks the restored quantity and price against the submitted values before it computes the result.
+
+The [consumer workflow](../../.github/workflows/wire-consumers.yml) creates one archive and installs the same bytes in three clean consumer directories. For each rejected order, it records the exit status and checks that the database directory remains empty. For each accepted order, it verifies both grants, the question, the answer, and the terminal result in SQLite. Its final job compares the rejection records and the canonical workflow snapshots across languages. Only the isolated Actions workers run the examples in this repository.

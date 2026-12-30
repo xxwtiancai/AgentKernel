@@ -143,11 +143,13 @@ def _refresh(state):
         for job in jobs.values():
             if job["status"] not in ("blocked", "waiting") or "question" in job:
                 continue
-            required = job["after"] + list(job["children"].values())
-            statuses = {jobs[key]["status"] for key in required}
-            if statuses & {"failed", "cancelled"}:
-                job.update(status="failed", error="dependency_failed")
-            elif statuses <= {"succeeded"}:
+            if job.get("error") == "dependency_failed":
+                continue
+            required = [jobs[key] for key in job["after"] + list(job["children"].values())]
+            if any(dep["status"] in ("failed", "cancelled") or dep.get("error") == "dependency_failed"
+                   for dep in required):
+                job.update(status="blocked", error="dependency_failed")
+            elif all(dep["status"] == "succeeded" for dep in required):
                 for name, key in job["children"].items():
                     value = jobs[key]["value"]
                     job["answers"][name] = value if type(value) is str else canonical(value)
@@ -204,6 +206,8 @@ class Team:
                 raise TaskError("incompatible", scope)
             with self._edit() as state:
                 for task_id, job in state["jobs"].items():
+                    if job["status"] == "failed" and job.get("error") == "dependency_failed":
+                        job["status"] = "blocked"
                     if job["status"] in ("active", "stopping"):
                         job["cancel_requested"] = job["status"] == "stopping"
                         job["status"] = "uncertain"
@@ -244,12 +248,17 @@ class Team:
         state = deepcopy(self._state)
         yield state
         _refresh(state)
-        with self._db:
-            self._db.execute(
-                "INSERT INTO agentkernel_python_teams VALUES (?,?) "
-                "ON CONFLICT(scope) DO UPDATE SET data=excluded.data",
-                (self.scope, json.dumps(state, ensure_ascii=False, allow_nan=False, separators=(",", ":"))),
-            )
+        try:
+            with self._db:
+                self._db.execute(
+                    "INSERT INTO agentkernel_python_teams VALUES (?,?) "
+                    "ON CONFLICT(scope) DO UPDATE SET data=excluded.data",
+                    (self.scope, json.dumps(state, ensure_ascii=False, allow_nan=False, separators=(",", ":"))),
+                )
+        except sqlite3.Error as error:
+            self._fault = error
+            self._changed.set()
+            raise
         self._state = state
         self._changed.set()
         self._changed = asyncio.Event()
@@ -387,13 +396,12 @@ class Team:
                     if inspect.isawaitable(value):
                         value = await value
                     self._settle(task_id, value, isinstance(member, _Step))
-                except sqlite3.Error:
-                    # Never turn a lost settlement into proof of failed execution.
-                    raise
                 except asyncio.CancelledError:
                     with self._edit() as state:
                         state["jobs"][task_id].update(status="cancelled", grant=None)
                 except Exception as error:
+                    if self._fault is not None:
+                        return
                     self._errors[task_id] = error
                     with self._edit() as state:
                         job = state["jobs"][task_id]
@@ -416,7 +424,7 @@ class Team:
             status = job["status"]
             if status == "succeeded":
                 return deepcopy(job["value"])
-            if status in ("cancelled", "failed", "uncertain"):
+            if status in ("cancelled", "failed", "uncertain") or job.get("error") == "dependency_failed":
                 raise TaskError(job.get("error", status), task_id) from self._errors.get(task_id)
             pending = list(job["after"]) + list(job["children"].values())
             visited = set()
@@ -455,6 +463,7 @@ class Team:
                 else:
                     if "question" in job:
                         state["questions"][job["question"]]["cancelled"] = True
+                    job.pop("error", None)
                     job["status"] = "cancelled"
         for worker, interrupt in waiting:
             if interrupt:

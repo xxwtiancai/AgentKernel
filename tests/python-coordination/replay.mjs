@@ -10,6 +10,8 @@ const trace = JSON.parse(readFileSync(new URL("./trace.json", import.meta.url), 
 const observed = { callbacks: [], replyOrder: [] };
 const identities = new Map();
 const agents = {
+  fail: () => { throw new Error("broken"); },
+  split: step(() => ({ kind: "join", children: trace.failingJoin })),
   park: step(() => ({ kind: "ask", questionId: "q", text: "Cancel?", to: "@caller" })),
   ask: step(turn => {
     if (turn.answers.q === undefined) {
@@ -65,6 +67,27 @@ try {
   await stop.cancel();
   assert.deepEqual(team.inbox(), []);
   observed.cancelled = team.inspect(stop.id).status;
+  const failed = await team.delegate({ to: "fail", input: "first" });
+  const dependent = await team.delegate({ to: "work", input: "blocked", after: [failed.id] });
+  const group = await team.delegate({ to: "split", input: "change" });
+  await assert.rejects(failed.result(), { code: "failed", taskId: failed.id });
+  await assert.rejects(dependent.result(), { code: "dependency_failed", taskId: dependent.id });
+  const failure = {};
+  try {
+    await group.result();
+  } catch (error) {
+    failure.result = error.code;
+  }
+  for (let i = 0; i < 100 && !team.inbox().length; i++) await nextTurn();
+  const [sibling] = team.inbox();
+  assert.equal(sibling.rootTaskId, group.id);
+  failure.root = team.inspect(failed.id).status;
+  failure.dependent = team.inspect(dependent.id).status;
+  failure.join = team.inspect(group.id).status;
+  failure.stopped = await group.cancel();
+  failure.sibling = team.inspect(sibling.taskId).status;
+  failure.questions = team.inbox().length;
+  observed.failure = failure;
   assert.deepEqual(observed, trace.expected);
   for (const event of trace.invalid) assert.throws(() => decodeEvent(event), TypeError);
   console.log(canonical({ observed, events: trace.events.map(decodeEvent) }));

@@ -2,7 +2,7 @@ import Foundation
 
 let bridge = #"import {runLines} from "agentkernel-scheduler/line"; await runLines(process);"#
 let task = "9007199254740993"
-enum ClientError: Error { case protocolMismatch, failedChild, invalidNumber }
+enum ClientError: Error { case protocolMismatch, failedChild }
 
 @discardableResult
 func call(_ role: String, _ want: String, _ op: String, _ request: String, _ fields: String...) throws -> [String] {
@@ -35,11 +35,26 @@ func call(_ role: String, _ want: String, _ op: String, _ request: String, _ fie
     return Array(values.dropFirst(3))
 }
 
-precondition(CommandLine.arguments.count == 4, "usage: client DATABASE QUANTITY PRICE")
+func orderTotal(_ input: String, _ answer: String) -> UInt32? {
+    guard let quantity = UInt32(input), String(quantity) == input,
+          let price = UInt32(answer), String(price) == answer else { return nil }
+    let product = quantity.multipliedReportingOverflow(by: price)
+    return product.overflow ? nil : product.partialValue
+}
+
+guard CommandLine.arguments.count == 4 else {
+    FileHandle.standardError.write(Data("usage: client DATABASE QUANTITY PRICE\n".utf8))
+    exit(2)
+}
+guard orderTotal(CommandLine.arguments[2], CommandLine.arguments[3]) != nil else {
+    FileHandle.standardError.write(Data("invalid order\n".utf8))
+    exit(2)
+}
 try call("owner", "applied", "submit", "order", CommandLine.arguments[2])
 try call("owner", "duplicate", "submit", "order", CommandLine.arguments[2])
 let first = try call("worker", "ready", "read", "first")
 let start = try call("worker", "start", "claim", "reserve", first[0])
+guard start.count == 3, start[2] == CommandLine.arguments[2] else { throw ClientError.protocolMismatch }
 try call("worker", "applied", "ask", "ask", start[0], start[1], "Q", "单价🌲?")
 try call("owner", "error", "future", "unsupported")
 try call("owner", "error", "reply", "missing", "Q")
@@ -48,12 +63,11 @@ guard wait == ["Q", "单价🌲?"] else { throw ClientError.protocolMismatch }
 try call("owner", "applied", "reply", "price", wait[0], CommandLine.arguments[3])
 let second = try call("worker", "ready", "read", "next")
 let resume = try call("worker", "resume", "claim", "resume", second[0])
-guard resume[0] == start[0], resume[1] != start[1], resume[2] == start[2], resume[3] == wait[0]
+guard resume.count == 5, resume[0] == start[0], resume[1] != start[1], resume[2] == start[2],
+      resume[3] == wait[0], resume[4] == CommandLine.arguments[3],
+      let product = orderTotal(resume[2], resume[4])
 else { throw ClientError.protocolMismatch }
-guard let quantity = Int(resume[2]), let price = Int(resume[4]) else { throw ClientError.invalidNumber }
-let product = quantity.multipliedReportingOverflow(by: price)
-guard !product.overflow else { throw ClientError.invalidNumber }
-let total = String(product.partialValue)
+let total = String(product)
 for disposition in ["applied", "duplicate"] {
     try call("worker", disposition, "commit", "total", resume[0], resume[1], total)
 }

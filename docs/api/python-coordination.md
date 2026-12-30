@@ -19,7 +19,9 @@ async def main():
 asyncio.run(main())
 ```
 
-The example prints `True`. A dictionary containing `kind` remains ordinary data. An equal submission with the same key returns the same handle. A changed target, input or dependency list raises `TaskError` with code `conflict`. Leave out the key to start separate requests. Use `after=[other.id]` to require another job's success. Failure or cancellation blocks dependent execution and yields `dependency_failed`.
+The example prints `True`. A dictionary containing `kind` remains ordinary data. An equal submission with the same key returns the same handle. A changed target, input or dependency list raises `TaskError` with code `conflict`. Leave out the key to start separate requests.
+
+Use `after=[other.id]` to require another job's success. If a prerequisite fails or stops, `team.inspect(task.id).status` stays `blocked`. Calling `await task.result()` raises `TaskError` with code `dependency_failed`. You can still cancel a blocked parent to stop its other children and withdraw their questions. Cancellation leaves shared prerequisites alone.
 
 ## Release a slot during a question
 
@@ -60,10 +62,14 @@ Cancelling an observer awaiting `handle.result()` leaves other observers and the
 
 Use one private, local SQLite file per active team. The writer holds an exclusive lock. Reopen on the same event loop per team, with the same role names, step kinds and maximum depth. The application must keep compatible callable implementations. The database stores inputs, answers, results and submission keys in clear text. An in-memory team lasts only until close.
 
+A callback that raises `sqlite3.Error` fails its task. Independent work can continue. If the team cannot commit its own checkpoint, it stops admitting work and raises the storage error. Reopen the database and check for uncertain attempts before you submit more work.
+
 After a caller crash, an active turn becomes `uncertain` and continues to count against capacity. Use `team.list()`, including child entries, to find its original IDs. Check the external executor independently. Only the trusted application can call `team.reconcile(task_id, attempt_id, grant, outcome, value)` after confirming success, failure or stop. The allowed outcomes are `succeeded`, `failed` and `stopped`. A process exit alone does not prove nonexecution. When proof is missing leave the attempt unresolved. No old claim is automatically retried.
 
 ## Check interoperability
 
 The [paired workload](../../tests/python-coordination/trace.json) gives independent Python and Node consumers the same question order, dependencies, expected callbacks and wire events. The Python entry `agentkernel_scheduler.coordination_wire` exposes `canonical`, `decode_event` and `read_event` for the [schema 2 format](wire.md). These helpers validate data only. Host authorization remains separate. The Python team stores its own checkpoint format and cannot directly open a JavaScript team database.
+
+Use `read_event` on the original JSON text or UTF-8 bytes. It rejects duplicate keys and checks numeric tokens before rounding can hide a fraction. For example, `2.0` is a valid version and `2.0000000000000001` is invalid.
 
 This preview covers local callbacks, caller questions, joins and single-writer recovery. Shared cross-process capacity, live handoff, remote sessions and complete v2 event execution require separate verification.

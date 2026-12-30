@@ -104,7 +104,7 @@ jobs:
               swift) swiftc --version; swiftc -o client main.swift ;;
             esac
           } | tee ../out/environment.txt
-          node line-check.mjs "$CLIENT" "$SDK_DIGEST" | tee ../out/results.jsonl
+          node line-check.mjs "$CLIENT" "$SDK_DIGEST" ../out/rejections.jsonl | tee ../out/results.jsonl
           cp orders-*.sqlite ../out/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
@@ -128,8 +128,13 @@ jobs:
           SDK_DIGEST: ${{ needs.package.outputs.digest }}
         run: |
           jq -se --arg sdk "$SDK_DIGEST" '
-            length == 6 and all(.[]; .archive == $sdk and .result == ((.quantity * .price) | tostring)) and
-            (group_by(.quantity) | length == 2 and all(.[];
+            length == 15 and all(.[]; .archive == $sdk and .result == ((.quantity * .price) | tostring)) and
+            (group_by(.quantity) | length == 5 and all(.[];
               (map(.language) | sort) == ["go","rust","swift"] and
               (map(.snapshot) | unique | length) == 1 and (map(.price) | unique | length) == 1))
           ' "$RUNNER_TEMP"/observations/*/results.jsonl
+          jq -se --arg sdk "$SDK_DIGEST" '
+            all(.[]; .archive == $sdk and .status == 2 and .files == []) and
+            (group_by([.quantity,.price]) | length == 16 and all(.[];
+              (map(.language) | sort) == ["go","rust","swift"]))
+          ' "$RUNNER_TEMP"/observations/*/rejections.jsonl

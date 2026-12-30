@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"slices"
@@ -52,14 +53,32 @@ func call(role, want, op, request string, args ...string) []string {
 	return fields
 }
 
+func orderTotal(input, answer string) (string, bool) {
+	quantity, err := strconv.ParseUint(input, 10, 32)
+	if err != nil || strconv.FormatUint(quantity, 10) != input {
+		return "", false
+	}
+	price, err := strconv.ParseUint(answer, 10, 32)
+	if err != nil || strconv.FormatUint(price, 10) != answer || quantity*price > math.MaxUint32 {
+		return "", false
+	}
+	return strconv.FormatUint(quantity*price, 10), true
+}
+
 func main() {
 	if len(os.Args) != 4 {
-		panic("usage: client DATABASE QUANTITY PRICE")
+		fmt.Fprintln(os.Stderr, "usage: client DATABASE QUANTITY PRICE")
+		os.Exit(2)
+	}
+	if _, ok := orderTotal(os.Args[2], os.Args[3]); !ok {
+		fmt.Fprintln(os.Stderr, "invalid order")
+		os.Exit(2)
 	}
 	call("owner", "applied", "submit", "order", os.Args[2])
 	call("owner", "duplicate", "submit", "order", os.Args[2])
 	first := call("worker", "ready", "read", "first")
 	start := call("worker", "start", "claim", "reserve", first[0])
+	check(len(start) == 3 && start[2] == os.Args[2])
 	call("worker", "applied", "ask", "ask", start[0], start[1], "Q", "单价🌲?")
 	call("owner", "error", "future", "unsupported")
 	call("owner", "error", "reply", "missing", "Q")
@@ -68,12 +87,10 @@ func main() {
 	call("owner", "applied", "reply", "price", wait[0], os.Args[3])
 	second := call("worker", "ready", "read", "next")
 	resume := call("worker", "resume", "claim", "resume", second[0])
-	check(resume[0] == start[0] && resume[1] != start[1] && resume[2] == start[2] && resume[3] == wait[0])
-	quantity, err := strconv.Atoi(resume[2])
-	check(err == nil)
-	price, err := strconv.Atoi(resume[4])
-	check(err == nil)
-	total := strconv.Itoa(quantity * price)
+	check(len(resume) == 5 && resume[0] == start[0] && resume[1] != start[1])
+	check(resume[2] == start[2] && resume[3] == wait[0] && resume[4] == os.Args[3])
+	total, ok := orderTotal(resume[2], resume[4])
+	check(ok)
 	call("worker", "applied", "commit", "total", resume[0], resume[1], total)
 	call("worker", "duplicate", "commit", "total", resume[0], resume[1], total)
 	result := call("owner", "succeeded", "read", "result")

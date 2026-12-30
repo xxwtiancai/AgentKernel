@@ -6,6 +6,10 @@
   ],
   "question": "Ship this version?",
   "answers": ["hold", "accept"],
+  "failingJoin": {
+    "review": {"to":"park","input":"Ship?"},
+    "build": {"to":"fail","input":"compile"}
+  },
   "events": [
     {"schema":2,"id":"9007199254740993","actor":"@host","scope":"team/春🌲","fact":{"kind":"tick"}},
     {"schema":2,"id":"hold","actor":"Ada","scope":"team/春🌲","fact":{"kind":"hold","id":"gate","task":"t","epoch":0}},
@@ -31,6 +35,8 @@
     "pending":["waiting","waiting"],
     "finished":["succeeded","succeeded"],
     "joined":"COMPILE/TEST",
+    "failure":{"root":"failed","dependent":"blocked","join":"blocked","result":"dependency_failed",
+               "stopped":"cancelled","sibling":"cancelled","questions":0},
     "cancelled":"cancelled",
     "replayed":true,
     "changed":"conflict"

@@ -4,6 +4,17 @@ from agentkernel_scheduler.coordination_wire import canonical, decode_event, rea
 
 
 class Wire(unittest.TestCase):
+    def test_event_integer_tokens_are_checked_before_binary_rounding(self):
+        raw = '{"schema":2,"id":"e","actor":"a","scope":"s","fact":{"kind":"stop","task":"t","epoch":0}}'
+        for bad in ("2.0000000000000001", "1.99999999999999999", "20000000000000001e-16"):
+            with self.subTest(schema=bad), self.assertRaises(ValueError):
+                read_event(raw.replace('"schema":2', '"schema":' + bad))
+        for bad in ("9007199254740991.1", "9007199254740990.9", "1e-500", "-1e-500", "1e99999999999999999999"):
+            with self.subTest(epoch=bad), self.assertRaises(ValueError):
+                read_event(raw.replace('"epoch":0', '"epoch":' + bad))
+        exact = raw.replace('"schema":2', '"schema":2.0').replace('"epoch":0', '"epoch":90071992547409910e-1')
+        self.assertEqual(read_event(exact)["fact"]["epoch"], 9007199254740991)
+
     def test_ecmascript_spelling_and_boundaries(self):
         value = {"\ue000": -0.0, "🌲": [True, None, 0.25, 1.2e-6, 1e-7], "2": "two", "10": "ten"}
         self.assertEqual(canonical(value),

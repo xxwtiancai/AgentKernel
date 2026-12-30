@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import math
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 _MAX = 2**53 - 1
@@ -174,10 +174,13 @@ def read_event(source: str | bytes) -> dict[str, Any]:
         return row
 
     def number(token):
-        value = float(token)
-        if not math.isfinite(value) or abs(value) > _MAX or (value == 0 and Decimal(token)):
-            raise ValueError("Number outside the JSON wire range")
-        return value
+        try:
+            value = Decimal(token)
+        except InvalidOperation as error:
+            raise ValueError("Invalid event number") from error
+        if not value.is_finite() or not 0 <= value <= _MAX or value != value.to_integral_value():
+            raise ValueError("Expected a nonnegative safe integer")
+        return int(value)
 
     if isinstance(source, bytes):
         source = source.decode("utf-8")

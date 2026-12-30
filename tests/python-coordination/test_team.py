@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 
@@ -136,6 +137,83 @@ class Teams(unittest.IsolatedAsyncioTestCase):
                     await asyncio.wait_for(job.result(), 3)
                 self.assertEqual(error.exception.code, code)
             self.assertEqual(started, [])
+
+    async def test_failed_join_still_owns_sibling_question_after_reopen(self):
+        @step
+        def lead(_):
+            return Join({"review": Job("ask", "Ship?"), "build": Job("fail", "compile")})
+
+        def fail(_):
+            raise ValueError("broken")
+
+        calls = []
+        agents = {"lead": lead, "ask": step(lambda turn: Ask("q", turn.input)),
+                  "fail": fail, "work": calls.append}
+        async with Team(agents, path=self.path) as team:
+            root = await team.delegate("lead", "start")
+            later = await team.delegate("work", "release", after=[root.id])
+            await team.drain()
+            question, = team.inbox()
+        async with Team(agents, path=self.path) as team:
+            for key in (root.id, later.id):
+                self.assertEqual(team.inspect(key).status, "blocked")
+                with self.assertRaises(TaskError) as error:
+                    await asyncio.wait_for(team.handle(key).result(), 3)
+                self.assertEqual((error.exception.code, error.exception.task_id), ("dependency_failed", key))
+            self.assertEqual(await team.handle(root.id).cancel(), "cancelled")
+            self.assertEqual(team.inspect(question.task_id).status, "cancelled")
+            self.assertEqual(team.inbox(), ())
+        async with Team(agents, path=self.path) as team:
+            with self.assertRaises(TaskError) as error:
+                await team.handle(root.id).result()
+            self.assertEqual(error.exception.code, "cancelled")
+            with self.assertRaises(TaskError) as stale:
+                await team.reply(question, "late")
+            self.assertEqual(stale.exception.code, "stale")
+            self.assertEqual(team.inspect(later.id).status, "blocked")
+            self.assertEqual(calls, [])
+
+    async def test_callback_sqlite_error_is_local_to_the_task(self):
+        async def insert(_):
+            await asyncio.sleep(0)
+            raise sqlite3.IntegrityError("duplicate")
+
+        agents = {"insert": insert, "other": str.upper}
+        async with Team(agents, path=self.path) as team:
+            failed = await team.delegate("insert", "item")
+            other = await team.delegate("other", "ready")
+            with self.assertRaises(TaskError) as error:
+                await asyncio.wait_for(failed.result(), 3)
+            self.assertEqual(error.exception.code, "failed")
+            self.assertIsInstance(error.exception.__cause__, sqlite3.IntegrityError)
+            self.assertEqual(await asyncio.wait_for(other.result(), 3), "READY")
+        async with Team(agents, path=self.path) as team:
+            self.assertEqual(team.inspect(failed.id).status, "failed")
+            self.assertEqual(await team.handle(other.id).result(), "READY")
+
+    async def test_lost_storage_commit_keeps_completed_effect_uncertain(self):
+        effects = []
+
+        def write(item):
+            effects.append(item)
+            return "stored-receipt"
+
+        agents = {"write": write}
+        async with Team(agents, path=self.path):
+            pass
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("""
+                CREATE TRIGGER lose_receipt BEFORE UPDATE ON agentkernel_python_teams
+                WHEN instr(NEW.data, 'stored-receipt') > 0
+                BEGIN SELECT RAISE(ABORT, 'receipt rejected'); END
+            """)
+        with self.assertRaises(sqlite3.IntegrityError):
+            async with Team(agents, path=self.path) as team:
+                task = await team.delegate("write", "order")
+                await asyncio.wait_for(task.result(), 3)
+        async with Team(agents, path=self.path) as team:
+            self.assertEqual(team.inspect(task.id).status, "uncertain")
+            self.assertEqual(effects, ["order"])
 
     async def test_observer_cancellation_and_callback_exit_are_separate(self):
         entered = asyncio.Event()
