@@ -53,4 +53,4 @@ Malformed endings and targets throw `TypeError`. An invalid visit count or loop 
 
 The route projection follows [Paseo workflows 0.5.0](https://github.com/getpaseo/paseo/tree/45e16b0b7e6ab5f51d3eb2784b25d0cab395990c/packages/workflows). The package version matters even when an IR declares version 1. Version 0.6.0 changed the shape of trigger bindings. Select the matching host validator before passing step definitions. The optional host package stays outside AgentKernel's dependency tree.
 
-The [source comparison](../../tests/origin/g5/README.md) records extraction details and verification boundaries. The [upstream license](../../tests/origin/g5/PASEO-LICENSE.txt) accompanies the installed resolver.
+The [source comparison](../../tests/origin/g5/README.md) records extraction details and verification boundaries. The [upstream license](../../licenses/Paseo-Apache-2.0.txt) accompanies the installed resolver.

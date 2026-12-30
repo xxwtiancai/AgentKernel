@@ -147,7 +147,7 @@ jobs:
         shell: bash
         run: |
           npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext \
-            --allowJs --checkJs tests/workspace/node.d.ts packages/workspace/*.js
+            --allowJs --checkJs tests/workspace/*.d.ts packages/workspace/*.js
           cd "$RUNNER_TEMP/app"
           git --version > "$RUNNER_TEMP/evidence/workspace-git.txt"
           node --test --test-timeout=45000 workspace/*.test.mjs | tee "$RUNNER_TEMP/evidence/workspace.tap"
@@ -165,7 +165,7 @@ jobs:
           node --test --test-timeout=45000 protocols/*.test.mjs | tee "$RUNNER_TEMP/evidence/protocols.tap"
           cd "$GITHUB_WORKSPACE"
           npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext \
-            --allowJs --checkJs tests/store/node-sqlite.d.ts packages/protocols/*.js
+            --allowJs --checkJs tests/store/node-sqlite.d.ts tests/protocols/*-node.d.ts packages/protocols/*.js
       - name: Verify queue backpressure at the frozen 10000-task boundary
         if: matrix.node == '24.14.0'
         timeout-minutes: 10

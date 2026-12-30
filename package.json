@@ -1,6 +1,6 @@
 {
   "name": "agentkernel-scheduler",
-  "version": "0.2.0-g5.11",
+  "version": "0.2.0-g5.12",
   "private": true,
   "description": "Delegate agent tasks, route questions and schedule async tools in your application",
   "license": "MIT",
@@ -18,6 +18,14 @@
     "./postgres": {
       "types": "./packages/agentkernel/postgres.d.ts",
       "node": "./packages/store/postgres.js"
+    },
+    "./process": {
+      "types": "./packages/agentkernel/process.d.ts",
+      "node": "./packages/protocols/process.js"
+    },
+    "./artifacts": {
+      "types": "./packages/agentkernel/artifacts.d.ts",
+      "node": "./packages/workspace/artifacts.js"
     },
     "./acp": {
       "types": "./packages/agentkernel/acp.d.ts",
@@ -82,6 +90,7 @@
     "docs/api/triggers.md",
     "docs/api/placement.md",
     "docs/api/workspace.md",
+    "docs/api/process.md",
     "docs/api/a2a.md",
     "docs/api/acp.md",
     "docs/api/remote.md",
