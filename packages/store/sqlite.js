@@ -17,6 +17,7 @@ export { backupStore, migrateStore } from "./migration.js";
 export { openAllocator } from "./allocation.js";
 export { openBudget } from "./budget.js";
 export { openFlows } from "./flows.js";
+export { runFlowPreflight } from "./flow-runner.js";
 export { openTriggers } from "./triggers.js";
 export { openBoard } from "./board.js";
 export { openContext } from "./context.js";

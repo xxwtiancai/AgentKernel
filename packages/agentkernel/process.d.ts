@@ -51,6 +51,9 @@ export interface ProcessSession extends Session<unknown, Promise<unknown>> {
     readonly resume: false
     readonly result: "bound-reply-and-exit"
   }
+  /** The optional cutoff uses performance.now() in this process. It controls the first launch only. */
+  run(input: unknown, context: Parameters<Session<unknown, Promise<unknown>>["run"]>[1],
+    launchBeforeMs?: number): Promise<unknown>
   inspect(grant: string): ProcessReceipt | undefined
   close(): Promise<void>
 }

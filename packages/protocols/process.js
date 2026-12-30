@@ -70,8 +70,8 @@ export function createProcessSession(options) {
   const stops = new Set();
   let closed = false;
 
-  /** @param {Invocation} context @param {Receipt} receipt @param {string} packet */
-  function execute(context, receipt, packet) {
+  /** @param {Invocation} context @param {Receipt} receipt @param {string} packet @param {number} [launchBeforeMs] */
+  function execute(context, receipt, packet, launchBeforeMs) {
     const { signal } = context;
     const expected = canonical(receipt.binding);
     if (signal.aborted || closed) {
@@ -81,6 +81,12 @@ export function createProcessSession(options) {
     return new Promise((resolve, reject) => {
       /** @type {ReturnType<typeof spawn>} */
       let child;
+      if (launchBeforeMs !== undefined && performance.now() >= launchBeforeMs) {
+        receipt.status = "failed";
+        receipt.reason = "launch_deadline";
+        reject(refusal("launch deadline expired", "failed"));
+        return;
+      }
       try {
         child = spawn(launch.command, launch.args, {
           cwd: launch.cwd, env: launch.env, shell: false, stdio: ["pipe", "pipe", "pipe"],
@@ -182,7 +188,10 @@ export function createProcessSession(options) {
       const record = grants.get(grant);
       return record && structuredClone(record.receipt);
     },
-    async run(input, context) {
+    async run(input, context, launchBeforeMs) {
+      if (launchBeforeMs !== undefined && !Number.isFinite(launchBeforeMs)) {
+        throw new RangeError("Invalid process launch deadline");
+      }
       const { grant, scope, taskId, rootTaskId, attemptId } = context;
       for (const value of [grant, scope, taskId, rootTaskId, attemptId]) id(value);
       if (context.sessionId !== sessionId) throw refusal("wrong session", "conflict");
@@ -203,7 +212,7 @@ export function createProcessSession(options) {
       }
       /** @type {Receipt} */
       const receipt = { binding, transport, status: "running", pid: null, exit: null };
-      const completion = Promise.resolve().then(() => execute(context, receipt, packet));
+      const completion = Promise.resolve().then(() => execute(context, receipt, packet, launchBeforeMs));
       attempts.add(attempt);
       grants.set(grant, { request, receipt, completion });
       return structuredClone(await completion);
