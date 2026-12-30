@@ -74,7 +74,14 @@ older than the last committed event cannot open the window.
 | `limited` | Pass `recent` and an optional absolute `untilMs`. The default wait is 2,000 ms. Multiple reports within 30,000 ms can extend the deadline and reduce the limit at most once. |
 | `quota-opened` | Clear a probe. During recovery retain the limit and ignore successes from starts before the opening. |
 | `launch` | Include the latest launch facts. A blocked launch raises `RangeError`. A start in recovery spaces the next start by 2,000 ms divided by the limit, rounded up. |
-| `success` | Provide the original `launchedAtMs` and `acceptedAtMs`. Wait at least 30,000 ms after acceptance without a refusal before reporting success. Only starts at or after the current pressure deadline can expand the window. |
+| `success` | Provide the original `launchedAtMs`, `acceptedAtMs`, and the launch event's `sequence` as `launchSequence`. Wait at least 30,000 ms after acceptance without a refusal before reporting success. |
+
+Only starts after the pressure deadline can expand the window without
+order evidence. At the exact deadline, the state retains the sequence of
+the start committed after the latest restriction. Report that sequence
+once. An absent or older sequence leaves the limit unchanged. A new
+restriction invalidates the start even when both timestamps are equal.
+This distinguishes two orders that T3's timestamp comparison treats alike.
 
 The first reduction subtracts the refused start and one foreground slot
 from `recent`. The minimum is one and the maximum reduced limit is 23.

@@ -20,8 +20,8 @@ function client(port, path = "/", method = "GET") {
   });
 }
 
-function supervisor(t) {
-  const services = createServices({ graceMs: 1000 });
+function supervisor(t, options) {
+  const services = createServices({ graceMs: 1000, ...options });
   t.after(async () => {
     for (const owner of ["A", "B", "C"]) await services.closeOwner(owner);
   });
@@ -48,7 +48,10 @@ test("M09.2 a concurrent retry observes one process and its own endpoint", async
   assert.equal((await client(first.port, "/", "POST")).writes, 1);
   const [once, twice] = await Promise.all([services.release("A", first), services.release("A", first)]);
   assert.deepEqual(once, twice);
-  assert.equal(once.cleanup, "released");
+  assert.equal(once.phase, "stopped");
+  assert.equal(once.containment, "unverified");
+  assert.equal(once.cleanup, "unknown");
+  assert.equal(once.risk, "tree");
   assert.equal(once.exit.code, 0);
   await assert.rejects(client(first.port), { code: "ECONNREFUSED" });
   assert.deepEqual(await services.release("A", first), once);
@@ -60,6 +63,7 @@ test("M09.5 cancelling A leaves B's writes, a borrowed endpoint and an explicit 
   const original = await outside.start("C", spec("original"));
   const borrowed = await services.borrow("A", { key: "ref", port: original.port, instance: original.instance });
   assert.equal(borrowed.ownership, "borrowed");
+  assert.equal(borrowed.containment, "external");
   assert.equal(borrowed.phase, "ready");
   const a = await services.start("A", spec("temporary"));
   const b = await services.start("B", spec("writer"));
@@ -115,6 +119,60 @@ test("F17 direct process exit cannot certify a detached writer's cleanup", async
   assert.equal(report.cleanup, "unknown");
   assert.equal(report.risk, "endpoint");
   assert.equal((await client(root.port, "/", "POST")).writes, 1);
+});
+
+test("F17 a different port can keep accepting detached writes after a clean direct shutdown", async t => {
+  const services = supervisor(t);
+  const root = await services.start("A", spec("split", "split"));
+  assert.equal(root.phase, "ready");
+  const { hookPort } = await client(root.port);
+  t.after(() => client(hookPort, "/close"));
+  assert.notEqual(root.port, hookPort);
+  assert.notEqual((await client(hookPort)).pid, root.pid);
+  assert.equal((await client(hookPort, "/", "POST")).writes, 1);
+  const report = await services.release("A", root);
+  assert.equal(report.exit.code, 0);
+  assert.equal(report.phase, "stopped");
+  await assert.rejects(client(root.port), { code: "ECONNREFUSED" });
+  assert.equal((await client(hookPort, "/", "POST")).writes, 2);
+  assert.equal(report.cleanup, "unknown");
+  assert.equal(report.risk, "tree");
+});
+
+test("M09.5 restricted trusted services must demonstrate child creation is denied", async t => {
+  assert.throws(() => createServices({ restrictChildren: "yes" }), TypeError);
+  if (process.versions.node.startsWith("24.")) assert.ok(process.allowedNodeEnvironmentFlags.has("--permission"));
+  if (!process.allowedNodeEnvironmentFlags.has("--permission")) {
+    assert.throws(() => createServices({ restrictChildren: true }), RangeError);
+    return;
+  }
+  const services = supervisor(t, { restrictChildren: true });
+  const root = await services.start("A", spec("guard", "restricted"));
+  assert.equal(root.phase, "ready");
+  assert.equal((await client(root.port)).spawnError, "ERR_ACCESS_DENIED");
+  const report = await services.release("A", root);
+  assert.equal(report.containment, "node");
+  assert.equal(report.cleanup, "released");
+  assert.equal(report.exit.code, 0);
+  assert.equal(report.risk, null);
+  await assert.rejects(client(root.port), { code: "ECONNREFUSED" });
+});
+
+test("M09.5 owner close replays return independent reports, including nested observations", async t => {
+  const services = supervisor(t);
+  const root = await services.start("A", spec("repeat"));
+  const shared = await services.start("A", spec("other"));
+  services.share("A", shared, "B");
+  const [first, second] = await Promise.all([services.closeOwner("A"), services.closeOwner("A")]);
+  const snapshot = structuredClone(first);
+  assert.equal(first.length, 2);
+  first[0].exit.code = 99;
+  first.pop().owners.pop();
+  assert.deepEqual(second, snapshot);
+  second.pop();
+  assert.deepEqual(await services.closeOwner("A"), snapshot);
+  assert.equal(services.inspect(root.key).exit.code, 0);
+  assert.deepEqual(services.inspect(shared.key).owners, ["B"]);
 });
 
 test("M09.2 losing IPC never implies release and a missing stop receipt stays unknown", async t => {

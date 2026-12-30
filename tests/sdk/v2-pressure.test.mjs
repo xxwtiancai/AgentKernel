@@ -41,6 +41,30 @@ test("M08.3 delayed receipts from an earlier window cannot relax the current res
   assert.equal(inspect(reopened, 68_000, { recent: 4 }).allowed, false);
 });
 
+test("TC02 an equal millisecond needs the original launch sequence after the pressure report", () => {
+  const initial = createPressure(account);
+  const launch = { kind: "launch", recent: 0 };
+  const receipt = { kind: "success", launchedAtMs: 100, acceptedAtMs: 100 };
+  const full = { recent: 1 };
+  const old = apply(initial, 100, launch);
+  const blocked = apply(old, 100, limit(3, 100));
+  for (const report of [receipt, { ...receipt, launchSequence: old.sequence }]) {
+    assert.equal(inspect(apply(blocked, 30_100, report), 30_100, full).allowed, false);
+  }
+
+  const current = apply(blocked, 100, launch);
+  const resumed = JSON.parse(JSON.stringify(current));
+  const stale = apply(resumed, 30_100, { ...receipt, launchSequence: old.sequence });
+  assert.equal(inspect(stale, 30_100, full).allowed, false);
+  assert.equal(inspect(apply(resumed, 30_100, receipt), 30_100, full).allowed, false);
+  const verified = { ...receipt, launchSequence: current.sequence };
+  const expanded = apply(stale, 30_100, verified);
+  assert.equal(inspect(expanded, 30_100, full).allowed, true);
+  assert.equal(inspect(apply(expanded, 30_100, verified), 30_100, { recent: 2 }).allowed, false);
+  const relimited = apply(current, 100, limit(3, 100));
+  assert.equal(inspect(apply(relimited, 30_100, verified), 30_100, full).allowed, false);
+});
+
 test("M08.4 recovery spaces outstanding grants and committed launches using the same clock", () => {
   const reduced = apply(createPressure(account), 100, { kind: "limited", recent: 5 });
   assert.equal(inspect(reduced, 100).retryAtMs, 2_100);
@@ -98,6 +122,7 @@ test("TC02 probing opens on quota evidence while recovery only opens after enoug
   assert.equal(capped.pressure.limit, 23);
   const opened = apply(capped, 150, { kind: "quota-opened" });
   assert.equal(inspect(opened, 200, { recent: 23 }).allowed, false);
-  const healthy = apply(opened, 30_200, success(150));
+  const launched = apply(opened, 150, { kind: "launch", recent: 0 });
+  const healthy = apply(launched, 30_200, { ...success(150), launchSequence: launched.sequence });
   assert.equal(inspect(healthy, 30_200, { recent: 23 }).allowed, true);
 });

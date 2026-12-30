@@ -8,7 +8,8 @@ reference identifies a process. It does not authorize a caller.
 
 ## Start a preview
 
-Create one supervisor for the lifetime of the host's work. Register the
+This example runs a read-only preview on Node 24. Create one supervisor
+for the lifetime of the host's work. Register the
 service after the scheduler has reserved its process capacity. Keep its
 cleanup report separate from the task result.
 
@@ -16,7 +17,7 @@ cleanup report separate from the task result.
 import { createServices } from "agentkernel-scheduler/services";
 import { fileURLToPath } from "node:url";
 
-const services = createServices();
+const services = createServices({ restrictChildren: true });
 const preview = await services.start("build:1", {
   key: "preview:1",
   module: fileURLToPath(new URL("./preview.mjs", import.meta.url)),
@@ -70,7 +71,7 @@ observation. A disconnected child can still hold resources.
 | `share(owner, ref, recipient)` | Add a named owner. Only the last release requests shutdown. |
 | `retain(owner, ref, recipient)` | Transfer sole ownership. The original owner loses the right to stop or reacquire that instance. |
 | `release(owner, ref)` | Check the owner, key and instance. A repeated release sends no further stop. |
-| `closeOwner(owner)` | Close the attempt to new work and release its remaining references. A retry observes the same operation. |
+| `closeOwner(owner)` | Close the attempt to new work and release its remaining references. A retry receives a fresh copy of the same reports. |
 
 The default readiness timeout is 10 seconds per observation. The default
 shutdown grace period is 2 seconds per step. Set `timeoutMs` and
@@ -79,18 +80,29 @@ graceful shutdown, then escalates through the original child handle
 with SIGTERM and SIGKILL if needed. It never signals a numeric PID
 supplied by a caller.
 
-A `released` report requires an instance-bound stop receipt, a successful
-child exit and a refused connection on the old port. A port now owned
-by someone else stays untouched. A borrowed reference reports
-`preserved`. For `unknown`, check `risk` and the separate `exit` record.
-Keep the reservation until the host accounts for any residual writes.
+The direct process reaches `phase: "stopped"` after an instance-bound
+stop receipt, a successful child exit and a refused connection on the
+old port. A port now owned by someone else stays untouched. A borrowed
+reference reports `preserved`. Only `cleanup: "released"` permits the
+host to drop the whole reservation. For `unknown`, check `risk` and the
+separate `exit` record.
 
 ## Scope of the evidence
 
-The driver observes the direct child and the declared endpoint. The
-shutdown callback must await any subordinate work and reject if it
-cannot confirm cleanup. A detached writer on a different port needs
-its own registration or a host process-tree observer. The child also
+With `restrictChildren: true` the supervisor starts the trusted module
+under the [Node permission model](https://nodejs.org/download/release/v24.14.0/docs/api/permissions.html).
+The module can read files accessible to the account and use the loopback
+listener. The driver withholds permission to create child processes,
+workers or native addons. This mode requires support for `--permission`
+and rejects hosts already running under a permission policy. It fails
+closed on Node 18. Its guarantee applies to trusted Node code only.
+
+By default the supervisor observes the direct child and its declared
+endpoint. Even a successful shutdown keeps `cleanup: "unknown"` and
+`risk: "tree"` because a detached process may still be writing on a
+different port. The host must account for descendants independently
+before releasing the reservation. A shutdown callback must await
+its own work and reject if it cannot confirm cleanup. The child also
 runs its callback when the parent disconnects. The in-memory supervisor
 cannot recover a dead parent's handle or attest to that cleanup after
 a restart. Preserve the original instance and outstanding obligations

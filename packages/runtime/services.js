@@ -9,7 +9,7 @@ import { get, id } from "../core/graph.js";
 
 /** @typedef {{
  *   key: string, instance: string, input: string, owners: Set<string>, released: Set<string>,
- *   ownership: ServiceStatus["ownership"], phase: ServiceStatus["phase"],
+ *   ownership: ServiceStatus["ownership"], phase: ServiceStatus["phase"], containment: ServiceStatus["containment"],
  *   risk: ServiceStatus["risk"], exit: ServiceStatus["exit"], port: number | null,
  *   former: Set<string>, child?: ChildProcess, started?: Promise<void>, stopping?: Promise<void>, exited?: Promise<void>
  * }} Entry */
@@ -48,9 +48,9 @@ export function serviceReady(port, shutdown) {
 
 /** @param {Entry} entry @returns {ServiceStatus} */
 function status(entry) {
-  const { key, instance, phase, port, ownership, owners, exit, risk } = entry;
+  const { key, instance, phase, port, ownership, owners, exit, risk, containment } = entry;
   const cleanup = risk ? "unknown" : phase === "detached" ? "preserved" : phase === "stopped" ? "released" : "active";
-  return { key, instance, owners: [...owners], ownership, pid: entry.child?.pid ?? null,
+  return { key, instance, owners: [...owners], ownership, containment, pid: entry.child?.pid ?? null,
     port, phase, exit: exit && { ...exit }, cleanup, risk };
 }
 
@@ -107,6 +107,7 @@ async function shutdown(entry, graceMs, failed) {
   else if (!acknowledged || entry.exit.code !== 0) entry.risk = "receipt";
   else if (await endpoint(entry, graceMs) !== "closed") entry.risk = "endpoint";
   entry.phase = entry.risk ? "unknown" : "stopped";
+  if (!entry.risk && entry.containment !== "node") entry.risk = "tree";
 }
 
 /** @param {Entry} entry @param {number} timeoutMs */
@@ -123,7 +124,8 @@ async function launch(entry, module, args, timeoutMs, graceMs) {
   const { instance } = entry;
   try {
     entry.child = fork(module, args, {
-      execArgv: [], env: { AGENTKERNEL_SERVICE_INSTANCE: instance }, stdio: ["ignore", "ignore", "ignore", "ipc"],
+      execArgv: entry.containment === "node" ? ["--permission", "--allow-fs-read=*"] : [],
+      env: { AGENTKERNEL_SERVICE_INSTANCE: instance }, stdio: ["ignore", "ignore", "ignore", "ipc"],
     });
   } catch {
     entry.phase = "unknown";
@@ -161,8 +163,12 @@ async function launch(entry, module, args, timeoutMs, graceMs) {
   if (entry.phase !== "ready") await (entry.stopping ??= shutdown(entry, graceMs, true));
 }
 
-/** @param {{timeoutMs?: number, graceMs?: number}} [options] @returns {Services} */
-export function createServices({ timeoutMs = 10000, graceMs = 2000 } = {}) {
+/** @param {{timeoutMs?: number, graceMs?: number, restrictChildren?: boolean}} [options] @returns {Services} */
+export function createServices({ timeoutMs = 10000, graceMs = 2000, restrictChildren = false } = {}) {
+  if (typeof restrictChildren !== "boolean") throw new TypeError("Invalid child process policy");
+  if (restrictChildren && (!worker.allowedNodeEnvironmentFlags.has("--permission") || worker.permission)) {
+    throw new RangeError("Cannot enforce a separate child process policy");
+  }
   for (const bound of [timeoutMs, graceMs]) {
     if (!Number.isSafeInteger(bound) || bound < 1 || bound > 2147483647) throw new RangeError("Invalid timeout");
   }
@@ -211,6 +217,7 @@ export function createServices({ timeoutMs = 10000, graceMs = 2000 } = {}) {
     }
     /** @type {Entry} */
     const entry = { key, input, instance: borrowed ? spec.instance : randomUUID(),
+      containment: borrowed ? "external" : restrictChildren ? "node" : "unverified",
       ownership: borrowed ? "borrowed" : "temporary", owners: new Set([owner]), released: new Set(), former: new Set(),
       phase: "starting", port: borrowed ? spec.port : null, risk: null, exit: null };
     entries.set(key, entry);
@@ -266,12 +273,12 @@ export function createServices({ timeoutMs = 10000, graceMs = 2000 } = {}) {
     async closeOwner(owner) {
       id(owner, "owner");
       const prior = closed.get(owner);
-      if (prior) return prior;
+      if (prior) return structuredClone(await prior);
       const closing = Promise.all([...entries.values()]
         .filter(e => e.owners.has(owner) || e.released.has(owner) && e.stopping)
         .map(e => release(owner, e)));
       closed.set(owner, closing);
-      return closing;
+      return structuredClone(await closing);
     },
   };
 }

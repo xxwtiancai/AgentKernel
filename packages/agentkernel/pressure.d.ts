@@ -13,6 +13,7 @@ export interface PressureState {
   readonly sequence: number
   readonly nowMs: number
   readonly pressure: ProviderPressure
+  readonly boundaryLaunch?: number
   readonly last: string | null
 }
 
@@ -40,7 +41,7 @@ export type PressureEvent = {
   | { readonly kind: "probe" | "quota-opened" }
   | { readonly kind: "limited"; readonly recent: number; readonly untilMs?: number }
   | ({ readonly kind: "launch" } & Omit<PressureFacts, "grantedAtMs">)
-  | { readonly kind: "success"; readonly launchedAtMs: number; readonly acceptedAtMs: number }
+  | { readonly kind: "success"; readonly launchedAtMs: number; readonly acceptedAtMs: number; readonly launchSequence?: number }
 )
 
 export type PressureDecision =

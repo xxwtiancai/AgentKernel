@@ -42,6 +42,8 @@ declare module "node:http" {
 declare module "node:process" {
   const worker: {
     env: Record<string, string | undefined>
+    allowedNodeEnvironmentFlags: ReadonlySet<string>
+    permission?: object
     connected: boolean
     on(event: "message", callback: (message: unknown) => void): void
     once(event: "disconnect", callback: () => void): void

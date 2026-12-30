@@ -55,6 +55,10 @@ function validate(state) {
     throw new TypeError("Invalid pressure receipt");
   }
   const p = state.pressure;
+  if (state.boundaryLaunch !== undefined && (count(state.boundaryLaunch) < 1 ||
+      state.boundaryLaunch > state.sequence || p.phase === "healthy" || p.blockedUntil > state.nowMs)) {
+    throw new RangeError("Invalid launch sequence");
+  }
   if (p.phase === "healthy") return;
   if (p.phase !== "recovering" && p.phase !== "probing") throw new TypeError("Unknown pressure phase");
   if (count(p.limit) < 1 || p.limit >= MAX_RECOVERY_WINDOW || count(p.reducedAt) > state.nowMs ||
@@ -133,10 +137,15 @@ function transition(state, event) {
       if (!checkPressure(state, event).allowed) throw new RangeError("Provider blocked");
       return p.phase === "healthy" ? p : { ...p, nextAt: count(now + Math.ceil(BACKOFF_MS / p.limit)) };
     case "success":
+      if (event.launchSequence !== undefined && (count(event.launchSequence) < 1 || event.launchSequence > state.sequence)) {
+        throw new RangeError("Unknown launch sequence");
+      }
       if (count(event.launchedAtMs) > count(event.acceptedAtMs) || now - event.acceptedAtMs < OBSERVATION_MS) {
         throw new RangeError("Unconfirmed observation period");
       }
       if (p.phase === "healthy" || event.launchedAtMs < p.blockedUntil) return p;
+      if (event.launchedAtMs === p.blockedUntil &&
+          (state.boundaryLaunch === undefined || event.launchSequence !== state.boundaryLaunch)) return p;
       return p.limit >= MAX_RECOVERY_WINDOW - 1 ? { phase: "healthy" } : { ...p, limit: p.limit + 1 };
     default:
       throw new TypeError("Unknown pressure event");
@@ -151,5 +160,11 @@ export function updatePressure(state, event) {
   const last = canonical(event);
   if (sequence === state.sequence && last === state.last) return state;
   if (sequence !== state.sequence + 1) throw new RangeError("Conflicting or missing pressure event");
-  return { account: state.account, nowMs: event.nowMs, sequence, last, pressure: transition(state, event) };
+  const pressure = transition(state, event);
+  const next = { account: state.account, nowMs: event.nowMs, sequence, last, pressure };
+  if (pressure.phase === "healthy" || event.kind === "limited" || event.kind === "quota-opened") return next;
+  if (event.kind === "launch" && event.nowMs === pressure.blockedUntil) return { ...next, boundaryLaunch: sequence };
+  if (state.boundaryLaunch === undefined || (event.kind === "success" &&
+      event.launchedAtMs === pressure.blockedUntil && event.launchSequence === state.boundaryLaunch)) return next;
+  return { ...next, boundaryLaunch: state.boundaryLaunch };
 }
