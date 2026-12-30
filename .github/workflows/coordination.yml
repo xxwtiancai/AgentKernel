@@ -95,6 +95,17 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext \
             --allowJs --checkJs packages/{core,runtime}/*.js packages/agentkernel/{coordination,v2}.js
+      - name: Exercise the optional SQLite entry in the installed consumer
+        if: matrix.node == '24.14.0'
+        shell: bash
+        run: |
+          cp -R tests/store "$RUNNER_TEMP/app/"
+          cd "$RUNNER_TEMP/app"
+          node --input-type=module -e 'import {DatabaseSync} from "node:sqlite";
+            const db = new DatabaseSync(":memory:");
+            console.log(db.prepare("select sqlite_version() as sqlite").get());
+            db.close()' | tee "$RUNNER_TEMP/evidence/sqlite-version.txt"
+          node --test --test-timeout=30000 store/*.test.mjs | tee "$RUNNER_TEMP/evidence/storage.tap"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
