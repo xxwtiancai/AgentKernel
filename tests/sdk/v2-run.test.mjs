@@ -20,7 +20,8 @@ test("B0 series passes the actual result to the reviewer and preserves the origi
   const serial = input => ({ series: [{ to: "implement", input }, { to: "review" }] });
   const input = '{"title":"  空列 " }';
   assert.equal(await run(team, serial(input)), "空列");
-  await assert.rejects(run(team, serial("{")), { code: "failed", cause: { name: "SyntaxError" } });
+  await assert.rejects(run(team, serial("{")), error =>
+    error.code === "failed" && error.cause instanceof SyntaxError);
   assert.deepEqual(calls, [["implement", input], ["review", { title: "  空列 " }], ["implement", "{"]]);
 });
 
@@ -104,6 +105,21 @@ test("M01.3 bounded retries only repeat the failed branch", options, async () =>
   assert.equal(calls.length, 4);
   await assert.rejects(run(team, { to: "edit", input: "fatal", retries: 2 }), { code: "failed" });
   assert.equal(calls.length, 7);
+});
+
+test("M01.3 a missing remote outcome is never retried as a failed business step", options, async () => {
+  const calls = [];
+  const team = createTeam({ agents: {
+    send: reason => {
+      calls.push(reason);
+      throw Object.assign(new Error("Unconfirmed send"), { code: reason });
+    },
+  } });
+  const reasons = ["uncertain", "timeout", "ETIMEDOUT"];
+  for (const input of reasons) {
+    await assert.rejects(run(team, { to: "send", input, retries: 2 }), error => error.cause.code === input);
+  }
+  assert.deepEqual(calls, reasons);
 });
 
 for (const mode of ["timeout", "cancelled"]) {

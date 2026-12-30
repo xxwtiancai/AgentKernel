@@ -1,5 +1,5 @@
 /** @import {Action, Attempt, Context, Decision, Event, Fact, Id, Mail, Outgoing, Snapshot, Task} from "../agentkernel/coordination.js" */
-import { choose, get, id, refresh, target, terminal, text, uniqueIds } from "./graph.js";
+import { choose, deliveryRoute, get, id, refresh, target, terminal, text, uniqueIds } from "./graph.js";
 
 /** @param {Id} scope @returns {Snapshot} */
 export function initialSnapshot(scope) {
@@ -582,11 +582,7 @@ class Transition {
       const task = m.kind === "note" ? undefined : get(this.tasks, m.task);
       if (m.kind === "answer" && task?.waitsFor.some(w => w.kind === "question" && w.id === m.replyTo)) continue;
       if (m.kind === "result" && task?.parentAttempt) continue;
-      const recipient = target(this.context, m.to);
-      if (!recipient || recipient.state === "offline" || recipient.state === "held") continue;
-      const busy = recipient.state === "busy";
-      const route = recipient.caps.routes.find(r => r === "queue" ||
-        (r === "steer" && busy) || (r === "wake" && !busy && m.kind !== "note"));
+      const route = deliveryRoute(m, target(this.context, m.to));
       if (!route) continue;
       if (route === "wake" && this.context.admission === "kernel") {
         this.register({ id: this.key("inbox"), lane: task?.lane ?? m.from,
@@ -658,6 +654,33 @@ class Transition {
 
 /** @param {Snapshot} snapshot @param {Event} event @param {Context} context @returns {Decision} */
 export function plan(snapshot, event, context) {
+  return transition(snapshot, event, context);
+}
+
+/** @param {Snapshot} snapshot @param {Event} event @param {Context} context
+ * @param {Parameters<typeof refresh>[3]} [held] @returns {Decision} */
+export function managedPlan(snapshot, event, context, held) {
+  const fact = event.fact;
+  if (fact.kind === "report" && !fact.grant) throw new Error("Missing execution grant");
+  if (fact.kind === "post" && fact.mail.kind === "answer") {
+    const mail = fact.mail;
+    const previous = snapshot.mail.find(m => m.kind === "answer" && m.replyTo === mail.replyTo);
+    if (previous) {
+      if (previous.from !== event.actor || event.actor !== mail.from || previous.to !== mail.to ||
+          previous.kind !== "answer" || previous.task !== mail.task || previous.attempt !== mail.attempt) {
+        throw new Error("Answer binding mismatch");
+      }
+      const code = previous.body === mail.body ? "duplicate" : "conflict";
+      return { expectedRevision: snapshot.revision, next: snapshot, actions: [],
+        reasons: [{ subject: mail.replyTo, code }] };
+    }
+  }
+  return transition(snapshot, event, context, held);
+}
+
+/** @param {Snapshot} snapshot @param {Event} event @param {Context} context
+ * @param {Parameters<typeof refresh>[3]} [held] @returns {Decision} */
+function transition(snapshot, event, context, held) {
   if (snapshot.schema !== 1 || event.schema !== 1) throw new Error("Unsupported schema");
   id(snapshot.scope, "scope");
   if (snapshot.scope !== event.scope) throw new Error("Scope mismatch");
@@ -674,7 +697,7 @@ export function plan(snapshot, event, context) {
   tx.apply();
   if (!tx.reasons.some(r => r.code === "stale" || r.code === "conflict")) {
     tx.route();
-    refresh(tx.tasks, tx.mail, tx.answers);
+    refresh(tx.tasks, tx.mail, tx.answers, held);
     if (!tx.actions.some(a => startsTurn(a.intent))) tx.dispatch();
   }
   const next = { ...snapshot, revision: snapshot.revision + 1,

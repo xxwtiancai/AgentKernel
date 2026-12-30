@@ -1,5 +1,7 @@
-/** @import {Action, Context, Fact, Id, Job, ResultError, Task, Team, TurnResult, WaitingItem, Worker} from "../agentkernel/coordination.js" */
+/** @import {Action, Context, Fact, Handle, Id, Job, ResultError, Task, Team, Turn, TurnResult, WaitingItem, Worker} from "../agentkernel/coordination.js" */
+/** @import {Blocker, Inspection} from "../agentkernel/agents.js" */
 /** @typedef {Extract<Action['intent'], { kind: "start" | "resume" }>} Start */
+/** @typedef {(turn: Turn, grant: Id, rootTaskId: Id) => ReturnType<Worker>} Executable */
 import { id, text, terminal, uniqueIds } from "../core/graph.js";
 import { initialSnapshot, plan } from "../core/plan.js";
 
@@ -17,7 +19,22 @@ function failure(taskId, code, cause) {
  * @param {{ agents: Readonly<Record<string, Worker>>, concurrency: number, maxDepth?: number }} options
  * @returns {Team}
  */
-export function createTeam({ agents, concurrency, maxDepth = 32 }) {
+export function createTeam({ agents, concurrency, maxDepth }) {
+  /** @type {Record<string, Executable>} */
+  const workers = Object.create(null);
+  for (const [name, worker] of Object.entries(agents)) {
+    if (typeof worker !== "function") throw new TypeError("Invalid agent");
+    workers[name] = turn => worker(turn);
+  }
+  return createDriver({ agents: workers, concurrency, maxDepth }, plan).team;
+}
+
+/**
+ * @param {{ agents: Readonly<Record<string, Executable>>, concurrency: number, maxDepth?: number }} options
+ * @param {typeof plan} decide
+ * @param {string} [scope]
+ */
+export function createDriver({ agents, concurrency, maxDepth = 32 }, decide, scope) {
   if (!Number.isSafeInteger(concurrency) || concurrency < 1) throw new RangeError("Invalid concurrency");
   if (!Number.isSafeInteger(maxDepth) || maxDepth < 0) throw new RangeError("Invalid maxDepth");
   const workers = new Map(Object.entries(agents));
@@ -27,7 +44,7 @@ export function createTeam({ agents, concurrency, maxDepth = 32 }) {
     if (name === HOST || name === CALLER || typeof fn !== "function") throw new TypeError("Invalid agent");
     return [name, { state: "idle", caps: { routes: ["wake"], cancel: true, lookup: false, dedup: false } }];
   }));
-  let state = initialSnapshot("local");
+  let state = initialSnapshot(scope === undefined ? "local" : scope);
   let seq = 0;
   let scheduled = false;
   /** @type {Map<Id, AbortController>} */
@@ -38,6 +55,11 @@ export function createTeam({ agents, concurrency, maxDepth = 32 }) {
   const errors = new Map();
   /** @type {Map<Id, Map<string, WaitingItem>>} */
   const names = new Map();
+
+  /** @param {string} type */
+  function allocate(type) {
+    return scope === undefined ? type + "-" + ++seq : JSON.stringify([scope, type, ++seq]);
+  }
 
   /** @param {Id} agent */
   function requireAgent(agent) {
@@ -54,7 +76,7 @@ export function createTeam({ agents, concurrency, maxDepth = 32 }) {
   /** @param {Id} actor @param {Fact} fact */
   function commit(actor, fact) {
     const eligible = fact.kind === "tick" ? state.tasks.filter(t => t.status === "ready").map(t => t.id) : [];
-    const decision = plan(state, { schema: 1, scope: state.scope, id: String(++seq), actor, fact },
+    const decision = decide(state, { schema: 1, scope: state.scope, id: String(++seq), actor, fact },
       { admission: "kernel", targets, capacity: concurrency, eligible, nowMs: 0 });
     state = decision.next;
     if (waiters.size) {
@@ -117,10 +139,10 @@ export function createTeam({ agents, concurrency, maxDepth = 32 }) {
     if (outcome.kind === "ask") {
       const { to, questionId, text: body } = outcome;
       if (to !== CALLER) requireAgent(to);
-      items.set(questionId, { kind: "question", id: "question-" + ++seq, to, body });
+      items.set(questionId, { kind: "question", id: allocate("question"), to, body });
     } else if (outcome.kind === "join") {
       const children = Object.entries(outcome.children);
-      const ids = new Map(children.map(([name]) => [name, "child-" + ++seq]));
+      const ids = new Map(children.map(([name]) => [name, allocate("child")]));
       for (const [name, job] of children) {
         requireAgent(job.to);
         const deps = job.after ?? [];
@@ -140,9 +162,8 @@ export function createTeam({ agents, concurrency, maxDepth = 32 }) {
     names.set(turn.task, new Map([...previous, ...items]));
   }
 
-  /** @param {Start} turn @param {AbortSignal} signal */
-  function inputFor(turn, signal) {
-    const task = lookup(turn.task);
+  /** @param {Task} task @param {Start} turn @param {AbortSignal} signal */
+  function inputFor(task, turn, signal) {
     /** @type {Record<string, string>} */
     const answers = Object.create(null);
     for (const [name, item] of names.get(task.id) ?? []) {
@@ -167,7 +188,8 @@ export function createTeam({ agents, concurrency, maxDepth = 32 }) {
     try {
       const worker = workers.get(turn.target);
       if (!worker) throw new Error("Missing worker");
-      const outcome = await worker(inputFor(turn, controller.signal));
+      const task = lookup(turn.task);
+      const outcome = await worker(inputFor(task, turn, controller.signal), turn.grant, task.lane);
       if (controller.signal.aborted) return;
       if (outcome.kind !== "done") {
         suspend(turn, outcome);
@@ -210,28 +232,68 @@ export function createTeam({ agents, concurrency, maxDepth = 32 }) {
     });
   }
 
-  return {
-    async delegate({ to, input, after = [] }) {
-      requireAgent(to);
-      const task = "task-" + ++seq;
-      commit(CALLER, { kind: "submit", task, lane: task, to, input, after });
-      schedule();
-      return {
-        id: task,
-        result: options => result(task, options?.signal),
-        async cancel() {
-          commit(CALLER, { kind: "stop", task, epoch: lookup(task).epoch });
-          schedule();
-          return lookup(task).status;
-        },
-      };
-    },
+  /** @param {Job} job @returns {Handle} */
+  function submit({ to, input, after = [] }) {
+    requireAgent(to);
+    const task = allocate("task");
+    commit(CALLER, { kind: "submit", task, lane: task, to, input, after });
+    schedule();
+    return {
+      id: task,
+      result: options => result(task, options?.signal),
+      async cancel() {
+        commit(CALLER, { kind: "stop", task, epoch: lookup(task).epoch });
+        schedule();
+        return lookup(task).status;
+      },
+    };
+  }
+
+  /** @param {Id} taskId @returns {Inspection} */
+  function inspect(taskId) {
+    const task = lookup(taskId);
+    const { id, owner, epoch, status, target } = task;
+    const attempts = state.attempts.filter(a => a.task === id).map(a => ({ ...a }));
+    /** @type {Blocker[]} */
+    const blockers = [];
+    /** @param {Id} dependency */
+    function check(dependency) {
+      const other = lookup(dependency);
+      if (other.status === "succeeded") return;
+      const failed = terminal(other) || other.dependencyFailed;
+      blockers.push({ kind: failed ? "dependency_failed" : "dependency", id: dependency });
+    }
+    if (status === "blocked" || status === "waiting") {
+      task.after.forEach(check);
+      for (const wait of task.waitsFor) {
+        if (wait.kind === "task") check(wait.id);
+        else if (!state.mail.some(m => m.kind === "answer" && m.replyTo === wait.id)) {
+          const responder = state.tasks.find(t => t.question === wait.id);
+          if (responder && (terminal(responder) || responder.dependencyFailed)) check(responder.id);
+          else blockers.push({ kind: "question", id: wait.id });
+        }
+      }
+    } else if (status === "ready" && state.attempts.filter(a => a.grant).length >= concurrency) {
+      blockers.push({ kind: "capacity" });
+    } else if (status === "stopping" || status === "uncertain") {
+      blockers.push({ kind: status });
+    }
+    const next = terminal(task) || task.dependencyFailed ? "result"
+      : status === "uncertain" ? "reconcile"
+      : state.mail.some(m => m.kind === "question" && m.to === CALLER &&
+          m.task === id && m.delivery === "pending") ? "answer" : "wait";
+    return { id, rootTaskId: task.lane, scope: state.scope, status, target, owner, epoch, attempts, blockers, next };
+  }
+
+  /** @type {Team} */
+  const team = {
+    async delegate(job) { return submit(job); },
 
     status: task => lookup(task).status,
 
     async send({ to, text: body }) {
       requireAgent(to);
-      const id = "note-" + ++seq;
+      const id = allocate("note");
       commit(CALLER, { kind: "post", mail: { kind: "note", id, from: CALLER, to, body } });
       return id;
     },
@@ -253,12 +315,17 @@ export function createTeam({ agents, concurrency, maxDepth = 32 }) {
       }
       const prior = state.mail.find(m => m.kind === "answer" && m.replyTo === q.id);
       if (prior) {
-        if (prior.body !== body) throw new Error("Conflicting reply");
+        if (prior.body !== body) {
+          const error = new Error("Conflicting reply");
+          if (scope !== undefined) Object.assign(error, { code: "conflict", taskId: q.task });
+          throw error;
+        }
         return;
       }
-      commit(CALLER, { kind: "post", mail: { kind: "answer", id: "answer-" + ++seq,
+      commit(CALLER, { kind: "post", mail: { kind: "answer", id: allocate("answer"),
         from: CALLER, to: q.from, task: q.task, attempt: q.attempt, replyTo: q.id, body } });
       schedule();
     },
   };
+  return { team, submit, inspect };
 }

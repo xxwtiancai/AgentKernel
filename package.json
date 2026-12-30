@@ -1,6 +1,6 @@
 {
   "name": "agentkernel-scheduler",
-  "version": "0.1.0-dev.1",
+  "version": "0.2.0-g1.1",
   "private": true,
   "description": "Delegate agent tasks, route questions and schedule async tools in your application",
   "license": "MIT",
@@ -10,6 +10,10 @@
     ".": {
       "types": "./packages/agentkernel/index.d.ts",
       "node": "./packages/agentkernel/node.js"
+    },
+    "./v2": {
+      "types": "./packages/agentkernel/v2.d.ts",
+      "default": "./packages/agentkernel/v2.js"
     },
     "./coordination": {
       "types": "./packages/agentkernel/coordination.d.ts",

@@ -20,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
@@ -43,7 +44,12 @@ jobs:
           } | tee "$evidence/environment.txt"
           npm pack --ignore-scripts --json --pack-destination "$evidence" > "$evidence/package.json.log"
           (cd "$evidence" && sha256sum *.tgz | tee SHA256SUMS)
-          cp -R tests/{sdk,origin,cost} "$RUNNER_TEMP/app/"
+          base=78024f65ce87e2a7607f9bd0f9fd9e9cf3cf57dc
+          git archive "$base:tests" origin cost | tar -x -C "$RUNNER_TEMP/app"
+          git diff --binary "$base" HEAD -- packages package.json > "$evidence/production.patch"
+          cp -R tests/sdk "$RUNNER_TEMP/app/"
+          cp tests/origin/managed.mjs "$RUNNER_TEMP/app/origin/"
+          cp tests/cost/candidate.mjs "$RUNNER_TEMP/app/cost/"
           cp examples/coordination.mjs "$RUNNER_TEMP/app/"
           cd "$RUNNER_TEMP/app"
           npm install --ignore-scripts --no-audit --no-fund --offline "$evidence"/*.tgz
@@ -60,7 +66,14 @@ jobs:
           cd "$RUNNER_TEMP/app"
           node --test origin/{orca,legacy}.test.mjs | tee "$RUNNER_TEMP/evidence/sources.tap"
           node origin/compare.mjs orca legacy | tee "$RUNNER_TEMP/evidence/origin.jsonl"
+      - name: Check the same traces before the first managed dispatch
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/app"
+          node origin/compare.mjs managed | tee "$RUNNER_TEMP/evidence/managed.jsonl"
+          node cost/check.mjs candidate | tee "$RUNNER_TEMP/evidence/candidate.jsonl"
       - name: Check public SDKs and the unmodified example
+        if: always()
         shell: bash
         run: |
           cd "$RUNNER_TEMP/app"
@@ -74,9 +87,14 @@ jobs:
           npx --yes --package=typescript@5.9.3 tsc --strict --noUncheckedIndexedAccess \
             --exactOptionalPropertyTypes --target es2022 --module nodenext --outDir built sdk/*.mts
           node built/v2-types.mjs
+          node built/v2-run.mjs
+      - name: Check JavaScript source types
+        if: always()
+        shell: bash
+        run: |
           cd "$GITHUB_WORKSPACE"
           npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext \
-            --allowJs --checkJs packages/{core,runtime}/*.js packages/agentkernel/coordination.js
+            --allowJs --checkJs packages/{core,runtime}/*.js packages/agentkernel/{coordination,v2}.js
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

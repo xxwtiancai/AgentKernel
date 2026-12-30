@@ -1,4 +1,4 @@
-/** @import {Attempt, Context, Id, Mail, Task, Wait} from "../agentkernel/coordination.js" */
+/** @import {Attempt, Context, Id, Mail, Target, Task} from "../agentkernel/coordination.js" */
 
 /** @param {unknown} value @param {string} label @returns {asserts value is string} */
 export function id(value, label = "id") {
@@ -34,14 +34,24 @@ export function terminal(task) {
   return ["succeeded", "failed", "cancelled"].includes(task.status);
 }
 
+/** @param {Mail} message @param {Target | undefined} endpoint */
+export function deliveryRoute(message, endpoint) {
+  if (message.delivery !== "pending" || !endpoint ||
+      endpoint.state === "offline" || endpoint.state === "held") return;
+  const busy = endpoint.state === "busy";
+  return endpoint.caps.routes.find(r => r === "queue" ||
+    (r === "steer" && busy) || (r === "wake" && !busy && message.kind !== "note"));
+}
+
 /**
  * Evaluate the entire batch before issuing any grants. The stack also covers
  * dependencies introduced by park, including children waiting on their parent.
  * @param {Map<Id, Task>} tasks
  * @param {Map<Id, Mail>} mail
  * @param {Map<Id, Mail>} answers
+ * @param {(task: Task, visit: (other: Id) => void) => boolean} [held]
  */
-export function refresh(tasks, mail, answers) {
+export function refresh(tasks, mail, answers, held) {
   const responders = new Map();
   for (const t of tasks.values()) if (t.question) responders.set(t.question, t);
   const visiting = new Set();
@@ -53,7 +63,7 @@ export function refresh(tasks, mail, answers) {
     if (visiting.has(task.id)) throw new Error("Dependency cycle at " + task.id);
     visiting.add(task.id);
     let failed = false;
-    let blocked = false;
+    let blocked = held?.(task, other => visit(get(tasks, other))) ?? false;
     let waiting = false;
 
     /** @param {Task} other */

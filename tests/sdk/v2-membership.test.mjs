@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRoster, updateRoster, checkAccess } from "agentkernel-scheduler/v2";
+import { createRoster, updateRoster, checkAccess, createDomain, decide } from "agentkernel-scheduler/v2";
 
 const scope = "tools";
 const principal = actor => ({ scope, actor, instance: actor + "-1", generation: 1 });
@@ -89,6 +89,22 @@ test("M02.4 M02.5 transfer, return and revoke invalidate old control while valid
   assert.equal(checkAccess(revoked, access("A", "control", "W", { leaseEpoch: current, nowMs: 12 })), false);
 });
 
+test("F13 expiry and clock rollback do not authorize a replacement writer", () => {
+  const claimed = change(roster(), "A", { kind: "claim", untilMs: 20 });
+  const epoch = claimed.leases[0].epoch;
+  assert.throws(() => change(claimed, "B", { kind: "claim", untilMs: 50 }, 21), { code: "conflict" });
+  const fenced = updateRoster(claimed, { kind: "revoke", target: "W", epoch },
+    { scope, revision: claimed.revision, nowMs: 21, admin: true });
+  assert.throws(() => change(fenced, "B", { kind: "claim", untilMs: 50 }, 15), { code: "stale" });
+  const claimedAgain = change(fenced, "B", { kind: "claim", untilMs: 50 }, 22);
+  assert.equal(checkAccess(claimedAgain, access("A", "control", "W", { leaseEpoch: epoch, nowMs: 15 })), false);
+  const leaseEpoch = claimedAgain.leases[0].epoch;
+  assert.equal(checkAccess(claimedAgain, access("B", "control", "W", { leaseEpoch, nowMs: 22 })), true);
+  const left = admin(claimedAgain, { kind: "leave", id: "W" });
+  assert.equal(checkAccess(left, access("B", "control", "W", { leaseEpoch, nowMs: 23 })), false);
+  assert.deepEqual(left.leases, []);
+});
+
 test("F11 caller-owned metadata and stale operations cannot change a roster", () => {
   const memberA = member("A", allow("W", "observe"));
   const r = join(join(createRoster(scope), member("W", [])), memberA);
@@ -98,4 +114,22 @@ test("F11 caller-owned metadata and stale operations cannot change a roster", ()
   assert.throws(() => admin(r, { kind: "unknown" }), TypeError);
   assert.throws(() => join(r, member("loop", [], { manager: "loop" })), { code: "denied" });
   assert.throws(() => join(r, member("unsafe", [], { generation: -1 })), RangeError);
+});
+
+test("K01 admission rejects revoked actors before returning an earlier decision", () => {
+  const r = roster();
+  const event = { schema: 2, id: "case", actor: "A", scope,
+    fact: { kind: "submit", task: "edit", lane: "A", to: "W", input: "patch", after: [] } };
+  const ctx = { mode: "L2", namespace: "sdk", principal: "A", instance: "A-1",
+    authorized: true, generation: 1, policy: "default", capacity: 1, nowMs: 10, memberGeneration: 1,
+    roster: r, targets: { W: { state: "idle", instance: "W-1",
+      caps: { routes: ["queue"], lookup: true, dedup: true, cancel: true } } } };
+  const accepted = decide(createDomain(scope), event, ctx);
+  assert.equal(accepted.outcome, "applied");
+  assert.equal(decide(accepted.next, event, ctx).outcome, "duplicate");
+  const revoked = admin(r, { kind: "leave", id: "A" });
+  assert.throws(() => decide(accepted.next, event, { ...ctx, roster: revoked }));
+  assert.throws(() => decide(accepted.next, event, { ...ctx, instance: "old desktop" }));
+  assert.throws(() => decide(accepted.next, { ...event, actor: "B" },
+    { ...ctx, principal: "B", instance: "B-1" }));
 });
