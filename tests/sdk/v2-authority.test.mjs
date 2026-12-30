@@ -105,3 +105,17 @@ test("F02 a replacement worker cannot recover an old report receipt by reusing t
   assert.notEqual(stranger.decisionId, first.decisionId);
   assert.deepEqual(stranger.next, first.next);
 });
+
+test("F02 replacing the owner during execution cannot redirect the old result", () => {
+  const r = roster();
+  const { state, attempt, grant } = running(r);
+  const report = { kind: "report", attempt, grant, result: "private", outcome: "succeeded" };
+  const current = replace(r, "owner", "delegate");
+  const done = send(state, current, "worker", report);
+  assert.equal(done.next.graph.tasks[0].result, "private");
+  assert.deepEqual(done.actions, []);
+  assert.deepEqual(send(done.next, current, "@host", tick).actions, []);
+  const moved = send(state, r, "owner", { kind: "handoff", task: "work", epoch: 0, to: "peer" });
+  const forwarded = send(moved.next, r, "worker", report);
+  assert.deepEqual(forwarded.actions.map(a => a.intent.target), ["peer"]);
+});

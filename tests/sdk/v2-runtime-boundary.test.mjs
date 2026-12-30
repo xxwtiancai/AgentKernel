@@ -139,3 +139,24 @@ test("M01.5 confirmed session evidence resolves the original attempt without res
   assert.throws(() => team.reconcile({ ...proof, value: { receipt: 43 } }));
   assert.deepEqual(await task.result(), { receipt: 42 });
 });
+
+test("F06 stop after disconnection retains capacity until confirmed exit", options, async () => {
+  const invoked = [];
+  const team = createTeam({ agents: {
+    remote: session({ id: "S", run() { throw new Error("lost response"); } }),
+    ready: value => { invoked.push(value); return value; },
+  } });
+  const task = await team.delegate({ to: "remote", input: "upload" });
+  await assert.rejects(task.result(), { code: "uncertain" });
+  const next = await team.delegate({ to: "ready", input: "next" });
+  const [{ id: attemptId, grant }] = team.inspect(task.id).attempts;
+  await task.cancel();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(invoked, []);
+  const proof = { taskId: task.id, attemptId, grant, outcome: "stopped" };
+  assert.throws(() => team.reconcile({ ...proof, grant: "old" }));
+  team.reconcile(proof);
+  await assert.rejects(task.result(), { code: "cancelled" });
+  assert.equal(await next.result(), "next");
+  assert.deepEqual(invoked, ["next"]);
+});
