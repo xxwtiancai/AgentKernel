@@ -26,7 +26,10 @@ export interface DomainStore {
   history(facts: Facts): readonly { event: DomainEvent; namespace: string; instance: string }[]
   close(): void
 }
+export interface SQLiteOptions {
+  readonly pool?: { readonly id: string; readonly capacity: number }
+}
 export declare function transaction<T>(db: Pick<Connection, "exec" | "isTransaction">,
   write: () => T & (Extract<T, PromiseLike<unknown>> extends never ? unknown : never)): T
-export declare function openStore(source: string | Connection, scope: string): DomainStore
+export declare function openStore(source: string | Connection, scope: string, options?: SQLiteOptions): DomainStore
 export declare function sqlite(path: string): TeamStorage

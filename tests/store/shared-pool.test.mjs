@@ -103,6 +103,39 @@ test("M07.1 rolling back the host transaction also returns the reserved slot", t
   assert.deepEqual(tick(a, "A", "start"), []);
 });
 
+test("F01 a failed conditional commit cannot take capacity from a later multi-task dispatch", t => {
+  const { open } = fixture(t);
+  const config = { pool: { id: "pair", capacity: 2 } };
+  const a = open("A", config), b = open("B", config);
+  submit(a, "A");
+  submit(b, "B", "first");
+  submit(b, "B", "second");
+  submit(b, "B", "third");
+  const before = a.read();
+  assert.throws(() => a.apply(event("A", "stale"), facts(), 0), { code: "conflict" });
+  assert.deepEqual(a.read(), before);
+  assert.equal(tick(b, "B", "both", 3).length, 2);
+  assert.deepEqual(tick(a, "A", "full"), []);
+  assert.deepEqual(tick(b, "B", "still-full", 3), []);
+  const stop = event("B", "cancel", { kind: "stop", task: "first", epoch: 0 }, "owner");
+  assert.equal(b.apply(stop, facts("owner")).outcome, "applied");
+  assert.equal(tick(a, "A", "freed").length, 1);
+  assert.deepEqual(tick(b, "B", "last", 3), []);
+});
+
+test("M07.1 malformed pool keys and limits cannot enable an unbounded reservation", t => {
+  const { path, open } = fixture(t);
+  for (const bad of [{ id: "" }, { id: "a\0b" }, { id: "\ud800" },
+    { capacity: -1 }, { capacity: 0.5 }, { capacity: 2 ** 53 }, { capacity: Infinity }]) {
+    assert.throws(() => openStore(path, "A", { pool: { ...pool, ...bad } }), TypeError);
+  }
+  const zero = open("A", { pool: { ...pool, capacity: 0 } });
+  submit(zero, "A");
+  assert.deepEqual(tick(zero, "A", "full"), []);
+  assert.throws(() => tick(zero, "A", "invalid", Infinity), RangeError);
+  assert.equal(zero.read().graph.tasks[0].status, "ready");
+});
+
 test("F01 the pool policy is durable, immutable and cannot adopt a live private domain", t => {
   const { path, open } = fixture(t);
   const first = open("A");

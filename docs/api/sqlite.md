@@ -73,3 +73,32 @@ the transaction that commits business state.
 The [host examples](../../tests/store/host.test.mjs) cover release, handoff
 and the two database ownership modes. These checks do not establish
 distributed locks, backup rollback safety or remote exactly-once execution.
+
+## Share a fixed capacity across host scopes
+
+Use the same local database file, pool ID and capacity for every scope
+competing for the same slots. Each scope can have its own connection
+and process.
+
+```js
+import { openStore } from "agentkernel-scheduler/sqlite";
+
+const options = { pool: { id: "local-workers", capacity: 1 } };
+const edits = openStore("work.sqlite", "edits", options);
+const reviews = openStore("work.sqlite", "reviews", options);
+```
+
+Pass the current host limit in `facts.capacity` on each tick. A grant
+uses a slot when the decision commits, before its action is claimed.
+The pool also counts grants held by other scopes. A host rollback
+reverts both the decision and its reservation. An unknown outcome
+holds the slot. Confirm the worker exited before releasing its grant.
+Use a new tick ID after a slot becomes available. Replaying an old tick
+returns its original decision.
+
+Choose the pool when creating the scope. Its ID and nonnegative integer
+capacity must match on reopen. Pooled scopes use snapshot format 2 so an
+older driver refuses to write them. Calls without a pool retain format 1.
+Existing scopes cannot change their pool in place. A zero capacity
+prevents all new starts. This limit covers one SQLite database and
+does not guarantee fair selection across domains.
