@@ -44,6 +44,16 @@ sha256sum src/server/{websocket-server,agent/providers/codex/app-server-transpor
 trial() {
   local side=$1
   mkdir -p "$work/$side/.codex"
+  cat > "$work/$side/.codex/config.toml" <<'TOML'
+model_provider = "offline"
+[model_providers.offline]
+name = "Offline input check"
+base_url = "http://127.0.0.1:1/v1"
+wire_api = "responses"
+requires_openai_auth = false
+request_max_retries = 0
+stream_max_retries = 0
+TOML
   sudo -n /usr/bin/unshare --net /bin/bash -ec '
     /usr/sbin/ip link set lo up
     exec /usr/bin/setpriv --reuid="$1" --regid="$2" --clear-groups --no-new-privs "${@:3}"
