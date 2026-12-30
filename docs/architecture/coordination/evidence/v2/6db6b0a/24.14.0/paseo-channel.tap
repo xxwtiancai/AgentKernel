@@ -1,0 +1,14 @@
+(node:4181) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ HP15 reject an artifact swapped between registration and admission before claiming the grant (14.198298ms)
+✔ HP15 reject another sender, installation, target or body before a native receipt can be reused (8.07041ms)
+✔ HP15 a recovered call can be collected only by the authorized successor (13.054038ms)
+✔ HP15 a notification interrupted before acknowledgment survives reopen for its recipient only (12.654496ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 98.755618

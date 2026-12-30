@@ -176,3 +176,24 @@ HP15 的单线程试验依次遇到[零请求超时](844af10/paseo/)、[启动�
 - [SQLite 的 67 项实测](90f71e9/24.14.0/storage.tap)包括同库跨域争位、宿主回滚、停止后的迟报键冲突与 R07。60 和 70 两次重开均未重试，100 时零容量仍不派发，有空位时只认领一个新尝试。旧的迟报不能用同一号改写正文、结算另一任务或变成普通信件。反向依赖的两进程测试在 Node 24 的 SDK 组。
 - [PostgreSQL 17.12 七项实测](90f71e9/postgres/postgres.tap)使用无网络的服务进程与 Unix 套接字。测试适配器使用 runner 已有的 [libpq 参数绑定](https://www.postgresql.org/docs/17/libpq-exec.html)。双进程跨域争一位只有一次外部写入。确认退出前保留占用，事务写入失败时整组回滚，迟报保留原命令号。
 - [R12、M05.3](90f71e9/24.14.0/sdk.tap)的双向订阅收到两项成功后仅发起一次通知轮，通知轮本身不触发反向通知。真实问题和具名关卡不被代答。另验 SQLite 重开后撤销与多名订阅者分组。完整多端恢复与故障矩阵尚未验收。
+
+### 历史分组任务的真实双客户端对照
+
+[1d5afa0](https://github.com/xxwtiancai/AgentKernel/actions/runs/52819641020) 的提案满足 36 项，审查用例无效，整轮失败。此后增加了对 SDK 前缀、完整输入、附加历史和工具使用的约束，修订审查说明，保留全部判分输入与原始缺陷。[第一次完整通过](https://github.com/xxwtiancai/AgentKernel/actions/runs/52820754572)的[历史任务记录](5a1dfaf/paseo/)使用原生发送。该记录用来校准下一次配对的判分器，未用作模型输入。
+
+[daac971 的配对](https://github.com/xxwtiancai/AgentKernel/actions/runs/52821860440)分别用独立设备和进程执行。原生组和接入组均为同一 Paseo 0.23.1、Codex 0.180.0 与 Claude Code 2.1.150，由 Ollama 0.40.26 上的 Qwen3 4B Instruct 2507 Q4_K_M 提供推理。两份提案均通过 36 项。两份审查消息内容不同，均令原版产生一组、修改后产生两组。另有[队列对照](https://github.com/xxwtiancai/AgentKernel/actions/runs/52821860441)和[单客户端复测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52821860328)。
+
+| 入口 | 输入与输出 token | 耗时 | 峰值内存 KiB | 调度来源 |
+| --- | --- | --- | --- | --- |
+| [原生发送](daac971/paseo/native/pair.json) | 632 与 50 | 35.14 秒 | 7,336,204 | 用户连接直接提交，原生队列派发 |
+| [接入](daac971/paseo/managed/pair.json) | 635 与 51 | 35.35 秒 | 7,336,572 | 共享域提交，插件按发送者身份执行，原生派发点认领，按实际调用结算两次 |
+
+[比较器](../../../../../integrations/paseo/collaboration/compare.mjs)独立检查提案、回归用例、工具限制、输入输出和服务端计量。此样本接入侧用时和 token 略高。这里的宿主版本相同，0.22.4 只提供历史缺陷输入。未据此判定跨版本收益、完整 B2、L2 接管或双端官方模型能力。
+
+### 持久化、投影和收件箱
+
+[2038871](2038871/)在[真实 SQLite](https://github.com/xxwtiancai/AgentKernel/actions/runs/52821099125)复验 R02、R04、R05、R06、R09 与跨宿主 08、13、15。修复了缺少问题号却建议投递及旧尝试迟报没有单独归档的问题。[PostgreSQL 三域竞争](https://github.com/xxwtiancai/AgentKernel/actions/runs/52821099094)在第二域获得名额后重放第一域的旧释放，第三域仍不能抢位。故障测试三轮分别记录接收端效果。
+
+[6db6b0a](https://github.com/xxwtiancai/AgentKernel/actions/runs/52822165191)通过[只读重放与投影修复](6db6b0a/24.14.0/storage.tap)。游标断档从已提交的权威状态重建。宿主提供独立水位。回退旧数据库后不得拿同一份备份自证安全。
+
+[3a7c17b](https://github.com/xxwtiancai/AgentKernel/actions/runs/52823420115) 的 [Node 18](3a7c17b/18.20.8/sdk.tap) 与 [Node 24](3a7c17b/24.14.0/sdk.tap) 分别通过 167、170 项 SDK 检查。[SQLite 86 项](3a7c17b/24.14.0/storage.tap)与 [PostgreSQL 8 项](https://github.com/xxwtiancai/AgentKernel/actions/runs/52823420084)均通过。两个数据库作业的 0.2.0-g3.10 tgz 逐字节相同，SHA-256 为 `8230748a64f909a2970cab9b89805c93e10009c1494daa20666682a0775ba287`。[收件箱](../../../../api/inbox.md)默认隐藏正文。受权搜索、明示确认、隔离和恢复均按当前成员身份及代次处理。不据此关闭 G3 的全部要求。
