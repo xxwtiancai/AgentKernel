@@ -1,0 +1,20 @@
+TAP version 13
+# Subtest: G5 routing workload, reference store and attribution match the pinned inputs
+ok 1 - G5 routing workload, reference store and attribution match the pinned inputs
+  ---
+  duration_ms: 2.317149
+  ...
+# Subtest: F18 the observer rejects wildcard leakage, early, missing or repeated dispatch and stale loop counts
+ok 2 - F18 the observer rejects wildcard leakage, early, missing or repeated dispatch and stale loop counts
+  ---
+  duration_ms: 16.351544
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 91.276711

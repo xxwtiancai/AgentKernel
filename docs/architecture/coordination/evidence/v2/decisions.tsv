@@ -140,3 +140,11 @@ ts	phase	decision	why	evidence	result
 2026-12-30T21:37:22Z	G6b	Orca 认领时判断就绪	同一事件检查消息与认领分别切换	https://github.com/xxwtiancai/AgentKernel/actions/runs/52842836883	3ecd992 七组各三轮，旧进程认领后暂停另验
 2026-12-30T21:37:22Z	G6b	T3 在分配前比较完成批次	保留未提交事件，缺失时拒绝切换	https://github.com/xxwtiancai/AgentKernel/actions/runs/52842516804	977ef55 预留合批抑制延期通过，代次隔离另验
 2026-12-30T21:37:22Z	G6b	Paseo 复用实际插件委派与问题映射	核对原生队列与插件间的切换	https://github.com/xxwtiancai/AgentKernel/actions/runs/52843520072	72e5031 正常与中断三组共 32 次外部写入，明确未执行核销另验
+2026-12-30T22:04:16Z	G5	保留计量成功但业务失败的真样本	防止把真实请求当成有效答案	https://github.com/xxwtiancai/AgentKernel/actions/runs/52844572564	9132e33 Pi 双项通过，OpenCode 失败
+2026-12-30T22:04:16Z	G5	去除与题目无关的客户端末轮总结指令	模型请求仍严格限制为一次	https://github.com/xxwtiancai/AgentKernel/actions/runs/52845251023	e90dfec OpenCode 双项通过，Pi 再次错选
+2026-12-30T22:04:16Z	G5	同一选择规则用无序表和查询说明	保留固定反例及独立新输入	https://github.com/xxwtiancai/AgentKernel/actions/runs/52845739744	c55a219 两种客户端各 2 项成功，真实请求每项一次
+2026-12-30T22:04:16Z	G5	验证三台独立受管节点的回执丢失	单节点不能证明跨机接续	https://github.com/xxwtiancai/AgentKernel/actions/runs/52846190260	98ba505 三个不同启动实例，一正常三中断，四份结果字节相同，异步传输
+2026-12-30T22:04:16Z	G5	同时核对控制组和交付中断	恢复时禁止重新发表已提交的候选	https://github.com/xxwtiancai/AgentKernel/actions/runs/52846190216	98ba505 协议 22 和旅程 4 通过，审批为自动角色
+2026-12-30T22:04:16Z	G5	背靠同一份 Apache 许可分发	便携归档及旧文档引用须同时正确	https://github.com/xxwtiancai/AgentKernel/actions/runs/52847409800	0f8d95d 完整 CI 通过，保留 52846368191 与 52846943107 的历史失败
+2026-12-30T22:04:16Z	G5	独立核实 HTTP 接收者与真实 PTY	回调身份与结果必须一起检查	https://github.com/xxwtiancai/AgentKernel/actions/runs/52848525059	810b835 协议 50、工作区 17、旅程 6、SQLite 196 通过，真人审批待答
+2026-12-30T22:04:16Z	G6b	三家已认领后的旧写入者单独复验	仅暂停未认领进程不能证明生效约束	https://github.com/xxwtiancai/AgentKernel/actions/runs/52846881251	Orca e90dfec、Paseo 9ee3633、T3 6660bb5，T3 追加双职责标识分配核对

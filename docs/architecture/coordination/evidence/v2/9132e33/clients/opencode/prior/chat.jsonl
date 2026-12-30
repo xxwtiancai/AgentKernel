@@ -1,0 +1,3 @@
+{"event":"request","elapsedMs":1176,"request":"5476eda4b539aad1f67aac985a8dbab74ebccfedf493d02c1e7ef11d19b49675","model":"qwen3:4b-instruct-2507-q4_K_M","input":"e88e8900d0e47425caa5298bc7dbd904d0decef5a0151ace9ff3367873129ac5","count":3,"roles":["system","user","assistant"],"stream":true,"usage":true,"tools":0,"matchedModel":true,"outputLimit":1024}
+{"event":"rejected","elapsedMs":17530,"index":1,"failure":"incomplete","method":"POST","path":"/v1/chat/completions","envelope":{"roles":["system","user","assistant"],"stream":true,"usage":true,"tools":0,"matchedModel":true}}
+{"event":"rejected","elapsedMs":19155,"index":2,"failure":"incomplete","method":"POST","path":"/v1/chat/completions"}

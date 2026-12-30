@@ -1,0 +1,10 @@
+✔ G5 routing workload, reference store and attribution match the pinned inputs (1.189651ms)
+✔ F18 the observer rejects wildcard leakage, early, missing or repeated dispatch and stale loop counts (10.947325ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 59.112166

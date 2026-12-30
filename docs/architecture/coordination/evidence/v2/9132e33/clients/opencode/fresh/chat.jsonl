@@ -1,0 +1,2 @@
+{"event":"request","elapsedMs":1115,"request":"a5744eb0d344a333d764eb6c9d984d6cb6937a10c9235091bc437f0acd33ce1e","model":"qwen3:4b-instruct-2507-q4_K_M","input":"fc2ec65dfcfdc262743daad4f4c4eb8f4074274f6af3264e7cf84322fd72da9b","count":3,"roles":["system","user","assistant"],"stream":true,"usage":true,"tools":0,"matchedModel":true,"outputLimit":1024}
+{"event":"response","elapsedMs":11970,"response":"ee1fb7bcc09a301e969a2657d41bf36544f5c993f1f2f9df521468358c9ff4be","output":"4a1fc658c51738900b709be8811628491da6c56d8ed373a1e9a45be561e184bb","inputTokens":302,"outputTokens":31}

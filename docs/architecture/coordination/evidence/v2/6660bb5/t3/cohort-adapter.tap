@@ -1,0 +1,12 @@
+✔ The host captures projected uncommitted records once and the SDK cannot modify host arrays (1.451096ms)
+✔ An incomplete command must remain diagnostic in shadow and fail before reservation under the kernel (1.615569ms)
+✔ A materialized ticket cannot survive reattachment, a failed rollback or an ABA switch (0.71515ms)
+✔ Admission and delivery have different authority even for the same thread (0.415386ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 70.791718

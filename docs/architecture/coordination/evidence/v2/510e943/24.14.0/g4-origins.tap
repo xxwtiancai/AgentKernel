@@ -1,0 +1,16 @@
+(node:2561) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ G4 A selects, conditionally reserves and claims the same Orca tasks (18.991021ms)
+✔ G4 B selects, conditionally reserves and claims the same Orca tasks (45.44708ms)
+✔ OR05 the active start guard blocks a reservation or pending gate even when marked ready (0.684888ms)
+✔ TC02 retry order, merged parent heads and scoped model windows are all honored (0.320181ms)
+✔ A returning run cannot hold one pool while waiting for another (0.303895ms)
+✔ T3 applies the smallest incumbent limit and skips paused requests (0.144014ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 161.016234

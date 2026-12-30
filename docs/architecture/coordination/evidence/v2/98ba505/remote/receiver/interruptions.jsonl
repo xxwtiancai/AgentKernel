@@ -1,0 +1,12 @@
+{"name":"normal","event":"observed-commit","key":"9aff5948f42ba267f31467d72d7cb5a8497d031ebe3844ea44946a59d7209643","task":"4e946cb86efd3b462eb5d2f4f7831ed9","digest":"103ae05561a803e837360f781187b7240439f77f5a6076678bd4105265620a86","pid":2309}
+{"name":"normal","event":"exit","pid":2309,"exit":0,"signal":null}
+{"name":"normal","event":"returned","task":"4e946cb86efd3b462eb5d2f4f7831ed9","generation":1}
+{"name":"crash-1","event":"observed-commit","key":"d0be738ddb19a506e8ec1e72b13795c18180244033fb6ba24f965b36e5c7c9f7","task":"2908d714996ecdd1bdf29086ca93bd7f","digest":"103ae05561a803e837360f781187b7240439f77f5a6076678bd4105265620a86","pid":2324}
+{"name":"crash-1","event":"exit","pid":2324,"exit":null,"signal":"SIGKILL"}
+{"name":"crash-1","event":"recovered","task":"2908d714996ecdd1bdf29086ca93bd7f","generation":2}
+{"name":"crash-2","event":"observed-commit","key":"8f12d4fe42a3e6e3bcb14bd55e3ca615435d9bcc84a606cb64234d720aeed44a","task":"bfc6c3f9806730806eb9211b8c541e47","digest":"103ae05561a803e837360f781187b7240439f77f5a6076678bd4105265620a86","pid":2340}
+{"name":"crash-2","event":"exit","pid":2340,"exit":null,"signal":"SIGKILL"}
+{"name":"crash-2","event":"recovered","task":"bfc6c3f9806730806eb9211b8c541e47","generation":2}
+{"name":"crash-3","event":"observed-commit","key":"f535b69f9b50be5c43dda34f122c207ea80bdab691de662564a2b3b275b4eaa8","task":"1c5a37bc3b579869ac1d862a5c1e7b31","digest":"103ae05561a803e837360f781187b7240439f77f5a6076678bd4105265620a86","pid":2354}
+{"name":"crash-3","event":"exit","pid":2354,"exit":null,"signal":"SIGKILL"}
+{"name":"crash-3","event":"recovered","task":"1c5a37bc3b579869ac1d862a5c1e7b31","generation":2}

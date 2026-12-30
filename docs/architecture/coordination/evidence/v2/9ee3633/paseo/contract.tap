@@ -1,0 +1,20 @@
+✔ A shadow projection cannot claim a grant or mutate the installed review domain (27.557776ms)
+✔ Managed questions and reports are bound to the original actor and artifact (17.252732ms)
+✔ Two admitted questions cannot be confused by identical owner and document (10.307391ms)
+✔ native explicit refusal ends the exact unstarted claim and permits handback (12.341313ms)
+✔ native uncertain admission stays frozen across reopen and cannot be converted into refusal (12.018701ms)
+✔ managed explicit refusal ends the exact unstarted claim and permits handback (16.005209ms)
+✔ managed uncertain admission stays frozen across reopen and cannot be converted into refusal (14.777307ms)
+✔ A worker which no longer owns the claim cannot debit, reject or settle its replacement (18.511744ms)
+✔ F14 one frozen input can select a launch and a question with either owner (70.765433ms)
+✔ F14 a held reviewer defers just the question without redispatching the authorized work (10.56734ms)
+✔ A refusal before a managed queue claim relinquishes its unstarted kernel grant (14.292026ms)
+✔ The host gateway can drain a refused submission without treating a lost reply as a refusal (13.503144ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 310.840866

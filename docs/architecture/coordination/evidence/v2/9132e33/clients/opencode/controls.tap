@@ -1,0 +1,14 @@
+✔ A tool, additional user, wrong model or over-reservation cannot reach the backend (1.180048ms)
+✔ Interleaved sessions, tool responses and missing, doubled or impossible counts fail closed (8.645956ms)
+✔ Pi requires the final assistant message and a settled session (9.292808ms)
+✔ OpenCode keeps one step and only its pinned last-step notice may follow the user (0.730449ms)
+✔ A failed client reports a category without echoing untrusted error text (0.838764ms)
+✔ OpenCode binds text to its own final step, refuses retries and tool events (1.231971ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 104.885945

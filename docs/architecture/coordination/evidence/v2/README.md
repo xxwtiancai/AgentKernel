@@ -325,3 +325,17 @@ HP15 的单线程试验依次遇到[零请求超时](844af10/paseo/)、[启动�
 - [Paseo 通知选择](https://github.com/xxwtiancai/AgentKernel/actions/runs/52839842347)在[五种模式](811140f/paseo/verdict.json)各核对三次。[私有委派入口](https://github.com/xxwtiancai/AgentKernel/actions/runs/52843520072)沿用 G2 的 G3.14 插件，正常、三次中断共观察 [32 次写入](72e5031/adoption/verdict.json)。明确未准入的回执、双职责开关和实际在途旧写者仍须补测。
 
 三个入口都保留原生执行器。当前验收范围限上述分支，各家仍需按 F12、F13、F14 与同一组最终产物核对。未将局部判断的成功换算成 L2 接管、生产代码删除或迁移收益。
+
+## G5 进程、协议与远程交付
+
+- [三节点测试](https://github.com/xxwtiancai/AgentKernel/actions/runs/52846190260)在不同 Linux 启动实例上派发、接收和恢复。三个作业安装同一份 G5.10。使用签名的异步文件传递，测试进程在单独网络命名空间内运行。一份正常样本、三次写入后强制中断共观察到 [4 次执行](98ba505/remote/receiver/starts.jsonl)。[原始回执](98ba505/remote/receiver/receipts.json)与[恢复判定](98ba505/remote/recovered/verdict.json)对照确认输出字节相同。该通道不证明实时 SSH 或生产服务互通。
+- [Pi 和 OpenCode 的双样本复测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52845739744)保留了数值 376、394、386 的错例和新输入。旧提示下[第一次](9132e33/clients/)只有 Pi 两项都过，[第二次](e90dfec/clients/)只有 OpenCode 两项都过。将同一过滤、排序规则明确为表格查询后，[Pi](c55a219/clients/pi/)与 [OpenCode](c55a219/clients/opencode/)四项均过。每项真实请求一次，重放原任务没有额外推理。不能由此保证模型对任意队列都答对。
+- [98ba505 的独立协议对端](https://github.com/xxwtiancai/AgentKernel/actions/runs/52846190216)首次通过 22 项。保留此前 [IPC 准备记录误判](510e943/24.14.0/protocols.tap.gz)与 [22 项通过但类型未通过](c55a219/24.14.0/protocols.tap)两个不同失败。另有便携版许可证遗漏和文档旧路径错误，修正后[完整 CI](https://github.com/xxwtiancai/AgentKernel/actions/runs/52847409800)通过。
+
+[810b835 的同包验收](https://github.com/xxwtiancai/AgentKernel/actions/runs/52848525059)产出 `0.2.0-g5.15`，SHA-256 为 `867a99060f34d47ac3a0126ae11564c686e5a2de98a47abfe78531498d557623`。安装包构建的 [Paseo 插件](810b835/24.14.0/review.sha256)单独核对。Node 18 和 24 的 SDK 为 221 和 239 项，SQLite 196 项，工作区 17 项，协议 50 项，交付流程 6 项，选机 5 项。各组单列。
+
+[协议记录](810b835/24.14.0/protocols.tap)包括真实管道和 Linux 伪终端的执行、取消、超时和退出，ACP 子会话权限撤回、A2A 任务重连、MCP 任务输入、三次进程级回调中断及受管 HTTP 工单服务的续办与过期检查。按每个适配器声明的版本和模式验收。回环测试不等于第三方服务部署。[交付试验](810b835/24.14.0/journey.tap)包括并行改动、独立审查、定点返工、冲突处理、重开和原收件核对。`artifacts.md` 在临时 policy-check 分支使用自动策略。`review.md` 对应独立人工审批，未收到具名决定，当前保持待答。
+
+## G6b 切换补测
+
+[Orca](https://github.com/xxwtiancai/AgentKernel/actions/runs/52845250969)在原生认领后真实暂停，换代后恢复，重新核对迟到成功和失败。[Paseo](https://github.com/xxwtiancai/AgentKernel/actions/runs/52846308362)补测已经拒绝的准入、真正未决的写入、两项职责独立启用和旧进程失效。[T3 Code](https://github.com/xxwtiancai/AgentKernel/actions/runs/52846881251)在消息分配后切换并由 EventSink 拒绝旧票据。影子路径仍需要补齐被分配后丢弃的 ID 计数。三家统一报告归属核对和同包复验仍待完成。
