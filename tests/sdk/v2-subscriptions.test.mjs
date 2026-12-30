@@ -355,4 +355,22 @@ if (Number(process.versions.node.split(".")[0]) >= 24) {
       assert.deepEqual(h.send(host, tick).actions, []);
     });
   }
+
+  test("F09 stopping a ready retry cannot erase the original uncertain delivery", async t => {
+    const h = await stored(t, "queue");
+    const [a, b] = h.run("first", "second");
+    h.finish(a);
+    h.finish(b);
+    const [prior] = h.send(host, tick).actions;
+    assert.ok(h.claim(prior));
+    h.restart();
+    const retry = h.send(host, { kind: "redeliver", action: prior.id, validUntilMs: 10 });
+    assert.deepEqual(retry.actions.map(a => a.id), [prior.id]);
+    h.stop("first");
+    h.restart();
+    assert.equal(h.claim(prior), undefined);
+    assert.deepEqual(h.send(host, tick).actions, []);
+    assert.equal(h.receipt(prior, "accepted").outcome, "applied");
+    assert.deepEqual(h.send(host, tick).actions, []);
+  });
 }

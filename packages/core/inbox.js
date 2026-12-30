@@ -51,7 +51,7 @@ export function readInbox(state, query, facts) {
       identity.instance !== query.instance || identity.generation !== query.generation) return denied;
   const revision = state.graph.revision;
   if (query.revision !== revision) return stale;
-  const { view = "unread", types = kinds, limit, after, bodies = false, contains } = query;
+  const { view = "unread", types = kinds, limit, after, bodies = false, contains, order = "fifo" } = query;
   if (!["unread", "unconfirmed", "all", "quarantined"].includes(view) ||
       !Array.isArray(types) || !types.every(type => kinds.includes(type)) ||
       !Number.isSafeInteger(limit) || limit < 1 || typeof bodies !== "boolean" ||
@@ -64,6 +64,8 @@ export function readInbox(state, query, facts) {
   const allowed = new Set(bodies ? facts.bodyIds : undefined);
   const marks = new Map(state.inbox?.filter(r => matches(r, identity)).map(r => [r.message, r]));
   const messages = addressed(state, identity, facts);
+  const priorities = new Map(state.broadcasts?.flatMap(group =>
+    (group.recipients ?? []).map(copy => /** @type {const} */ ([copy.message, group.priority]))));
   const byId = new Map(messages.map(m => [m.id, m]));
   /** @type {MailEnvelope[]} */
   const entries = [];
@@ -74,10 +76,10 @@ export function readInbox(state, query, facts) {
         (view === "unconfirmed" && mark?.confirmedAtMs !== undefined) || !types.includes(mail.kind)) continue;
     if (bodies && (!allowed.has(mail.id) || (contains !== undefined && !mail.body.includes(contains)))) continue;
     entries.push({ scope: identity.scope, id: mail.id, type: mail.kind, to: mail.to, sequence,
-      generation: identity.generation, priority: "normal", visible: true, unread: true });
+      generation: identity.generation, priority: priorities.get(mail.id) ?? "normal", visible: true, unread: true });
   }
   const selected = selectMail({ reader: identity, revision, authorized: true, complete: true,
-    order: "fifo", entries }, { ...identity, revision, types, limit,
+    order, entries }, { ...identity, revision, types, limit,
     ...(after === undefined ? {} : { after: after.slice(prefix.length) }) });
   if (selected.kind === "unknown") return selected;
   const items = selected.messageIds.map(id => {

@@ -4,7 +4,7 @@ export interface Identity {
   instance: string
   generation: number
 }
-export type MembershipAction = "delegate" | "observe" | "control" | "answer" | "report"
+export type MembershipAction = "delegate" | "observe" | "control" | "answer" | "report" | "send"
 export interface Permission {
   readonly action: MembershipAction
   readonly target: string

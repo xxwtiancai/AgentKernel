@@ -34,6 +34,8 @@ export interface CompletionBatch {
   readonly boundary: number
   readonly items: readonly Completion[]
   readonly state: "pending" | "issued" | "suppressed"
+  /** A mixed delivery already left the outbox. Only rejection can authorize a smaller batch. */
+  readonly awaiting?: string
 }
 
 export interface SubscriptionState {

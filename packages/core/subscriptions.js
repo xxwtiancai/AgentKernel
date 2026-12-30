@@ -1,9 +1,10 @@
 /** @import {Domain, DomainEvent, Facts} from "../agentkernel/domain.js" */
 /** @import {Mail, Task} from "../agentkernel/coordination.js" */
-/** @import {Subscription, Completion} from "../agentkernel/subscriptions.js" */
+/** @import {Subscription, Completion, CompletionBatch} from "../agentkernel/subscriptions.js" */
 import { deliveryRoute, terminal, uniqueIds } from "./graph.js";
 import { active, checkAccess } from "./membership.js";
 import { canonical } from "./wire.js";
+import { mayDeliverCopy } from "./broadcast.js";
 
 /** @param {Subscription} rule @param {Facts} ctx */
 function permitted(rule, ctx) {
@@ -14,12 +15,21 @@ function permitted(rule, ctx) {
     checkAccess(roster, { ...rule.subscriber, action: "observe", target: rule.source });
 }
 
+/** @param {Domain["graph"]} graph @param {Completion} item */
+function available(graph, item) {
+  if (!item.message) return item.outcome === "cancelled";
+  return graph.mail.some(m => m.id === item.message && m.kind === "result" &&
+    m.task === item.task && m.attempt === item.attempt && m.delivery !== "suppressed");
+}
+
 /** @param {Domain} state @param {string} message @param {Facts} ctx */
 export function mayNotify(state, message, ctx) {
+  if (!mayDeliverCopy(state, message, ctx)) return false;
   const batch = state.subscriptions?.batches.find(b => b.id === message);
   if (!batch) return true;
   const rule = state.subscriptions?.rules.find(r => r.id === batch.subscription);
-  if (!rule || batch.state !== "issued" || !permitted(rule, ctx)) return false;
+  if (!rule || batch.state !== "issued" || !permitted(rule, ctx) ||
+      !batch.items.every(item => available(state.graph, item))) return false;
   const reader = rule.subscriber;
   return !Object.hasOwn(ctx.targets, reader.actor) || ctx.targets[reader.actor].instance === reader.instance;
 }
@@ -69,14 +79,46 @@ function withdraw(state, revoked) {
     const { grant, ...ended } = attempt;
     return { ...ended, phase: /** @type {const} */ ("ended"), stopRequested: true };
   });
-  const pending = graph.pending.filter(({ state, intent }) => {
-    if (state !== "ready") return true;
-    if (intent.kind === "deliver") return !revoked.has(intent.message);
-    return intent.kind !== "start" || !removed.has(intent.attempt);
+  const pending = graph.pending.flatMap(action => {
+    const { state, intent } = action;
+    if (state !== "ready") return [action];
+    if (intent.kind === "deliver" && revoked.has(intent.message)) {
+      if (action.redeliveryUntilMs === undefined) return [];
+      return [{ ...action, state: /** @type {const} */ ("unknown") }];
+    }
+    return intent.kind === "start" && removed.has(intent.attempt) ? [] : [action];
   });
-  const mail = graph.mail.map(m => revoked.has(m.id) && m.delivery === "pending"
+  const mail = graph.mail.map(m => revoked.has(m.id) && (m.delivery === "pending" || m.delivery === "unknown")
     ? { ...m, delivery: /** @type {const} */ ("suppressed") } : m);
   return { ...graph, tasks, attempts, pending, mail };
+}
+
+/** @param {Domain["graph"]} graph @param {CompletionBatch} batch
+ * @param {DomainEvent["fact"]} fact @param {Set<string>} revoked @returns {CompletionBatch[]} */
+function reconcile(graph, batch, fact, revoked) {
+  if (batch.state === "suppressed") return [batch];
+  if (batch.awaiting && fact.kind === "receipt" && fact.action === batch.awaiting) {
+    const { awaiting, ...unblocked } = batch;
+    if (fact.evidence === "accepted") return [{ ...unblocked, state: "suppressed" }];
+    if (fact.evidence === "rejected") batch = unblocked;
+  }
+  const items = batch.items.filter(item => available(graph, item) &&
+    !(fact.kind === "stop" && item.outcome !== "cancelled" && item.task === fact.task));
+  if (items.length === batch.items.length) return [batch];
+  const note = graph.mail.find(m => m.id === batch.id);
+  if (note?.delivery === "accepted" || note?.delivery === "rejected") return [batch];
+  revoked.add(batch.id);
+  /** @type {CompletionBatch} */
+  const original = { ...batch, state: "suppressed" };
+  if (!items.length) return [original];
+  const action = graph.pending.find(a => a.intent.kind === "deliver" ? a.intent.message === batch.id :
+    (a.intent.kind === "start" || a.intent.kind === "resume") && a.intent.messageIds.includes(batch.id));
+  const awaiting = action && (action.state !== "ready" || action.redeliveryUntilMs !== undefined)
+    ? action.id : batch.awaiting;
+  // An older receipt must never consume the replacement under the same ID.
+  const id = canonical([graph.scope, "replacement", batch.subscription, graph.revision, items[0].message ?? items[0].task]);
+  return [original, { id, items, subscription: batch.subscription, state: "pending",
+    boundary: batch.boundary, ...(awaiting && { awaiting }) }];
 }
 
 /** @param {Domain} state @param {DomainEvent} event @param {Facts} ctx @returns {Partial<Domain>} */
@@ -93,14 +135,15 @@ export function prepareSubscriptions(state, event, ctx) {
   const tasks = [];
   /** @type {Array<Domain["owners"][number]>} */
   const owners = [];
-  const batches = previous.batches.map(batch => {
+  const adjusted = previous.batches.flatMap(batch => reconcile(state.graph, batch, fact, revoked));
+  const batches = adjusted.map(batch => {
     if (batch.state === "suppressed") return batch;
     const rule = byId.get(batch.subscription);
     if (!rule || !permitted(rule, ctx)) {
       revoked.add(batch.id);
       return { ...batch, state: /** @type {const} */ ("suppressed") };
     }
-    if (batch.state === "issued" || fact.kind !== "tick") return batch;
+    if (batch.state === "issued" || batch.awaiting || fact.kind !== "tick") return batch;
     const { actor: to, instance } = rule.subscriber;
     const target = Object.hasOwn(ctx.targets, to) && ctx.targets[to];
     if (!target || target.instance !== instance || target.state === "held" || target.state === "offline") return batch;
@@ -144,6 +187,7 @@ export function recordCompletions(state, next, event, ctx) {
     if (outcome !== "succeeded") boundary = next.graph.revision;
     const binding = next.owners.find(o => o.task === task.id && o.epoch === task.epoch);
     const result = next.graph.mail.find(m => m.kind === "result" && m.task === task.id && m.attempt === task.current);
+    if (result?.delivery === "suppressed") continue;
     /** @type {Completion} */
     const item = { task: task.id, outcome,
       ...(task.current && { attempt: task.current }), ...(result && { message: result.id }) };

@@ -2,6 +2,8 @@ import type { Action, Decision, Event, Fact, Mail, Snapshot, Target, Task } from
 import type { Roster } from "./membership.js"
 import type { SubscriptionFact, SubscriptionState } from "./subscriptions.js"
 import type { InboxFact, InboxReceipt } from "./inbox.js"
+import type { Broadcast, BroadcastFact } from "./broadcast.js"
+import type { Approval, ApprovalFact, ApprovalEvidence } from "./approval.js"
 
 export interface Requirement {
   task: string
@@ -16,6 +18,8 @@ interface Review {
   decision: "approve" | "reject"
 }
 type DomainFact =
+  | ApprovalFact
+  | BroadcastFact
   | InboxFact
   | SubscriptionFact
   | Exclude<Fact, { kind: "submit" | "admit" | "report" | "retry" | "stop" }>
@@ -74,6 +78,8 @@ interface Receipt {
   revision: number
 }
 export interface Domain {
+  approvals?: readonly Approval[]
+  broadcasts?: readonly Broadcast[]
   inbox?: readonly InboxReceipt[]
   subscriptions?: SubscriptionState
   schema: 2
@@ -92,6 +98,7 @@ export interface Domain {
   receipts: readonly Receipt[]
 }
 export interface Facts {
+  approval?: ApprovalEvidence
   mode: "L2" | "L3"
   policy: string
   generation: number

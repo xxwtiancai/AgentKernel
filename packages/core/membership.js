@@ -67,7 +67,7 @@ function register(roster, input) {
   for (const p of member.permissions) {
     id(p.target, "permission target");
     ordinal(p.generation);
-    if (!["observe", "delegate", "control", "answer", "report"].includes(p.action)) {
+    if (!["observe", "delegate", "control", "answer", "report", "send"].includes(p.action)) {
       throw new TypeError("Unknown permission");
     }
   }

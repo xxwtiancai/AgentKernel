@@ -6,6 +6,8 @@ import { canonical, decodeEvent } from "./wire.js";
 import { active, checkAccess } from "./membership.js";
 import { prepareSubscriptions, recordCompletions, mayNotify } from "./subscriptions.js";
 import { updateInbox } from "./inbox.js";
+import { prepareBroadcasts } from "./broadcast.js";
+import { authorizeApproval, updateApproval } from "./approval.js";
 
 /** @param {Id} scope @param {number} [generation] @returns {Domain} */
 export function createDomain(scope, generation = 1) {
@@ -137,6 +139,7 @@ export function decide(state, input, ctx) {
     if (!state.recipients.some(r => r.message === replyTo && r.to === actor &&
         r.generation === ctx.memberGeneration)) return unchanged("stale");
   }
+  if (fact.kind === "approval") authorizeApproval(state, event, ctx);
   const prior = state.receipts.find(r => r.key === key);
   if (prior) {
     if (prior.instance !== ctx.instance || prior.memberGeneration !== ctx.memberGeneration) return unchanged("stale");
@@ -152,16 +155,23 @@ export function decide(state, input, ctx) {
       instance: ctx.instance, ...(ctx.memberGeneration !== undefined && { memberGeneration: ctx.memberGeneration }) }];
     return { next, expectedRevision, outcome: "applied", decisionId, actions, reasons };
   }
-  if (fact.kind === "inbox") {
-    const update = updateInbox(state, event, ctx);
-    if (typeof update === "string") return unchanged(update);
-    next.inbox = update;
+  if (fact.kind === "inbox" || fact.kind === "approval") {
+    if (fact.kind === "inbox") {
+      const update = updateInbox(state, event, ctx);
+      if (typeof update === "string") return unchanged(update);
+      next.inbox = update;
+    } else {
+      const update = updateApproval(state, event, ctx);
+      if (typeof update === "string") return unchanged(update);
+      next.approvals = update;
+    }
     next.graph = { ...state.graph, revision: expectedRevision + 1 };
     return applied();
   }
   /** @type {Fact} */
   let change;
   switch (fact.kind) {
+    case "broadcast":
     case "subscribe":
     case "unsubscribe":
       change = { kind: "tick" };
@@ -250,6 +260,7 @@ export function decide(state, input, ctx) {
     default: change = fact;
   }
 
+  Object.assign(next, prepareBroadcasts(next, event, ctx));
   Object.assign(next, prepareSubscriptions(next, event, ctx));
   const plans = new Map(next.plans.map(p => [p.task, p]));
   /** @param {Task} item @param {(id: Id) => void} visit */

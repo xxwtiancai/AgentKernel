@@ -71,3 +71,17 @@ permissions immediately before each external effect.
 The optional `subscriptions` field in the domain snapshot keeps the
 rules and batches. Persist it with the graph and execution receipts.
 Only the scheduler's normal receipt path confirms delivery.
+
+## Stop a source task
+
+Stopping a finished task preserves its result and suppresses its
+outstanding notices. The next tick can issue a smaller batch for the
+other results. It keeps their original result IDs and uses a fresh
+notice ID, so a late receipt cannot consume the replacement.
+
+If the original batch may already have reached the recipient, the
+replacement waits for the original action's receipt. Acceptance
+suppresses the replacement. A confirmed rejection allows the remaining
+items to be sent. Unknown delivery leaves the batch pending with
+`awaiting` set to the original action ID. Reopening the store or
+authorizing a retry cannot establish that the prior delivery failed.

@@ -4,7 +4,7 @@ import { createDomain, createRoster, decide, updateRoster, readInbox } from "age
 
 const scope = "review", host = "@host";
 const caps = { routes: ["queue"], lookup: true, dedup: false, cancel: false };
-function fixture() {
+function fixture(store) {
   let state = createDomain(scope);
   let roster = createRoster(scope), seq = 0;
   const targets = {};
@@ -23,7 +23,8 @@ function fixture() {
     ...(actor !== host && { memberGeneration: roster.members.find(m => m.id === actor && m.leftAtRevision === undefined).generation }),
   });
   const apply = (actor, fact, id = String(++seq)) => {
-    const result = decide(state, { scope, actor, fact, id, schema: 2 }, facts(actor));
+    const event = { scope, actor, fact, id, schema: 2 };
+    const result = store ? store.apply(event, facts(actor)) : decide(state, event, facts(actor));
     state = result.next;
     return result;
   };
@@ -39,6 +40,30 @@ function fixture() {
 const broadcast = (id, freeze, priority = "normal") => ({
   kind: "broadcast", id, body: "review", audience: { kind: "role", role: "reviewer" }, freeze, priority,
 });
+
+if (Number(process.versions.node.split(".")[0]) >= 24) {
+  test("F09 revoking one recipient after freezing a batch never grants its copy to a replacement", async t => {
+    const { openStore } = await import("agentkernel-scheduler/sqlite");
+    const store = openStore(":memory:", scope);
+    t.after(() => store.close());
+    const h = fixture(store);
+    h.add("B");
+    h.apply("lead", broadcast("visible", "delivery"));
+    const [first, second] = h.tick().actions;
+    assert.deepEqual([first.intent.target, second.intent.target], ["A", "B"]);
+    h.remove("A");
+    h.add("A", 2);
+    assert.equal(store.claim(first.id, h.facts()), undefined);
+    const changed = h.tick().next;
+    const query = { scope, actor: "A", generation: 2, instance: "A2", revision: changed.graph.revision, limit: 5 };
+    assert.deepEqual(readInbox(changed, query, h.facts("A")).items, []);
+    assert.equal(changed.graph.mail.find(m => m.to === "A").delivery, "suppressed");
+    assert.equal(store.claim(second.id, h.facts()).intent.target, "B");
+    h.remove("lead");
+    assert.deepEqual(readInbox(store.read(), { ...query, actor: "B", generation: 1, instance: "B1",
+      revision: store.read().graph.revision }, h.facts("B")).items, []);
+  });
+}
 
 test("F09 snapshot timing, closed audiences and retries never send to replacement or unapproved members", () => {
   const h = fixture();

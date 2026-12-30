@@ -74,3 +74,31 @@ quarantined mail before reading or confirming it. The original transport
 status remains in `delivery`. An inbox confirmation never resolves a
 question, grants approval, accepts a task, or reports a result. Isolating
 an inbox item does not cancel a host dispatch already in progress.
+
+## Send a note to more than one member
+
+A broadcast uses the same pending mail, delivery receipts and inbox as
+single-recipient notes. Give the sender an explicit `send` permission
+for each eligible target and target generation. With a current roster,
+the sender can submit this fact.
+
+```js
+const update = {
+  kind: "broadcast", id: "release-72", audience: { kind: "role", role: "reviewer" },
+  body: "Build 72 is ready.", freeze: "submit", priority: "high",
+};
+```
+
+Use `{ kind: "team" }` for all eligible team members or
+`{ kind: "members", members: ["a", "b"] }` for an explicit list.
+The sender, other scopes, hidden members and unauthorized recipients
+are excluded. The `submit` option fixes the audience with the command.
+The `delivery` option waits for a tick with a usable queue or steer
+route before fixing all eligible identities, including offline recipients.
+An empty audience is recorded as an empty list. A retry never expands a
+frozen list. Revoking the sender or replacing a recipient suppresses
+unclaimed copies and blocks body access.
+
+Set `order: "priority"` in `readInbox` to choose urgent, high, then
+normal priority for a bounded page. Within a page the result keeps
+arrival order. This changes the page selection only. The default is FIFO.

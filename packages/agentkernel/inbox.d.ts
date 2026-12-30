@@ -29,6 +29,7 @@ export interface InboxAuthority extends Facts {
 export type InboxQuery = Identity & {
   readonly revision: number
   readonly limit: number
+  readonly order?: "priority" | "fifo"
   readonly view?: "unread" | "unconfirmed" | "all" | "quarantined"
   readonly types?: readonly Mail["kind"][]
   readonly after?: string
