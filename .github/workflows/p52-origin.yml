@@ -1,0 +1,45 @@
+name: P52 native LangGraph partial recovery
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/p52-origin.yml'
+      - 'tests/cost/b6/p52/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  graph:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: langchain-ai/langgraph
+          ref: 5069018864d5f07dd862dce5deceed63de5523da
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13.18'
+      - name: Check the observer and run the original graph in a private network namespace
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/p52-home"
+          env -i CI=true GITHUB_ACTIONS=true HOME="$RUNNER_TEMP/p52-home" PATH="$PATH" \
+            RUNNER_TEMP="$RUNNER_TEMP" RUNNER_OS=Linux RUN_LINK="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            ImageOS="$ImageOS" ImageVersion="$ImageVersion" HOST_SRC="$GITHUB_WORKSPACE/upstream" \
+            bash tests/cost/b6/p52/run.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: p52-origin-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/p52-origin/
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,7 @@
+{
+  "seed": 100,
+  "left": [2, 125],
+  "right": [3, 75],
+  "unit": "cents",
+  "trials": ["normal", "failure-1", "interrupt-1", "failure-2", "interrupt-2", "failure-3", "interrupt-3"]
+}
