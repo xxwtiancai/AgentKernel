@@ -62,7 +62,7 @@ test("A newline case must supply two lines of data and identify the missing quot
   const dir = fixture(t);
   edit(dir, first);
   for (const altered of [
-    { note: "hello" }, { note: "\n" }, { note: "a\n" }, { note: "a\nb\nc" },
+    { note: "hello" }, { note: "\n" }, { note: "a\n" }, { note: "a\nb\nc" }, { note: "line\\nbreak" },
     { note: "a,\nb" }, { decision: "approve" }, { quote: false }, { extra: true },
   ]) assert.throws(() => addRegression(dir, JSON.stringify({ ...JSON.parse(request), ...altered })));
   assert.throws(() => addRegression(dir, request.replace("{", '{"note":"a\\nb",')));

@@ -17,12 +17,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  select:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      tasks: ${{ steps.inputs.outputs.tasks }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: inputs
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          tasks='["grouping","export"]'
+          if [[ "$GITHUB_EVENT_NAME" == push ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            if git diff --quiet "$BEFORE" HEAD -- . ':(exclude)integrations/paseo/collaboration/export/**'; then
+              tasks='["export"]'
+            fi
+          fi
+          echo "tasks=$tasks" >> "$GITHUB_OUTPUT"
   clients:
+    needs: select
     name: "Paseo ${{ matrix.operation }} with Qwen3 4B Instruct 2507"
     strategy:
       fail-fast: false
       matrix:
-        operation: [grouping, export]
+        operation: ${{ fromJSON(needs.select.outputs.tasks) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:

@@ -86,8 +86,10 @@ export function review(dir) {
     "Review the following CSV change against the original. Check the handling of line breaks inside one field.",
     "The original version follows.", baseline, description(target(current(dir))),
     "Design a failing regression. Suggest the required behavior for the field containing a line break.",
-    'Return only JSON with decision ("request_changes" or "approve"), note (two short words separated by one escaped newline) and quote (boolean).',
-    "The note must contain no comma or double quote. Supply data only.",
+    'Return one JSON object with decision ("request_changes" or "approve"), note (a string) and quote (boolean).',
+    "Invent two short words for note. After JSON.parse they must be on separate lines.",
+    "In the JSON source put exactly ONE backslash followed by n between the words. Two backslashes produce a literal backslash and fail the test.",
+    "Use no comma or quote inside the note. Do not wrap JSON in another string or a code block.",
   ].join("\n");
 }
 
