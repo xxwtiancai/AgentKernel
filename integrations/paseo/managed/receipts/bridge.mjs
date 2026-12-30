@@ -8,12 +8,14 @@ export function nativeId(actionId) {
 // authenticates the account. Neither the prompt nor a provider-supplied ID grants execution.
 export function bindReceipts(work, facts) {
   function lookup(id) {
-    const { graph } = work.read();
+    const { graph, endpoints } = work.read();
     const action = graph.pending.find(a => a.intent.kind === "start" && nativeId(a.id) === id);
     if (!action) return;
     const task = graph.tasks.find(t => t.id === action.intent.task);
     if (!task || task.current !== action.intent.attempt || action.intent.messageIds.length) return;
-    return { action, task, scope: graph.scope };
+    const endpoint = endpoints.find(e => e.action === action.id);
+    if (!endpoint) return;
+    return { action, task, scope: graph.scope, instance: endpoint.instance };
   }
 
   function record(binding, evidence) {
@@ -31,7 +33,8 @@ export function bindReceipts(work, facts) {
     submission(actionId) {
       const messageId = nativeId(actionId);
       const bound = lookup(messageId);
-      if (!bound || bound.action.id !== actionId || bound.action.state !== "ready") return;
+      if (!bound || bound.action.id !== actionId || bound.action.state !== "ready" ||
+          bound.task.input.trim() !== bound.task.input || !bound.task.input) return;
       return { messageId, recipientId: bound.task.target, owner: bound.task.owner, text: bound.task.input };
     },
 
@@ -41,8 +44,10 @@ export function bindReceipts(work, facts) {
       if (request.messageIds.length !== 1 || !bound || bound.task.owner !== request.caller.account.id ||
           bound.task.target !== request.recipientId || bound.task.input !== request.prompt ||
           bound.action.state !== "ready") return false;
-      if (!request.admit()) return false;
-      return work.claim(bound.action.id, facts()) !== undefined;
+      if (!work.claim(bound.action.id, facts())) return false;
+      if (request.admit()) return true;
+      record(bound, "rejected");
+      return false;
     },
 
     async delivered(item, complete) {
@@ -63,7 +68,10 @@ export function bindReceipts(work, facts) {
       const bound = lookup(proof.messageId);
       if (!bound || bound.action.state !== "unknown" || proof.recipientId !== bound.task.target ||
           proof.accountId !== bound.task.owner || proof.text !== bound.task.input ||
-          proof.instance !== facts().targets[bound.task.target]?.instance) throw new Error("Unbound evidence");
+          proof.instance !== bound.instance || proof.instance !== facts().targets[bound.task.target]?.instance ||
+          proof.digest !== createHash("sha256").update(bound.task.input).digest("hex")) {
+        throw new Error("Unbound evidence");
+      }
       record(bound, "accepted");
     },
   };

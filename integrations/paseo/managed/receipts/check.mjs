@@ -14,6 +14,7 @@ function check(row, managed) {
   });
   assert.deepEqual(row.expiry, { retained: ["at-limit", "pending"], pruned: 1 });
   assert.deepEqual(row.admission, { queuedBefore: 1, effectsBefore: 0, effectsAfter: 1, queuedAfter: 0 });
+  assert.deepEqual(row.intent, { queuedBefore: 0, effectsBefore: 0, effectsAfter: 1, queuedAfter: 0 });
   for (const metric of [row.elapsedNs, row.maxRSSKiB]) assert.ok(metric > 0);
 }
 
@@ -27,6 +28,7 @@ if (!baseline) {
       effects: 1, state: "uncertain", afterEvidence: "active", workCompleted: false },
     expiry: { retained: ["at-limit", "pending"], pruned: 1 },
     admission: { queuedBefore: 1, effectsBefore: 0, effectsAfter: 1, queuedAfter: 0 },
+    intent: { queuedBefore: 0, effectsBefore: 0, effectsAfter: 1, queuedAfter: 0 },
     elapsedNs: 1, maxRSSKiB: 1,
   };
   check(valid, true);
@@ -35,7 +37,7 @@ if (!baseline) {
     v => { v.hold.edit = "withdrawn"; }, v => { v.loss.effects++; }, v => { v.loss.effects--; },
     v => { v.loss.workCompleted = true; }, v => { v.loss.failure = null; },
     v => { v.loss.saved = 1; }, v => v.expiry.retained.pop(),
-    v => { v.admission.effectsAfter = 0; }, v => { v.admission.effectsBefore = 1; },
+    v => { v.admission.effectsAfter = 0; }, v => { v.admission.effectsBefore = 1; }, v => { v.intent.queuedBefore++; },
   ];
   for (const corrupt of mutations) {
     const record = structuredClone(valid);

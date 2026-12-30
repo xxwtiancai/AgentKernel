@@ -1,0 +1,62 @@
+name: Paseo managed schedule controls
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/paseo-managed.yml'
+      - 'integrations/paseo/managed/live/**'
+      - 'integrations/paseo/managed/plugin/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  schedule:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Recreate the verified G1R SQLite package
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/g1" "$RUNNER_TEMP/out" "$RUNNER_TEMP/isolated"
+          git archive bffb423377da5c65fedfba17291b537201bd2462 | tar x -C "$RUNNER_TEMP/g1"
+          cd "$RUNNER_TEMP/g1"
+          file=$(npm pack --ignore-scripts --silent)
+          echo "05b28ac5be64ee05ae6573bbf67ed7b515f2577e52f4550902811a11529639bf  $file" | sha256sum -c
+          echo "KERNEL_TGZ=$PWD/$file" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: getpaseo/paseo
+          ref: 45e16b0b7e6ab5f51d3eb2784b25d0cab395990c
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.16.0'
+          package-manager-cache: false
+      - name: Compare native and caller-scoped plugin control across restart
+        shell: bash
+        env:
+          HOST_SRC: ${{ github.workspace }}/upstream
+          OUT: ${{ runner.temp }}/out
+        run: |
+          env -i "PATH=$PATH" "HOME=$RUNNER_TEMP/isolated" CI=true GITHUB_ACTIONS=true RUNNER_OS=Linux \
+            "RUNNER_TEMP=$RUNNER_TEMP" "OUT=$OUT" "HOST_SRC=$HOST_SRC" "KERNEL_TGZ=$KERNEL_TGZ" \
+            bash integrations/paseo/managed/live/run.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: paseo-managed-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: warn
+          retention-days: 14

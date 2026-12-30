@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { execFile } from "node:child_process";
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import pino from "pino";
@@ -101,6 +101,7 @@ async function open(name) {
     if (input) return enqueue(input.messageId, input.text);
   }
   async function close() {
+    if (phase === "save") return;
     await delivery.close();
     receipts.close();
     database.close();
@@ -161,17 +162,23 @@ async function hold() {
   }
 }
 
-async function admission() {
-  const f = await open("admission");
+async function admission(beforeEnqueue) {
+  const name = beforeEnqueue ? "intent" : "admission";
+  const f = await open(name);
   try {
     if (phase === "save") {
       const id = f.submit();
+      if (beforeEnqueue) return { id, queuedBefore: (await f.store.listAll()).length, effectsBefore: f.received().length };
       const saved = await park(f, () => f.enqueueWork(id));
       return { id: saved[0], queuedBefore: saved.length, effectsBefore: f.received().length };
     }
-    const { id, queuedBefore, effectsBefore } = prior.admission;
-    const release = await f.delivery.promote(recipient, id, "steer");
-    assert.deepEqual(await release.dispatched, [id]);
+    const { id, queuedBefore, effectsBefore } = prior[name];
+    if (beforeEnqueue) {
+      await f.enqueueWork(id);
+    } else {
+      const release = await f.delivery.promote(recipient, id, "steer");
+      assert.deepEqual(await release.dispatched, [id]);
+    }
     await f.flush();
     assert.deepEqual(f.errors, []);
     if (kernel) assert.equal(f.work.read().graph.tasks[0].status, "active");
@@ -241,9 +248,11 @@ async function expiry() {
 
 const file = join(dir, "checkpoint.json");
 const prior = phase === "restart" ? JSON.parse(readFileSync(file, "utf8")) : null;
-const output = { hold: await hold(), admission: await admission(), loss: await loss() };
+const output = { hold: await hold(), intent: await admission(true), admission: await admission(false), loss: await loss() };
 if (!prior) {
-  writeFileSync(file, JSON.stringify(output), { flag: "wx" });
+  writeFileSync(file, JSON.stringify(output), { flag: "wx", flush: true });
+  writeSync(1, "intent,admission,held,receipt-failure");
+  process.kill(process.pid, "SIGKILL");
 } else {
   output.expiry = await expiry();
   console.log(JSON.stringify({ ...output, elapsedNs: Number(process.hrtime.bigint() - start),

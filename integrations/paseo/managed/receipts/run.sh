@@ -32,11 +32,27 @@ cd packages/server
 cp "$here/"{trace,receiver,bridge}.mjs .
 trial() {
   local side=$1
-  for phase in save restart; do
-    env -i PATH="$PATH" HOME="$work/home" CI=true \
-      /usr/bin/time -o "$OUT/$side-$phase.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
-      timeout 180s node --import tsx trace.mjs "$side" "$phase" "$work/$side" > "$OUT/$side-$phase.json"
-  done
+  env -i PATH="$PATH" HOME="$work/home" CI=true \
+    /usr/bin/time -o "$OUT/$side.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
+    timeout 180s node --input-type=module - "$side" "$work/$side" "$OUT" <<'JS'
+import { spawnSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const [side, dir, out] = process.argv.slice(2);
+for (const phase of ["save", "restart"]) {
+  const task = spawnSync(process.execPath, ["--import", "tsx", "trace.mjs", side, phase, dir],
+    { timeout: 60000, encoding: "utf8" });
+  assert.ifError(task.error);
+  if (phase === "save") {
+    assert.equal(task.signal, "SIGKILL", task.stderr);
+    assert.equal(task.stdout, "intent,admission,held,receipt-failure");
+    writeFileSync(out + "/" + side + "-crash.json", JSON.stringify({ hit: task.stdout, signal: task.signal }));
+  } else {
+    assert.equal(task.status, 0, task.stderr);
+    writeFileSync(out + "/" + side + "-restart.json", task.stdout);
+  }
+}
+JS
 }
 trial native
 node "$here/check.mjs" "$OUT/native-restart.json"
