@@ -64,3 +64,4 @@ ts	phase	decision	why	evidence	result
 2026-12-30T18:19:29Z	G2a	独立核验原始答案、身份、忙碌队列和重装	原生去重前检查调用方，提交时绑定产物	https://github.com/xxwtiancai/AgentKernel/actions/runs/52809585502	02fb071 两次越权重提被拒绝，重装后旧调用失效。1830 入 107 出。判分 60 次拒绝包含 2 个重复，按 58 个不同反例记录
 2026-12-30T18:19:29Z	G2a	在宿主原有分组点隔离受管项	阻止影响普通聊天和其他收件人	https://github.com/xxwtiancai/AgentKernel/actions/runs/52809585371	02fb071 每轮两名接收者共 2 批变为 5 批，3 次均复现。宿主多 11 行少 5 行，合批减少另计开销
 2026-12-30T18:19:29Z	G2a	新增设备交接与通知确认	恢复后的结果只允许新负责人收取	https://github.com/xxwtiancai/AgentKernel/actions/runs/52810729000	cc5851a 真实 SQLite 拦截冒领，重开前未确认通知可再次读取，已确认项不再投递。真实守护进程另验
+2026-12-30T18:20:08Z	G2a	区分已撤权用户和有权但无通知的用户	原验证在撤权期间期待空列表，宿主先拒绝 RPC，符合权限约定	https://github.com/xxwtiancai/AgentKernel/actions/runs/52811033036	2f749ee 五次实际推理，首次中断后只收取 T1，下一次通知查询返回 access_denied。此前不能证明收件及恢复

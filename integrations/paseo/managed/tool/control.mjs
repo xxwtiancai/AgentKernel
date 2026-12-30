@@ -148,7 +148,8 @@ async function next(user) {
 }
 
 async function deliver(index) {
-  assert.equal(await next(client), null);
+  if (index === 1) await assert.rejects(next(client), { code: "access_denied" });
+  else assert.equal(await next(client), null);
   const item = await next(peer);
   assert.equal(item.task, "T" + index);
   assert.equal(item.body, calls[index].report.result);
@@ -156,7 +157,8 @@ async function deliver(index) {
   const proof = { task: item.task, id: item.id, result: digest(item.body), recipient: digest(await identity(peer)) };
   appendFileSync(join(out, "inbox.jsonl"), JSON.stringify(proof) + "\n", { flush: true, mode: 0o600 });
   const ack = user => bounded(user.invokePluginRpc(plugin, "review.ack", { id: item.id }), "ack");
-  await assert.rejects(ack(client), /Unavailable notification/);
+  if (index === 1) await assert.rejects(ack(client), { code: "access_denied" });
+  else await assert.rejects(ack(client), /Unavailable notification/);
   assert.equal((await ack(peer)).status, "applied");
   assert.equal((await ack(peer)).status, "duplicate");
   assert.equal(await next(peer), null);
