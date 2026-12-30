@@ -1,0 +1,27 @@
+# Switching delegated reviews in Paseo
+
+This slice covers HP13–HP15 and M19.1, M19.4 and M19.5 at a private review queue. It uses the [G2 review channel](../managed/review/README.md) unchanged. The host application owns the mode and its generation. Only its designated reviewer agent participates. Paseo still authenticates the devices, enqueues messages, retains message receipts and authorizes the actual recipient. The sample executor is a separate process that reads an immutable document and reports duplicate lines. It makes no inference request.
+
+## Reproduce the installation
+
+[The Actions job](../../../.github/workflows/paseo-adoption.yml) builds scheduler `0.2.0-g3.14` from `49fdab3331d51c89bc33627dd9fe17b882e99c15`. The installation SHA-256 is `2d4f86fece05a6773099de87d2dbf9a05c5ae2f1a598bd6248984e0a87b4bf3b`. The review plugin SHA-256 is `87d53d08a8eeeba984bf80adb67e6ef4bf14577d49bc844bf7ab1e3dae470617`.
+
+[run.sh](run.sh) uses [Paseo 45e16b0b](https://github.com/getpaseo/paseo/tree/45e16b0b7e6ab5f51d3eb2784b25d0cab395990c). It checks the upstream Apache-2.0 license, the original queue, session and dispatch sources before applying the [grouping patch](../managed/receipts/groups.patch), [G2 gateway](../managed/review/attach-gateway.mjs) and [private queue binding](attach.mjs). Keep Paseo's license with its source. The existing pinned Codex CLI provisions the workspace. The private agent routes only to the document worker. The test environment admits loopback traffic only.
+
+The host sets `AK_REVIEW_AGENT` to the reserved agent ID and `AK_REVIEW_INSTANCE` to the execution instance. Keep both stable across recovery. Never assign this queue to an existing conversation. The administrator installs the verified plugin, activates its installation and reads `review.scope`. Open [the adapter](adopt.mjs) with that scope and the plugin's private directory. Account arguments must come from a fresh authenticated session. No external command may supply an account, an alternate agent, a grant or a report.
+
+## Select the authority
+
+The initial policy is `native`, generation zero. The trusted host calls `switchMode(expectedGeneration, nextMode)` once per transition. Stale transitions fail. The mode and the original actor, reviewer, question, document and message bindings survive reopening.
+
+- In `native`, the application owns the gate and the report ledger. The caller uses the original client queue command.
+- In `shadow`, the same operation remains native. A pure decision on an ephemeral domain checks waiting and ready states. The test compares the entire managed domain before and after, plus actual queue sequence advancement.
+- In `managed`, the installed SDK owns the question gate and issues the attempted action. Only the assigned account can answer through `review.control`. The verified dispatcher claims the grant at Paseo admission. The trusted receiver's invocation, original bytes, instance, attempt and grant bind the captured result. Collection and notification use the original authenticated plugin RPCs.
+
+Unanswered, unsubmitted or uncertain starts prevent a switch. A captured result belongs to its original authority. New operations can use the restored native path while that result is waiting for its owner. Complete collection, read the result and acknowledge the original notification before removing the adapter. Failed admissions remain frozen for reconciliation. Disabling the selector does not authorize replay or discard.
+
+## Scope of the evidence
+
+The isolated job checks the judge against corrupt observations first. It then runs one control and three independent interruptions after the external receiver has written and before the owner collects. Each run checks a suspended stale claimant, mixed user identities, the first question held while the second runs, repeated or conflicting answers, switched-off collection, revoked permissions, kernel grants, native queue sequence and two separate durable logs.
+
+The native arm includes the application's minimal question and report bookkeeping. No cost claim follows. The binding uses the pinned review plugin's private SQLite envelope and must be rechecked before either dependency is upgraded. A crash in the gap between an external write and capture still requires reconciliation. This job cannot certify other queue routes, the whole F12–F14 matrix, the L2 migration, the rendered interface or model behavior.
