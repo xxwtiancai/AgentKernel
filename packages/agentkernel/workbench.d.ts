@@ -23,8 +23,9 @@ export interface DeskCommand {
   readonly revision: number
 }
 export interface DeskTransport {
-  read(): Promise<DeskSnapshot>
-  act(command: DeskCommand): Promise<unknown>
+  readonly workspaces?: readonly string[]
+  read(workspace?: string): Promise<DeskSnapshot>
+  act(command: DeskCommand, workspace?: string): Promise<unknown>
 }
 export interface DeskView {
   refresh(): Promise<void>

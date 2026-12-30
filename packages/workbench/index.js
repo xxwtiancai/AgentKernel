@@ -49,6 +49,31 @@ function changes(diff) {
   return panel;
 }
 
+/** @param {string} label @param {string} style @param {readonly (readonly [string,string])[]} items
+ * @param {string} selected @param {(name:string) => void} change */
+function picker(label, style, items, selected, change) {
+  const control = document.createElement("select");
+  control.className = style;
+  control.setAttribute("aria-label", label);
+  for (const [key, text] of items) {
+    const option = document.createElement("option");
+    option.value = key;
+    option.textContent = text;
+    control.append(option);
+  }
+  control.value = selected;
+  control.addEventListener("change", () => change(control.value));
+  return control;
+}
+
+/** @param {DeskTask} task */
+function group(task) {
+  if (task.actions.includes("approve")) return "review";
+  if (["succeeded", "completed", "done"].includes(task.status)) return "done";
+  if (["failed", "cancelled"].includes(task.status)) return "stopped";
+  return task.status;
+}
+
 /** @param {HTMLElement} element @param {DeskTransport} transport @returns {DeskView} */
 export function mountWorkbench(element, transport) {
   const root = element.attachShadow({ mode: "open" });
@@ -61,25 +86,54 @@ export function mountWorkbench(element, transport) {
   root.append(styles, app, alert);
   let closed = false, pending = false, online = false, history = false, serial = 0;
   let focused = "";
+  const workspaces = [...(transport.workspaces ?? [])];
+  if (new Set(workspaces).size !== workspaces.length || workspaces.some(name => !name.trim())) {
+    throw new TypeError("Expected distinct workspace names");
+  }
+  let workspace = workspaces[0], filter = "all";
+  /** @type {Map<string,number>} */
+  const latest = new Map();
+  /** @param {string} name */
+  function switchTo(name) {
+    if (closed || pending || !workspaces.includes(name) || workspace === name) return;
+    workspace = name;
+    focused = "";
+    history = online = false;
+    filter = "all";
+    current = undefined;
+    alert.textContent = "";
+    delete app.dataset.workspace;
+    delete app.dataset.revision;
+    render();
+    void refresh();
+  }
+
+  function workspacePicker() {
+    const select = picker("Workspace", "workspace", workspaces.map(name => [name, name]), workspace, switchTo);
+    select.disabled = pending;
+    return select;
+  }
+
   /** @type {DeskSnapshot | undefined} */
   let current;
   /** @param {string} id */
   function focus(id) {
     if (closed || pending || !current?.tasks.some(t => t.id === id)) return;
+    if (filter !== "all" && !current.tasks.some(t => t.id === id && group(t) === filter)) filter = "all";
     focused = id;
     history = false;
     render();
   }
-  /** @param {DeskAction} action */
-  async function send(action) {
-    if (!current || pending || closed || !online) return;
+  /** @param {DeskAction} action @param {DeskSnapshot} view @param {string} task */
+  async function send(action, view, task) {
+    if (current !== view || focused !== task || pending || closed || !online) return;
     const command = { key: crypto.randomUUID(), revision: current.revision, id: focused, action };
     pending = true;
     alert.textContent = "";
     render();
     let trouble = false;
     try {
-      await transport.act(command);
+      await transport.act(command, view.workspace);
     } catch {
       trouble = true;
     } finally {
@@ -92,13 +146,16 @@ export function mountWorkbench(element, transport) {
     if (closed || pending) return;
     const check = ++serial;
     try {
-      const snapshot = await transport.read();
+      const snapshot = await transport.read(workspace);
       if (closed || pending || check !== serial) return;
       if (!Number.isSafeInteger(snapshot.revision) || snapshot.revision < 0 ||
-          current && (snapshot.revision < current.revision || current.workspace !== snapshot.workspace)) {
+          (workspace !== undefined && snapshot.workspace !== workspace) ||
+          snapshot.revision < (latest.get(snapshot.workspace) ?? 0) ||
+          (current && current.workspace !== snapshot.workspace)) {
         throw new Error("Outdated board");
       }
       current = snapshot;
+      latest.set(snapshot.workspace, snapshot.revision);
       online = true;
       alert.textContent = "";
     } catch {
@@ -120,11 +177,15 @@ export function mountWorkbench(element, transport) {
       button("Refresh", "link", refresh));
     nav.append(brand, state);
     app.replaceChildren(nav);
-    if (!board) return;
+    if (!board) {
+      if (workspaces.length > 1) app.append(workspacePicker());
+      return;
+    }
+    app.dataset.workspace = board.workspace;
     app.dataset.revision = String(board.revision);
     const header = node("header");
     const heading = node("div");
-    heading.append(node("div", "breadcrumb", board.workspace), node("h1", "", "Release review"));
+    heading.append(workspaces.length > 1 ? workspacePicker() : node("div", "breadcrumb", board.workspace), node("h1", "", "Release review"));
     const done = board.tasks.filter(t => ["succeeded", "completed", "done"].includes(t.status)).length;
     const progress = node("div", "progress");
     const meter = document.createElement("progress");
@@ -144,9 +205,26 @@ export function mountWorkbench(element, transport) {
     const grid = node("div", "columns");
     const list = node("section", "card tasks");
     const caption = node("div", "section-title");
-    caption.append(node("h2", "", "Tasks"), node("span", "muted", String(board.tasks.length)));
+    const groups = [["all", "All tasks"], ["ready", "Ready"], ["review", "For review"],
+      ["blocked", "Blocked"], ["waiting", "Waiting"], ["done", "Completed"], ["stopped", "Stopped"]];
+    /** @returns {DeskTask[]} */
+    const visible = () => board.tasks.filter(t => filter === "all" || group(t) === filter);
+    if (filter !== "all" && filter !== group(selected)) filter = "all";
+    const filters = picker("Filter tasks", "filter", groups.flatMap(([key, text]) => {
+      const count = board.tasks.filter(t => key === "all" || key === group(t)).length;
+      return count ? [/** @type {[string, string]} */ ([key, text + " (" + count + ")"])] : [];
+    }), filter, value => {
+      if (closed || current !== board || pending) return;
+      filter = value;
+      const matching = visible();
+      if (!matching.some(t => t.id === focused) && matching.length) focus(matching[0].id);
+      else render();
+    });
+    filters.disabled = pending;
+    caption.append(node("h2", "", "Tasks"), filters);
     list.append(caption);
     for (const [index, task] of board.tasks.entries()) {
+      if (filter !== "all" && group(task) !== filter) continue;
       const card = button("", "task", () => focus(task.id));
       card.dataset.task = task.id;
       card.setAttribute("aria-pressed", String(task.id === focused));
@@ -177,7 +255,7 @@ export function mountWorkbench(element, transport) {
       const dependencies = node("div", "after");
       for (const id of selected.after) {
         const prior = board.tasks.find(t => t.id === id);
-        if (prior) dependencies.append(button(prior.title, "link", () => focus(id)));
+        if (prior) dependencies.append(button(prior.title, "link", () => { filter = "all"; focus(id); }));
       }
       if (dependencies.childElementCount) {
         dependencies.prepend(node("span", "muted", "Depends on"));
@@ -189,7 +267,7 @@ export function mountWorkbench(element, transport) {
     for (const action of selected.actions) {
       if (!Object.hasOwn(actions, action)) continue;
       const item = button(actions[action], ["approve", "retry", "run"].includes(action) ? "primary" : "secondary",
-        () => send(action));
+        () => send(action, board, selected.id));
       item.disabled = pending || !online;
       item.dataset.action = action;
       bar.append(item);

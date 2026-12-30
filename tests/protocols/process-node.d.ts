@@ -12,6 +12,7 @@ declare module "node:child_process" {
   }): {
     readonly pid?: number
     readonly stdin: {
+      write(data: string): boolean
       end(data: string): void
       on(event: "error", callback: (error: Error) => void): void
       destroy(): void

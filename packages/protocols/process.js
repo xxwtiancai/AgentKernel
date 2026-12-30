@@ -63,6 +63,11 @@ export function createProcessSession(options) {
     if (!Number.isSafeInteger(value) || value < 1 || value > 2147483647) throw new RangeError("Invalid process limit");
   }
   const launch = launchOptions(options);
+  const { interactive } = options;
+  if (interactive !== undefined && (transport !== "terminal" ||
+      typeof interactive?.authorize !== "function" || typeof interactive.attach !== "function")) {
+    throw new TypeError("Interactive input requires an authorized terminal");
+  }
   /** @type {Map<string, { request: string, receipt: Receipt, completion: Promise<unknown> }>} */
   const grants = new Map();
   const attempts = new Set();
@@ -81,6 +86,16 @@ export function createProcessSession(options) {
     return new Promise((resolve, reject) => {
       /** @type {ReturnType<typeof spawn>} */
       let child;
+      if (interactive) {
+        let allowed = false;
+        try { allowed = interactive.authorize() === true; } catch { /* fail closed before launch */ }
+        if (!allowed || signal.aborted || closed) {
+          receipt.status = "failed";
+          receipt.reason = "denied";
+          reject(refusal("terminal launch denied", "failed"));
+          return;
+        }
+      }
       if (launchBeforeMs !== undefined && performance.now() >= launchBeforeMs) {
         receipt.status = "failed";
         receipt.reason = "launch_deadline";
@@ -176,7 +191,23 @@ export function createProcessSession(options) {
         }
       });
       if (signal.aborted) abort();
-      else child.stdin.end(packet);
+      else if (!interactive) child.stdin.end(packet);
+      else if (child.pid) {
+        try {
+          child.stdin.write(packet);
+          interactive.attach(structuredClone(receipt.binding), input => {
+            if (closed || signal.aborted || receipt.reason || result || receipt.exit) {
+              throw refusal("terminal closed", "closed");
+            }
+            const frame = canonical({ binding: receipt.binding, input }) + "\n";
+            if (new TextEncoder().encode(frame).byteLength > 4095) throw refusal("input limit", "failed");
+            if (interactive.authorize() !== true) throw refusal("terminal input denied", "denied");
+            child.stdin.write(frame);
+          });
+        } catch {
+          stop("stdin");
+        }
+      }
     });
   }
 

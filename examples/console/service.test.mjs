@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { openDesk } from "./service.mjs";
+import { serveDesk } from "./server.mjs";
 
 function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), "ak-desk-"));
@@ -15,8 +16,8 @@ function fixture(t) {
     rmSync(dir, { recursive: true, force: true });
   });
   const file = join(dir, "release.sqlite");
-  return Object.assign(() => {
-    const desk = openDesk(file);
+  return Object.assign(workspace => {
+    const desk = openDesk(file, workspace);
     handles.push(desk);
     return desk;
   }, { file });
@@ -24,6 +25,110 @@ function fixture(t) {
 
 const task = (snapshot, id) => snapshot.tasks.find(item => item.id === id);
 const command = (desk, id, action, key) => ({ id, action, key, revision: desk.read().revision });
+
+test("M16.1 JSON Lines preserves null, quotes, zero and embedded line breaks across a restart", t => {
+  const open = fixture(t);
+  const desk = open("JSON Lines");
+  const first = desk.read();
+  assert.equal(first.workspace, "JSON Lines");
+  assert.equal(task(first, "review").status, "waiting");
+  const change = task(first, "review").diff;
+  assert.match(change, /-  return JSON\.stringify\(rows\);/);
+  assert.match(change, /\+.*JSON\.stringify\(\{ id, note, tail \}\)/);
+  assert.ok(first.history.every(row => !row.text.includes("CSV")));
+  desk.act(command(desk, "review", "approve", "vote"));
+  assert.equal(task(desk.read(), "export").status, "blocked");
+  desk.act(command(desk, "verify", "run", "checks"));
+  desk.act(command(desk, "export", "run", "publish"));
+  const result = desk.read();
+  assert.ok(result.tasks.every(item => item.status === "succeeded"));
+  const rows = task(result, "export").detail;
+  assert.ok(rows.endsWith("\n"));
+  assert.deepEqual(rows.slice(0, -1).split("\n").map(line => JSON.parse(line)), [
+    { id: 0, note: 'a"b', tail: null },
+    { id: 1, note: "two, parts", tail: "ok" },
+    { id: 2, note: "two\nlines", tail: "" },
+  ]);
+  desk.close();
+  const again = open("JSON Lines");
+  assert.deepEqual(again.read(), result);
+  assert.throws(() => open("unknown"), { code: "invalid" });
+});
+
+test("M16.1 the route and workspace must agree before a command can reach either database", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "ak-desk-http-"));
+  let server;
+  const stop = async () => {
+    if (!server?.listening) return;
+    const closed = once(server, "close");
+    server.close();
+    await closed;
+  };
+  t.after(async () => {
+    await stop();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  server = await serveDesk(dir);
+  const origin = () => "http://127.0.0.1:" + server.address().port;
+  async function get(path) {
+    const response = await fetch(origin() + path);
+    assert.equal(response.status, 200);
+    return response.json();
+  }
+  const csv = await get("/desk");
+  const json = await get("/desk/json");
+  assert.equal(csv.workspace, "CSV export");
+  assert.equal(json.workspace, "JSON Lines");
+  assert.equal(csv.revision, json.revision);
+  assert.notDeepEqual(csv.history, json.history);
+  const vote = { key: "one", id: "review", action: "approve", revision: csv.revision };
+  const post = (path, workspace, command = vote, extra = {}) => fetch(origin() + path, {
+    method: "POST",
+    headers: { Origin: origin(), "Content-Type": "application/json", "X-Desk-Command": "1",
+      ...(workspace && { "X-Desk-Workspace": workspace }), ...extra },
+    body: JSON.stringify(command),
+  });
+  for (const [path, workspace, wrong] of [
+    ["/desk", csv.workspace, json.workspace], ["/desk/json", json.workspace, csv.workspace],
+  ]) {
+    for (const name of [undefined, wrong, workspace.toLowerCase()]) {
+      assert.equal((await post(path, name)).status, 403);
+    }
+    for (const extra of [{ Origin: "http://example.invalid" }, { "Content-Type": "text/plain" },
+      { "X-Desk-Command": "0" }]) {
+      assert.equal((await post(path, workspace, vote, extra)).status, 403);
+    }
+  }
+  assert.equal((await post("/desk/missing", csv.workspace)).status, 404);
+  assert.deepEqual(await get("/desk"), csv);
+  assert.deepEqual(await get("/desk/json"), json);
+  const approved = await post("/desk/json", json.workspace);
+  assert.equal(approved.status, 200);
+  const accepted = await approved.json();
+  assert.equal(task(accepted, "review").status, "succeeded");
+  assert.deepEqual(await get("/desk"), csv);
+  const rejected = await post("/desk", csv.workspace, { ...vote, action: "reject" });
+  assert.equal(rejected.status, 200);
+  const returned = await rejected.json();
+  assert.equal(task(returned, "review").status, "failed");
+  assert.deepEqual(await get("/desk/json"), accepted);
+  await stop();
+  for (const [file, state] of [["release.sqlite", returned], ["json-lines.sqlite", accepted]]) {
+    const desk = openDesk(join(dir, file), state.workspace);
+    try {
+      assert.deepEqual(desk.read(), state);
+    } finally {
+      desk.close();
+    }
+  }
+  server = await serveDesk(dir);
+  assert.deepEqual(await get("/desk"), returned);
+  assert.deepEqual(await get("/desk/json"), accepted);
+  assert.equal((await post("/desk", json.workspace)).status, 403);
+  const replay = await post("/desk/json", json.workspace);
+  assert.equal(replay.status, 200);
+  assert.deepEqual(await replay.json(), accepted);
+});
 
 test("M16.1 the CSV change stays blocked until both the review and actual checks finish", t => {
   const open = fixture(t);

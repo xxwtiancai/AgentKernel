@@ -15,7 +15,11 @@ const pages = new Map([
 ]);
 
 export async function serveDesk(directory, port = 0) {
-  const desk = openDesk(join(directory, "release.sqlite"));
+  const desks = new Map();
+  const close = () => {
+    for (const desk of desks.values()) desk.close();
+    desks.clear();
+  };
   const server = createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -31,10 +35,11 @@ export async function serveDesk(directory, port = 0) {
         res.writeHead(200, { "Content-Type": mime + "; charset=utf-8" }).end(bytes);
         return;
       }
-      if (path !== "/desk") return fail(404);
+      const desk = desks.get(path);
+      if (!desk) return fail(404);
       if (req.method === "POST") {
         if (req.headers["content-type"] !== "application/json" || req.headers.origin !== "http://" + host ||
-          req.headers["x-desk-command"] !== "1") return fail(403);
+          req.headers["x-desk-command"] !== "1" || req.headers["x-desk-workspace"] !== desk.workspace) return fail(403);
         const parts = [];
         let size = 0;
         for await (const part of req) {
@@ -52,11 +57,18 @@ export async function serveDesk(directory, port = 0) {
       else res.destroy();
     }
   });
-  server.once("close", () => desk.close());
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => resolve(server));
-  });
+  server.once("close", close);
+  try {
+    desks.set("/desk", openDesk(join(directory, "release.sqlite")));
+    desks.set("/desk/json", openDesk(join(directory, "json-lines.sqlite"), "JSON Lines"));
+    return await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, "127.0.0.1", () => resolve(server));
+    });
+  } catch (error) {
+    close();
+    throw error;
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

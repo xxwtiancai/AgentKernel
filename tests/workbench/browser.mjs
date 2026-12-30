@@ -77,7 +77,13 @@ async function tab(width, height) {
     await click("[data-action=" + name + "]");
     await expect("root.querySelector('main').dataset.revision !== " + JSON.stringify(current));
   };
-  return { click, act, capture, expect, query };
+  const select = async (name, value) => {
+    const changed = await query('(() => { const select = root.querySelector("select.' + name +
+      '"); select.value = ' + JSON.stringify(value) +
+      '; return select.value !== "" && select.dispatchEvent(new Event("change")); })()');
+    assert.equal(changed, true);
+  };
+  return { click, act, capture, expect, query, select };
 }
 try {
   const desktop = await tab(1152, 820), mobile = await tab(390, 1090);
@@ -87,6 +93,11 @@ try {
   }
   await desktop.capture("desktop");
   await mobile.capture("mobile");
+  await desktop.query('window.staleAction = root.querySelector("[data-action=approve]"), true');
+  await desktop.select("filter", "ready");
+  await desktop.expect('root.querySelectorAll("[data-task]").length === 1 && root.querySelector("[data-task=verify]")');
+  await desktop.select("filter", "all");
+  await desktop.click("[data-task=review]");
   await desktop.act("handoff");
   await mobile.click("[data-action=approve]");
   await mobile.expect('root.querySelector(".notice").textContent.includes("unconfirmed")');
@@ -120,6 +131,23 @@ try {
   const snapshot = await (await fetch(origin + "/desk")).json();
   assert.equal(snapshot.tasks.filter(item => item.status === "succeeded").length, 4);
   assert.equal((await fetch(origin + "/desk", { method: "POST", body: "{}" })).status, 403);
+  await desktop.select("workspace", "JSON Lines");
+  await desktop.expect('root.querySelector("main").dataset.workspace === "JSON Lines" && root.querySelector("[data-action=approve]")');
+  await desktop.query("window.staleAction.click(), true");
+  await desktop.click("nav button");
+  await desktop.expect('root.querySelector("[data-task=review] .status").textContent === "Review"');
+  await desktop.capture("workspace");
+  await desktop.act("cancel");
+  await desktop.expect('root.querySelector("[data-task=review] .status").textContent === "cancelled"');
+  await desktop.select("workspace", "CSV export");
+  await desktop.expect('root.querySelectorAll(".status.success").length === 4');
+  assert.deepEqual(await (await fetch(origin + "/desk")).json(), snapshot);
+  await mobile.select("workspace", "JSON Lines");
+  await mobile.expect('root.querySelector("[data-task=review] .status").textContent === "cancelled"');
+  const json = await (await fetch(origin + "/desk/json")).json();
+  assert.equal(json.tasks.find(item => item.id === "review").status, "cancelled");
+  assert.equal(json.tasks.find(item => item.id === "export").status, "blocked");
+  writeFileSync(join(process.env.OUT, "second.json"), JSON.stringify(json) + "\n");
   writeFileSync(join(process.env.OUT, "browser.json"), JSON.stringify(snapshot) + "\n");
 } finally {
   browser.kill();

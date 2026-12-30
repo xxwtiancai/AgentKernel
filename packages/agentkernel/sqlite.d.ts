@@ -17,6 +17,7 @@ export * from "./context.js"
 export * from "./remote.js"
 export * from "./forks.js"
 export * from "./operations.js"
+export * from "./notifications.js"
 export * from "./checkpoints.js"
 
 export interface Connection {

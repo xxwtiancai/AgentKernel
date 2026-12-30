@@ -1,6 +1,6 @@
 {
   "name": "agentkernel-scheduler",
-  "version": "0.2.0-g5.28",
+  "version": "0.2.0-g5.29",
   "private": true,
   "description": "Delegate agent tasks, route questions and schedule async tools in your application",
   "license": "MIT",
@@ -42,6 +42,10 @@
     "./clients": {
       "types": "./packages/agentkernel/clients.d.ts",
       "node": "./packages/protocols/clients.js"
+    },
+    "./terminal": {
+      "types": "./packages/agentkernel/terminal.d.ts",
+      "node": "./packages/protocols/terminal.js"
     },
     "./process": {
       "types": "./packages/agentkernel/process.d.ts",
@@ -121,6 +125,10 @@
     "docs/api/placement.md",
     "docs/api/workspace.md",
     "docs/api/process.md",
+    "docs/api/notifications.md",
+    "docs/api/workbench.md",
+    "docs/api/terminal.md",
+    "examples/terminal",
     "docs/api/clients.md",
     "docs/api/reports.md",
     "docs/api/artifacts.md",

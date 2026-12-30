@@ -2,13 +2,12 @@ import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { openStore, transaction } from "agentkernel-scheduler/sqlite";
 
-const scope = "csv-review";
 const host = "@host";
 const tasks = [
-  { id: "implement", owner: "Alex", title: "Fix CSV escaping", after: [] },
-  { id: "review", owner: "Maya", title: "Review the export patch", after: ["implement"] },
-  { id: "verify", owner: "Sam", title: "Check edge cases", after: ["implement"] },
-  { id: "export", owner: "Alex", title: "Generate the CSV", after: ["review", "verify"] },
+  { id: "implement", owner: "Alex", after: [] },
+  { id: "review", owner: "Maya", after: ["implement"] },
+  { id: "verify", owner: "Sam", after: ["implement"] },
+  { id: "export", owner: "Alex", after: ["review", "verify"] },
 ];
 const caps = { routes: [], dedup: false, lookup: false, cancel: false };
 const actions = {
@@ -25,16 +24,50 @@ function field(value) {
     : text;
 }
 
+function jsonLines(rows) {
+  return rows.map(([id, note, tail]) =>
+    JSON.stringify({ id, note, tail }) + "\n"
+  ).join("");
+}
+
+function patch(formatter, before) {
+  const lines = formatter.toString().split("\n");
+  return ["  " + lines[0], "-  " + before, ...lines.slice(1, -1).map(line => "+" + line), "  }"].join("\n");
+}
+
 const sample = [[0, 'a"b', null], [1, "two, parts", "ok"], [2, "two\nlines", ""]];
-const exported = () => ["id,note,tail", ...sample.map(row => row.map(field).join(","))].join("\r\n") + "\r\n";
-const diff = ["  function field(value) {", '-  return String(value || "");',
-  ...field.toString().split("\n").slice(1, -1).map(line => "+" + line), "  }"].join("\n");
-const details = {
-  implement: "Preserve zero and empty columns. Escape quotes, commas and line breaks.",
-  review: "Check how field() handles empty values, embedded quotes and multiline cells before export.",
-  verify: "Run the exporter with zero, missing values, quotes, commas and embedded line breaks.",
-  export: "Create a three-row export with the reviewed formatter.",
-};
+const projects = new Map([
+  ["CSV export", {
+    scope: "csv-review", historyTable: "desk_history", format: "CSV", formatter: field,
+    diff: patch(field, 'return String(value || "");'),
+    exportRows: rows => ["id,note,tail", ...rows.map(row => row.map(field).join(","))].join("\r\n") + "\r\n",
+    expected: 'id,note,tail\r\n0,"a""b",\r\n1,"two, parts",ok\r\n2,"two\nlines",\r\n',
+    titles: { implement: "Fix CSV escaping", review: "Review the export patch",
+      verify: "Check edge cases", export: "Generate the CSV" },
+    details: {
+      implement: "Preserve zero and empty columns. Escape quotes, commas and line breaks.",
+      review: "Check how field() handles empty values, embedded quotes and multiline cells before export.",
+      verify: "Run the exporter with zero, missing values, quotes, commas and embedded line breaks.",
+      export: "Create a three-row export with the reviewed formatter.",
+    },
+  }],
+  ["JSON Lines", {
+    scope: "json-lines-review", historyTable: "json_lines_history", format: "JSON Lines", formatter: jsonLines,
+    diff: patch(jsonLines, "return JSON.stringify(rows);"),
+    exportRows: jsonLines,
+    expected: '{"id":0,"note":"a\\"b","tail":null}\n' +
+      '{"id":1,"note":"two, parts","tail":"ok"}\n' +
+      '{"id":2,"note":"two\\nlines","tail":""}\n',
+    titles: { implement: "Split records by line", review: "Review the JSON encoder",
+      verify: "Check record boundaries", export: "Generate JSON Lines" },
+    details: {
+      implement: "Encode each row as an object with id, note and tail fields.",
+      review: "Check that each object occupies one line, even when its note contains a line break.",
+      verify: "Check escaped quotes, line breaks, zero, null and empty strings in three records.",
+      export: "Generate three records with one complete object per line.",
+    },
+  }],
+]);
 
 function refuse(code) {
   throw Object.assign(new Error("Desk command " + code), { code });
@@ -49,16 +82,19 @@ function validate(command) {
   }
 }
 
-export function openDesk(file) {
+export function openDesk(file, workspace = "CSV export") {
+  const project = projects.get(workspace);
+  if (!project) refuse("invalid");
+  const { scope, historyTable, diff, details, titles, exportRows, expected, format, formatter } = project;
   const db = new DatabaseSync(file);
   db.exec(`PRAGMA busy_timeout=5000;
-    CREATE TABLE IF NOT EXISTS desk_history (
+    CREATE TABLE IF NOT EXISTS ${historyTable} (
       id INTEGER PRIMARY KEY, task TEXT NOT NULL, text TEXT NOT NULL, key TEXT UNIQUE, command TEXT
     ) STRICT`);
   const store = openStore(db, scope);
-  const history = db.prepare("SELECT CAST(id AS TEXT) AS id, task, text FROM desk_history ORDER BY desk_history.id");
-  const previous = db.prepare("SELECT command FROM desk_history WHERE key=?");
-  const record = db.prepare("INSERT INTO desk_history(task,text,key,command) VALUES (?,?,?,?)");
+  const history = db.prepare(`SELECT CAST(id AS TEXT) AS id, task, text FROM ${historyTable} ORDER BY ${historyTable}.id`);
+  const previous = db.prepare(`SELECT command FROM ${historyTable} WHERE key=?`);
+  const record = db.prepare(`INSERT INTO ${historyTable}(task,text,key,command) VALUES (?,?,?,?)`);
   const log = (task, text) => record.run(task, text, null, null);
   const facts = (principal, selected) => ({
     mode: "L2", namespace: "console", principal, instance: principal, generation: 1,
@@ -92,7 +128,7 @@ export function openDesk(file) {
         const task = graph.tasks.find(item => item.id === target);
         if (target === "review" && kind === "start") {
           const question = { kind: "question", id: randomUUID(), to: task.owner, followOwner: true,
-            body: "Approve the change to field()?" };
+            body: "Approve the change to " + formatter.name + "()?" };
           apply(target, { kind: "park", attempt, grant, open: [question],
             waitFor: [{ kind: "question", id: question.id }] });
           log(target, task.owner + " received the review request.");
@@ -104,18 +140,17 @@ export function openDesk(file) {
           if (answer.body === "reject") outcome = "failed";
           result = task.owner + (outcome === "failed" ? " requested changes." : " approved the export patch.");
         } else if (target === "verify") {
-          const expected = 'id,note,tail\r\n0,"a""b",\r\n1,"two, parts",ok\r\n2,"two\nlines",\r\n';
-          if (exported() !== expected) outcome = "failed";
-          result = outcome === "failed" ? "CSV output differs from the expected rows." : "All three sample rows matched.";
+          if (exportRows(sample) !== expected) outcome = "failed";
+          result = outcome === "failed" ? format + " output differs from the expected rows." : "All three sample rows matched.";
         } else if (target === "implement") {
           result = diff;
         } else {
-          result = exported();
+          result = exportRows(sample);
         }
         apply(target, { kind: "report", attempt, grant, outcome, result });
         apply(host, { kind: "release", grant });
-        log(target, target === "implement" ? task.owner + " submitted a patch for field()." :
-          target === "export" ? task.owner + " generated the CSV." : result);
+        log(target, target === "implement" ? task.owner + " submitted a patch for " + formatter.name + "()." :
+          target === "export" ? task.owner + " generated the " + format + "." : result);
         if (target === "implement") dispatch("review");
       });
     }
@@ -126,7 +161,7 @@ export function openDesk(file) {
       const { graph } = store.read();
       const patch = graph.tasks.find(task => task.id === "implement").result;
       return {
-        workspace: "CSV export", revision: graph.revision,
+        workspace, revision: graph.revision,
         tasks: graph.tasks.map(({ id, input: title, owner, status, after, result }) => ({
           id, title, owner, status, after, actions: [...(actions[status] ?? [])],
           detail: status === "cancelled" ? "Cancelled by " + owner + "." :
@@ -188,14 +223,15 @@ export function openDesk(file) {
   try {
     transaction(db, () => {
       if (store.read().graph.tasks.length) return;
-      for (const { id, owner, title, after } of tasks) {
+      for (const { id, owner, after } of tasks) {
+        const title = titles[id];
         apply(owner, { kind: "submit", task: id, lane: owner, input: title, after, to: id });
         log(id, title + " assigned to " + owner + ".");
       }
       dispatch("implement");
     });
     settle();
-    return { read, act, close };
+    return { workspace, read, act, close };
   } catch (error) {
     close();
     throw error;

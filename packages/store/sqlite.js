@@ -24,6 +24,7 @@ export { openHandover } from "./handover.js";
 export { openBoard } from "./board.js";
 export { openContext } from "./context.js";
 export { openCheckpoints } from "./checkpoints.js";
+export { openNotifications } from "./notifications.js";
 export { openOperations } from "./operations.js";
 export { openForks } from "./forks.js";
 export { openRemoteInbox } from "./remote.js";

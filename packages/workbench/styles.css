@@ -19,6 +19,12 @@ nav { height:76px; border-bottom:1px solid var(--line) }
 .connected::before,.status::before { content:""; display:inline-block; vertical-align:middle;
   margin-right:7px; width:7px; height:7px; border-radius:50%; background:currentColor }
 header { padding:31px 0 28px; align-items:flex-end }
+select { font:inherit; font-weight:600; color:var(--green); border:1px solid var(--line);
+  border-radius:9px; padding:5px 22px 5px 9px; background:white; cursor:pointer; max-width:100% }
+select:focus-visible { outline:3px solid #4ab295; outline-offset:1px }
+.workspace { background:transparent; border-color:transparent; margin:0 0 4px -10px; font-size:14px }
+.workspace:hover { background:#e5f0eb }
+.filter { font-size:13px; max-width:62% }
 .breadcrumb { color:var(--soft); font-size:14px; font-weight:550; margin-bottom:5px }
 h1,h2,p { margin:0 }
 h1 { font-size:clamp(32px,4.2vw,50px); line-height:1.1; letter-spacing:-2.2px }
