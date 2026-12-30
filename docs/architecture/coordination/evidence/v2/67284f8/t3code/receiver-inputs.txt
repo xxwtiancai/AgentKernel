@@ -1,0 +1,13 @@
+apps/server/src/orchestration-v2/runtimeLayer.ts: OK
+apps/server/testkit/ProviderReplayHarness.ts: OK
+apps/server/src/orchestration-v2/ProviderContinuationService.ts: OK
+apps/server/src/orchestration-v2/ThreadManagementService.ts: OK
+packages/provider-core/src/server/ProviderContinuationRequests.ts: OK
+75d23078ddd49592efab27b3eaafe2a4d5b0160fd688304dcfc1d0c242349d98  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/preflight/continuation/run.sh
+669ad27a65728043a6338ac2a2122ea9d76348b77612736e57282515c631c500  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/preflight/continuation/instrument.mjs
+25eaabfa7e924821d1bd769c01ec2b34634e9410135e00d3183146565d906d5c  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/preflight/continuation/judge.mjs
+d32727b7f4f6bb1be1bffbbc0eb99fdc6e831656bd74e2e91bf63f795e3274e9  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/preflight/run.sh
+bd206f0dee92c63e53cb2126fd43117f0a5d39be5c0984471941748a9d9e4434  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/preflight/instrument.mjs
+eec1181aadd2fcac4c0f2cfcdcb9f9b9a3aca2f24f92c160f9aed7f6c79170bc  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/preflight/observer.mjs
+07bf28ae425d30dfc01a4cd26fd918f916986307dcb8938106e4fb5b450f6e71  /home/runner/work/_temp/continuation.xoB5pey2/tmp/t3.w7zF5deT/host/apps/server/src/orchestration-v2/ProviderContinuationService.ts
+b5a882c01621431fdc8e71685a25a41f9506670b36b2e91224743cb16dfd1c62  /home/runner/work/_temp/continuation.xoB5pey2/tmp/t3.w7zF5deT/host/apps/server/src/orchestration-v2/ThreadManagementService.ts

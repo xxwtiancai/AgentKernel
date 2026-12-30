@@ -28,3 +28,12 @@ ts	phase	decision	why	evidence	result
 2026-12-30T16:52:58Z	G6a	在原生服务上复验 OR01、OR04	补建工作区运行包，独立读取实际 Dispatch 和进度信箱	https://github.com/xxwtiancai/AgentKernel/actions/runs/52795736168	1efb53e 仅无注入入口通过。重复派发被拒，终端调用为零
 2026-12-30T16:53:11Z	G1R	扩展原有多平台打包回归	共享声明包含新的归档内相对路径	https://github.com/xxwtiancai/AgentKernel/actions/runs/52796171658	26dec20 原生归档缺少 orca-MIT.txt
 2026-12-30T16:55:56Z	G6a	补验 PA09 调用与写入次数	原生查询结果不能排除临时外发	https://github.com/xxwtiancai/AgentKernel/actions/runs/52796303867	8a54061 正对照能命中分配、队列和执行边界。原版和旁路仅各写入两次，允许进入 G2a
+2026-12-30T17:00:08Z	G2a	冻结跨账号回报反例	同一会话的两组合法许可仍可能错配	https://github.com/xxwtiancai/AgentKernel/actions/runs/52797380826	72c0959 缺少受管回报实现
+2026-12-30T17:01:38Z	G2a	按账号、调用、实例、许可和产物内容绑定回报	不能从提示或会话号推断归属	https://github.com/xxwtiancai/AgentKernel/actions/runs/52797691029	2c02f48 六条 SQLite 契约通过，未证明真实工具来源
+2026-12-30T17:03:24Z	G6a	追踪同一 TC07 事件到原生父信箱	文件清理与完成通知的执行者不同	https://github.com/xxwtiancai/AgentKernel/actions/runs/52797752205	67284f8 两组的消费与派发各一次，落库关联一致
+2026-12-30T17:06:06Z	G2a	核对原生创建协商	主版要求显式声明无项目工作区支持	https://github.com/xxwtiancai/AgentKernel/actions/runs/52798344752	18f5e71 首次创建被拒
+2026-12-30T17:06:15Z	G2a	同时检查队列和回报的原生消息号	分别通过的两条路径用了不同标识	https://github.com/xxwtiancai/AgentKernel/actions/runs/52798494137	74a623f 随机 UUID 与原有队列号不符
+2026-12-30T17:07:02Z	G2a	用同一受限账号执行原生和插件操作	核对断联、重启、安装代次和撤权	https://github.com/xxwtiancai/AgentKernel/actions/runs/52798345009	18f5e71 原生与受管暂停各一次。未验旧目录重装
+2026-12-30T17:08:37Z	G2a	追加原生 beforeDispatch 回执对照	原生能保留未决写入，直接重提是较弱对照	https://github.com/xxwtiancai/AgentKernel/actions/runs/52798612217	2c211d2 原生补强和接入组各写一次，可靠性持平
+2026-12-30T17:09:37Z	G2a	队列与回报使用同一消息键	业务回报不能再次消费投递回执	https://github.com/xxwtiancai/AgentKernel/actions/runs/52798702359	05f4cc8 七项 E2 通过，未拿到提供方工具调用与消息绑定
+2026-12-30T17:11:23Z	G2a	双方显式协商 projectlessWorkspaces	保留原生创建许可和目录实例	https://github.com/xxwtiancai/AgentKernel/actions/runs/52798933066	35e6d83 两组在创建及 Codex 会话建立后中断，均保留同一工作区并返回未知。无模型

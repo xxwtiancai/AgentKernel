@@ -1,0 +1,16 @@
+(node:3595) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ HP15 E2 identical text and operation from two accounts settle in reverse across reopen (18.343503ms)
+✔ HP15 E2 the trusted invocation cannot be replaced with another complete valid report (10.585023ms)
+✔ HP15 E2 accepting a callback requires the claimed item and its exact input bytes (10.102399ms)
+✔ HP14 E2 revocation applies before replay and leaves the other account usable (9.579803ms)
+✔ HP15 E2 a reservation is stable on replay and cannot be rebound to altered input (7.826437ms)
+✔ HP17 E2 a stopped attempt cannot settle after the report store reopens (8.255379ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 120.054088

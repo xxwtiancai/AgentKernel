@@ -1,6 +1,6 @@
 # AgentKernel v2 开发与验证记录
 
-**G1 和 G1R 首条路径已通过。当前推进 G2a 与剩余 G6a。** [阶段清单](stages.tsv)按主案的依赖关系排序。[G1 候选 d5667ee](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153) 在 [Node 18](d5667ee/18.20.8/) 和 [Node 24](d5667ee/24.14.0/) 各通过 135 项 SDK 测试、11 项判分器检查和 7 项来源检查，零跳过。包含断联后确认停止、同名新成员不能继承原结果的[失败后复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771)。[嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790443925)通过。两端包 `agentkernel-scheduler-0.2.0-g1.5.tgz` 的 SHA-256 均为 `1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446`。G1 仅签收主案第 5 节的当期要求。
+**G1、G1R 与三家 G6a 首入口通过。当前推进 G2a。** [阶段清单](stages.tsv)按主案的依赖关系排序。[G1 候选 d5667ee](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153) 在 [Node 18](d5667ee/18.20.8/) 和 [Node 24](d5667ee/24.14.0/) 各通过 135 项 SDK 测试、11 项判分器检查和 7 项来源检查，零跳过。包含断联后确认停止、同名新成员不能继承原结果的[失败后复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771)。[嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790443925)通过。两端包 `agentkernel-scheduler-0.2.0-g1.5.tgz` 的 SHA-256 均为 `1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446`。G1 仅签收主案第 5 节的当期要求。
 
 G1 退出时的 [B0 配对](d5667ee/24.14.0/candidate.jsonl)中，Node 24 原生 4 行，接入 6 行。六次首个成功输入原生 0.069 至 0.118 ms，接入 5.905 至 6.195 ms。进程峰值内存原生 45,024 至 45,212 KiB，接入 48,392 至 48,928 KiB。仅为同一批小函数的实际开销。
 
@@ -68,4 +68,21 @@ B0 每个进程按固定顺序执行两项成功输入和两种失败输入。�
 
 [PA09 加测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52796303867)先跑未改宿主，再用独立副本验证临时分配和写入观测。正对照运行一次手动触发并在调用提供方前拒绝，命中队列、分配、创建和运行观测点。[原生与只读两组](8a54061/paseo/)均只命中 active、paused 两次计划写入。两组均未创建 Agent。Paseo G6a 的首个入口据此通过，G2a 仍须补 HP13 至 HP17 和 P.X01、03、04、07。
 
-T3 的附件清理与 TC07 的完成投递是两个不同入口。后者仍须独立核实原生 continuation 的实际消费与接收，不能从清理执行通过推断。三家首个入口的原生路径在各自范围内已满足同能需求，A1 等于 A0，新增分母为零，不计算 25% 收益。
+T3 的附件清理与 TC07 的完成投递是两个不同入口。后者的原生 continuation 实际消费与接收已独立复核，见下文。三家首个入口的原生路径在各自范围内已满足同能需求，A1 等于 A0，新增分母为零，不计算 25% 收益。
+
+## G6a 收口与 G2a 进展
+
+[T3 TC07](https://github.com/xxwtiancai/AgentKernel/actions/runs/52797752205) 检查同一个完成事件。两侧分别一次标识分配、一次 offer、一次接收、一次派发。相同父运行、代次、任务和消息绑定持久化到父线程，[读回](67284f8/t3code/)各增加一条消息和一条排队运行。结合 PA09 和 OR01、OR04，三家首入口通过。此处没有声称提供方已接收或平台已被替换。
+
+[原生归档修复](https://github.com/xxwtiancai/AgentKernel/actions/runs/52796714715)与[双 SDK 复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52796721484)在 313f767 通过。修复了第三方声明指向未打包许可证的问题。更新版私有包 `agentkernel-scheduler-0.2.0-g1r.5.tgz` SHA-256 为 `ed43437289169ab2ea58db528e9a63cc6a1e8040a064a8317a3941b5f3472195`。已执行的主版宿主对照继续使用原先冻结的 g1r.4。两个版本分开记账。
+
+| 要求 | 当前结果 | 限制 |
+| --- | --- | --- |
+| HP13、HP14 | [受限操作员](https://github.com/xxwtiancai/AgentKernel/actions/runs/52798345009)通过真实 WebSocket 调用原生和插件暂停，两组[各写一次](18f5e71/paseo/plugin/)。断联、重载、重启后找到未决项，撤权后订阅关闭，两个入口均拒绝 | 重装使用新安装目录。原目录复用、旧版本兼容另验 |
+| HP15 | [7 项契约](https://github.com/xxwtiancai/AgentKernel/actions/runs/52798702359)覆盖同会话双账号同号、交换整套合法编号、产物字节错配、失权、重启、交接和停止。[初版](2c02f48/)的随机消息号与队列号不同，已改为共用[原生消息号](05f4cc8/) | E2。受信调用记录由测试提供。仍须让主版真实工具执行端提供逐项来源并由独立观察方取证 |
+| HP17、P.X03、P.X04 | [SIGKILL 重开](https://github.com/xxwtiancai/AgentKernel/actions/runs/52798344360)覆盖入队前、保存后、取消项与其他输入共存、写入后回执失败。[实际队列](18f5e71/paseo/receipts/)保留合法消息的原顺序。14 天保留边界保留未决项 | 独立文件接收者。未测用户编辑竞争的所有变体 |
+| P.X01 | [固定版 Codex 0.180.0 会话](https://github.com/xxwtiancai/AgentKernel/actions/runs/52798933066)建立后中断，原生和接入两组均保留[同一个工作区实例](35e6d83/paseo/)。同键改参冲突，未知未重做 | 没有向模型发请求 |
+
+[强原生对照](https://github.com/xxwtiancai/AgentKernel/actions/runs/52798612217)对首次故障使用相同接收端。直接重提实际写了两次，原生 beforeDispatch 保留 pending 和接入组均写了一次。[三组流水](2c211d2/paseo/)分别保留。这项故障结果持平，不能用直接重提计算可靠性改善。未计算完整 B2 成本。
+
+下一项是 HP15 的来源验证。固定版插件的回调只有接收者和工具参数。宿主必须先按实际入队子集、执行实例、工具调用和独立产物建立关联。不得用最后一条文本、批次首项或调用方自行上报的编号代替。不能证明的组合保持未知。G2 和 G3 仍等待 G2a。

@@ -1,0 +1,1 @@
+{"phase":"stock","first":{"phase":"completed","inFlight":null,"claims":1,"instances":1},"progress":["accepted","workspace_ready","completed"],"killed":false,"replay":"completed","outcomeUnknown":false,"conflict":"workspace_request_key_conflict","claimConflict":"workspace_id_conflict","sameInstance":true,"sameRevision":true,"calls":null,"elapsedNs":6120818694,"maxRSSKiB":137352}
