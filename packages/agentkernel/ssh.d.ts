@@ -25,5 +25,5 @@ export declare function serveSshRequest(
   packet: string,
   inbox: RemoteInbox,
   authority: RemoteAuthority,
-  execute: (input: Uint8Array, task: string) => Uint8Array | Promise<Uint8Array>,
+  execute: (input: Uint8Array, task: string, markStarted: () => boolean) => Uint8Array | Promise<Uint8Array>,
 ): Promise<string>

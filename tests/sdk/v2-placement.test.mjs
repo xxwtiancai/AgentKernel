@@ -73,6 +73,27 @@ const dispatch = { status: "failed", workerState: "failed", taskSettledHere: 1 }
 const failed = { ...running, kind: "report", dispatch };
 const released = { ...authority, writerFenced: true };
 
+test("M12.2 incomplete evidence pins the verified task through missing reads and a reconnect", () => {
+  for (const observation of [running, failed]) {
+    const pending = reconcileRemote(initial, { ...observation, complete: false }, authority);
+    assert.equal(pending.kind, "unknown");
+    assert.equal(pending.next.remoteTask, running.remoteTask);
+    assert.equal(pending.next.attachedGeneration, undefined);
+    const reconnect = { ...authority, connectionGeneration: 2 };
+    const completion = { ...failed, connectionGeneration: 2, sequence: 3,
+      dispatch: { status: "completed", workerState: "succeeded", taskSettledHere: 1 } };
+    const missing = reconcileRemote(pending.next,
+      { ...evidence, connectionGeneration: 2, sequence: 2, kind: "missing" }, reconnect);
+    assert.equal(missing.kind, "unknown");
+    assert.equal(missing.next.remoteTask, running.remoteTask);
+    for (const state of [pending.next, structuredClone(missing.next)]) {
+      assert.deepEqual(reconcileRemote(state, { ...completion, remoteTask: "other" }, reconnect),
+        { kind: "conflict", next: state });
+      assert.equal(reconcileRemote(state, completion, reconnect).kind, "complete");
+    }
+  }
+});
+
 test("HT07 a disconnect and a partial list cannot authorize a retry or create a second remote task", () => {
   const first = reconcileRemote(initial, { ...evidence, kind: "missing", complete: false }, released);
   assert.equal(first.kind, "unknown");

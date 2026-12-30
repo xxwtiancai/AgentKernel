@@ -43,7 +43,7 @@ function authorize(auth, operation, generation) {
 }
 
 /** @param {string} packet @param {RemoteInbox} inbox @param {RemoteAuthority} authority
- * @param {(input: Uint8Array, task: string) => Uint8Array | Promise<Uint8Array>} execute */
+ * @param {(input: Uint8Array, task: string, markStarted: () => boolean) => Uint8Array | Promise<Uint8Array>} execute */
 export async function serveSshRequest(packet, inbox, authority, execute) {
   if (typeof packet !== "string" || new TextEncoder().encode(packet).byteLength > limit) refuse("invalid");
   const frame = JSON.parse(packet);
@@ -54,17 +54,15 @@ export async function serveSshRequest(packet, inbox, authority, execute) {
   }
   authorize(authority, operation, generation);
   if (method === "submit") {
-    const receipt = inbox.accept(operation, decode(frame.input, operation.inputDigest));
-    if (!receipt.duplicate) {
-      const claim = inbox.claim(operation);
-      if (claim) {
-        const result = await execute(claim.input, claim.task);
-        checksum(result);
-        inbox.complete(operation, claim.task, result);
-      }
+    inbox.accept(operation, decode(frame.input, operation.inputDigest), generation);
+    const claim = inbox.claim(operation, generation);
+    if (claim) {
+      const result = await execute(claim.input, claim.task, () => claim.started());
+      checksum(result);
+      claim.complete(result);
     }
   }
-  const { observation, output, digest } = inbox.inspect(operation);
+  const { observation, output, digest } = inbox.inspect(operation, generation);
   if (observation.connectionGeneration !== generation) refuse("stale");
   return canonical({ version: 1, observation, ...(output && { output: encode(output), digest }) });
 }

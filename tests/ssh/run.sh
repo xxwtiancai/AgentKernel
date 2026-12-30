@@ -15,7 +15,7 @@ mkdir "$out" "$fixture"/{app,keys}
   node --version
   /usr/bin/ssh -V 2>&1
   uname -srmo
-  sha256sum packages/protocols/ssh.js tests/ssh/* tests/remote/orders.tsv
+  sha256sum packages/protocols/ssh.js packages/store/remote.js tests/ssh/* tests/remote/orders.tsv
 } > "$out/environment.txt"
 npm pack --ignore-scripts --json --pack-destination "$out" > "$out/sdk.json"
 (cd "$out" && sha256sum *.tgz > SHA256SUMS)

@@ -172,8 +172,9 @@ export function reconcileRemote(state, observation, authority) {
   if (["complete", "retry", "circuit_broken"].includes(state.phase)) return { kind: "late", next: state };
   /** @type {RemoteAttempt} */
   const next = { ...state, sequence, connectionGeneration, receipt, phase: "unknown" };
-  if (kind === "missing" || !observation.complete) return { kind: "unknown", next };
+  if (kind === "missing") return { kind: "unknown", next };
   const attached = { ...next, remoteTask: observation.remoteTask };
+  if (!observation.complete) return { kind: "unknown", next: attached };
   if (kind === "running") {
     return { kind: state.attachedGeneration === connectionGeneration ? "duplicate" : "reattach",
       next: { ...attached, phase: "attached", attachedGeneration: connectionGeneration } };

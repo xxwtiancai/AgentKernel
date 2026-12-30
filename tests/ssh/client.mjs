@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { appendFileSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { cpus, freemem, networkInterfaces, totalmem } from "node:os";
 import { connectSsh } from "agentkernel-scheduler/ssh";
 import { selectEnvironment, trackRemote, reconcileRemote } from "agentkernel-scheduler/v2";
-import { authority, hash, operation, scenarios, target } from "./work.mjs";
+import { authority, hash, operation, races, scenarios, target } from "./work.mjs";
 
 assert.equal(process.env.GITHUB_ACTIONS, "true");
 assert.notEqual(process.getuid(), 0);
@@ -57,4 +57,32 @@ for (const name of scenarios) {
   appendFileSync(log, JSON.stringify({ name, task: receipt.observation.remoteTask, key: hash(initial.key),
     input: op.inputDigest, output: receipt.digest, first: firstReply.kind, sequence: receipt.observation.sequence,
     reattached: receipt.observation.connectionGeneration, duplicate: true }) + "\n", { flush: true });
+}
+
+for (const name of races) {
+  const op = operation(name);
+  const old = connectSsh(endpoint, () => authority(op, 1));
+  const next = connectSsh(endpoint, () => authority(op, 2));
+  const before = name.startsWith("before-");
+  const initial = trackRemote(op);
+  const first = old.submit(op, input);
+  if (before) assert.deepEqual(await first, { kind: "unknown" });
+  const pending = await next.inspect(op);
+  assert.equal(pending.kind, "observed");
+  const live = reconcileRemote(initial, pending.observation, authority(op, 2));
+  assert.equal(live.kind, before ? "unknown" : "reattach");
+  assert.equal(pending.observation.kind, "running");
+  assert.equal(pending.observation.complete, !before);
+  assert.equal(pending.output, undefined);
+  assert.deepEqual(await first, { kind: "unknown" });
+  const result = before ? await next.submit(op, input) : await next.inspect(op);
+  assert.equal(result.kind, "observed");
+  assert.equal(result.observation.remoteTask, pending.observation.remoteTask);
+  assert.equal(reconcileRemote(live.next, result.observation, authority(op, 2)).kind, "complete");
+  assert.equal(Buffer.from(result.output).toString(), "paid\t5\t7450\nrefund\t3\t425\n");
+  assert.deepEqual(await next.submit(op, input), result);
+  assert.deepEqual(await old.inspect(op), { kind: "unknown" });
+  appendFileSync(join(dirname(log), "races.jsonl"), JSON.stringify({ name, task: result.observation.remoteTask,
+    key: hash(initial.key), previous: pending.observation.sequence, final: result.observation.sequence, output: result.digest,
+    observed: live.kind }) + "\n", { flush: true });
 }

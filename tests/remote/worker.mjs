@@ -28,7 +28,7 @@ execFileSync(process.execPath, [fileURLToPath(new URL("./effect.mjs", import.met
   folder, name, key, accepted.task, trusted.inputDigest, receiver],
 { input: claim.input, timeout: 5000 });
 const output = readFileSync(join(folder, name + ".csv"));
-assert.equal(inbox.complete(op, claim.task, output), "applied");
+assert.equal(claim.complete(output), "applied");
 assert.equal(inbox.complete(op, claim.task, output), "duplicate");
 assert.throws(() => inbox.complete(op, claim.task, Buffer.from("changed")));
 const committed = inbox.inspect(op);

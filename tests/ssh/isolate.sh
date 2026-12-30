@@ -115,7 +115,7 @@ if ((status)); then
   fi
   exit "$status"
 fi
-for file in effects.jsonl normal.tsv lost-{1,2,3}.tsv; do
+for file in effects.jsonl race-effects.jsonl normal.tsv {lost,before,during}-{1,2,3}.tsv; do
   [[ -f $jail/work/$file && ! -L $jail/work/$file ]]
   install -o "$uid" -g "$gid" -m 0600 "$jail/work/$file" "$out/$file"
 done
