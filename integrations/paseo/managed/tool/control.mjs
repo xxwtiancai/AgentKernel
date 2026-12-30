@@ -3,14 +3,14 @@ import { fork } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { createMemoryDeviceKeyStore, generateDeviceKeypair } from "@getpaseo/client";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { CLIENT_CAPS } from "@getpaseo/protocol/client-capabilities";
 import { WebSocket } from "ws";
-import { openStore } from "agentkernel-scheduler/sqlite";
-import { openReports } from "./managed/reports.mjs";
+import { openChannel, reviewFacts } from "./managed/review/channel.mjs";
+import { bindReceipts } from "./managed/receipts/bridge.mjs";
 import { startMeter } from "./meter.mjs";
 
 const home = process.env.HOME;
@@ -20,10 +20,11 @@ const agent = randomUUID();
 const instance = randomUUID();
 const scope = "review";
 const host = "@host";
-const dbPath = join(home, "operations.sqlite");
-let db = new DatabaseSync(dbPath);
-let store = openStore(db, scope);
-let reports = openReports(db, scope);
+const plugin = "ak-review";
+const directory = join(home, "plugin-data", plugin);
+mkdirSync(directory, { recursive: true });
+let channel = openChannel(directory, scope);
+const facts = actor => reviewFacts(actor, agent, instance);
 const offline = process.argv[3] === "route";
 const denied = [];
 const firewall = createServer((request, response) => {
@@ -43,39 +44,16 @@ function save() {
     JSON.stringify({ ...result, steps, denied, usage: meter?.summary() }) + "\n", { mode: 0o600 });
 }
 const digest = value => createHash("sha256").update(value).digest("hex");
-const worker = fork(resolve("src/server/daemon-worker.ts"), [], {
-  execArgv: ["--import", "tsx"], silent: true,
-  env: {
-    PATH: process.env.PATH, HOME: home, USERPROFILE: home, PASEO_HOME: home, CI: "true",
-    CODEX_HOME: join(home, ".codex"), PASEO_LISTEN: "127.0.0.1:0", PASEO_RELAY_ENABLED: "false",
-    PASEO_WEB_UI_ENABLED: "false", PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
-    AK_REVIEW_AGENT: agent, AK_REVIEW_MODEL: model,
-  },
-});
-worker.stdout.resume();
-worker.stderr.resume();
-const ready = Promise.withResolvers();
-const exit = once(worker, "exit");
-const heartbeat = setInterval(() => {
-  if (worker.connected) worker.send({ type: "paseo:supervisor-heartbeat" });
-}, 500);
+
 const sources = [];
 const calls = [];
 const patches = ["elm oak pine | pine elm", "apple lime pear | pear apple"];
-let context, account, client, thread, pid, seq = 0;
-const caps = { routes: [], lookup: false, dedup: false, cancel: true };
-const facts = principal => ({
-  mode: "L2", namespace: "paseo", principal, instance: principal === agent ? instance : principal,
-  generation: 1, policy: "origin-1", capacity: 2, nowMs: Date.now(), authorized: true,
-  targets: { [agent]: { state: "idle", instance, caps } },
-});
+const permissions = ["workspace.read", "workspace.write"];
+const keys = [0, 1, 2].map(() => createMemoryDeviceKeyStore(generateDeviceKeypair()));
+let context, client, admin, peer, thread, pid, worker, exit, heartbeat, endpoint, seq = 0;
 function apply(actor, fact) {
-  return store.apply({ schema: 2, id: String(++seq), scope, actor, fact }, facts(actor));
+  return channel.store.apply({ schema: 2, id: String(++seq), scope, actor, fact }, facts(actor));
 }
-function read(index) {
-  return readFileSync(join(home, "review-" + index));
-}
-
 async function bounded(promise, phase, ms = 30000) {
   let timer;
   try {
@@ -87,55 +65,116 @@ async function bounded(promise, phase, ms = 30000) {
   }
 }
 
-async function confirmOwner() {
-  const identity = (await bounded(client.getAccessStatus(), "identity")).currentAccount;
-  assert.equal(identity.id, account);
-  assert.equal(identity.service, false);
-  assert.ok(identity.permissions.includes("workspace.write"));
+
+async function launch() {
+  const ready = Promise.withResolvers();
+  worker = fork(resolve("src/server/daemon-worker.ts"), [], {
+    execArgv: ["--import", "tsx"], silent: true,
+    env: {
+      PATH: process.env.PATH, HOME: home, USERPROFILE: home, PASEO_HOME: home, CI: "true",
+      CODEX_HOME: join(home, ".codex"), PASEO_LISTEN: "127.0.0.1:0", PASEO_RELAY_ENABLED: "false",
+      PASEO_WEB_UI_ENABLED: "false", PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
+      AK_REVIEW_AGENT: agent, AK_REVIEW_MODEL: model,
+      AK_REVIEW_DIRECTORY: directory, AK_REVIEW_INSTANCE: instance,
+    },
+  });
+  worker.stdout.resume();
+  worker.stderr.resume();
+  exit = once(worker, "exit");
+  heartbeat = setInterval(() => {
+    if (worker.connected) worker.send({ type: "paseo:supervisor-heartbeat" });
+  }, 500);
+  worker.on("message", msg => {
+    if (msg.type === "paseo:ready") ready.resolve(msg.listen);
+    if (msg.type?.startsWith("ak:")) observe(msg);
+  });
+  endpoint = await bounded(Promise.race([ready.promise, exit.then(() => null)]), "startup");
+  assert.match(endpoint, /^127\.0\.0\.1:\d+$/);
+  admin = await connect(0);
 }
 
-function bind(msg) {
+async function connect(index, invite) {
+  const user = new DaemonClient({
+    url: "ws://" + endpoint + "/ws", clientId: "ak-reviewer-" + index, appVersion: "0.23.1",
+    deviceKeyStore: keys[index], ...(invite && { invite }), reconnect: { enabled: false },
+    capabilities: { [CLIENT_CAPS.deviceAuth]: true, [CLIENT_CAPS.evolvableHelloRejection]: true,
+      [CLIENT_CAPS.projectlessWorkspaces]: true, [CLIENT_CAPS.ownedSubscriptions]: true },
+    webSocketFactory: (url, options) => new WebSocket(url, options?.protocols, { headers: options?.headers }),
+  });
+  await bounded(user.connect(), "connect");
+  return user;
+}
+
+async function identity(user, owner) {
+  const who = (await bounded(user.getAccessStatus(), "identity")).currentAccount;
+  if (owner) assert.equal(who.id, owner);
+  assert.equal(who.service, false);
+  assert.ok(who.permissions.includes("workspace.write"));
+  assert.ok(!who.permissions.includes("automation.manage"));
+  return who.id;
+}
+
+async function shutdown() {
+  context = undefined;
+  for (const user of [client, peer, admin]) await user.close();
+  worker.send({ type: "paseo:graceful-shutdown", reason: "test_shutdown" });
+  assert.deepEqual(await bounded(exit, "shutdown"), [0, null]);
+  clearInterval(heartbeat);
+}
+
+function invoke(user, command) {
+  return bounded(user.invokePluginRpc(plugin, "review.control", command), command.op);
+}
+
+function bind(msg, task) {
   const { params, requestId } = msg;
-  const { sender, raw, wire, ack, index, binding, body } = context;
-  if (!result.isolated || !sender || !ack || !wire || raw.length !== 1 ||
+  const { sender, raw, wire, ack, body, messageId, account } = task;
+  if (task.chat || !result.isolated || !sender || !ack || !wire || raw.length !== 1 ||
       sender.body !== body || sender.owner !== account || sender.agent !== agent || msg.agent !== agent ||
-      sender.ids.length !== 1 || sender.ids[0] !== binding.messageId || context.bound ||
-      wire.client !== binding.messageId || wire.agent !== agent || wire.rpc !== ack.rpc ||
+      sender.ids.length !== 1 || sender.ids[0] !== messageId || task.bound ||
+      wire.client !== messageId || wire.agent !== agent || wire.rpc !== ack.rpc ||
       wire.pid !== ack.pid || ack.error || raw[0].pid !== ack.pid ||
       (thread && thread !== wire.thread) || (pid && pid !== wire.pid)) return false;
   const text = params.arguments?.result;
   if (typeof text !== "string" || text.length > 100 || Object.keys(params.arguments).length !== 1) return false;
-  const { attempt, grant } = binding;
-  const report = { attempt, grant, result: text, outcome: "succeeded" };
   const source = {
     account, epoch: 1, agent, instance, requestId, threadId: wire.thread, turnId: ack.turn,
-    artifact: read(index), submitted: sender.ids,
+    submitted: sender.ids,
     inputs: raw.map(item => ({ threadId: item.thread, turnId: item.turn,
-      item: { type: "userMessage", id: item.id, clientId: item.client } })),
-    tool: { ...params, arguments: report },
+      item: { type: "userMessage", id: item.id, clientId: item.client, content: item.content } })),
+    tool: params,
   };
-  const accepted = reports.bindCodex(source, facts(host));
+  const accepted = channel.receive(source, facts(host));
   if (accepted.outcome !== "bound") return false;
   thread = wire.thread;
   pid = wire.pid;
-  context.bound = true;
-  calls.push({ caller: accepted.caller, report });
+  task.bound = true;
+  calls.push(accepted);
   result.tools.push({ thread: digest(thread), pid, request: requestId, turn: digest(ack.turn),
-    message: binding.messageId, call: digest(params.callId), result: digest(text.trim().toLowerCase()),
-    rawResult: digest(text), artifact: digest(source.artifact) });
+    message: messageId, call: digest(params.callId), result: digest(text.trim().toLowerCase()),
+    rawResult: digest(text), artifact: digest(accepted.caller.artifact) });
   return true;
 }
 
-worker.on("message", msg => {
-  if (msg.type === "paseo:ready") ready.resolve(msg.listen);
-  if (msg.type?.startsWith("ak:")) {
-    steps.push(msg.type);
-    if (msg.type === "ak:reply" && msg.value.error) result.rpcFailure = true;
-    if (msg.type === "ak:rpc-error") result.rpcError = msg.code;
-    if (msg.type === "ak:isolated") result.localProvider = msg.local;
-    save();
+async function answer(msg, task) {
+  let accepted = false;
+  try {
+    await identity(task.user, task.account);
+    if (context === task) accepted = bind(msg, task);
+  } catch { result.bindingError = true; }
+  if (!accepted) result.rejected++;
+  save();
+  worker.send({ type: "ak:received", callId: msg.params.callId, requestId: msg.requestId, accepted });
+}
+
+function observe(msg) {
+  steps.push(msg.type);
+  if (msg.type === "ak:isolated" && msg.agent === agent) {
+    result.isolated = true;
+    result.localProvider = msg.local;
   }
-  if (msg.type === "ak:isolated" && msg.agent === agent) result.isolated = true;
+  if (msg.type === "ak:rpc-error") result.rpcError = msg.code;
+  save();
   if (!context) return;
   if (msg.type === "ak:sender") context.sender = msg;
   if (msg.type === "ak:wire") context.wire = msg.value;
@@ -144,116 +183,182 @@ worker.on("message", msg => {
     if (msg.value.error) context.done.resolve({ status: "rpc-error" });
   }
   if (msg.type === "ak:input") context.raw.push(msg.value);
-  if (msg.type === "ak:report") {
-    let accepted = false;
-    try { accepted = bind(msg); } catch { result.bindingError = true; }
-    if (!accepted) result.rejected++;
-    worker.send({ type: "ak:received", callId: msg.params.callId, requestId: msg.requestId, accepted });
-  }
+  if (msg.type === "ak:report") void answer(msg, context);
   if (msg.type === "ak:terminal") {
     result.turns.push(msg.value.status);
     context.done.resolve(msg.value);
   }
-});
+}
+
+async function dispatch(task, viaPlugin) {
+  const { user, account, messageId, body, action, chat } = task;
+  context = { ...task, raw: [], done: Promise.withResolvers() };
+  await identity(user, account);
+  if (viaPlugin) {
+    const receipt = await invoke(user, { op: "dispatch", action });
+    assert.deepEqual(receipt, { message: messageId, status: "submitted" });
+  } else {
+    const receipt = await bounded(user.sendMessage(agent, body, { activeTurnBehavior: "queue", messageId }), "enqueue");
+    assert.equal(receipt.messageId, messageId);
+  }
+  if (!chat) result.queued.push(messageId);
+  const terminal = await bounded(context.done.promise, "turn", offline ? 30000 : 360000);
+  assert.equal(terminal.status, offline ? "failed" : "completed");
+  assert.equal(context.raw.length, 1);
+  assert.equal(result.isolated, true);
+  assert.equal(result.localProvider, true);
+  const [raw] = context.raw;
+  assert.equal(raw.client, messageId);
+  assert.equal(raw.turn, context.ack.turn);
+  assert.equal(raw.thread, context.wire.thread);
+  assert.equal(raw.pid, terminal.pid);
+  assert.equal(terminal.turn, raw.turn);
+  assert.equal(terminal.thread, raw.thread);
+  assert.equal(context.sender.owner, account);
+  assert.deepEqual(context.sender.ids, [messageId]);
+  assert.deepEqual(raw.content.map(p => p.text), [body]);
+  if (chat) {
+    assert.equal(terminal.thread, thread);
+    assert.equal(terminal.pid, pid);
+    assert.equal(context.bound, undefined);
+    result.chat = { thread: digest(thread), turn: digest(terminal.turn), message: messageId };
+  } else {
+    if (!offline) assert.equal(context.bound, true);
+    await bindReceipts(channel.store, () => facts(host)).delivered({ id: messageId, recipientId: agent },
+      () => assert.equal(raw.client, messageId));
+  }
+  save();
+  context = undefined;
+}
+
+async function settleReports() {
+  assert.equal(calls.length, 2);
+  const [a, b] = calls;
+  const before = channel.store.read();
+  assert.deepEqual(before.graph.tasks.map(t => t.status), ["active", "active"]);
+  const bad = [
+    [a.caller, b.report],
+    [{ ...a.caller, artifact: b.caller.artifact }, a.report],
+    [{ ...a.caller, callId: b.caller.callId }, a.report],
+    [{ ...a.caller, epoch: b.caller.epoch + 1 }, a.report],
+  ];
+  for (const [caller, payload] of bad) {
+    assert.throws(() => channel.reports.report(caller, payload, facts(agent)));
+    assert.deepEqual(channel.store.read(), before);
+  }
+  result.crossChecks = bad.length;
+  await shutdown();
+  channel.close();
+  channel = openChannel(directory, scope);
+  await launch();
+  client = await connect(1);
+  peer = await connect(2);
+  assert.deepEqual(channel.store.read(), before);
+  await identity(client, sources[0].account);
+  await identity(peer, sources[1].account);
+  result.reopened = true;
+  const collect = i => ({ op: "collect", message: sources[i].messageId });
+  await assert.rejects(invoke(peer, collect(0)), /Unavailable review/);
+  await revoke(client, sources[0]);
+  await assert.rejects(invoke(client, collect(0)), { code: "access_denied" });
+  assert.deepEqual(channel.store.read(), before);
+  result.deniedCollect = true;
+  for (const index of [1, 0]) {
+    const user = index === 1 ? peer : client;
+    const { messageId, account } = sources[index];
+    if (index === 0) await admin.updateAccessAccount({ accountId: account, permissions });
+    await identity(user, account);
+    const receipt = await invoke(user, collect(index));
+    assert.deepEqual(receipt, { message: messageId, status: "applied" });
+    const state = channel.store.read();
+    const delivered = state.graph.mail.at(-1);
+    assert.equal(delivered.body, calls[index].report.result);
+    assert.equal(delivered.to, account);
+    result.settled.push(delivered.task);
+    assert.deepEqual(await invoke(user, collect(index)), { message: messageId, status: "duplicate" });
+    assert.deepEqual(channel.store.read(), state);
+    apply(host, { kind: "release", grant: calls[index].report.grant });
+    save();
+  }
+}
+
+async function revoke(user, item) {
+  await admin.updateAccessAccount({ accountId: item.account, permissions: ["workspace.read"] });
+  await assert.rejects(bounded(user.sendMessage(agent, item.body, {
+    activeTurnBehavior: "queue", messageId: item.messageId,
+  }), "revoked send"), { code: "access_denied" });
+  await assert.rejects(invoke(user, { op: "dispatch", action: item.action }), { code: "access_denied" });
+  result.deniedBoth = true;
+}
 
 try {
-  const listen = await bounded(Promise.race([ready.promise, exit.then(() => null)]), "startup");
-  assert.match(listen, /^127\.0\.0\.1:\d+$/);
-  client = new DaemonClient({
-    url: `ws://${listen}/ws`, clientId: "ak-verified-review", appVersion: "0.23.1",
-    reconnect: { enabled: false }, capabilities: { [CLIENT_CAPS.projectlessWorkspaces]: true },
-    webSocketFactory: (url, options) => new WebSocket(url, options?.protocols, { headers: options?.headers }),
-  });
-  await bounded(client.connect(), "connect");
-  account = (await bounded(client.getAccessStatus(), "identity")).currentAccount.id;
-  assert.ok(account);
-  const workspace = await bounded(client.createWorkspace({
+  await launch();
+  await admin.patchDaemonConfig({ pluginsEnabled: true });
+  const installation = await admin.installDirectoryPlugin(resolve("managed/review"));
+  assert.equal(installation.status, "running");
+  await admin.setAccessPolicy({ mode: "protected" });
+  async function invite(index) {
+    const request = await admin.createAccessInvitation({
+      targetKind: "new_account", targetLabel: "Reviewer " + index, targetPermissions: permissions,
+    });
+    return connect(index, request.token);
+  }
+  client = await invite(1);
+  peer = await invite(2);
+  const accounts = [await identity(client), await identity(peer)];
+  assert.notEqual(accounts[0], accounts[1]);
+  result.distinctAccounts = true;
+  const workspace = await bounded(admin.createWorkspace({
     source: { kind: "managed_directory" }, workspaceId: "wks_0123456789abcdef",
     title: "Review", agent: { provider: "codex", agentId: agent }, idempotencyKey: "one",
   }), "workspace");
   assert.equal(workspace.error, null);
   assert.equal(workspace.creation.agentId, agent);
-  for (const [index, patch] of patches.entries()) {
-    writeFileSync(join(home, "review-" + index), patch, { mode: 0o600, flag: "wx" });
-    const body = "Find the word on the left missing on the right of |. Call ak_report once with that word. Data: " + patch;
+  const data = offline ? [patches[0], patches[0]] : patches;
+  for (const [index, patch] of data.entries()) {
+    const [left, right] = patch.split(" | ");
+    const body = "REVIEW\nLeft list: " + left + "\nRight list: " + right +
+      "\nWhich identifier appears in the left list but never in the right list? Call ak_report with only that identifier.";
     const task = "T" + index;
-    apply(account, { kind: "submit", to: agent, task, lane: task, input: body, after: [] });
+    const account = accounts[index];
+    const decision = channel.store.apply({
+      schema: 2, scope, id: "same-operation", actor: account,
+      fact: { kind: "submit", to: agent, task, lane: task, input: body, after: [] },
+    }, facts(account));
+    assert.equal(decision.outcome, "applied");
   }
   const starts = apply(host, { kind: "tick" }).actions;
   assert.equal(starts.length, 2);
   for (const [index, action] of starts.entries()) {
-    const body = store.read().graph.tasks[index].input;
-    const claimed = store.claim(action.id, facts(host));
-    assert.equal(claimed.state, "inflight");
-    const binding = reports.reserve(action.id, {
-      account, source: "project", operation: action.intent.task, epoch: 1, artifact: read(index), body,
-    }, facts(host));
-    sources.push({ index, body, binding, raw: [], done: Promise.withResolvers() });
+    const account = accounts[index];
+    const { text: body, messageId } = channel.submission(action.id, account);
+    writeFileSync(join(directory, messageId), data[index], { mode: 0o600, flag: "wx" });
+    sources.push({ account, user: index === 0 ? client : peer, messageId, body, action: action.id });
   }
-  for (context of offline ? sources.slice(0, 1) : sources) {
-    await confirmOwner();
-    const { messageId } = context.binding;
-    const receipt = await bounded(client.sendMessage(agent, context.body, {
-      activeTurnBehavior: "queue", messageId,
-    }), "enqueue");
-    assert.equal(receipt.messageId, messageId);
-    result.queued.push(messageId);
-    const terminal = await bounded(context.done.promise, "review", offline ? 30000 : 510000);
-    assert.equal(terminal.status, offline ? "failed" : "completed");
-    assert.equal(context.raw.length, 1);
-    if (offline) {
-      assert.equal(result.isolated, true);
-      assert.deepEqual(denied, [true]);
-      assert.equal(context.raw[0].client, messageId);
-      assert.equal(context.raw[0].turn, context.ack.turn);
-      assert.equal(context.raw[0].thread, context.wire.thread);
-      break;
-    }
-    assert.equal(context.bound, true);
-    assert.equal(terminal.turn, context.ack.turn);
-    assert.equal(terminal.thread, thread);
-    assert.equal(terminal.pid, pid);
-  }
-  if (!offline) {
+  assert.notEqual(sources[0].messageId, sources[1].messageId);
+  await assert.rejects(invoke(peer, { op: "dispatch", action: sources[0].action }), /Unavailable review/);
+  if (offline) {
+    assert.equal(sources[0].body, sources[1].body);
+    await dispatch(sources[0], false);
+    await revoke(client, sources[0]);
+    await dispatch(sources[1], true);
+    assert.deepEqual(denied, [true, true]);
+  } else {
+    await dispatch(sources[0], true);
+    await dispatch({ user: client, account: accounts[0], chat: true,
+      messageId: randomUUID(), body: "Ordinary conversation. What is a tree? Answer briefly in plain text." }, false);
+    await dispatch(sources[1], true);
     await settleReports();
   }
-  await client.close();
-  worker.send({ type: "paseo:graceful-shutdown", reason: "test_shutdown" });
-  assert.deepEqual(await bounded(exit, "shutdown"), [0, null]);
+  await shutdown();
 } finally {
   clearInterval(heartbeat);
-  if (worker.exitCode === null && worker.signalCode === null) worker.kill("SIGKILL");
+  if (worker?.exitCode === null && worker.signalCode === null) worker.kill("SIGKILL");
   if (meter) await meter.close();
   else {
     firewall.closeAllConnections();
     firewall.close();
   }
-  store.close();
-  db.close();
+  channel.close();
   save();
-}
-
-async function settleReports() {
-  assert.equal(calls.length, 2);
-  store.close();
-  db.close();
-  db = new DatabaseSync(dbPath);
-  store = openStore(db, scope);
-  reports = openReports(db, scope);
-  assert.deepEqual(store.read().graph.tasks.map(task => task.status), ["active", "active"]);
-  await confirmOwner();
-  assert.throws(() => reports.report(calls[0].caller, calls[1].report, facts(agent)));
-  for (const index of [1, 0]) {
-    await confirmOwner();
-    const { caller, report } = calls[index];
-    caller.artifact = read(index);
-    const settled = reports.report(caller, report, facts(agent));
-    assert.equal(settled.outcome, "applied");
-    const delivered = settled.next.graph.mail.at(-1);
-    assert.equal(delivered.body, report.result);
-    assert.equal(delivered.to, account);
-    result.settled.push(delivered.task);
-    assert.equal(reports.report(caller, report, facts(agent)).outcome, "duplicate");
-    apply(host, { kind: "release", grant: report.grant });
-  }
 }

@@ -15,7 +15,7 @@ cd "$work/host"
 {
   echo "$host"
   node -p 'process.versions'
-  sha256sum package-lock.json LICENSE "$KERNEL_TGZ" "$here"/*.{mjs,sh} "$here/../reports.mjs" "$here/../receipts/bridge.mjs"
+  sha256sum package-lock.json LICENSE "$KERNEL_TGZ" "$here"/*.{mjs,sh} "$here/../reports.mjs" "$here/../receipts/bridge.mjs" "$here"/../review/*
   sha256sum -c <<'HASHES'
 9c75f05eef8eb08ab83619173da1773b03418003231c745d699626b427be035a  packages/server/src/server/agent/providers/codex-app-server-agent.ts
 770bccb4a6346364ae430762663fadcd2fb6e4b453ee8f9508a3668a75c4f149  packages/server/src/server/agent/providers/codex/app-server-transport.ts
@@ -44,6 +44,7 @@ mkdir -p node_modules managed/receipts
 ln -s "$work/consumer/node_modules/agentkernel-scheduler" node_modules/agentkernel-scheduler
 cp "$here/../reports.mjs" managed/
 cp "$here/../receipts/bridge.mjs" managed/receipts/
+cp -R "$here/../review" managed/
 cp "$here/control.mjs" ak-control.mjs
 cp "$here/meter.mjs" .
 node "$here/../codex-input/instrument.mjs"

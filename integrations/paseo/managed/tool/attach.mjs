@@ -15,8 +15,8 @@ insert('    const { params, approvalPolicy, sandbox } = this.buildThreadStartReq
       params.isolatedDynamicTools = true;
       params.ephemeral = true;
       params.environments = [];
-      params.baseInstructions = "You are a data reviewer. Evaluate the user's data. Use the ak_report function once. Do not ask questions.";
-      params.developerInstructions = "Return the answer with ak_report. No other tools are available. After the tool completes, end your turn.";
+      params.baseInstructions = "You review two lists of identifiers. For a REVIEW request, check each left identifier against all identifiers on the right. Only one identifier is absent. Report that identifier once with ak_report.";
+      params.developerInstructions = "For ordinary conversation, answer in plain text without calling any tool. For REVIEW, call ak_report once and then end your turn.";
       params.dynamicTools = [{
         type: "function", name: "ak_report",
         description: "Deliver the missing identifier for this review. After delivery, stop.",
@@ -67,7 +67,10 @@ insert('  private registerRequestHandlers(): void {\n    if (!this.client) retur
 writeFileSync(file, source);
 
 const transport = "src/server/agent/providers/codex/app-server-transport.ts";
-const raw = readFileSync(transport, "utf8");
+const input = "id: p.item.id, client: p.item.clientId ?? null";
+const original = readFileSync(transport, "utf8");
+assert.equal(original.split(input).length, 2);
+const raw = original.replace(input, input + ", content: p.item.content");
 const reply = 'if (pending.method === "turn/start") {';
 assert.equal(raw.split(reply).length, 2);
 writeFileSync(transport, raw.replace(reply, reply + `
@@ -78,9 +81,21 @@ const socket = "src/server/websocket-server.ts";
 const gateway = readFileSync(socket, "utf8");
 const point = "      dispatch: async (batch) => {";
 assert.equal(gateway.split(point).length, 2);
+const admission = "          admit: batch.admit,";
+assert.equal(gateway.split(admission).length, 2);
 writeFileSync(socket, gateway.replace(point, point + `
+        let admitReview = batch.admit;
         if (batch.recipientId === process.env.AK_REVIEW_AGENT) {
           if (batch.messageIds.length !== 1) throw new Error("Ambiguous review batch");
+          if (batch.messageIds[0]?.startsWith("ak2-")) {
+            const { openChannel, reviewFacts } = await import("../../managed/review/channel.mjs");
+            admitReview = () => {
+              const channel = openChannel(process.env.AK_REVIEW_DIRECTORY, "review");
+              try {
+                return channel.admit(batch, reviewFacts("@host", batch.recipientId, process.env.AK_REVIEW_INSTANCE));
+              } finally { channel.close(); }
+            };
+          }
           process.send?.({ type: "ak:sender", owner: batch.caller.account.id,
             ids: batch.messageIds, agent: batch.recipientId, body: batch.prompt });
-        }`));
+        }`).replace(admission, "          admit: admitReview,"));
