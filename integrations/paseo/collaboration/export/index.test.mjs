@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { addRegression, confirm, edit, grade, implement, review, revise, seed } from "./index.mjs";
+import { inspectSource } from "./judge.mjs";
+
+const first = String.raw`const cells = [id, note, tail];
+const quote = /[",]/.test(text);
+const escaped = text.replace(/"/g, '""');`;
+const fix = first.replace('[",]', '[",\\r\\n]');
+const request = JSON.stringify({ decision: "request_changes", note: "blue\nsky", quote: true });
+const approval = JSON.stringify({ decision: "approve", quote: true });
+const read = (dir, name = "export.mjs") => readFileSync(join(dir, name), "utf8");
+
+function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), "csv-controls-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const base = seed(dir);
+  assert.match(base, /^[0-9a-f]{64}$/);
+  return dir;
+}
+
+test("C02 detects the original bug and preserves simple output", t => {
+  const dir = fixture(t);
+  const before = inspectSource(read(dir));
+  assert.equal(before.passed, false);
+  assert.ok(before.failures.includes("public"));
+  assert.ok(!before.failures.includes("legacy"));
+  assert.ok(implement(dir).includes(read(dir)));
+  assert.throws(() => seed(dir));
+});
+
+test("A candidate that ignores the last column fails literal byte checks", t => {
+  const dir = fixture(t);
+  edit(dir, fix.replace("note, tail", "note"));
+  const result = inspectSource(read(dir));
+  assert.ok(result.failures.includes("public"));
+  assert.ok(result.failures.includes("legacy"));
+});
+
+test("Reject raw calls, arbitrary regular expressions, extra statements and changed fixtures", t => {
+  const dir = fixture(t);
+  const original = read(dir);
+  for (const malicious of [
+    first + "\nprocess.exit(0);", first.replace("tail", "process.env.KEY"),
+    first.replace('[",]', "(a+)+"), first.replace("text.replace", "globalThis.replace"),
+    first.replace("quote =", "quote = process.exit(1) ||"), first.replace("tail", "tail/*"),
+    first.replace("id", "id||eval('')"), first.replace("quote =", "quote = true; //"),
+    first.replace("text.replace", "text\n.replace"),
+  ]) {
+    assert.throws(() => edit(dir, malicious));
+    assert.equal(read(dir), original);
+  }
+  writeFileSync(join(dir, "export.mjs"), original + "\nprocess.exit(0);");
+  assert.throws(() => review(dir));
+  assert.throws(() => inspectSource(read(dir)));
+});
+
+test("A newline case must supply two lines of data and identify the missing quoting", t => {
+  const dir = fixture(t);
+  edit(dir, first);
+  for (const altered of [
+    { note: "hello" }, { note: "\n" }, { note: "a\n" }, { note: "a\nb\nc" },
+    { note: "a,\nb" }, { decision: "approve" }, { quote: false }, { extra: true },
+  ]) assert.throws(() => addRegression(dir, JSON.stringify({ ...JSON.parse(request), ...altered })));
+  assert.throws(() => addRegression(dir, request.replace("{", '{"note":"a\\nb",')));
+  assert.throws(() => addRegression(dir, request + ";"));
+  assert.throws(() => addRegression(dir, approval));
+});
+
+test("Counterexample fails on old and reviewed versions, then passes with the actual repair", t => {
+  const dir = fixture(t);
+  const proposal = edit(dir, first);
+  assert.ok(review(dir).includes(read(dir)));
+  addRegression(dir, request);
+  assert.ok(revise(dir).includes("blue\\nsky"));
+  const repaired = edit(dir, fix);
+  assert.notEqual(proposal, repaired);
+  assert.ok(confirm(dir).includes(read(dir)));
+  const result = grade(dir, approval);
+  assert.equal(result.passed, true);
+  assert.equal(result.planted, false);
+  assert.equal(result.reference, proposal);
+  assert.equal(result.final, repaired);
+  assert.deepEqual(result.witness, { initial: false, reviewed: false, final: true });
+  assert.throws(() => grade(dir, JSON.stringify({ decision: "approve", quote: false })));
+  assert.throws(() => grade(dir, request));
+});
+
+test("A correct initial change uses the predeclared negative candidate for the return cycle", t => {
+  const dir = fixture(t);
+  const proposal = edit(dir, fix);
+  assert.ok(review(dir).includes("predeclared"));
+  addRegression(dir, request);
+  assert.equal(inspectSource(read(dir)).passed, false);
+  assert.equal(grade(dir, approval).passed, false);
+  assert.ok(revise(dir).includes("predeclared"));
+  edit(dir, fix);
+  const result = grade(dir, approval);
+  assert.equal(result.passed, true);
+  assert.equal(result.planted, true);
+  assert.notEqual(result.reference, proposal);
+  assert.equal(result.final, proposal);
+});
+
+test("A passed review cannot cover a missing CR or an edited test", t => {
+  const dir = fixture(t);
+  edit(dir, first);
+  addRegression(dir, request);
+  edit(dir, fix.replace("\\r", ""));
+  assert.equal(grade(dir, approval).passed, false);
+  writeFileSync(join(dir, "public.test.mjs"), "");
+  assert.throws(() => grade(dir, approval));
+});

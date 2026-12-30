@@ -1,0 +1,152 @@
+import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { inspectSource } from "./judge.mjs";
+import { baseline, digest, negativeControl, render, tests, unwrap, validateSource } from "./source.mjs";
+
+const instructions = [
+  "Return exactly three JavaScript const declarations, each on its own line. No prose or tools.",
+  "cells is an array of the existing field variables. Keep the declared column order.",
+  "quote is a boolean. Use text.includes calls joined by || or a single regular expression character class tested on text.",
+  "escaped is text or text.replaceAll or text.replace with literal double quotes and no callback.",
+].join("\n");
+
+function put(dir, name, text) {
+  writeFileSync(join(dir, name), text, { flag: "wx", mode: 0o600 });
+}
+
+function read(dir, name) {
+  const path = join(dir, name);
+  const stat = lstatSync(path);
+  if (!stat.isFile() || stat.nlink !== 1 || stat.size > 8192) throw new Error("Invalid C02 file");
+  const bytes = readFileSync(path);
+  const text = bytes.toString("utf8");
+  if (!bytes.equals(Buffer.from(text))) throw new Error("Invalid UTF-8");
+  return text;
+}
+
+function current(dir) {
+  if (read(dir, "public.test.mjs") !== tests) throw new Error("Public tests changed");
+  return validateSource(read(dir, "export.mjs"));
+}
+
+export function seed(dir) {
+  if (!lstatSync(dir).isDirectory() || existsSync(join(dir, "public.test.mjs")) ||
+      existsSync(join(dir, "regression.json")) || existsSync(join(dir, "proposal.mjs"))) {
+    throw new Error("Expected a fresh C02 worktree");
+  }
+  put(dir, "export.mjs", baseline);
+  put(dir, "public.test.mjs", tests);
+  return digest(baseline);
+}
+
+export function implement(dir) {
+  if (current(dir) !== baseline) throw new Error("Wrong starting revision");
+  return [
+    "Repair this CSV export. A zero or an empty value currently shifts columns. Preserve every field.",
+    "The output must quote fields containing commas or double quotes and double embedded quotes.",
+    "Keep all working behavior, the public API and line endings. Here are the repository files.",
+    baseline, tests, instructions,
+  ].join("\n");
+}
+
+export function edit(dir, reply) {
+  const before = current(dir);
+  const next = render(reply);
+  if (before === baseline && next === baseline) throw new Error("Empty initial patch");
+  if (before !== baseline) {
+    const { reference } = reviewed(dir);
+    if (before !== reference || before === next) throw new Error("Wrong repair revision");
+  }
+  writeFileSync(join(dir, "export.mjs"), next);
+  if (current(dir) !== next) throw new Error("Edit did not reach the worktree");
+  return digest(next);
+}
+
+function target(proposal) {
+  if (proposal === baseline) throw new Error("Missing proposal");
+  const inspected = inspectSource(proposal);
+  const planted = inspected.passed;
+  const reference = planted ? negativeControl(proposal) : proposal;
+  return { proposal, reference, planted, inspected };
+}
+
+function description({ proposal, reference, planted }) {
+  return planted ? ["The first proposal already passed.", proposal,
+    "Review the following predeclared faulty comparison separately.", reference].join("\n")
+    : ["This is the submitted version.", reference].join("\n");
+}
+
+export function review(dir) {
+  return [
+    "Review the following CSV change against the original. Check the handling of line breaks inside one field.",
+    "The original version follows.", baseline, description(target(current(dir))),
+    "Design a failing regression. Suggest the required behavior for the field containing a line break.",
+    'Return only JSON with decision ("request_changes" or "approve"), note (two short words separated by one escaped newline) and quote (boolean).',
+    "The note must contain no comma or double quote. Supply data only.",
+  ].join("\n");
+}
+
+function decision(reply, verdict) {
+  const data = unwrap(reply, "data");
+  const value = JSON.parse(data);
+  const keys = [...data.matchAll(/"(?:[^"\\]|\\.)*"\s*(:?)/gu)].filter(match => match[1]);
+  const count = verdict === "approve" ? 2 : 3;
+  if (keys.length !== count || value?.decision !== verdict || value.quote !== true ||
+      Object.keys(value).length !== count) throw new TypeError("Incorrect reviewer decision");
+  if (verdict === "request_changes" && (typeof value.note !== "string" ||
+      !/^[\p{L}\p{N}]{1,40}(?:\r\n?|\n)[\p{L}\p{N}]{1,40}$/u.test(value.note))) {
+    throw new TypeError("The regression needs one embedded newline");
+  }
+  return value;
+}
+
+export function addRegression(dir, reply) {
+  const item = decision(reply, "request_changes");
+  const source = current(dir);
+  const { reference, planted } = target(source);
+  if (inspectSource(reference, item.note).witness !== false) throw new Error("The proposed case did not fail");
+  put(dir, "proposal.mjs", source);
+  put(dir, "regression.json", JSON.stringify(item) + "\n");
+  if (planted) writeFileSync(join(dir, "export.mjs"), reference);
+  return { proposal: digest(source), reference: digest(reference), planted, regression: digest(read(dir, "regression.json")) };
+}
+
+function reviewed(dir) {
+  const { note } = decision(read(dir, "regression.json"), "request_changes");
+  return { ...target(validateSource(read(dir, "proposal.mjs"))), note };
+}
+
+export function revise(dir) {
+  const candidate = reviewed(dir);
+  if (current(dir) !== candidate.reference) throw new Error("Proposal changed since review");
+  return [
+    "Repair the reviewed version. Fields with embedded line breaks must stay inside one CSV field.",
+    "Handle LF, CR and CRLF. Preserve the quote, comma and empty-column requirements.",
+    description(candidate), "Reviewer test data follows.", read(dir, "regression.json"), instructions,
+  ].join("\n");
+}
+
+export function confirm(dir) {
+  const { note } = reviewed(dir);
+  return [
+    "Check the new version below. Does the CSV output preserve each column and quote special fields correctly?",
+    current(dir), "Recheck the submitted line-break case with this note.", JSON.stringify(note),
+    'Reply only in JSON with decision ("approve" or "request_changes") and quote (boolean for whether that note should be quoted).',
+  ].join("\n");
+}
+
+export function grade(dir, finalReply) {
+  const { proposal, reference, inspected, planted, note } = reviewed(dir);
+  const final = current(dir);
+  decision(finalReply, "approve");
+  const repaired = inspectSource(final, note);
+  const witness = { initial: inspectSource(baseline, note).witness,
+    reviewed: inspectSource(reference, note).witness, final: repaired.witness };
+  return {
+    passed: repaired.passed && !witness.initial && !witness.reviewed && witness.final &&
+      !inspected.failures.includes("public") && !inspected.failures.includes("legacy"),
+    planted, initial: digest(baseline), proposal: digest(proposal), reference: digest(reference),
+    final: digest(final), witness, proposalFailures: inspected.failures, failures: repaired.failures,
+    expected: repaired.expectedHash, actual: repaired.actual,
+  };
+}

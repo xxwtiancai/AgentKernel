@@ -1,0 +1,11 @@
+[
+  ["legacy", [{"id":4,"note":"tea","tail":"end"}], "id,note,tail\r\n4,tea,end\r\n"],
+  ["public", [{"id":0,"note":"a\"b","tail":null}], "id,note,tail\r\n0,\"a\"\"b\",\r\n"],
+  ["empty", [], "id,note,tail\r\n"],
+  ["comma", [{"tail":"a,b","note":"left, right","id":"0,1"}], "id,note,tail\r\n\"0,1\",\"left, right\",\"a,b\"\r\n"],
+  ["multibyte", [{"id":10,"note":"中\"文\"","tail":"豆"}], "id,note,tail\r\n10,\"中\"\"文\"\"\",豆\r\n"],
+  ["bare-cr", [{"tail":"a\rb","id":1,"note":"one"}], "id,note,tail\r\n1,one,\"a\rb\"\r\n"],
+  ["lf", [{"id":"a\nb","note":"up\ndown","tail":0}], "id,note,tail\r\n\"a\nb\",\"up\ndown\",0\r\n"],
+  ["crlf", [{"id":8,"note":"a\r\nb, \"标题\"","tail":""}], "id,note,tail\r\n8,\"a\r\nb, \"\"标题\"\"\",\r\n"],
+  ["ordered", [{"note":" A  ","tail":"","id":9},{"id":null,"note":"","tail":null},{"tail":"end","note":"✓","id":0}], "id,note,tail\r\n9, A  ,\r\n,,\r\n0,✓,end\r\n"]
+]

@@ -16,6 +16,7 @@ frozen=$HISTORICAL/$src/agent-messages/delivery.ts
 node --test "$here/grouping/index.test.mjs" "$here/messages.test.mjs" "$here/claude/receipt.test.mjs" "$shared/tool/meter.test.mjs" | tee "$OUT/controls.tap"
 node "$here/grouping/verify.mjs" "$frozen" "$HOST_SRC/$src/agent-messages/delivery.ts" \
   "$HOST_SRC/$src/agent-prompt.ts" "$HISTORICAL/LICENSE" | tee "$OUT/grouping.json"
+node "$here/compare.mjs" "$here/../../../docs/architecture/coordination/evidence/v2/5a1dfaf/paseo" "$frozen" controls | tee "$OUT/judge-controls.json"
 cd "$work/host"
 {
   echo "$host"
@@ -31,6 +32,8 @@ HASHES
 } | tee "$OUT/tools.txt"
 git apply --check "$shared/codex-input/forward.patch"
 git apply "$shared/codex-input/forward.patch"
+git apply --check "$shared/receipts/groups.patch"
+git apply "$shared/receipts/groups.patch"
 (
   cd "$work/consumer"
   printf '%s\n' '{"private":true,"type":"module"}' > package.json
@@ -56,14 +59,16 @@ bash "$shared/review/package.sh" "$work/consumer/node_modules" "$OUT"
 echo "2186c2031db8fda287e1339506a6985e98f168db514e341d2e7efdc9c68d0515  $OUT/ak-review-0.2.0-g2a.1.tar.gz" | sha256sum -c
 tar xzf "$OUT/ak-review-0.2.0-g2a.1.tar.gz" -C managed
 node "$shared/codex-input/instrument.mjs"
+node "$shared/review/attach-gateway.mjs"
 node "$here/claude/attach.mjs"
 sha256sum src/server/agent/providers/claude/agent.ts >> "$OUT/tools.txt"
 node "$here/codex.mjs"
 mkdir -p grouping claude
-cp "$shared/live/prepare.mjs" "$shared/tool/meter.mjs" "$here/pair.mjs" "$here/messages.mjs" .
+cp "$shared/live/prepare.mjs" "$shared/tool/meter.mjs" "$here"/{pair,dispatch,messages}.mjs .
 cp "$here/grouping/"{index,predicate}.mjs grouping/
 cp "$here/claude/receipt.mjs" claude/
-sha256sum src/server/agent/providers/{codex-app-server-agent,codex/app-server-transport}.ts >> "$OUT/tools.txt"
+sha256sum src/server/agent/providers/{codex-app-server-agent,codex/app-server-transport}.ts \
+  src/server/{websocket-server,session,agent/agent-messages/delivery}.ts >> "$OUT/tools.txt"
 cat >"$work/home/.codex/config.toml" <<'TOML'
 model_provider = "ak_local"
 model = "qwen3:4b-instruct-2507-q4_K_M"
@@ -87,9 +92,21 @@ isolated() {
 }
 
 mkdir "$work/check"
+isolated "$work/check" timeout -k 5s 45s node --test "$here/export/index.test.mjs" | tee "$OUT/export.tap"
 isolated "$work/check" timeout -k 8s 135s node pair.mjs "$OUT" "$frozen" routes
 remaining=$((810 - SECONDS))
 (( remaining > 0 ))
 timeout -k 5s "${remaining}s" bash "$shared/tool/prepare-model.sh" "$work/models" "$OUT"
-isolated "$work/home" /usr/bin/time -o "$OUT/pair.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
-  timeout --kill-after=10s 1220s bash "$shared/tool/serve-model.sh" "$work/models" "$OUT" node pair.mjs "$OUT" "$frozen"
+exitCode=0
+for side in native managed; do
+  result="$OUT/$side"
+  mkdir -p "$work/$side/.codex" "$result"
+  cp "$work/home/.codex/config.toml" "$work/$side/.codex/"
+  cp "$OUT/routes.json" "$result/"
+  isolated "$work/$side" /usr/bin/time -o "$result/pair.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
+    timeout --kill-after=10s 1220s bash "$shared/tool/serve-model.sh" "$work/models" "$result" \
+      node pair.mjs "$result" "$frozen" "$side" || exitCode=$?
+  if [[ -s "$result/pair.json" ]]; then sha256sum "$result/pair.json" >> "$OUT/tools.txt"; fi
+done
+node "$here/compare.mjs" "$OUT" "$frozen" | tee "$OUT/verdict.json"
+exit "$exitCode"

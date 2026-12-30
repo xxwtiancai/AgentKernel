@@ -49,12 +49,13 @@ diff --git a/packages/server/src/server/agent/agent-messages/delivery.ts b/packa
 diff --git a/packages/server/src/server/websocket-server.ts b/packages/server/src/server/websocket-server.ts
 --- a/packages/server/src/server/websocket-server.ts
 +++ b/packages/server/src/server/websocket-server.ts
-@@ -1171,6 +1171,8 @@
+@@ -1171,6 +1171,9 @@
      this.agentMessages = createAgentMessageDelivery({
        store: resolveAgentMessageQueueStore(agentMessageQueueStore),
        paseoHome,
 +      isolateMessage: (recipientId, id) =>
-+        recipientId === process.env.AK_REVIEW_AGENT && /^ak2-[a-f0-9]{64}$/.test(id),
++        /^ak2-[a-f0-9]{64}$/.test(id) && (recipientId === process.env.AK_REVIEW_AGENT ||
++          Object.hasOwn(JSON.parse(process.env.AK_REVIEW_INSTANCES ?? "{}"), recipientId)),
        recipientStatus: async (agentId) => {
          const record = await agentStorage.get(agentId);
          if (!record) return { status: "deleted" };

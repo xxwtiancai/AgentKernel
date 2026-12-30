@@ -14,16 +14,20 @@ import { startMeter } from "./meter.mjs";
 import { startMessages, isHeadProbe, reviewEnvelope } from "./messages.mjs";
 import { verifyClaude } from "./claude/receipt.mjs";
 import { taskFromSource } from "./grouping/index.mjs";
+import { openDispatch } from "./dispatch.mjs";
 
 const [, , out, original] = process.argv;
 const inspect = process.argv[4] === "routes";
+const arm = process.argv[4];
+assert.ok(["native", "managed", "routes"].includes(arm));
 const home = process.env.HOME;
 const model = "qwen3:4b-instruct-2507-q4_K_M";
 const task = taskFromSource(readFileSync(original, "utf8"));
 const digest = value => createHash("sha256").update(value).digest("hex");
 const codex = randomUUID(), claude = randomUUID();
-const cKey = randomUUID(), aKey = randomUUID();
-const row = { model, phase: "startup", events: [], codex: {}, claude: {}, denied: [] };
+let cKey = randomUUID(), aKey = randomUUID();
+const devices = { [codex]: randomUUID(), [claude]: randomUUID() };
+const row = { arm, model, phase: "startup", events: [], codex: {}, claude: {}, denied: [], records: [] };
 const connected = Promise.withResolvers();
 const cDone = Promise.withResolvers(), aDone = Promise.withResolvers();
 const worker = fork(resolve("src/server/daemon-worker.ts"), [], {
@@ -33,6 +37,7 @@ const worker = fork(resolve("src/server/daemon-worker.ts"), [], {
     CODEX_HOME: join(home, ".codex"), PASEO_LISTEN: "127.0.0.1:0", PASEO_RELAY_ENABLED: "false",
     PASEO_WEB_UI_ENABLED: "false", PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
     AK_CODEX_AGENT: codex, AK_CLAUDE_AGENT: claude, AK_REVIEW_MODEL: model,
+    AK_REVIEW_INSTANCES: JSON.stringify(devices),
   },
 });
 worker.stdout.resume();
@@ -44,7 +49,7 @@ const heartbeat = setInterval(() => {
 const raw = [];
 const frames = [];
 const clients = [];
-let address, meter, messages;
+let address, meter, messages, dispatch;
 function save() {
   writeFileSync(join(out, inspect ? "routes.json" : "pair.json"), JSON.stringify({ ...row,
     responses: meter?.summary(), messages: messages?.summary() }) + "\n", { mode: 0o600 });
@@ -125,13 +130,21 @@ function verifyCodex(usage) {
 }
 
 async function send(user, agent, messageId, body, done, label) {
-  const receipt = await bounded(user.sendMessage(agent, body, { activeTurnBehavior: "queue", messageId }),
-    "enqueue-" + label);
-  assert.equal(receipt.messageId, messageId);
+  if (!dispatch) {
+    const receipt = await bounded(user.sendMessage(agent, body, { activeTurnBehavior: "queue", messageId }),
+      "enqueue-" + label);
+    assert.equal(receipt.messageId, messageId);
+  }
   const frame = await bounded(done.promise, "turn-" + label, 480000);
   assert.equal(row.violation, undefined);
   assert.deepEqual(only("ak:batch", agent).ids, [messageId]);
   return frame;
+}
+
+function sender(agent) {
+  const calls = raw.filter(m => m.type === "ak:sender" && m.agent === agent);
+  assert.equal(calls.length, 1);
+  return calls[0];
 }
 
 let responsesClosed = false, messagesClosed = false, firewall;
@@ -206,8 +219,14 @@ try {
   };
   if (inspect) await inspectRoutes(user, create);
   else {
+    if (arm === "managed") {
+      dispatch = openDispatch({ home, scope, devices, user, owner: caller.id, records: row.records });
+    }
     meter = await startMeter(out, true);
     await create("codex", codex, "wks_0123456789abcdef");
+    const implementation = dispatch && await bounded(dispatch.issue("implement", codex, task.implement,
+      readFileSync(original)), "submit-implementation");
+    if (implementation) cKey = implementation.messageId;
     await send(user, codex, cKey, task.implement, cDone, "codex");
     await meter.close();
     responsesClosed = true;
@@ -215,6 +234,8 @@ try {
     row.phase = "verify-codex";
     save();
     const patch = verifyCodex(usage);
+    assert.equal(sender(codex).owner, caller.id);
+    if (dispatch) await dispatch.settle(implementation, row.codex, patch, sender(codex));
     row.phase = "interpret-proposal";
     save();
     const review = task.review(patch);
@@ -224,6 +245,9 @@ try {
       inputTokens: 262144 - usage.inputTokens, outputTokens: 32768 - usage.outputTokens },
       { input: digest(review), envelope });
     await create("claude", claude, "wks_fedcba9876543210");
+    const inspection = dispatch && await bounded(dispatch.issue("review", claude, review,
+      Buffer.from(patch), ["implement"]), "submit-review");
+    if (inspection) aKey = inspection.messageId;
     const reply = await send(user, claude, aKey, review, aDone, "claude");
     await messages.close();
     messagesClosed = true;
@@ -242,6 +266,8 @@ try {
     row.claude = { pid: proof.pid, session: digest(proof.session), turn: digest(proof.turn),
       item: digest(proof.uuid), assistant: call.messageHash, message: digest(aKey),
       input: digest(review), output: call.outputHash };
+    assert.equal(sender(claude).owner, caller.id);
+    if (dispatch) await dispatch.settle(inspection, row.claude, reply.text, sender(claude));
     row.grade = task.grade(patch, reply.text);
     if (row.grade.reviewPassed) row.regression = reply.text;
     else {
@@ -273,6 +299,7 @@ try {
   process.exitCode = 1;
 } finally {
   clearInterval(heartbeat);
+  dispatch?.close();
   if (firewall) {
     firewall.closeAllConnections();
     firewall.close();
