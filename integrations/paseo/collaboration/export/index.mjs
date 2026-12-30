@@ -5,9 +5,11 @@ import { baseline, digest, negativeControl, render, tests, unwrap, validateSourc
 
 const instructions = [
   "Return exactly three JavaScript const declarations, each on its own line. No prose or tools.",
-  "cells is an array of the existing field variables. Keep the declared column order.",
-  "quote is a boolean. Use text.includes calls joined by || or a single regular expression character class tested on text.",
-  "escaped is text or text.replaceAll or text.replace with literal double quotes and no callback.",
+  "Edit only the right sides of the three declarations below. Each line must start with const and end with a semicolon.",
+  "First, const cells must assign an array literal of the original bare variable names in column order. field() already handles nulls. No map or filter.",
+  "Second, const quote must assign one regular expression character class followed by .test(text). Use no flags or extra capturing groups.",
+  "Third, const escaped must call text.replaceAll with two single-quoted string literals and no callback.",
+  "Do not redeclare text, change the template, or include Markdown.",
 ].join("\n");
 
 function put(dir, name, text) {

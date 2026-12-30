@@ -25,7 +25,18 @@ export async function runExport({ home, out, row, create, codex, claude, exchang
     const { reply, ...metadata } = observed;
     row.turns.push(metadata);
     save();
-    const result = apply(dir, reply);
+    let result;
+    try {
+      result = apply(dir, reply);
+    } catch (error) {
+      // This isolated fixture contains synthetic data only. Preserve bounded
+      // invalid edits as JSON data, outside the executable repository.
+      row.rejected = { name, reason: error.name, stage: error.stack?.split("\n")
+        .map(line => line.match(/(source|index|judge)\.mjs:\d+:\d+/)?.[0]).find(Boolean) };
+      if (typeof reply === "string" && reply.length <= 2048) row.rejected.reply = reply;
+      save();
+      throw error;
+    }
     metadata.reply = reply;
     save();
     return result;

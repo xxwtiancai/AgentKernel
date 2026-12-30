@@ -1,16 +1,25 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addRegression, confirm, edit, grade, implement, review, revise, seed } from "./index.mjs";
-import { baseline, digest } from "./source.mjs";
+import { baseline, digest, tests } from "./source.mjs";
 
 const model = "qwen3:4b-instruct-2507-q4_K_M";
 const arms = ["native", "managed"];
 const tasks = ["implement", "review", "revise", "confirm"];
 const providers = ["codex", "claude", "codex", "claude"];
 const files = ["export.mjs", "proposal.mjs", "public.test.mjs", "regression.json"];
+
+function initialTree(algorithm) {
+  const oid = (type, bytes) => createHash(algorithm)
+    .update(type + " " + Buffer.byteLength(bytes) + "\0").update(bytes).digest();
+  const entries = [["export.mjs", baseline], ["public.test.mjs", tests]].flatMap(([name, bytes]) =>
+    [Buffer.from("100644 " + name + "\0"), oid("blob", bytes)]);
+  return oid("tree", Buffer.concat(entries)).toString("hex");
+}
 
 function read(path) {
   const stat = lstatSync(path);
@@ -75,6 +84,7 @@ function checkPatch(patch, worktree) {
     assert.equal(output.concat(source.slice(from)).join("\n") + "\n", worktree[file]);
   }
   assert.ok(changed.has("export.mjs"));
+  assert.ok(changed.has("regression.json"));
 }
 
 function hash(value) {
@@ -114,7 +124,7 @@ function measure(turn, previous, { usage, journal }, envelope) {
     count(cachedTokens, inputTokens);
     hash(messageHash);
     hash(request.requestHash);
-    if (turn.assistant !== undefined) assert.equal(messageHash, turn.assistant);
+    assert.equal(messageHash, turn.assistant);
     assert.deepEqual(request.envelope, envelope);
     const inputs = previous ? [[...envelope.prefix, previous.input], [turn.input]] : [[...envelope.prefix, turn.input]];
     assert.deepEqual(request.inputHashes, inputs.at(-1));
@@ -149,21 +159,33 @@ export function validatePair(trials) {
     assert.equal(row.phase, "complete");
     assert.equal(row.failure, undefined);
     assert.equal(row.violation, undefined);
-    if (row.model !== undefined) assert.equal(row.model, model);
+    assert.equal(row.model, model);
+    assert.equal(row.operation, "export");
+    assert.deepEqual(row.denied, []);
     reserve(row.scope);
     reserve(row.operator);
     assert.equal(turns.length, 4);
+    assert.deepEqual(row.launch, { pid: turns[1].pid, pinned: true, empty: true, strict: true });
+    assert.deepEqual(row.init, { model, version: "2.1.150", tools: 0, servers: 0 });
+    for (const { task, provider, reply, ...proof } of turns.slice(2)) assert.deepEqual(row[provider], proof);
     assert.equal(records.length, side ? 4 : 0);
     assert.equal(result.passed, true);
     assert.equal(result.initial, digest(baseline));
+    assert.equal(row.initial, result.initial);
+    assert.equal(row.tree, initialTree(row.tree?.length === 64 ? "sha256" : "sha1"));
+    assert.equal(row.tree, trials[0].row.tree);
+    assert.equal(row.revision, result.final);
+    assert.deepEqual(row.review, { proposal: result.proposal, reference: result.reference,
+      planted: result.planted, regression: digest(worktree["regression.json"]) });
     assert.equal(result.proposal, digest(worktree["proposal.mjs"]));
     assert.equal(result.final, digest(worktree["export.mjs"]));
     checkPatch(patch, worktree);
-    const envelope = control?.envelope ?? measurements[1].usage.calls[0].envelope;
-    if (control) {
-      assert.equal(control.phase, "complete");
-      assert.ok(control.denied.length && control.violation);
-    }
+    assert.equal(control.phase, "complete");
+    assert.ok(control.denied.length && control.violation);
+    assert.deepEqual(control.init, row.init);
+    assert.ok(control.denied.every(r => r.method === "POST" && r.route === "/v1/messages" && !r.otherParams));
+    const { envelope } = control;
+    assert.deepEqual(envelope, trials[0].control.envelope);
     assert.ok(Array.isArray(envelope.prefix) && envelope.systemHashes.length);
     [...envelope.prefix, ...envelope.systemHashes].forEach(hash);
     const artifacts = [result.initial, result.proposal, result.reference, result.final];
@@ -203,10 +225,9 @@ export function validatePair(trials) {
     assert.ok(totals.requests <= 24 && totals.inputTokens <= 262144 && totals.outputTokens <= 32768);
     assert.ok(totals.inferenceMs <= 1200000);
     if (row.elapsedMs !== undefined) count(row.elapsedMs, 1200000, totals.inferenceMs);
-    if (timing !== undefined) {
-      const time = /^seconds=(\d+(?:\.\d+)?) maxRSSKiB=(\d+) exit=0\s*$/.exec(timing);
-      assert.ok(time && Number(time[1]) <= 1220 && Number(time[2]) > 0);
-    }
+    const time = /^seconds=(\d+(?:\.\d+)?) maxRSSKiB=(\d+) exit=0\s*$/.exec(timing);
+    assert.ok(time && Number(time[1]) <= 1200 && Number(time[2]) > 0);
+    assert.ok(Number(time[1]) * 1000 + 10 >= totals.inferenceMs);
     return totals;
   });
 }

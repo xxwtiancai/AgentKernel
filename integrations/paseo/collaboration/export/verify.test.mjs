@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -53,15 +54,24 @@ function sample(out, arm) {
   mkdirSync(dir);
   const id = text => digest(arm + "-" + text);
   const envelope = { prefix: [digest("prefix")], systemHashes: [digest("system")] };
-  write(dir, "routes.json", { envelope, phase: "complete", violation: "denied", denied: [{ method: "POST", route: "/v1/messages" }] });
-  const row = { model, arm, phase: "complete", scope: id("scope"), operator: id("operator"), turns: [], records: [] };
+  const row = { model, arm, phase: "complete", operation: "export", denied: [], scope: id("scope"),
+    operator: id("operator"), turns: [], records: [] };
   const initial = seed(dir);
+  const git = (...args) => execFileSync("/usr/bin/git", ["-c", "core.hooksPath=/dev/null", ...args], {
+    cwd: dir, env: { HOME: dir, PATH: "/usr/bin:/bin", GIT_CONFIG_NOSYSTEM: "1" }, encoding: "utf8",
+  });
+  git("init", "--quiet");
+  git("add", "--", "export.mjs", "public.test.mjs");
+  row.tree = git("write-tree").trim();
+  row.initial = initial;
   const prompts = [implement(dir)];
   const proposal = edit(dir, first);
   prompts.push(review(dir));
-  const { reference } = addRegression(dir, request);
+  row.review = addRegression(dir, request);
+  const { reference } = row.review;
   prompts.push(revise(dir));
   const final = edit(dir, fix);
+  row.revision = final;
   prompts.push(confirm(dir));
   const artifacts = [initial, proposal, reference, final];
   const replies = [first, request, fix, approval];
@@ -78,14 +88,15 @@ function sample(out, arm) {
     mkdirSync(join(dir, task));
     meter(join(dir, task), turn, row.turns[i - 2], envelope);
   }
+  row.launch = { pid: row.turns[1].pid, pinned: true, empty: true, strict: true };
+  row.init = { model, version: "2.1.150", tools: 0, servers: 0 };
+  for (const { task, provider, reply, ...proof } of row.turns.slice(2)) row[provider] = proof;
+  write(dir, "routes.json", { envelope, init: row.init, phase: "complete", violation: "denied",
+    denied: [{ method: "POST", route: "/v1/messages" }] });
   write(dir, "pair.json", row);
-  const lines = readFileSync(join(dir, "export.mjs"), "utf8").trimEnd().split("\n");
-  const old = baseline.trimEnd().split("\n");
-  writeFileSync(join(dir, "change.patch"), [
-    "diff --git a/export.mjs b/export.mjs", "--- a/export.mjs", "+++ b/export.mjs",
-    "@@ -1," + old.length + " +1," + lines.length + " @@",
-    ...old.map(line => "-" + line), ...lines.map(line => "+" + line), "",
-  ].join("\n"));
+  writeFileSync(join(dir, "pair.time"), "seconds=1.20 maxRSSKiB=1024 exit=0\n");
+  git("add", "--intent-to-add", "--", "regression.json");
+  writeFileSync(join(dir, "change.patch"), git("diff", "--", "export.mjs", "regression.json"));
 }
 
 function fixture(t) {
@@ -108,6 +119,12 @@ test("Reject quota, provenance, envelope, phase, task and binding corruptions be
   validatePair(good);
   for (const mutate of [
     (a, b) => { b.row.scope = a.row.scope; },
+    (a, b) => { b.row.tree = digest("other-worktree"); },
+    (a, b) => { b.row.launch.empty = false; },
+    (a, b) => { b.row.init.servers = 1; },
+    (a, b) => { b.row.codex.pid++; },
+    (a, b) => { b.row.revision = a.row.initial; },
+    (a, b) => { b.timing = "seconds=1221 maxRSSKiB=1024 exit=0"; },
     (a, b) => { b.row.operator = a.row.operator; },
     (a, b) => { b.row.turns[0].pid = b.row.turns[2].pid = a.row.turns[0].pid; },
     (a, b) => { b.row.turns[1].session = b.row.turns[3].session = a.row.turns[1].session; },
@@ -131,7 +148,7 @@ test("Reject quota, provenance, envelope, phase, task and binding corruptions be
     (a, b) => { b.measurements[1].usage.calls[0].inputTokens = 32768; },
     (a, b) => { b.measurements[2].usage.requests = 25; },
     (a, b) => { b.measurements[0].usage.model = "other"; },
-    (a, b) => { b.patch = b.patch.replace("return lines", "return changed"); },
+    (a, b) => { b.patch = b.patch.replace("const cells", "const changed"); },
   ]) {
     const changed = structuredClone(good);
     mutate(...changed);
