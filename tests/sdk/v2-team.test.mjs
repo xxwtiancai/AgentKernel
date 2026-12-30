@@ -264,3 +264,45 @@ test("M01.5 late readers distinguish a failed job from its blocked dependent", o
   await assert.rejects(blocked.result(), { code: "dependency_failed", taskId: blocked.id });
   assert.deepEqual(calls, ["free"]);
 });
+
+test("R08 only an authorized step can move control and route a result to the new owner", options, async () => {
+  for (const allowed of [true, false]) {
+    const delivered = [];
+    const team = createTeam({
+      allowHandoff: ({ from, to, epoch, target }) => allowed &&
+        from === "@caller" && to === "lead" && epoch === 0 && target === "review",
+      agents: {
+        review: step(() => ({ kind: "handoff", to: "lead", then: { kind: "done", text: "ready" } })),
+        lead: value => { delivered.push(value); return "read"; },
+      },
+    });
+    const task = await team.delegate({ to: "review", input: "patch" });
+    if (allowed) assert.equal(await task.result(), "ready");
+    else await assert.rejects(task.result(), { code: "failed" });
+    await nextTurn();
+    assert.equal(team.inspect(task.id).owner, allowed ? "lead" : "@caller");
+    assert.equal(team.inspect(task.id).epoch, allowed ? 1 : 0);
+    assert.deepEqual(delivered, allowed ? ["ready"] : []);
+  }
+});
+
+test("R04 unrelated notes and busy status cannot settle either same-text question", options, async () => {
+  const team = createTeam({ agents: {
+    ask: step(({ answers, input }) => answers.q === undefined
+      ? { kind: "ask", questionId: "q", to: "@caller", text: "Proceed?" }
+      : { kind: "done", text: input + answers.q }),
+  } });
+  const x = await team.delegate({ to: "ask", input: "X" });
+  const y = await team.delegate({ to: "ask", input: "Y" });
+  await nextTurn();
+  const [q1, q2] = team.inbox();
+  await team.send({ to: "ask", text: "busy" });
+  await assert.rejects(team.reply(undefined, "yes"));
+  assert.deepEqual(team.inbox(), [q1, q2]);
+  await team.reply(q2.id, "2");
+  await team.send({ to: "ask", text: "unrelated" });
+  assert.equal(await y.result(), "Y2");
+  assert.equal(team.status(x.id), "waiting");
+  await team.reply(q1.id, "1");
+  assert.equal(await x.result(), "X1");
+});

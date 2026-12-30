@@ -118,3 +118,24 @@ test("M01.5 losing session evidence remains uncertain to every observer", option
   assert.ok(view.attempts[0].grant);
   await assert.rejects(team.handle(task.id).result(), { code: "uncertain" });
 });
+
+test("M01.5 confirmed session evidence resolves the original attempt without resending it", options, async () => {
+  const sent = [];
+  const team = createTeam({ concurrency: 1, agents: {
+    send: session({ id: "S", run(input) { sent.push(input); throw new Error("lost response"); } }),
+    other: input => input,
+  } });
+  const task = await team.delegate({ to: "send", input: "invoice", key: "invoice" });
+  await assert.rejects(task.result(), { code: "uncertain" });
+  const queued = await team.delegate({ to: "other", input: 1 });
+  const [{ id: attemptId, grant }] = team.inspect(task.id).attempts;
+  const proof = { taskId: task.id, attemptId, grant, outcome: "succeeded", value: { receipt: 42 } };
+  assert.throws(() => team.reconcile({ ...proof, grant: "old" }));
+  assert.equal(team.status(queued.id), "ready");
+  team.reconcile(proof);
+  assert.deepEqual(await task.result(), { receipt: 42 });
+  assert.equal(await queued.result(), 1);
+  assert.deepEqual(sent, ["invoice"]);
+  assert.throws(() => team.reconcile({ ...proof, value: { receipt: 43 } }));
+  assert.deepEqual(await task.result(), { receipt: 42 });
+});

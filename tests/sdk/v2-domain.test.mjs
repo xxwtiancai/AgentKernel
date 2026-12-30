@@ -146,3 +146,22 @@ test("F14 readiness does not touch the mailbox or allocate a grant", () => {
   selected.holds.push({ id: "user", task: "T" });
   assert.deepEqual(decidePart(selected), { kind: "wait" });
 });
+
+test("F14 shadow and single dispatch selection cannot consume a pending question", () => {
+  const h = host();
+  const { attempt } = h.start("work");
+  h.apply("A", submit("other", "B"));
+  const question = { kind: "question", task: "work", attempt, from: "W", to: "A", id: "Q", body: "Go?" };
+  const pending = h.apply("W", { kind: "post", mail: question }, { targets: { W: targets.W } });
+  assert.deepEqual(pending.actions, []);
+  const before = structuredClone(h.state);
+  const { tasks, attempts, laneOrder, lastLane, mail } = h.state.graph;
+  const input = { kind: "selection", tasks, attempts, laneOrder, lastLane, targets, capacity: 2,
+    get mail() { throw new Error("read a message"); } };
+  assert.deepEqual(decidePart(input), { kind: "select", task: "other" });
+  assert.deepEqual(decidePart({ kind: "delivery", message: mail[0], target: targets.A }),
+    { kind: "deliver", target: "A", route: "queue", message: "Q" });
+  assert.deepEqual(h.state, before);
+  const actual = h.apply("@host", tick);
+  assert.deepEqual(actual.actions.map(a => a.intent.kind), ["deliver", "start"]);
+});
