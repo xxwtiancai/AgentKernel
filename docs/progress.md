@@ -4,9 +4,10 @@ The [v2 verification log](architecture/coordination/evidence/v2/README.md)
 tracks G1 through G8. G1 verified the [Node API](api/v2.md) from a private
 tarball. The first [recovery path](api/sqlite.md) and the three G6a
 host preflights passed. G2a verified the [Paseo review channel](../integrations/paseo/managed/review/README.md)
-through process death, handoff and recovery. G2 and G3 are active.
-The first measured Codex and Claude Code pair scored 34/36 on the
-historical regression. Full collaboration, host takeover and G8 remain open.
+through process death, handoff and recovery. G3 passed its scoped recovery checks.
+G2 and G4 are active. The first measured client pair scored 34/36.
+Both arms of the later [Paseo regression](https://github.com/xxwtiancai/AgentKernel/actions/runs/52821860440)
+scored 36/36 with Qwen3 4B Instruct 2507. Full collaboration, host takeover and G8 remain open.
 
 [简体中文](progress.zh-CN.md) · [Home](../README.md) · [Change log](../CHANGELOG.md) · [CI history](https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml)
 

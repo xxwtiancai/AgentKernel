@@ -1,6 +1,6 @@
 # 开发进度
 
-[v2 开发与验证记录](architecture/coordination/evidence/v2/README.md)跟踪已授权的 G1 至 G8。已通过 [G1 的 Node 入口](api/v2.md)、[G1R 恢复首路径](api/sqlite.md)、G6a 三家首入口和 G2a 的 [Paseo 宿主首路径](../integrations/paseo/managed/review/README.md)。G2 和 G3 正并行开发。Codex 与 Claude Code 首次两端均有推理计量时，历史分组任务通过 34/36。双 Agent 完整协作、三家接管和 G8 尚未通过。
+[v2 开发与验证记录](architecture/coordination/evidence/v2/README.md)跟踪已授权的 G1 至 G8。已通过 [G1 的 Node 入口](api/v2.md)、[G1R 恢复首路径](api/sqlite.md)、G6a 三家首入口和 G2a 的 [Paseo 宿主首路径](../integrations/paseo/managed/review/README.md)，以及 G3 已交付动作的恢复验证。G2 和 G4 正并行开发。历史分组首测通过 34/36。后续使用 Qwen3 4B Instruct 2507 的[两组配对](https://github.com/xxwtiancai/AgentKernel/actions/runs/52821860440)均通过 36/36。完整协作、三家接管和 G8 仍待验证。
 
 [English](progress.md) · [首页](../README.zh-CN.md) · [变更记录](../CHANGELOG.md) · [CI 实时记录](https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml)
 

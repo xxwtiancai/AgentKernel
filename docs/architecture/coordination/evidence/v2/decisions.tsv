@@ -99,3 +99,7 @@ ts	phase	decision	why	evidence	result
 2026-12-30T20:07:21Z	G3	停止重投后保留原效果，区分端点失配与失权	缺少去重的接收者不应允许重投	https://github.com/xxwtiancai/AgentKernel/actions/runs/52829359138	49fdab3 先拒绝不支持情形，再在支持去重的接收者上核对迟到回执。SQLite 106，SDK 178 和 196
 2026-12-30T20:07:21Z	G3	四类额外动作逐个中断	只验首发不足以证明恢复、取消、核对及重新投递	https://github.com/xxwtiancai/AgentKernel/actions/runs/52829173543	c67472c 共 300 个样本，252 处强制中断，36 个对照，12 个能力拒绝
 2026-12-30T20:07:21Z	G3	按冻结随机种子核对双写者和接收方	以实际接收和授权记录检查重复及交错	https://github.com/xxwtiancai/AgentKernel/actions/runs/52829269378	abf8604 共 100 个种子、10000 个业务事件、21432 次决策、5428 次外部效果
+2026-12-30T20:16:36Z	G2	保留完整双臂失败结果	首版引用跨作用域变量，另一组返工超出固定语法	https://github.com/xxwtiancai/AgentKernel/actions/runs/52829705702	b849ce1 失败，4070bdf 新增固定字面常量对照
+2026-12-30T20:16:36Z	G3	增加 R10 三种恢复分支	避免把未知执行当失败或成功	https://github.com/xxwtiancai/AgentKernel/actions/runs/52829760636	9b5a0f1 三分支均通过，独立重跑同一批 100 个种子
+2026-12-30T20:16:36Z	G3	同包复测后按当期范围退出	旧宿主复测不能证明新包行为	https://github.com/xxwtiancai/AgentKernel/actions/runs/52830024574	d332a41 六路宿主均通过，逐项链接和摘要见 README
+2026-12-30T20:16:36Z	G4	开始 M08 M09 和 B1 原生基线	共享单池初验后再做多维限制和成本核对	https://github.com/xxwtiancai/AgentKernel/tree/49fdab3	冻结 G3.14 作为升级前对照，未判成本收益

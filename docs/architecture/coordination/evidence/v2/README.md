@@ -1,6 +1,6 @@
 # AgentKernel v2 开发与验证记录
 
-**G1、G1R、三家 G6a 和 Paseo G2a 首路径通过。当前并行推进 G2 和 G3。** [阶段清单](stages.tsv)按主案依赖关系排序。参见 [Paseo 九项核对](paseo.tsv)和[最新的宿主中断实测](#g2a-exit)。
+**G1、G1R、三家 G6a、Paseo G2a 首路径和 G3 当期要求通过。当前并行推进 G2 和 G4。** [阶段清单](stages.tsv)按主案依赖关系排序。参见 [Paseo 九项核对](paseo.tsv)和 [G3 的同包复验](#g3-exit)。
 
 [G1 候选 d5667ee](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153) 在 [Node 18](d5667ee/18.20.8/) 和 [Node 24](d5667ee/24.14.0/) 各通过 135 项 SDK 测试、11 项判分器检查和 7 项来源检查，零跳过。包含断联后确认停止、同名新成员不能继承原结果的[失败后复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771)。[嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790443925)通过。两端包 `agentkernel-scheduler-0.2.0-g1.5.tgz` 的 SHA-256 均为 `1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446`。G1 仅签收主案第 5 节的当期要求。
 
@@ -197,3 +197,21 @@ HP15 的单线程试验依次遇到[零请求超时](844af10/paseo/)、[启动�
 [6db6b0a](https://github.com/xxwtiancai/AgentKernel/actions/runs/52822165191)通过[只读重放与投影修复](6db6b0a/24.14.0/storage.tap)。游标断档从已提交的权威状态重建。宿主提供独立水位。回退旧数据库后不得拿同一份备份自证安全。
 
 [3a7c17b](https://github.com/xxwtiancai/AgentKernel/actions/runs/52823420115) 的 [Node 18](3a7c17b/18.20.8/sdk.tap) 与 [Node 24](3a7c17b/24.14.0/sdk.tap) 分别通过 167、170 项 SDK 检查。[SQLite 86 项](3a7c17b/24.14.0/storage.tap)与 [PostgreSQL 8 项](https://github.com/xxwtiancai/AgentKernel/actions/runs/52823420084)均通过。两个数据库作业的 0.2.0-g3.10 tgz 逐字节相同，SHA-256 为 `8230748a64f909a2970cab9b89805c93e10009c1494daa20666682a0775ba287`。[收件箱](../../../../api/inbox.md)默认隐藏正文。受权搜索、明示确认、隔离和恢复均按当前成员身份及代次处理。不据此关闭 G3 的全部要求。
+
+<a id="g3-exit"></a>
+
+## G3 同包复验
+
+[49fdab3 的安装验证](https://github.com/xxwtiancai/AgentKernel/actions/runs/52829359138)使用 `0.2.0-g3.14`。包的 SHA-256 为 `2d4f86fece05a6773099de87d2dbf9a05c5ae2f1a598bd6248984e0a87b4bf3b`。Node 18 与 24 的 SDK 分别通过 [178](49fdab3/18.20.8/sdk.tap) 和 [196](49fdab3/24.14.0/sdk.tap) 项。[SQLite](49fdab3/24.14.0/storage.tap) 106 项，[PostgreSQL 17.12](https://github.com/xxwtiancai/AgentKernel/actions/runs/52829078632) 8 项。四组安装与故障作业的 tgz 字节一致。
+
+[前次逐例索引](g3-replay-6db6b0a.tsv)保留当时的缺口。此次同包重放七步交接、16 项跨宿主行为与 R01 至 R12。07 和 R07 的[真实重开](../../../../../tests/store/trajectories.test.mjs#L322)补验取消的前一项不能在子项等待重试时唤醒父任务。14 的[审批与结果](../../../../../tests/sdk/coordination-plan.test.mjs#L383)逐个核对消息号和未答问题。R12 的[独立接收端](../../../../../tests/sdk/v2-subscriptions.test.mjs#L220)跨两次重启仅观察到一次唤醒。
+
+- C04 首发及投递 96 份记录。另对[恢复、取消、核对及重投](https://github.com/xxwtiancai/AgentKernel/actions/runs/52829173543)留下 [300 份记录](c67472c/)，含 252 次中断、36 个对照和 12 个能力不足的拒绝。单库回退仍依赖独立的权威水位。
+- [C05 初测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52829269378)与[增加 R10 后重跑](https://github.com/xxwtiancai/AgentKernel/actions/runs/52829760636)各有 100 个种子、10,000 个业务事件、21,432 次决策及 5,428 个接收端效果。保留[逐种子轨迹、输入和三个恢复分支](9b5a0f1/)。重跑不累加样本。
+- [六份宿主记录](d332a41/paseo/)均核对了同一份安装包摘要。分别为[旧版调用身份](https://github.com/xxwtiancai/AgentKernel/actions/runs/52830024578)、[权限](https://github.com/xxwtiancai/AgentKernel/actions/runs/52830024433)、[调度控制](https://github.com/xxwtiancai/AgentKernel/actions/runs/52830024561)、[创建恢复](https://github.com/xxwtiancai/AgentKernel/actions/runs/52830024534)、[回执恢复](https://github.com/xxwtiancai/AgentKernel/actions/runs/52830026708)和 [HP15 的 Codex 与 Qwen3 4B Instruct 2507](https://github.com/xxwtiancai/AgentKernel/actions/runs/52830024574)。插件摘要 `87d53d08a8eeeba984bf80adb67e6ef4bf14577d49bc844bf7ab1e3dae470617`。
+
+以上签收限主案第 5 节的已交付动作。多维资源、公平性、完整成本对照和三家接管仍待验。下一步在 G4 分开核对跨池预留、压力与进程归属。G2 同时继续真实客户端测试。
+
+### G2 仓库任务
+
+[初期的审查回复](9169209/paseo/export/)没有真实换行。改用审查者指定的两行与行尾类型后，[真实返工](19cb6d4/paseo/export/)仍有正则双转义。[b849ce1](https://github.com/xxwtiancai/AgentKernel/actions/runs/52829705702) 的[原生组](b849ce1/paseo/export/native/pair.json)在字段函数中引用了外部变量。[接入组](b849ce1/paseo/export/managed/pair.json)以两个 ASCII 常量拼接替换字符串，超出了事先允许的语法。该轮判失败。新增语法须另跑两组，原轮不追认为通过。
