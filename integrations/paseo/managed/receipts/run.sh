@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_OS:-} == Linux ]]
+: "${RUNNER_TEMP:?}" "${HOST_SRC:?}" "${KERNEL_TGZ:?}" "${OUT:?}"
+here="$(cd "$(dirname "$0")" && pwd)"
+revision=45e16b0b7e6ab5f51d3eb2784b25d0cab395990c
+[[ $(git -C "$HOST_SRC" rev-parse HEAD) == "$revision" ]]
+[[ $(node --version) == v24.16.0 ]]
+work=$(mktemp -d "$RUNNER_TEMP/receipts.XXXXXXXX")
+mkdir -p "$work"/{host,home,native,managed} "$OUT"
+git -C "$HOST_SRC" archive "$revision" | tar x -C "$work/host"
+cd "$work/host"
+{
+  echo "$revision"
+  node -p 'process.versions'
+  npm --version
+  sha256sum package-lock.json LICENSE "$here/"{run.sh,trace.mjs,bridge.mjs,receiver.mjs,check.mjs}
+  cd packages/server/src/server
+  sha256sum -c <<'HASHES'
+aaa02e9e993d4792faa6e8d54b298e53e0a28793250ca0c0d54f530ef3d2e98d  agent/agent-messages/delivery.ts
+8c1450f308d98cd9544933dc6470b97b1b83b80c2a3e31d5903b2147365b775b  message-receipts/index.ts
+7501f069fcfbe189d80d2a9093413ded90ead1a55fae80cf2160ece952ea7725  message-receipts/receipts-table.ts
+48ee7632ab55ebd725715ea3aad4c5230d6f3935482c0a87565ced51c29ea6da  receipt-lifecycle.ts
+3ddadec8c37a6cd813e3f3cdab1162eabc87cb4e5f556364054f28a67479d618  agent/agent-messages/internal/sqlite-store.ts
+HASHES
+} | tee "$OUT/inputs.txt"
+node "$here/check.mjs" | tee "$OUT/controls.json"
+timeout 20m npm ci --ignore-scripts --no-fund --no-audit --include-workspace-root \
+  --workspace=@getpaseo/server --workspace=@getpaseo/cli --workspace=@getpaseo/builtin-plugins
+timeout 10m npm run build:server-deps
+cd packages/server
+cp "$here/"{trace,receiver,bridge}.mjs .
+trial() {
+  local side=$1
+  for phase in save restart; do
+    env -i PATH="$PATH" HOME="$work/home" CI=true \
+      /usr/bin/time -o "$OUT/$side-$phase.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
+      timeout 180s node --import tsx trace.mjs "$side" "$phase" "$work/$side" > "$OUT/$side-$phase.json"
+  done
+}
+trial native
+node "$here/check.mjs" "$OUT/native-restart.json"
+sha256sum "$OUT/native-restart.json" "$KERNEL_TGZ" >> "$OUT/inputs.txt"
+mkdir -p "$work/consumer"
+(
+  cd "$work/consumer"
+  printf '%s\n' '{"private":true,"type":"module"}' > package.json
+  npm install --offline --ignore-scripts --no-audit --no-fund --no-save "$KERNEL_TGZ"
+)
+mkdir -p node_modules
+ln -s "$work/consumer/node_modules/agentkernel-scheduler" node_modules/agentkernel-scheduler
+trial managed
+node "$here/check.mjs" "$OUT/native-restart.json" "$OUT/managed-restart.json" | tee "$OUT/verdict.json"

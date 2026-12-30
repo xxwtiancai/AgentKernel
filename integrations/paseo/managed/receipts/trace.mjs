@@ -1,0 +1,251 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { execFile } from "node:child_process";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import pino from "pino";
+import { openDaemonDatabase } from "./src/server/database/index.ts";
+import { createAgentMessageDelivery } from "./src/server/agent/agent-messages/delivery.ts";
+import { agentMessageQueueSchema, createSqliteAgentMessageQueueStore }
+  from "./src/server/agent/agent-messages/internal/sqlite-store.ts";
+import { MessageReceipts, messageReceiptsSchema, fingerprintRequest }
+  from "./src/server/message-receipts/index.ts";
+import { MessageReceiptsTable } from "./src/server/message-receipts/receipts-table.ts";
+import { RECEIPT_RETENTION_MS } from "./src/server/receipt-lifecycle.ts";
+import { bindReceipts, nativeId } from "./bridge.mjs";
+
+const [mode, phase, dir] = process.argv.slice(2);
+assert.ok(["native", "managed"].includes(mode));
+assert.ok(["save", "restart"].includes(phase));
+const kernel = mode === "managed" ? await import("agentkernel-scheduler/sqlite") : null;
+const start = process.hrtime.bigint();
+const logger = pino({ level: "silent" });
+const recipient = "worker";
+const owner = "editor";
+const caps = { routes: ["queue"], lookup: false, dedup: false, cancel: true };
+const targets = { worker: { state: "idle", instance: "worker-1", caps } };
+const facts = (principal = "@host") => ({
+  mode: "L2", namespace: "g2a", principal, instance: principal, authorized: true,
+  generation: 1, policy: "default", capacity: 1, targets, nowMs: Date.now(),
+});
+const run = promisify(execFile);
+const read = path => readFileSync(path, "utf8").split("\n").filter(Boolean).map(line => JSON.parse(line));
+
+async function open(name) {
+  const root = join(dir, name);
+  mkdirSync(root, { recursive: true });
+  const log = join(root, "receiver.jsonl");
+  const calls = join(root, "calls.jsonl");
+  if (phase === "save") {
+    writeFileSync(log, "");
+    writeFileSync(calls, "");
+  }
+  const database = openDaemonDatabase({ path: join(root, "paseo.db"), logger,
+    modules: [agentMessageQueueSchema, messageReceiptsSchema] });
+  const receipts = new MessageReceipts({ database, logger, legacyDirectory: join(root, "legacy") });
+  await receipts.initialize();
+  const store = createSqliteAgentMessageQueueStore(database);
+  const work = kernel?.openStore(join(root, "kernel.sqlite"), name);
+  const bridge = work && bindReceipts(work, facts);
+  const dispatch = (id, actor, fact) => work.apply({ schema: 2, id, scope: name, actor, fact }, facts(actor));
+  const errors = [];
+  const edits = [];
+  const signals = new EventEmitter();
+  const complete = ({ recipientId, id, fingerprint }) =>
+    receipts.complete({ agentId: recipientId, messageId: id, fingerprint });
+  const delivery = createAgentMessageDelivery({
+    store, paseoHome: root,
+    onError(error) { errors.push(error.message); },
+    onStop(listener) {
+      signals.on("stop", listener);
+      return () => signals.off("stop", listener);
+    },
+    resolveSenderAccount: sender => sender.accountId === owner
+      ? { id: owner, label: owner, permissions: ["agent.write"] } : null,
+    async dispatch(request) {
+      const { recipientId, messageIds, caller, prompt } = request;
+      assert.equal(caller.account.id, owner);
+      appendFileSync(calls, JSON.stringify(messageIds) + "\n", { flush: true });
+      edits.push((await delivery.withdraw(recipientId, messageIds[0])).status);
+      const managed = bridge && messageIds.some(id => id.startsWith("ak2-"));
+      const granted = managed ? bridge.admit(request) : request.admit();
+      if (!granted) throw new Error("Dispatch fenced");
+      const input = { recipientId, accountId: caller.account.id, messageIds, text: prompt, instance: "worker-1" };
+      const started = run(process.execPath, ["./receiver.mjs", log, JSON.stringify(input)],
+        { timeout: 5_000 }).then(() => undefined);
+      return { disposition: "turn_started", started };
+    },
+    onDelivered: item => bridge && item.id.startsWith("ak2-")
+      ? bridge.delivered(item, complete) : complete(item),
+  });
+  await delivery.start();
+  const flush = () => delivery.runInOrder(recipient, async () => {});
+  async function enqueue(messageId, text) {
+    const request = { prompt: text };
+    await receipts.accept({ agentId: recipient, messageId, request, admit: async () => {
+      await delivery.enqueue({ recipientId: recipient, messageId, text, activeTurnBehavior: "queue",
+        author: { accountId: owner, label: owner }, fingerprint: fingerprintRequest(request) });
+    } });
+  }
+  function submit() {
+    if (!work) return "native";
+    dispatch("submit", owner, { kind: "submit", to: recipient, task: "patch", lane: "review",
+      after: [], input: "review this patch" });
+    const [action] = dispatch("tick", "@host", { kind: "tick" }).actions;
+    return action.id;
+  }
+  function enqueueWork(id) {
+    if (!bridge) return enqueue("native", "review this patch");
+    const input = bridge.submission(id);
+    if (input) return enqueue(input.messageId, input.text);
+  }
+  async function close() {
+    await delivery.close();
+    receipts.close();
+    database.close();
+    work?.close();
+  }
+  return { database, store, delivery, work, bridge, submit, dispatch, enqueue, enqueueWork, errors, edits, flush, close,
+    stop: () => signals.emit("stop", recipient), received: () => read(log), calls: () => read(calls) };
+}
+
+async function park(f, body) {
+  const pause = Promise.withResolvers();
+  const reserved = f.delivery.runInOrder(recipient, () => pause.promise);
+  try {
+    await body();
+    f.stop();
+  } finally {
+    pause.resolve();
+    await reserved;
+  }
+  await f.flush();
+  const saved = await f.delivery.list(recipient);
+  assert.ok(saved.held && saved.items.every(m => m.held));
+  assert.deepEqual(f.received(), []);
+  return saved.items.map(m => m.id);
+}
+
+async function hold() {
+  const f = await open("hold");
+  try {
+    if (phase === "save") {
+      const action = f.submit();
+      const held = await park(f, async () => {
+        await f.enqueue("keep-a", "first");
+        await f.enqueueWork(action);
+        await f.enqueue("keep-b", "second");
+      });
+      const id = kernel ? nativeId(action) : "native";
+      assert.deepEqual(held, ["keep-a", id, "keep-b"]);
+      if (kernel) {
+        f.dispatch("stop", owner, { kind: "stop", task: "patch", epoch: 0 });
+        assert.equal(f.work.read().graph.tasks[0].status, "cancelled");
+      }
+      return { action, id, held: held.map(v => v === id ? "cancel" : v) };
+    }
+    const { id, action, held } = prior.hold;
+    assert.ok((await f.delivery.list(recipient)).held);
+    assert.deepEqual(f.received(), []);
+    if (kernel) assert.equal(f.bridge.submission(action), undefined);
+    assert.equal((await f.delivery.withdraw(recipient, id)).status, "withdrawn");
+    const released = await f.delivery.promote(recipient, "keep-b", "steer");
+    assert.equal(released.status, "promoted");
+    const promoted = await released.dispatched;
+    await f.flush();
+    return { held, promoted, effects: f.received().map(r => r.messageIds),
+      edit: f.edits[0], queued: (await f.store.listAll()).length };
+  } finally {
+    await f.close();
+  }
+}
+
+async function admission() {
+  const f = await open("admission");
+  try {
+    if (phase === "save") {
+      const id = f.submit();
+      const saved = await park(f, () => f.enqueueWork(id));
+      return { id: saved[0], queuedBefore: saved.length, effectsBefore: f.received().length };
+    }
+    const { id, queuedBefore, effectsBefore } = prior.admission;
+    const release = await f.delivery.promote(recipient, id, "steer");
+    assert.deepEqual(await release.dispatched, [id]);
+    await f.flush();
+    assert.deepEqual(f.errors, []);
+    if (kernel) assert.equal(f.work.read().graph.tasks[0].status, "active");
+    return { queuedBefore, effectsBefore, effectsAfter: f.received().length, queuedAfter: (await f.store.listAll()).length };
+  } finally {
+    await f.close();
+  }
+}
+
+async function loss() {
+  const f = await open("loss");
+  try {
+    if (phase === "save") {
+      f.database.write(sql => sql.exec(`CREATE TEMP TRIGGER fail_receipt BEFORE INSERT ON message_receipts
+        WHEN NEW.state='completed' BEGIN SELECT RAISE(ABORT, 'injected receipt failure'); END;`));
+      const id = f.submit();
+      await f.enqueueWork(id);
+      await f.flush();
+      assert.equal(f.received().length, 1);
+      assert.equal(f.errors.length, 1);
+      assert.match(f.errors[0], /injected receipt failure/);
+      return { id, failure: "injected receipt failure", queued: (await f.store.listAll()).length,
+        saved: f.database.read(sql => sql.get("SELECT count(*) AS n FROM message_receipts").n) };
+    }
+    const { id, ...lost } = prior.loss;
+    if (kernel) {
+      f.work.recover(facts());
+      assert.equal(f.work.unresolved(facts()).length, 1);
+    }
+    await f.enqueueWork(id);
+    await f.flush();
+    const state = kernel ? f.work.read().graph.tasks[0].status : "native-resubmission";
+    if (kernel) {
+      const [proof] = f.received();
+      const original = { ...proof, messageId: proof.messageIds[0] };
+      assert.throws(() => f.bridge.confirm({ ...original, instance: "old" }));
+      f.bridge.confirm(original);
+      assert.deepEqual(f.work.unresolved(facts()), []);
+    }
+    return { ...lost, state, attempts: f.calls().length, effects: f.received().length,
+      afterEvidence: kernel ? f.work.read().graph.tasks[0].status : null,
+      workCompleted: kernel ? f.work.read().graph.tasks[0].result !== undefined : false };
+  } finally {
+    await f.close();
+  }
+}
+
+async function expiry() {
+  const f = await open("expiry");
+  try {
+    const table = new MessageReceiptsTable(f.database);
+    assert.equal(RECEIPT_RETENTION_MS, 14 * 86_400_000);
+    const now = Date.now();
+    const cutoff = now - RECEIPT_RETENTION_MS;
+    table.importReceipts(["old", "at-limit", "pending"].map((key, i) => ({
+      key, receipt: { agentId: recipient, fingerprint: key, state: i === 2 ? "pending" : "completed" },
+      updatedAtMs: cutoff - (i === 1 ? 0 : 1),
+    })));
+    const pruned = table.pruneCompleted(cutoff, 5000);
+    const retained = f.database.read(sql =>
+      sql.all("SELECT receipt_key FROM message_receipts ORDER BY receipt_key").map(r => r.receipt_key));
+    return { retained, pruned };
+  } finally {
+    await f.close();
+  }
+}
+
+const file = join(dir, "checkpoint.json");
+const prior = phase === "restart" ? JSON.parse(readFileSync(file, "utf8")) : null;
+const output = { hold: await hold(), admission: await admission(), loss: await loss() };
+if (!prior) {
+  writeFileSync(file, JSON.stringify(output), { flag: "wx" });
+} else {
+  output.expiry = await expiry();
+  console.log(JSON.stringify({ ...output, elapsedNs: Number(process.hrtime.bigint() - start),
+    maxRSSKiB: process.resourceUsage().maxRSS }));
+}
