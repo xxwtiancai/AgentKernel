@@ -66,7 +66,7 @@ function outputEvidence(output) {
   return { tools, hasText };
 }
 
-export function responseUsage(onCompletion) {
+export function responseUsage(onCompletion, measureText = false) {
   const decoder = new TextDecoder("utf-8", { fatal: true });
   const streamedTools = [];
   let sawItem = false;
@@ -113,6 +113,11 @@ export function responseUsage(onCompletion) {
     counts = { inputTokens, outputTokens, tools: [], hasText: false };
     try {
       Object.assign(counts, outputEvidence(response.output));
+      if (measureText) {
+        const messages = response.output.filter(item => item.type === "message");
+        if (messages.length !== 1 || counts.tools.length) throw new Error("expected_single_message");
+        counts.outputHash = hash(messages[0].content.map(part => part.text).join(""));
+      }
       if (invalidItem || (sawItem && !isDeepStrictEqual(streamedTools, counts.tools))) counts.invalidTool = true;
     } catch {
       // Keep passing through the original response even when its tool evidence fails validation.
@@ -136,7 +141,7 @@ export function responseUsage(onCompletion) {
   };
 }
 
-export async function startMeter(out = process.argv[2]) {
+export async function startMeter(out = process.argv[2], measureText = false) {
   if (process.env.CI !== "true") throw new Error("Isolated Actions job required");
   const journal = join(out, "meter.jsonl");
   const start = performance.now();
@@ -185,6 +190,7 @@ export async function startMeter(out = process.argv[2]) {
         return reject(400, "unexpected_request");
       }
       call.inputHashes = userInputHashes(body.input);
+      if (measureText && body.tools?.length) return reject(400, "tools_disabled");
       // In v0.40.26 Ollama maps max_output_tokens to num_predict. Reserve one whole
       // context for input and serialize calls until this response reports actual usage.
       const remaining = Math.min(4096, outputLimit - outputTokens);
@@ -216,7 +222,7 @@ export async function startMeter(out = process.argv[2]) {
         if (counts.invalidTool) violations.add("invalid_tool_call");
         if (counts.outputTokens > call.outputLimit) violations.add("output_overrun");
         record("response");
-      });
+      }, measureText);
       res.writeHead(upstream.status, { "Content-Type": type, "Cache-Control": "no-store" });
       await pipeline(upstream.body, async function* (source) {
         for await (const bytes of source) {

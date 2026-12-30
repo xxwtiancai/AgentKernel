@@ -28,6 +28,16 @@ test("Cached inputs remain in the input total", () => {
 });
 
 const hash = text => createHash("sha256").update(text, "utf8").digest("hex");
+test("G2 corroborates a text-only Codex result using the provider response", () => {
+  const meter = responseUsage(undefined, true);
+  meter.push(Buffer.from(complete()));
+  const row = meter.finish();
+  assert.equal(row.outputHash, hash("private data"));
+  assert.doesNotMatch(JSON.stringify(row), /private data/);
+  const conflict = responseUsage(undefined, true);
+  conflict.push(Buffer.from(complete({ output: [message, message] })));
+  assert.equal(conflict.finish().invalidTool, true);
+});
 const inputText = text => ({ type: "input_text", text });
 const tool = (id, result) => ({
   type: "function_call", name: "ak_report", status: "completed",

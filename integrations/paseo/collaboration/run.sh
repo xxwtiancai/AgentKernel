@@ -58,3 +58,36 @@ tar xzf "$OUT/ak-review-0.2.0-g2a.1.tar.gz" -C managed
 node "$shared/codex-input/instrument.mjs"
 node "$here/claude/attach.mjs"
 sha256sum src/server/agent/providers/claude/agent.ts >> "$OUT/tools.txt"
+node "$here/codex.mjs"
+mkdir -p grouping claude
+cp "$shared/live/prepare.mjs" "$shared/tool/meter.mjs" "$here/pair.mjs" "$here/messages.mjs" .
+cp "$here/grouping/"{index,predicate}.mjs grouping/
+cp "$here/claude/receipt.mjs" claude/
+sha256sum src/server/agent/providers/{codex-app-server-agent,codex/app-server-transport}.ts >> "$OUT/tools.txt"
+cat >"$work/home/.codex/config.toml" <<'TOML'
+model_provider = "ak_local"
+model = "qwen3:4b-instruct-2507-q4_K_M"
+model_context_window = 32768
+sandbox_mode = "read-only"
+[model_providers.ak_local]
+name = "Offline Qwen"
+base_url = "http://127.0.0.1:11435/v1"
+wire_api = "responses"
+requires_openai_auth = false
+request_max_retries = 0
+stream_max_retries = 0
+TOML
+isolated() {
+  local home=$1
+  shift
+  sudo -n /usr/bin/unshare --net /bin/bash -ec '
+    /usr/sbin/ip link set lo up
+    exec /usr/bin/setpriv --reuid="$1" --regid="$2" --clear-groups --no-new-privs "${@:3}"
+  ' _ "$(id -u)" "$(id -g)" /usr/bin/env -i "HOME=$home" "PATH=$PATH" CI=true GITHUB_ACTIONS=true "$@"
+}
+
+remaining=$((810 - SECONDS))
+(( remaining > 0 ))
+timeout -k 5s "${remaining}s" bash "$shared/tool/prepare-model.sh" "$work/models" "$OUT"
+isolated "$work/home" /usr/bin/time -o "$OUT/pair.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
+  timeout --kill-after=10s 1220s bash "$shared/tool/serve-model.sh" "$work/models" "$OUT" node pair.mjs "$OUT" "$frozen"

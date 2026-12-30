@@ -1,0 +1,218 @@
+import assert from "node:assert/strict";
+import { fork } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { createMemoryDeviceKeyStore, generateDeviceKeypair } from "@getpaseo/client";
+import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+import { CLIENT_CAPS } from "@getpaseo/protocol/client-capabilities";
+import { WebSocket } from "ws";
+import { activate } from "./prepare.mjs";
+import { startMeter } from "./meter.mjs";
+import { startMessages } from "./messages.mjs";
+import { verifyClaude } from "./claude/receipt.mjs";
+import { taskFromSource } from "./grouping/index.mjs";
+
+const [, , out, original] = process.argv;
+const home = process.env.HOME;
+const model = "qwen3:4b-instruct-2507-q4_K_M";
+const task = taskFromSource(readFileSync(original, "utf8"));
+const digest = value => createHash("sha256").update(value).digest("hex");
+const codex = randomUUID(), claude = randomUUID();
+const cKey = randomUUID(), aKey = randomUUID();
+const row = { model, phase: "startup", events: [], codex: {}, claude: {} };
+const connected = Promise.withResolvers();
+const cDone = Promise.withResolvers(), aDone = Promise.withResolvers();
+const worker = fork(resolve("src/server/daemon-worker.ts"), [], {
+  silent: true, execArgv: ["--import", "tsx"], detached: true,
+  env: {
+    PATH: process.env.PATH, HOME: home, USERPROFILE: home, PASEO_HOME: home, CI: "true",
+    CODEX_HOME: join(home, ".codex"), PASEO_LISTEN: "127.0.0.1:0", PASEO_RELAY_ENABLED: "false",
+    PASEO_WEB_UI_ENABLED: "false", PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
+    AK_CODEX_AGENT: codex, AK_CLAUDE_AGENT: claude, AK_REVIEW_MODEL: model,
+  },
+});
+worker.stdout.resume();
+worker.stderr.resume();
+const exited = once(worker, "exit");
+const heartbeat = setInterval(() => {
+  if (worker.connected) worker.send({ type: "paseo:supervisor-heartbeat" });
+}, 500);
+const raw = [];
+const frames = [];
+const clients = [];
+let address, meter, messages;
+function save() {
+  writeFileSync(join(out, "pair.json"), JSON.stringify({ ...row,
+    responses: meter?.summary(), messages: messages?.summary() }) + "\n", { mode: 0o600 });
+}
+worker.on("message", msg => {
+  if (msg.type === "paseo:ready") connected.resolve(msg.listen);
+  if (!msg.type?.startsWith("ak:")) return;
+  row.events.push(msg.type === "ak:claude" ? "claude." + msg.step : msg.type);
+  if (msg.type === "ak:claude") {
+    frames.push(msg);
+    if (msg.step === "violation") row.violation = msg.reason;
+    if (msg.step === "spawn") row.launch = { pid: msg.pid, pinned: msg.pinned, empty: msg.emptyTools, strict: msg.strict };
+    if (msg.step === "init") row.init = { model: msg.model, version: msg.version, tools: msg.tools, servers: msg.servers };
+    if (msg.step === "result" || msg.step === "violation") aDone.resolve(msg);
+  } else {
+    raw.push(msg);
+    if (msg.type === "ak:terminal" || (msg.type === "ak:reply" && msg.value.error)) cDone.resolve(msg);
+  }
+  save();
+});
+
+async function bounded(promise, label, ms = 30000) {
+  row.phase = label;
+  save();
+  let timer;
+  try {
+    return await Promise.race([promise, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Timed out at " + label)), ms);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+async function connect(invite) {
+  const client = new DaemonClient({
+    url: "ws://" + address + "/ws", clientId: "pair-" + clients.length, appVersion: "0.23.1",
+    deviceKeyStore: createMemoryDeviceKeyStore(generateDeviceKeypair()),
+    ...(invite && { invite }), reconnect: { enabled: false },
+    capabilities: { [CLIENT_CAPS.deviceAuth]: true, [CLIENT_CAPS.evolvableHelloRejection]: true,
+      [CLIENT_CAPS.projectlessWorkspaces]: true, [CLIENT_CAPS.ownedSubscriptions]: true },
+    webSocketFactory: (url, options) => new WebSocket(url, options?.protocols, { headers: options?.headers }),
+  });
+  clients.push(client);
+  await bounded(client.connect(), "connect");
+  return client;
+}
+
+function only(type, agent) {
+  const items = raw.filter(e => e.type === type && (!agent || e.value?.agent === agent));
+  assert.equal(items.length, 1, type);
+  return items[0].value;
+}
+
+function verifyCodex(usage) {
+  assert.ok(usage.ok && usage.requests === 1 && usage.calls[0].hasText && !usage.calls[0].tools.length);
+  const isolated = raw.filter(e => e.type === "ak:isolated");
+  assert.deepEqual(isolated, [{ type: "ak:isolated", agent: codex, local: true }]);
+  const wire = only("ak:wire"), item = only("ak:input"), ack = only("ak:reply");
+  const answer = only("ak:answer"), done = only("ak:terminal");
+  assert.ok(wire.pid && wire.thread && ack.turn && item.id && answer.id);
+  assert.equal(wire.rpc, ack.rpc);
+  assert.equal(wire.agent, codex);
+  assert.equal(ack.error, false);
+  assert.equal(ack.pid, wire.pid);
+  assert.equal(item.client, cKey);
+  assert.equal(wire.client, cKey);
+  assert.deepEqual(only("ak:batch", codex).ids, [cKey]);
+  for (const event of [item, answer, done]) {
+    assert.equal(event.thread, wire.thread);
+    assert.equal(event.turn, ack.turn);
+    assert.equal(event.pid, wire.pid);
+  }
+  assert.equal(done.status, "completed");
+  assert.deepEqual(item.content.map(p => digest(p.text)), [digest(task.implement)]);
+  assert.deepEqual(usage.calls[0].inputHashes, [digest(task.implement)]);
+  assert.equal(usage.calls[0].outputHash, digest(answer.text));
+  row.codex = { pid: wire.pid, session: digest(wire.thread), turn: digest(ack.turn),
+    item: digest(item.id), message: digest(cKey), input: digest(task.implement), output: digest(answer.text) };
+  return answer.text;
+}
+
+async function send(user, agent, messageId, body, done, label) {
+  const receipt = await bounded(user.sendMessage(agent, body, { activeTurnBehavior: "queue", messageId }),
+    "enqueue-" + label);
+  assert.equal(receipt.messageId, messageId);
+  const frame = await bounded(done.promise, "turn-" + label, 480000);
+  assert.equal(row.violation, undefined);
+  assert.deepEqual(only("ak:batch", agent).ids, [messageId]);
+  return frame;
+}
+
+let responsesClosed = false, messagesClosed = false;
+try {
+  address = await bounded(Promise.race([connected.promise, exited.then(() => null)]), "listen");
+  assert.match(address, /^127\.0\.0\.1:\d+$/);
+  const admin = await connect();
+  await admin.patchDaemonConfig({ pluginsEnabled: true });
+  const installed = await admin.installDirectoryPlugin(resolve("managed/review"));
+  assert.equal(installed.status, "running");
+  await admin.setAccessPolicy({ mode: "protected" });
+  await activate(admin, "ak-review");
+  const { scope } = await admin.invokePluginRpc("ak-review", "review.scope", {});
+  assert.match(scope, /^[0-9a-f]{64}$/);
+  row.scope = scope;
+  const invite = await admin.createAccessInvitation({
+    targetKind: "new_account", targetLabel: "Pair", targetPermissions: ["workspace.read", "workspace.write"],
+  });
+  const user = await connect(invite.token);
+  const caller = (await user.getAccessStatus()).currentAccount;
+  assert.equal(caller.service, false);
+  assert.deepEqual([...caller.permissions].sort(), ["workspace.read", "workspace.write"]);
+  row.operator = digest(caller.id);
+  const create = async (provider, agentId, workspaceId) => {
+    const workspace = await bounded(admin.createWorkspace({
+      source: { kind: "managed_directory" }, workspaceId, title: "Historical grouping " + provider,
+      agent: { provider, agentId }, idempotencyKey: "group-" + provider,
+    }), "workspace-" + provider, 60000);
+    assert.equal(workspace.error, null);
+    assert.equal(workspace.creation.agentId, agentId);
+  };
+  meter = await startMeter(out, true);
+  await create("codex", codex, "wks_0123456789abcdef");
+  await send(user, codex, cKey, task.implement, cDone, "codex");
+  await meter.close();
+  responsesClosed = true;
+  const usage = meter.summary();
+  row.phase = "verify-codex";
+  save();
+  const patch = verifyCodex(usage);
+  row.phase = "interpret-proposal";
+  save();
+  const review = task.review(patch);
+  row.proposal = patch;
+  messages = await startMessages(out, { requests: 24 - usage.requests,
+    inputTokens: 262144 - usage.inputTokens, outputTokens: 32768 - usage.outputTokens });
+  await create("claude", claude, "wks_fedcba9876543210");
+  const reply = await send(user, claude, aKey, review, aDone, "claude");
+  await messages.close();
+  messagesClosed = true;
+  row.phase = "verify-claude";
+  save();
+  const measured = messages.summary();
+  assert.equal(measured.ok, true);
+  assert.equal(measured.requests, 1);
+  const [call] = measured.calls;
+  assert.ok(call.inputHashes.includes(digest(review)));
+  const proof = verifyClaude(frames, { agent: claude, client: aKey, input: digest(review), output: call.outputHash });
+  assert.equal(digest(proof.assistant), call.messageHash);
+  assert.equal(digest(reply.text), call.outputHash);
+  assert.notEqual(proof.pid, row.codex.pid);
+  row.claude = { pid: proof.pid, session: digest(proof.session), turn: digest(proof.turn),
+    item: digest(proof.uuid), assistant: call.messageHash, message: digest(aKey),
+    input: digest(review), output: call.outputHash };
+  row.grade = task.grade(patch, reply.text);
+  if (row.grade.reviewPassed) row.regression = reply.text;
+  row.phase = "grade";
+  save();
+  assert.equal(row.grade.passed, true);
+  for (const client of clients) await client.close();
+  worker.send({ type: "paseo:graceful-shutdown", reason: "test_shutdown" });
+  assert.deepEqual(await bounded(exited, "shutdown"), [0, null]);
+  assert.equal(row.violation, undefined);
+  row.phase = "complete";
+} catch (error) {
+  row.failure = { kind: error.name, code: typeof error.code === "string" ? error.code : undefined,
+    location: error.stack?.split("\n").find(line => line.includes("pair.mjs:"))?.match(/pair\.mjs:\d+:\d+/)?.[0] };
+  console.error("Pair check failed", row.phase, row.failure);
+  process.exitCode = 1;
+} finally {
+  clearInterval(heartbeat);
+  if (worker.exitCode === null && worker.signalCode === null) process.kill(-worker.pid, "SIGKILL");
+  if (meter && !responsesClosed) await meter.close();
+  if (messages && !messagesClosed) await messages.close();
+  save();
+}

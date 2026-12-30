@@ -152,7 +152,8 @@ after("    const turnId = this.turnIdFor(owner);\n    const identifiers = readEv
         const ok = message.subtype === "success" && !message.is_error;
         const text = "result" in message && typeof message.result === "string" ? message.result : "";
         if (!ok) this.akFailure(text);
-        this.akEvent("result", { ...metadata, ok, subtype: message.subtype, hash: hash(text) });
+        this.akEvent("result", { ...metadata, ok, subtype: message.subtype, hash: hash(text),
+          ...(ok && text.length <= 4096 ? { text } : {}) });
       } else if (message.type === "tool_progress" ||
                  (message.type === "system" && message.subtype === "permission_denied")) {
         this.akEvent("violation", { reason: "tool-attempt" });
