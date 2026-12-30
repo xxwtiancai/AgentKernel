@@ -23,12 +23,14 @@ function harness(store, route = "queue") {
   }
   function joinMember(id, generation, observe) {
     const permissions = [{ action: "report", target: id, generation }];
+    if (id === "C") permissions.push({ action: "answer", target: "B", generation: 1 });
     for (const target of ["A", "B", "C", "owner"]) {
       if (target !== id) permissions.push({ action: "delegate", target, generation: 1 });
       if (observe && target !== id) permissions.push({ action: "observe", target, generation: 1 });
     }
     admin({ kind: "join", member: {
       id, role: id, instance: id + generation, generation, permissions, visibility: "managed",
+      ...(id === "C" && { kind: "user" }),
     } });
   }
   for (const id of ["A", "B", "C", "owner"]) joinMember(id, 1, id !== "owner");
@@ -42,9 +44,9 @@ function harness(store, route = "queue") {
       memberGeneration: caller?.generation, roster, authorized: true, generation: 1,
       policy: "local", nowMs: 1, capacity: 8, targets };
   };
-  function send(actor, fact, id = String(++seq)) {
+  function send(actor, fact, id = String(++seq), context = facts(actor)) {
     const event = { scope, schema: 2, actor, id, fact };
-    const result = store ? store.apply(event, facts(actor)) : decide(domain, event, facts(actor));
+    const result = store ? store.apply(event, context) : decide(domain, event, context);
     domain = result.next;
     return result;
   }
@@ -95,6 +97,28 @@ test("R12 mutual subscriptions wake once for a real completion and never bounce 
   h.finish(notice);
   assert.deepEqual(h.send(host, tick).actions, []);
   assert.equal(h.read().graph.mail.filter(m => m.to === "B").length, 0);
+});
+
+test("F09 a named tool request separates result batches without authorizing any action", () => {
+  const h = harness();
+  h.send("A", subscribe("s", "B"));
+  const [first, second, tool] = h.run("one", "two", "tool");
+  h.finish(first);
+  const call = { task: tool.task, version: "1", attempt: tool.attempt, grant: tool.grant,
+    invocation: "export", target: "repository", resource: "output", action: "write", paramsDigest: "version" };
+  const command = { kind: "request", id: "explicit", call, to: "C", requested: "once", untilMs: 100 };
+  const ctx = h.facts("B");
+  ctx.approval = { scope, principal: "B", instance: ctx.instance, generation: ctx.generation,
+    memberGeneration: ctx.memberGeneration, namespace: ctx.namespace, policy: ctx.policy,
+    command, request: command, source: "worker", basis: "restricted", allowed: true, validUntilMs: 200 };
+  const registration = h.send("B", { kind: "approval", command }, "request", ctx);
+  assert.equal(registration.outcome, "applied");
+  assert.deepEqual(registration.actions, []);
+  h.finish(second);
+  const actions = h.send(host, tick).actions;
+  assert.equal(h.read().approvals[0].status, "pending");
+  assert.deepEqual(actions.map(a => JSON.parse(h.read().graph.mail
+    .find(m => m.id === a.intent.message).body).map(item => item.task)), [["one"], ["two"]]);
 });
 
 test("M05.3 approval and real questions separate result batches without answering either", () => {

@@ -107,3 +107,41 @@ test("M04.3 priority selects the most urgent copy without consuming it", () => {
   assert.equal(readInbox(before, { ...query, after: priority.next }, h.facts("A")).kind, "unknown");
   assert.deepEqual(h.read(), before);
 });
+
+test("F09 a stale transport cannot remove authorized recipients from either snapshot", () => {
+  for (const freeze of ["submit", "delivery"]) {
+    const h = fixture();
+    h.add("B");
+    h.targets.A.instance = "superseded";
+    const submitted = h.apply("lead", broadcast("work", freeze));
+    const result = freeze === "submit" ? submitted : h.tick();
+    assert.deepEqual(result.actions.map(action => action.intent.target), ["B"]);
+    assert.deepEqual(h.read().broadcasts[0].recipients.map(copy => copy.to), ["A", "B"]);
+    assert.equal(h.read().graph.mail[0].delivery, "pending");
+    h.targets.A.instance = "A1";
+    assert.deepEqual(h.tick().actions.map(action => action.intent.target), ["A"]);
+    assert.deepEqual(h.tick().actions, []);
+  }
+});
+
+if (Number(process.versions.node.split(".")[0]) >= 24) {
+  test("F13 revoking a sender preserves the first uncertain effect until it can be reconciled", async t => {
+    const { openStore } = await import("agentkernel-scheduler/sqlite");
+    const store = openStore(":memory:", scope);
+    t.after(() => store.close());
+    const h = fixture(store);
+    const [first] = h.apply("lead", broadcast("first", "submit")).actions;
+    assert.equal(store.claim(first.id, h.facts()).state, "inflight");
+    h.apply(host, { kind: "receipt", action: first.id, evidence: "unknown" });
+    const [again] = h.apply(host, { kind: "redeliver", action: first.id, validUntilMs: 101 }).actions;
+    assert.equal(again.id, first.id);
+    h.remove("lead");
+    h.tick();
+    assert.equal(store.claim(first.id, h.facts()), undefined);
+    assert.deepEqual(store.unresolved(h.facts()).map(item => item.action), [first.id]);
+    assert.equal(h.apply(host, { kind: "receipt", action: first.id, sendGeneration: 1,
+      evidence: "accepted" }).outcome, "applied");
+    assert.deepEqual(store.unresolved(h.facts()), []);
+    assert.deepEqual(h.tick().actions, []);
+  });
+}

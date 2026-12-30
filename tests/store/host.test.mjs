@@ -430,3 +430,27 @@ test("R07 a scheduled retry survives two store restarts and can start only once 
   assert.equal(store.claim(start.id, due), undefined);
   assert.equal(store.read().graph.attempts.length, 2);
 });
+
+test("F13 stopping a queued resend preserves the original uncertainty until a positive receipt", t => {
+  const f = fixture(t);
+  let store = f.open();
+  apply(store, submit("T"));
+  const turn = f.accept(store, apply(store, tick("dispatch")).actions[0]);
+  const [notice] = apply(store, report(turn, "done")).actions;
+  apply(store, release(turn));
+  f.execute(store, notice);
+  const ctx = facts(host, { targets: { ...targets, A: { ...targets.A, caps: { ...caps, dedup: true } } } });
+  store.apply(receipt(notice, "unknown"), ctx);
+  const [again] = store.apply(event("retry", host,
+    { kind: "redeliver", action: notice.id, validUntilMs: 20 }), ctx).actions;
+  assert.equal(again.id, notice.id);
+  apply(store, event("stop", "A", { kind: "stop", task: "T", epoch: 0 }));
+  store = f.reopen(store);
+  assert.equal(store.claim(notice.id, ctx), undefined);
+  assert.deepEqual(store.unresolved(ctx).map(item => item.action), [notice.id]);
+  assert.equal(store.apply(event("late", host,
+    { kind: "receipt", action: notice.id, sendGeneration: 1, evidence: "accepted" }), ctx).outcome, "applied");
+  assert.deepEqual(store.unresolved(ctx), []);
+  assert.equal(store.read().graph.mail.at(-1).delivery, "suppressed");
+  assert.equal(f.effects().filter(e => e.kind === "deliver").length, 1);
+});
