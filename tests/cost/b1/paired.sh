@@ -6,8 +6,9 @@ mkdir "$out/candidate" "$RUNNER_TEMP/candidate"
 git diff --exit-code 9a10040c5d9e6c5515bd785fa19387a348af5690 -- tests/cost/b1/{contract.mjs,baseline.test.mjs,native}
 npm pack --ignore-scripts --json --pack-destination "$out/candidate" > "$out/candidate/package.json.log"
 (cd "$out/candidate" && sha256sum *.tgz > SHA256SUMS)
-cp -R tests/cost/b1/{candidate,contract.mjs,candidate.test.mjs,paired.mjs} "$RUNNER_TEMP/candidate"
-cp tests/cost/b1/paired.mjs "$RUNNER_TEMP/app"
+node --test tests/cost/b1/effects.test.mjs | tee "$out/effects.tap"
+cp -R tests/cost/b1/{candidate,contract.mjs,candidate.test.mjs,paired.mjs,effects.mjs} "$RUNNER_TEMP/candidate"
+cp tests/cost/b1/{paired,effects}.mjs "$RUNNER_TEMP/app"
 (
   cd "$RUNNER_TEMP/candidate"
   dest="$out/candidate"

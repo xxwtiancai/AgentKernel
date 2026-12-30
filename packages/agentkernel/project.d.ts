@@ -1,8 +1,10 @@
 import type { Action, Fact, Outgoing, Snapshot, Target, Task } from "./coordination.js"
-import type { DomainEvent } from "./domain.js"
+import type { Domain, DomainEvent } from "./domain.js"
+import type { Roster } from "./membership.js"
+import type { SubscriptionFact, SubscriptionState } from "./subscriptions.js"
 import type { SQLiteOptions } from "./sqlite.js"
 
-export type ProjectFact = Extract<DomainEvent["fact"], { kind: Fact["kind"] }>
+export type ProjectFact = Extract<DomainEvent["fact"], { kind: Fact["kind"] | "verdict" }> | SubscriptionFact
 type Report = Extract<ProjectFact, { kind: "report" }>
 export type ProjectResult =
   | Omit<Report, "attempt" | "grant">
@@ -11,6 +13,7 @@ export type ProjectResult =
 
 export interface ProjectContext {
   readonly owners: readonly string[]
+  readonly roster?: Roster
   readonly targets: Readonly<Record<string, Target & { instance?: string }>>
   readonly capacity: number
   readonly nowMs: number
@@ -18,6 +21,8 @@ export interface ProjectContext {
 
 export interface ProjectSnapshot extends Snapshot {
   readonly late: readonly Report[]
+  readonly reviews: Domain["reviews"]
+  readonly subscriptions?: SubscriptionState
 }
 
 export interface ProjectOptions {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { verify, verifyProcesses } from "./contract.mjs";
+import { normalize } from "./effects.mjs";
 
 assert.equal(process.env.GITHUB_ACTIONS, "true");
 const [, , arm, directory] = process.argv;
@@ -18,7 +19,7 @@ for (const phase of ["cold", "warm"]) {
   const elapsedMs = performance.now() - start;
   const observed = readdirSync(path).filter(file => file.endsWith(".jsonl")).sort().map(file => {
     const records = readFileSync(join(path, file), "utf8").trim().split("\n").map(line => JSON.parse(line));
-    return { file, effects: records.length };
+    return { file, effects: normalize(records) };
   });
   assert.ok(observed.length > 0);
   console.log(JSON.stringify({ phase, arm, localMs, elapsedMs, maxRSSKiB: process.resourceUsage().maxRSS, observed }));

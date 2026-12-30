@@ -3,12 +3,13 @@
 /** @import { Project, ProjectFact, ProjectOptions, ProjectResult } from "../agentkernel/project.js" */
 import { DatabaseSync } from "node:sqlite";
 import { id, uniqueIds } from "../core/graph.js";
+import { active } from "../core/membership.js";
 import { canonical, decodeEvent } from "../core/wire.js";
 import { openStore, transaction } from "../store/sqlite.js";
 
 const host = "@host";
 const commands = new Set(["submit", "post", "retry", "stop", "handoff", "park", "report",
-  "tick", "release", "receipt", "redeliver", "stopped"]);
+  "tick", "release", "receipt", "redeliver", "stopped", "verdict", "subscribe", "unsubscribe"]);
 
 /** @param {string} file @param {ProjectOptions} options @returns {Project} */
 export function openProject(file, { scope, context, execute, acceptAnswer, pool }) {
@@ -30,28 +31,30 @@ export function openProject(file, { scope, context, execute, acceptAnswer, pool 
 
   /** @param {string} principal @param {string} namespace */
   function authority(principal, namespace) {
-    const { graph, generation } = store.read();
+    const { graph, generation, reviews, subscriptions } = store.read();
     const live = typeof context === "function" ? context(graph) : context;
-    const { capacity, nowMs, owners } = live;
+    const { capacity, nowMs, owners, roster } = live;
     uniqueIds(owners);
+    const member = roster && active(roster, principal);
     const targets = Object.fromEntries(Object.entries(live.targets).map(([name, target]) =>
-      [name, { ...target, instance: target.instance ?? name }]));
+      [name, { ...target, instance: target.instance ?? (roster && active(roster, name)?.instance) ?? name }]));
     if (Object.hasOwn(targets, host) || principal !== host && !Object.hasOwn(targets, principal)) {
       throw new Error("Unknown or reserved project member");
     }
     /** @type {Facts} */
     const facts = { mode: "L3", namespace, principal, instance: principal === host ? host : targets[principal].instance,
-      generation, authorized: true, policy: "project", targets, capacity, nowMs };
-    return { graph, owners, facts };
+      generation, authorized: true, policy: "project", targets, capacity, nowMs,
+      ...(roster && { roster }), ...(member && { memberGeneration: member.generation }) };
+    return { graph, owners, facts, reviews, subscriptions };
   }
 
   /** @type {Project["read"]} */
   function read() {
     return transaction(db, () => {
-      const { graph, facts } = authority(host, "project");
+      const { graph, facts, reviews, subscriptions } = authority(host, "project");
       const late = store.history({ ...facts, mode: "L2" }).flatMap(({ event }) =>
         event.fact.kind === "report" ? [event.fact] : []);
-      return { ...graph, late };
+      return { ...graph, late, reviews, ...(subscriptions && { subscriptions }) };
     });
   }
 
@@ -60,6 +63,7 @@ export function openProject(file, { scope, context, execute, acceptAnswer, pool 
     const { graph, owners, facts } = authority(actor, namespace);
     const registered = (/** @type {string} */ member) => Object.hasOwn(facts.targets, member);
     if ((fact.kind === "submit" && (!owners.includes(actor) || !registered(fact.to))) ||
+        (fact.kind === "subscribe" && !registered(fact.source)) ||
         (fact.kind === "handoff" && (!owners.includes(fact.to) || !registered(fact.to))) ||
         (fact.kind === "park" && fact.open.some(item => !registered(item.to))) ||
         (fact.kind === "post" && !registered(fact.mail.to))) throw new Error("Unauthorized project operation");
@@ -77,9 +81,10 @@ export function openProject(file, { scope, context, execute, acceptAnswer, pool 
   }
 
   function advance() {
-    const { graph, facts } = authority(host, "project.tick");
-    if (graph.attempts.filter(a => a.grant).length >= facts.capacity ||
-        !graph.tasks.some(task => task.status === "ready")) return;
+    const { graph, facts, subscriptions } = authority(host, "project.tick");
+    const queued = subscriptions?.batches.some(batch => batch.state === "pending" && !batch.awaiting);
+    if (!queued && (graph.attempts.filter(a => a.grant).length >= facts.capacity ||
+        !graph.tasks.some(task => task.status === "ready"))) return;
     store.apply({ schema: 2, scope, actor: host, id: String(graph.revision), fact: { kind: "tick" } }, facts);
   }
 
@@ -122,7 +127,8 @@ export function openProject(file, { scope, context, execute, acceptAnswer, pool 
     if (pending.intent.kind === "start" || pending.intent.kind === "resume") {
       const { task } = pending.intent;
       const work = graph.tasks.find(item => item.id === task);
-      if (!work || (!work.parentAttempt && !work.notice && !owners.includes(work.owner))) return false;
+      if (!work || !Object.hasOwn(facts.targets, work.owner) ||
+          (!work.parentAttempt && !work.notice && !owners.includes(work.owner))) return false;
     }
     const action = store.claim(actionId, facts);
     if (!action) return false;
@@ -137,8 +143,11 @@ export function openProject(file, { scope, context, execute, acceptAnswer, pool 
           key => Object.hasOwn(result, key))) throw new TypeError("Expected an unbound project result");
         transaction(db, () => {
           const { target } = action.intent;
-          const current = authority(host, "project").facts.targets;
-          if (!Object.hasOwn(current, target) || current[target].instance !== facts.targets[target].instance) {
+          const current = authority(host, "project").facts;
+          const before = facts.roster && active(facts.roster, target);
+          const after = current.roster && active(current.roster, target);
+          if (!Object.hasOwn(current.targets, target) || current.targets[target].instance !== facts.targets[target].instance ||
+              before?.generation !== after?.generation) {
             throw Object.assign(new Error("Project endpoint changed"), { code: "stale" });
           }
           if (settle(action, result, state) === "applied") advance();

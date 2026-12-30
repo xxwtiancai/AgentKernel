@@ -50,6 +50,33 @@ Supply `context` as a record or a synchronous function of the current snapshot. 
 
 Keep both callbacks synchronous and free of external effects. The runtime can call them inside a transaction. For a fixed limit shared across scopes, use the same [pool](sqlite.md#share-a-fixed-capacity-across-host-scopes) settings on every connection.
 
+## Record review decisions
+
+Set a review task's `version` when submitting it. A dependent task can include `requires: [{ task: "review", version: "v2", condition: "approved" }]`. A successful worker report finishes the technical work. Record the reviewer's separate decision with the original attempt and grant.
+
+```js
+desk.send("reviewer", "decision-7", {
+  kind: "verdict", task: "review", version: "v2", attempt, grant, decision: "reject",
+});
+```
+
+A rejection releases dependents that require a `verdict`. Only an approval releases dependents that require `approved`. Look up recorded decisions in `desk.read().reviews`.
+
+## Subscribe to completions
+
+Supply the current [roster](membership.md) as `context.roster` on every connection, including after a restart. The roster must belong to the project scope. With a roster, omitted endpoint instances default to the active member's instance. Keep the current membership generation and revision available throughout the project.
+
+```js
+desk.send("reader", "subscribe-1", {
+  kind: "subscribe", id: "watch", source: "writer", outcomes: ["succeeded"],
+  mode: "continuous", limit: 2,
+});
+```
+
+The reader needs permission to observe the writer. If delivery requires a new turn, the writer must also have permission to delegate to the reader. Workers need permission to report their own results. A notification turn creates no further completion notice. The original owner still receives the task's result.
+
+Inspect `desk.read().subscriptions` for persisted rules and completion batches. The reader can withdraw the rule with `desk.send("reader", "unsubscribe-1", { kind: "unsubscribe", id: "watch" })`. A withdrawn rule suppresses unclaimed notices. Reconcile a delivery with an unknown outcome using the original action ID. The receiver must support lookup for the project to execute an inspection.
+
 ## Drive the queue
 
 - `send(actor, id, fact)` records one [project command](../../packages/agentkernel/project.d.ts). It returns `applied`, `duplicate`, or `stale`. A changed payload under the same command ID throws an error with code `conflict`. A successful command can reserve newly eligible turns in the same transaction.
