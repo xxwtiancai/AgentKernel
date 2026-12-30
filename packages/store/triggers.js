@@ -140,6 +140,7 @@ export function openTriggers(db, scope, options = {}) {
   db.exec(`CREATE TABLE IF NOT EXISTS agentkernel_trigger_heads (
     scope TEXT PRIMARY KEY, revision INTEGER NOT NULL, clock INTEGER NOT NULL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS agentkernel_guarded_triggers (scope TEXT PRIMARY KEY) STRICT;
   CREATE TABLE IF NOT EXISTS agentkernel_triggers (
     scope TEXT NOT NULL, name TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(scope, name)
   ) STRICT;
@@ -151,6 +152,7 @@ export function openTriggers(db, scope, options = {}) {
   CREATE INDEX IF NOT EXISTS agentkernel_trigger_due ON agentkernel_trigger_inputs(scope,name,seq)
     WHERE status='pending'`);
   const head = db.prepare("SELECT revision, clock FROM agentkernel_trigger_heads WHERE scope=?");
+  const guarded = db.prepare("SELECT 1 FROM agentkernel_guarded_triggers WHERE scope=?");
   const time = db.prepare("SELECT CAST(unixepoch('subsec') * 1000 AS INTEGER) AS ms");
   const tick = db.prepare("UPDATE agentkernel_trigger_heads SET revision=revision+1, clock=? WHERE scope=?");
   const load = db.prepare("SELECT data FROM agentkernel_triggers WHERE scope=? AND name=?");
@@ -168,12 +170,15 @@ export function openTriggers(db, scope, options = {}) {
     const row = head.get(root);
     if (!row || typeof row.revision !== "number" || typeof row.clock !== "number") throw new Error("Missing trigger clock");
     const minimum = minimumWatermark ? integer(minimumWatermark()) : 0;
-    if (row.revision < minimum) throw Object.assign(new Error("Trigger store behind watermark"), { code: "stale" });
+    if (row.revision < minimum || (!minimumWatermark && guarded.get(root))) {
+      throw Object.assign(new Error("Missing or stale trigger watermark"), { code: "stale" });
+    }
     return { revision: integer(row.revision), clock: integer(row.clock) };
   }
 
   transaction(db, () => {
     db.prepare("INSERT OR IGNORE INTO agentkernel_trigger_heads VALUES (?,0,0)").run(root);
+    if (minimumWatermark) db.prepare("INSERT OR IGNORE INTO agentkernel_guarded_triggers VALUES (?)").run(root);
     position();
   });
 

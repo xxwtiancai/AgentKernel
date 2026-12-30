@@ -80,5 +80,9 @@ export interface FlowPosition {
   readonly revision: number
 }
 
-export declare function openFlows(db: Connection, scope: string,
-  options?: { readonly authority?: () => FlowPosition }): FlowStore
+export interface FlowOptions {
+  readonly authority?: () => FlowPosition
+  readonly verifyNonexecution?: (ticket: FlowTicket) => boolean
+}
+
+export declare function openFlows(db: Connection, scope: string, options?: FlowOptions): FlowStore

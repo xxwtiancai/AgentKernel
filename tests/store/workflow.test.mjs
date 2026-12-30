@@ -27,10 +27,10 @@ function setup(t, spec = workflow) {
   const dir = mkdtempSync(join(tmpdir(), "flow-"));
   const path = join(dir, "task.db");
   let db;
-  function open() {
+  function open(options) {
     db?.close();
     db = new DatabaseSync(path);
-    return openFlows(db, "org");
+    return openFlows(db, "org", options);
   }
   t.after(() => {
     db.close();
@@ -207,14 +207,16 @@ test("F03 a lost claim return is recoverable without authorizing blind redeliver
   assert.equal(restored.reconcile(original, "unknown", editor), "held");
   assert.throws(() => restored.reconcile(original, "not-started", { ...editor, authorized: false }));
   assert.equal(restored.claim(step, editor), undefined);
-  assert.equal(restored.reconcile(original, "not-started", editor), "released");
-  const fresh = restored.claim(step, editor);
+  assert.throws(() => restored.reconcile(original, "not-started", editor), /Unverified/);
+  const checked = open({ verifyNonexecution: ticket => ticket.key === original.key });
+  assert.equal(checked.reconcile(original, "not-started", editor), "released");
+  const fresh = checked.claim(step, editor);
   assert.notEqual(original.key, fresh.key);
-  assert.throws(() => restored.complete(original, ready("old"), editor));
-  const receipt = restored.lookup(step, editor);
-  assert.equal(restored.complete(receipt, ready("confirmed"), editor), "applied");
-  assert.equal(restored.complete(receipt, ready("confirmed"), editor), "duplicate");
-  assert.equal(restored.lookup(step, editor), undefined);
+  assert.throws(() => checked.complete(original, ready("old"), editor));
+  const receipt = checked.lookup(step, editor);
+  assert.equal(checked.complete(receipt, ready("confirmed"), editor), "applied");
+  assert.equal(checked.complete(receipt, ready("confirmed"), editor), "duplicate");
+  assert.equal(checked.lookup(step, editor), undefined);
 });
 
 test("F10 a restored workflow behind the live writer position cannot issue a second claim", t => {
@@ -243,7 +245,7 @@ test("F10 a restored workflow behind the live writer position cannot issue a sec
 });
 
 test("F03 the caller can recover when its claim process exits without returning a ticket", t => {
-  const { app, path, open } = setup(t);
+  const { app, path, open, db } = setup(t);
   const [step] = app.read("r").pending;
   const worker = actor("editor");
   const child = spawnSync(process.execPath, ["--input-type=module", "-e", `
@@ -255,10 +257,28 @@ test("F03 the caller can recover when its claim process exits without returning 
   `, path, JSON.stringify(step), JSON.stringify(worker)], { encoding: "utf8", timeout: 5000 });
   assert.equal(child.signal, "SIGKILL", child.stderr);
   assert.equal(child.stdout, "");
-  const recovered = open();
+  db.exec("CREATE TABLE accepted(operation TEXT PRIMARY KEY)");
+  const observer = new DatabaseSync(path);
+  t.after(() => observer.close());
+  const recovered = open({ verifyNonexecution: value => child.signal === "SIGKILL" &&
+    !observer.prepare("SELECT 1 FROM accepted WHERE operation=?").get(value.key) });
   const ticket = recovered.lookup(step, worker);
   assert.equal(recovered.reconcile(ticket, "unknown", worker), "held");
   assert.equal(recovered.claim(step, worker), undefined);
   assert.equal(recovered.reconcile(ticket, "not-started", worker), "released");
   assert.notEqual(recovered.claim(step, worker).key, ticket.key);
+});
+
+test("M13 a limit that redirects back into an unlimited path is not a bound", t => {
+  const { app } = setup(t);
+  const def = {
+    id: "broken", version: "v1", initial: "a", states: {
+      a: { id: "a", worker: "one", on: { more: { next: "b" } } },
+      b: { id: "b", worker: "two", maxLoops: 1, on: { back: { next: "a" } },
+        onMaxLoopsExceeded: { next: "a" } },
+    },
+  };
+  assert.throws(() => app.define(def), /cycle/i);
+  def.states.b.onMaxLoopsExceeded = { terminal: "failed" };
+  assert.equal(app.define(def), "applied");
 });

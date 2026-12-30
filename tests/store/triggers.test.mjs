@@ -285,3 +285,21 @@ test("M13.2 competing processes cannot consume the same early signal after a wri
   assert.equal(q.effects().length, 1);
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), q.effects()[0]);
 });
+
+test("F16 a guarded trigger retains its trust boundary on backup and takeover", t => {
+  const { open, dir, path } = setup(t);
+  const initial = open();
+  let floor = initial.watermark();
+  const writer = open("team", () => floor);
+  writer.define(signal);
+  writer.deliver(signal.id, event);
+  const backup = join(dir, "guarded.sqlite");
+  copyFileSync(path, backup);
+  assert.throws(() => initial.take(signal.id), { code: "stale" });
+  assert.throws(() => open("team", undefined, backup), { code: "stale" });
+  assert.ok(writer.take(signal.id));
+  floor = writer.watermark();
+  assert.throws(() => open("team", () => floor, backup), { code: "stale" });
+  assert.throws(() => open(), { code: "stale" });
+  assert.equal(open("team", () => floor).take(signal.id), undefined);
+});

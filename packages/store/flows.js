@@ -49,7 +49,14 @@ function validate(spec) {
         throw new Error("Missing workflow target");
       }
       resolveTransition({ [name]: { id: name, on: { check: edge } } }, name, { outcome: "check" });
-      if (edge.next !== undefined) unlimited.get(name)?.push(edge.next);
+      let destination = edge.next;
+      const exhausted = new Set();
+      while (destination && spec.states[destination]?.maxLoops !== undefined) {
+        if (exhausted.has(destination)) throw new Error("Unbounded workflow fallback cycle");
+        exhausted.add(destination);
+        destination = spec.states[destination].onMaxLoopsExceeded?.next;
+      }
+      if (destination) unlimited.get(name)?.push(destination);
     }
   }
   while (unlimited.size) {
@@ -122,7 +129,7 @@ function advance(run, spec, scope) {
 }
 
 /** @param {Connection} db @param {string} scope
- * @param {{authority?: () => import("../agentkernel/flows.js").FlowPosition}} [options] @returns {FlowStore} */
+ * @param {import("../agentkernel/flows.js").FlowOptions} [options] @returns {FlowStore} */
 export function openFlows(db, scope, options = {}) {
   id(scope);
   checkJournal(db);
@@ -132,7 +139,7 @@ export function openFlows(db, scope, options = {}) {
       scope TEXT PRIMARY KEY, generation INTEGER NOT NULL, revision INTEGER NOT NULL
     ) STRICT;`);
   const head = db.prepare("SELECT generation,revision FROM agentkernel_flow_positions WHERE scope=?");
-  const { authority } = options;
+  const { authority, verifyNonexecution } = options;
   const generation = authority ? authority().generation : 0;
   const access = canonical(scope);
   if (!Number.isSafeInteger(generation) || generation < (authority ? 1 : 0)) throw new Error("Invalid workflow writer");
@@ -266,6 +273,7 @@ export function openFlows(db, scope, options = {}) {
         }
         if (evidence === "unknown") return "held";
         if (evidence !== "not-started") throw new Error("Unsupported workflow evidence");
+        if (verifyNonexecution?.(structuredClone(ticket)) !== true) throw new Error("Unverified workflow nonexecution");
         delete entry.key;
         delete entry.claimant;
         save(run);

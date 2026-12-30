@@ -51,3 +51,5 @@ The default clock reads SQLite UTC milliseconds inside the transaction. A host c
 `watermark()` returns the scope's committed revision. A host that restores backups can supply `options.minimumWatermark` to read a separately persisted lower bound. A stale restore throws with code `stale`. The host must fence previous writers and keep the lower bound current. A database copy cannot establish its own freshness.
 
 The session distinction follows [Paseo's scheduled runs and heartbeats](https://github.com/getpaseo/paseo/blob/45e16b0b7e6ab5f51d3eb2784b25d0cab395990c/packages/server/src/server/schedule/service.ts#L1081-L1175). This entry implements the daily and weekly subset using built-in time-zone formatting. Full cron parsing and host-specific authorization stay with the host.
+
+Once an authority registers `minimumWatermark` on a scope, that scope records the requirement in SQLite. A subsequent unguarded open or an older unguarded handle fails with `stale`. Backups created before this opt-in require separate host fencing.
