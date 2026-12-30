@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { nativeId } from "./receipts/bridge.mjs";
 import { openStore, transaction } from "agentkernel-scheduler/sqlite";
-import { canonical } from "agentkernel-scheduler/v2";
+import { canonical, decide } from "agentkernel-scheduler/v2";
 
 function required(...values) {
   if (values.some(value => typeof value !== "string" || !value.trim())) {
@@ -153,26 +153,39 @@ export function openReports(db, scope) {
     });
   }
 
-  function report(caller, payload, facts) {
-    return transaction(db, () => {
-      authorize(facts, caller.agent, caller.epoch);
-      required(caller.agent, caller.instance, caller.callId);
-      const row = byCall.get(scope, caller.agent, caller.instance, caller.callId);
-      checkProof(row, caller);
-      const proof = call.get(scope, caller.callId);
-      if (proof && proof.payload !== digest(Buffer.from(canonical(payload)))) {
-        throw new Error("Tool arguments changed after binding");
-      }
-      const { attempt, grant } = JSON.parse(row.binding);
-      if (facts.instance !== row.instance || payload.attempt !== attempt || payload.grant !== grant) {
-        throw new Error("Report does not match the host invocation");
-      }
-      return store.apply({
-        schema: 2, scope, actor: row.agent, id: canonical(["report", row.message, row.invocation]),
-        fact: { kind: "report", attempt, grant, result: payload.result, outcome: payload.outcome },
-      }, facts);
-    });
+  function eventFor(caller, payload, facts) {
+    authorize(facts, caller.agent, caller.epoch);
+    required(caller.agent, caller.instance, caller.callId);
+    const row = byCall.get(scope, caller.agent, caller.instance, caller.callId);
+    checkProof(row, caller);
+    const proof = call.get(scope, caller.callId);
+    if (proof && proof.payload !== digest(Buffer.from(canonical(payload)))) {
+      throw new Error("Tool arguments changed after binding");
+    }
+    const { attempt, grant } = JSON.parse(row.binding);
+    if (facts.instance !== row.instance || payload.attempt !== attempt || payload.grant !== grant) {
+      throw new Error("Report does not match the host invocation");
+    }
+    return {
+      schema: 2, scope, actor: row.agent, id: canonical(["report", row.message, row.invocation]),
+      fact: { kind: "report", attempt, grant, result: payload.result, outcome: payload.outcome },
+    };
   }
 
-  return { reserve, accept, bindCodex, report };
+  function preview(caller, payload, facts) {
+    const own = !db.isTransaction;
+    if (own) db.exec("BEGIN");
+    try {
+      const { outcome, expectedRevision } = decide(store.read(), eventFor(caller, payload, facts), facts);
+      return { outcome, expectedRevision };
+    } finally {
+      if (own) db.exec("ROLLBACK");
+    }
+  }
+
+  function report(caller, payload, facts) {
+    return transaction(db, () => store.apply(eventFor(caller, payload, facts), facts));
+  }
+
+  return { reserve, accept, bindCodex, preview, report };
 }

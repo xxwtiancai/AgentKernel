@@ -1,0 +1,1 @@
+{"model":"qwen3:4b-instruct-2507-q4_K_M","isolated":true,"queued":["ak2-53684591bc633621dfc46a5bf66c37ad8f4d7b969c91befe31fd45f389b7fab0"],"tools":[],"settled":[],"turns":["failed"],"rejected":0,"localProvider":true,"steps":["ak:isolated","ak:sender","ak:batch","ak:wire","ak:reply","ak:input","ak:terminal"],"denied":[true]}

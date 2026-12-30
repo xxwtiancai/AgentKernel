@@ -95,9 +95,39 @@ function fixture(t) {
     },
     claim: i => store.claim(starts[i].id, facts(host)),
     accept: (proof, auth = facts(host)) => reports.accept(proof, auth),
+    preview: (caller, payload, auth = facts(agent)) => reports.preview(caller, payload, auth),
+    readonly(callback) {
+      const changes = () => db.prepare("SELECT total_changes() n").get().n;
+      const before = changes();
+      db.exec("PRAGMA query_only = ON; BEGIN");
+      try {
+        callback();
+        assert.equal(changes(), before);
+        assert.equal(db.isTransaction, true);
+      } finally {
+        db.exec("ROLLBACK; PRAGMA query_only = OFF");
+      }
+    },
     report: (caller, payload, auth = facts(agent)) => reports.report(caller, payload, auth),
   };
 }
+
+test("HP15 a read-only report preview cannot settle, reserve or return executable actions", t => {
+  const f = fixture(t);
+  const [a, b] = f.pair();
+  f.accept(a.proof);
+  f.accept(b.proof);
+  const before = f.read();
+  f.readonly(() => {
+    assert.deepEqual(f.preview(a.caller, a.report), { outcome: "applied", expectedRevision: before.graph.revision });
+    f.denied(() => f.preview(a.caller, b.report));
+    f.denied(() => f.preview(a.caller, a.report, facts(agent, { authorized: false })));
+  });
+  assert.deepEqual(f.read(), before);
+  assert.equal(f.report(a.caller, a.report).outcome, "applied");
+  assert.equal(f.preview(a.caller, a.report).outcome, "duplicate");
+  assert.equal(f.report(b.caller, b.report).outcome, "applied");
+});
 
 test("HP15 the native receipt and report share one message identity and settle independently", async t => {
   const f = fixture(t);
