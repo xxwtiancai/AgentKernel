@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { canonical, createDomain, decide } from "agentkernel-scheduler/v2";
+import { canonical, createDomain, decide, decidePart } from "agentkernel-scheduler/v2";
 import { openStore, transaction } from "agentkernel-scheduler/sqlite";
 import { openReports } from "../managed/review/server/reports.mjs";
 import { nativeId } from "../managed/review/server/receipts/bridge.mjs";
@@ -31,6 +31,13 @@ export function openAdoption(directory, scope, agent, instance) {
     CREATE TABLE IF NOT EXISTS local_review_jobs(
       scope TEXT NOT NULL, task TEXT NOT NULL, question TEXT UNIQUE NOT NULL, message TEXT UNIQUE,
       phase TEXT NOT NULL, item TEXT NOT NULL, PRIMARY KEY(scope,task)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS local_review_delivery(
+      scope TEXT PRIMARY KEY, generation INTEGER NOT NULL, mode TEXT NOT NULL, position INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS local_review_questions(
+      scope TEXT NOT NULL, id TEXT NOT NULL, position INTEGER NOT NULL, recipient TEXT NOT NULL,
+      notice TEXT NOT NULL, acked INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(scope,id), UNIQUE(scope,position)
     ) STRICT;`);
   const policy = db.prepare("SELECT * FROM local_review_policy WHERE scope=?");
   const current = () => {
@@ -41,6 +48,8 @@ export function openAdoption(directory, scope, agent, instance) {
   if (!policy.get(scope)) db.prepare("INSERT OR IGNORE INTO local_review_policy VALUES (?,?,?,0,'native')")
     .run(scope, agent, instance);
   current();
+  const route = db.prepare("SELECT generation,mode,position FROM local_review_delivery WHERE scope=?");
+  if (!route.get(scope)) db.prepare("INSERT OR IGNORE INTO local_review_delivery VALUES (?,0,'native',0)").run(scope);
   const facts = actor => reviewFacts(actor, agent, instance);
   const state = openStore(db, scope);
   const reports = openReports(db, scope);
@@ -65,6 +74,14 @@ export function openAdoption(directory, scope, agent, instance) {
     const binding = current();
     check(binding.generation === item.generation && binding.mode === item.mode, "stale");
   }
+  function claimed(ticket, phase) {
+    const item = read(byMessage.get(scope, ticket.message));
+    live(item);
+    check(item.claimId && item.claimId === ticket.claimId && item.generation === ticket.generation &&
+      item.task === ticket.task && item.owner === ticket.owner && item.artifact === ticket.artifact &&
+      item.phase === phase, "stale");
+    return item;
+  }
   const event = (actor, id, fact) => ({ actor, schema: 2, scope, id, fact });
   const apply = (actor, id, fact) => state.apply(event(actor, id, fact), facts(actor));
   const changes = item => [
@@ -82,16 +99,128 @@ export function openAdoption(directory, scope, agent, instance) {
     const result = decide(view, event(host, "inspect-" + item.task, { kind: "tick" }), facts(host));
     return result.actions.some(a => a.intent.kind === "start" && a.intent.task === item.task) ? "ready" : "waiting";
   }
+  const nextQuestion = db.prepare(`SELECT notice FROM local_review_questions WHERE scope=? AND recipient=?
+    AND acked=0 ORDER BY position LIMIT 1`);
+  function eventItems(account, peer, frame) {
+    check(frame && frame.start !== frame.waiting && ["idle", "held"].includes(frame.peerState));
+    const waiting = owned(account, frame.waiting);
+    const start = owned(account, frame.start);
+    live(waiting);
+    live(start);
+    check(waiting.reviewer === principal(peer) && waiting.phase === "waiting");
+    if (waiting.mode === "managed") {
+      const gate = state.read().gates.find(g => g.id === waiting.question && g.task === waiting.task);
+      check(gate && gate.answer === undefined && gate.to === waiting.reviewer);
+    } else check(waiting.answer === undefined);
+    return { waiting, start };
+  }
+  function questionRoute(item, peerState) {
+    const action = decidePart({
+      kind: "delivery",
+      message: { kind: "note", id: item.question, from: item.owner, to: item.reviewer,
+        body: item.artifact, delivery: "pending" },
+      target: { state: peerState, caps: { routes: ["queue"], lookup: true, dedup: true, cancel: false } },
+    });
+    return action.kind === "deliver" ? action.route : "waiting";
+  }
+  function deliver(waiting, peerState) {
+    const { mode, position } = route.get(scope);
+    const candidate = mode === "native" ? undefined : questionRoute(waiting, peerState);
+    if (mode === "managed" ? candidate !== "queue" : peerState !== "idle") return;
+    const { task, question, reviewer, artifact } = waiting;
+    const id = hash(canonical([scope, "question", question]));
+    const notice = canonical({ id, task, question, artifact });
+    const prior = db.prepare("SELECT notice FROM local_review_questions WHERE scope=? AND id=?").get(scope, id);
+    if (prior) return check(prior.notice === notice);
+    db.prepare("INSERT INTO local_review_questions VALUES (?,?,?,?,?,0)")
+      .run(scope, id, position + 1, reviewer, notice);
+    db.prepare("UPDATE local_review_delivery SET position=position+1 WHERE scope=?").run(scope);
+  }
+  function issue(account, task, bytes, pair) {
+    const ticket = transaction(db, () => {
+      const item = owned(account, task);
+      live(item);
+      check(item.artifact === hash(bytes) && ["ready", "waiting"].includes(item.phase));
+      if (pair) deliver(eventItems(account, pair.peer, pair.frame).waiting, pair.frame.peerState);
+      if (item.phase === "ready") return item;
+      if (item.mode === "managed") {
+        const binding = state.read();
+        const gate = binding.gates.find(g => g.id === item.question && g.task === task && g.to === item.reviewer);
+        if (!gate?.answer) return null;
+        apply(host, "assign-" + task, { kind: "tick" });
+        const start = state.read().graph.pending.find(a => a.intent.kind === "start" && a.intent.task === task);
+        check(start?.state === "ready");
+        item.action = start.id;
+        item.attempt = start.intent.attempt;
+        item.grant = start.intent.grant;
+        item.message = nativeId(start.id);
+      } else {
+        if (!item.answer) return null;
+        item.message = "l1-" + hash(canonical([task, item.generation]));
+      }
+      item.phase = "ready";
+      return write(item);
+    });
+    if (!ticket) return null;
+    if (ticket.mode === "managed") {
+      const channel = openChannel(directory, scope);
+      try {
+        check(channel.prepare(ticket.action, ticket.owner, bytes).messageId === ticket.message);
+      } finally { channel.close(); }
+    }
+    const path = join(directory, ticket.message);
+    try { writeFileSync(path, bytes, { flag: "wx", mode: 0o600 }); }
+    catch (error) { if (error.code !== "EEXIST") throw error; }
+    check(hash(readFileSync(path)) === ticket.artifact);
+    if (ticket.mode === "shadow") return { ...ticket, preview: project(ticket) };
+    return ticket;
+  }
   return {
     close() { state.close(); db.close(); },
     policy: current,
+    deliveryState: () => route.get(scope),
+    switchDelivery(expected, mode) {
+      return transaction(db, () => {
+        check(["native", "managed", "shadow"].includes(mode));
+        check(route.get(scope).generation === expected, "stale");
+        check(!db.prepare("SELECT 1 FROM local_review_questions WHERE scope=? AND acked=0").get(scope), "drain_required");
+        db.prepare("UPDATE local_review_delivery SET generation=generation+1,mode=? WHERE scope=?").run(mode, scope);
+        return route.get(scope);
+      });
+    },
+    preview(account, peer, frame) {
+      const { waiting, start } = eventItems(account, peer, frame);
+      const ready = start.mode === "managed"
+        ? state.read().graph.tasks.find(t => t.id === start.task)?.status
+        : project(start);
+      return { start: ready, question: questionRoute(waiting, frame.peerState) };
+    },
+    step(account, peer, frame, bytes) {
+      const signal = Object.freeze({ waiting: frame.waiting, start: frame.start, peerState: frame.peerState });
+      return issue(account, signal.start, bytes, { peer, frame: signal });
+    },
+    question(account) {
+      const pending = nextQuestion.get(scope, principal(account));
+      return pending ? JSON.parse(pending.notice) : null;
+    },
+    ackQuestion(account, id) {
+      return transaction(db, () => {
+        const actor = principal(account);
+        const row = db.prepare("SELECT acked FROM local_review_questions WHERE scope=? AND id=? AND recipient=?")
+          .get(scope, id, actor);
+        check(row);
+        if (row.acked) return "duplicate";
+        db.prepare("UPDATE local_review_questions SET acked=1 WHERE scope=? AND id=?").run(scope, id);
+        return "applied";
+      });
+    },
     switchMode(expected, mode) {
       return transaction(db, () => {
         const previous = current();
         check(["native", "managed", "shadow"].includes(mode));
         check(previous.generation === expected, "stale");
         check(!db.prepare(`SELECT 1 FROM local_review_jobs WHERE scope=?
-          AND phase IN ('waiting','ready','claiming')`).get(scope), "drain_required");
+          AND phase NOT IN ('refused','captured','settled')`).get(scope), "drain_required");
         db.prepare("UPDATE local_review_policy SET generation=generation+1,mode=? WHERE scope=?").run(mode, scope);
         return current();
       });
@@ -138,42 +267,7 @@ export function openAdoption(directory, scope, agent, instance) {
       });
     },
     prepare(account, task, bytes) {
-      const ticket = transaction(db, () => {
-        const item = owned(account, task);
-        live(item);
-        check(item.artifact === hash(bytes) && ["ready", "waiting"].includes(item.phase));
-        if (item.phase === "ready") return item;
-        if (item.mode === "managed") {
-          const binding = state.read();
-          const gate = binding.gates.find(g => g.id === item.question && g.task === task && g.to === item.reviewer);
-          if (!gate?.answer) return null;
-          apply(host, "assign-" + task, { kind: "tick" });
-          const start = state.read().graph.pending.find(a => a.intent.kind === "start" && a.intent.task === task);
-          check(start?.state === "ready");
-          item.action = start.id;
-          item.attempt = start.intent.attempt;
-          item.grant = start.intent.grant;
-          item.message = nativeId(start.id);
-        } else {
-          if (!item.answer) return null;
-          item.message = "l1-" + hash(canonical([task, item.generation]));
-        }
-        item.phase = "ready";
-        return write(item);
-      });
-      if (!ticket) return null;
-      if (ticket.mode === "managed") {
-        const channel = openChannel(directory, scope);
-        try {
-          check(channel.prepare(ticket.action, ticket.owner, bytes).messageId === ticket.message);
-        } finally { channel.close(); }
-      }
-      const path = join(directory, ticket.message);
-      try { writeFileSync(path, bytes, { flag: "wx", mode: 0o600 }); }
-      catch (error) { if (error.code !== "EEXIST") throw error; }
-      check(hash(readFileSync(path)) === ticket.artifact);
-      if (ticket.mode === "shadow") return { ...ticket, preview: project(ticket) };
-      return ticket;
+      return issue(account, task, bytes);
     },
     claim(message, account, body) {
       return transaction(db, () => {
@@ -181,15 +275,59 @@ export function openAdoption(directory, scope, agent, instance) {
         live(item);
         check(item.phase === "ready" && item.owner === principal(account) && item.body === body);
         check(hash(readFileSync(join(directory, item.message))) === item.artifact);
-        item.phase = "claiming";
-        return write(item);
+        check((item.mode === "managed") === message.startsWith("ak2-"));
+        return write({ ...item, phase: "claiming", claimId: randomUUID() });
       });
     },
-    capture(message, result) {
+    revokeClaim(admin, ticket) {
+      check(admin?.service === false && admin.id && admin.permissions?.includes("daemon.manage"));
       transaction(db, () => {
-        const item = read(byMessage.get(scope, message));
-        live(item);
-        check(item.phase === "claiming" && result.message === message && result.artifact === item.artifact);
+        const { claimId, ...item } = claimed(ticket, "claiming");
+        write({ ...item, phase: "ready", revoked: { claimId, by: admin.id } });
+      });
+    },
+    admit(ticket, permit) {
+      transaction(db, () => write({ ...claimed(ticket, "claiming"), phase: "admitting" }));
+      const accepted = permit();
+      check(typeof accepted === "boolean", "admission_unknown");
+      return transaction(db, () => {
+        const item = claimed(ticket, "admitting");
+        if (accepted) {
+          write({ ...item, phase: "admitted" });
+          return true;
+        }
+        if (item.mode === "managed") {
+          const pending = state.read().graph.pending.find(action => action.id === item.action);
+          if (pending?.state === "ready") {
+            check(pending.intent.grant === item.grant && pending.intent.attempt === item.attempt);
+            check(apply(item.owner, "unstarted-" + item.claimId,
+              { kind: "stop", task: item.task, epoch: 0 }).outcome === "applied");
+          }
+          const graph = state.read().graph;
+          const task = graph.tasks.find(t => t.id === item.task);
+          const turn = graph.attempts.find(t => t.id === item.attempt);
+          check(task?.current === item.attempt && turn?.phase === "ended" && !turn.grant &&
+            (task.status === "cancelled" || task.status === "failed" && task.result === "dispatch_rejected"),
+            "admission_unknown");
+        }
+        const refusal = { claimId: item.claimId, generation: item.generation, message: item.message, reason: "not-admitted" };
+        write({ ...item, phase: "refused", refusal });
+        return false;
+      });
+    },
+    beginWrite(ticket, call) {
+      check(typeof call === "string" && call.trim());
+      transaction(db, () => {
+        const item = claimed(ticket, "admitted");
+        write({ ...item, phase: "executing", call });
+      });
+    },
+    capture(ticket, result) {
+      transaction(db, () => {
+        const item = claimed(ticket, "executing");
+        const { message } = item;
+        check(result.message === message && result.artifact === item.artifact &&
+          result.claimId === item.claimId && item.call === result.call);
         const output = canonical(result.summary);
         if (item.mode === "managed") {
           const caller = { account: item.owner, agent, instance, epoch: 1, callId: result.call };

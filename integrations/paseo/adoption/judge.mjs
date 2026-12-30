@@ -9,12 +9,20 @@ const expected = [
   { label: "second", text: "orange\nblue\nblue\nblue\n", summary: { lines: 4, duplicates: ["blue"] } },
 ];
 
-function judge(report, writes, inbox, crash) {
+function judge(report, writes, inbox, crash, questions) {
   assert.equal(report.finished, true);
   assert.equal(report.crash, crash);
   assert.ok(report.distinct);
   assert.deepEqual(report.switches, [1, 2, "drain_required", 3, "stale"]);
-  assert.deepEqual(report.stale, { stopped: true, status: "stale" });
+  const { stopped, prior, replacement, call, early, late } = report.stale;
+  assert.equal(stopped, true);
+  assert.ok(prior && replacement && prior !== replacement);
+  assert.deepEqual(early, { refusal: "stale", endpoint: "stale" });
+  assert.deepEqual(late, { negative: "stale", positive: "stale" });
+  assert.equal(writes[4].claimId, replacement);
+  assert.equal(writes[4].call, call);
+  assert.ok(!writes.some(row => row.claimId === prior));
+  assert.equal(new Set(writes.map(row => row.claimId)).size, 8);
   assert.equal(report.disabledBeforeDrain, true);
   assert.equal(report.accountRestored, true);
   assert.equal(report.epochAfter, 3);
@@ -23,6 +31,11 @@ function judge(report, writes, inbox, crash) {
     assert.notEqual(report.interruption.before, report.interruption.after);
   } else assert.equal(report.interruption, undefined);
   assert.deepEqual(report.batches.map(row => row.mode), ["native", "shadow", "managed", "native"]);
+  assert.deepEqual(report.batches.map(row => row.delivery), ["native", "shadow", "native", "managed"]);
+  assert.equal(report.batches[1].previewUnchanged, true);
+  assert.equal(questions.length, 4);
+  assert.equal(new Set(questions.map(row => row.id)).size, 4);
+  assert.ok(report.reviewer && report.reviewer !== report.owner);
   assert.equal(writes.length, 8);
   assert.equal(inbox.length, 8);
   const all = report.batches.flatMap(batch => batch.jobs);
@@ -37,6 +50,10 @@ function judge(report, writes, inbox, crash) {
     assert.equal(batch.pendingBlocked, true);
     assert.equal(batch.rejected, 4);
     assert.equal(batch.progress, 2);
+    assert.equal(batch.questionPosition, index + 1);
+    const waiting = batch.jobs[1];
+    assert.deepEqual(questions[index], { id: questions[index].id, task: waiting.task,
+      recipient: report.reviewer, artifact: waiting.artifact, question: waiting.question });
     assert.deepEqual(batch.jobs.map(j => j.label), ["second", "first"]);
     for (const [i, job] of batch.jobs.entries()) {
       const expectedJob = expected[1 - i];
@@ -68,7 +85,14 @@ function validate(args) {
   for (const alter of [
     ([r]) => { r.batches[1].kernelChanged = true; },
     ([r]) => { r.batches[2].kernelChanged = false; },
-    ([r]) => { r.stale.status = "reclaimed"; },
+    ([r]) => { r.stale.early.endpoint = "wrote"; },
+    ([r]) => { r.stale.late.negative = "released"; },
+    ([r]) => { r.stale.late.positive = "applied"; },
+    ([r]) => { r.stale.prior = r.stale.replacement; },
+    ([r]) => { r.batches[1].previewUnchanged = false; },
+    ([r]) => { r.batches[2].delivery = "managed"; },
+    ([, , , , q]) => { q[1].task = q[0].task; },
+    ([, , , , q]) => { q[2].recipient = "wrong"; },
     ([r]) => { r.epochAfter = 0; },
     ([r]) => { r.native.next++; },
     ([, w]) => w.pop(),
@@ -84,25 +108,31 @@ function validate(args) {
 }
 
 if (!process.argv[2]) {
-  const writes = [], inbox = [];
+  const writes = [], inbox = [], questions = [];
   const batches = ["native", "shadow", "managed", "native"].map((mode, index) => {
     const jobs = expected.toReversed().map(({ text, label, summary }) => {
       const task = index + label;
       const message = (mode === "managed" ? "ak2-" : "l1-") + hash(task);
-      writes.push({ message, pid: 1, artifact: hash(text), call: task, summary });
+      writes.push({ message, pid: 1, artifact: hash(text), call: task, summary, claimId: "claim-" + task });
       inbox.push({ recipient: "owner", message, task, notification: task, summary });
       return { label, task, artifact: hash(text), question: task, message, call: task,
         preview: mode === "shadow" ? "ready" : undefined };
     });
-    return { jobs, mode, pendingBlocked: true, rejected: 4, progress: 2, kernelChanged: mode === "managed" };
+    questions.push({ id: "q" + index, task: jobs[1].task, question: jobs[1].question,
+      recipient: "peer", artifact: jobs[1].artifact });
+    return { jobs, mode, pendingBlocked: true, rejected: 4, progress: 2, kernelChanged: mode === "managed",
+      delivery: ["native", "shadow", "native", "managed"][index], questionPosition: index + 1,
+      previewUnchanged: mode === "shadow" };
   });
   validate([{ finished: true, crash: true, owner: "owner", distinct: true,
-    switches: [1, 2, "drain_required", 3, "stale"], stale: { stopped: true, status: "stale" },
+    reviewer: "peer", switches: [1, 2, "drain_required", 3, "stale"],
+    stale: { stopped: true, prior: "old", replacement: writes[4].claimId, call: writes[4].call,
+      early: { refusal: "stale", endpoint: "stale" }, late: { negative: "stale", positive: "stale" } },
     disabledBeforeDrain: true, accountRestored: true, epochAfter: 3,
     interruption: { signal: "SIGKILL", before: 1, after: 2 }, batches,
     native: { completed: 8, queued: 0, next: 9 }, managed: { accepted: 2, held: 0, answered: 2 },
-    wrongReceipt: true, replays: 8, revoked: true }, writes, inbox, true]);
-  console.log(JSON.stringify({ rejected: 10 }));
+    wrongReceipt: true, replays: 8, revoked: true }, writes, inbox, true, questions]);
+  console.log(JSON.stringify({ rejected: 17 }));
 } else {
   const dir = process.argv[2];
   const read = (label, name) => readFileSync(join(dir, label, name), "utf8").trimEnd();
@@ -110,7 +140,8 @@ if (!process.argv[2]) {
   for (const label of runs) {
     const records = name => read(label, name).split("\n").map(line => JSON.parse(line));
     const report = JSON.parse(read(label, "case.json"));
-    const args = [report, records("reviewer.jsonl"), records("inbox.jsonl"), label !== "normal"];
+    const args = [report, records("reviewer.jsonl"), records("inbox.jsonl"), label !== "normal",
+      records("questions.jsonl")];
     validate(args);
   }
   console.log(JSON.stringify({ scope: "Paseo review switch", runs, observedWrites: 32 }));

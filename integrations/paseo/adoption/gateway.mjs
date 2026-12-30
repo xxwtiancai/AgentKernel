@@ -24,7 +24,7 @@ export function preflight(home, caller, message, body, agent, instance) {
       WHERE jobs.message=?`).get(message);
     requireReview(row && row.agent === agent && row.instance === instance);
     const item = JSON.parse(row.item);
-    requireReview(item.owner === sender.id && item.body === body && item.message === message);
+    requireReview(item.owner === sender.id && item.body === body && item.message === message && item.phase !== "refused");
   } finally {
     db.close();
   }
@@ -43,11 +43,13 @@ export async function dispatchReview(home, serverId, instance, batch, live, admi
   const adoption = openAdoption(directory, scope, agent, instance);
   try {
     const job = adoption.claim(message, caller.account, prompt);
-    requireReview((job.mode === "managed") === message.startsWith("ak2-") && admit());
+    requireReview(adoption.admit(job, admit));
+    const { claimId, generation, task, owner, artifact } = job;
     const { stdout } = await execute(process.execPath, [fileURLToPath(new URL("./receiver.mjs", import.meta.url)),
-      directory, message, job.artifact], { timeout: 5000, env: {}, maxBuffer: 262144 });
+      directory, scope, agent, instance, JSON.stringify({ claimId, generation, task, owner, artifact, message })],
+    { timeout: 5000, env: {}, maxBuffer: 262144 });
     const result = JSON.parse(stdout);
-    adoption.capture(message, result);
+    adoption.capture(job, result);
     return { disposition: "turn_started", started: Promise.resolve() };
   } finally {
     adoption.close();

@@ -123,27 +123,48 @@ async function suspend(ticket) {
   const ready = once(child, "message");
   const status = once(child, "exit");
   child.send({ directory, scope, agent, instance, ticket, actor: await actor(sender) });
-  assert.deepEqual((await bounded(ready, "old owner"))[0], { mode: "managed", generation: 2 });
+  const [claimed] = await bounded(ready, "old owner");
+  const owner = await actor(sender);
+  const prior = app.inspect(owner, ticket.task);
+  assert.deepEqual(claimed, { claimId: prior.claimId, phase: "claiming", generation: 2 });
+  assert.equal(prior.phase, "claiming");
   assert.ok(child.kill("SIGSTOP"));
   for (let i = 0; i < 100; i++) {
     if (/^State:\s+T/m.test(readFileSync("/proc/" + child.pid + "/status", "utf8"))) break;
     await delay(10);
   }
   assert.match(readFileSync("/proc/" + child.pid + "/status", "utf8"), /^State:\s+T/m);
+  await admin.updateAccessAccount({ accountId: owner.id, permissions: ["workspace.read"] });
+  assert.ok(!(await actor(sender)).permissions.includes("workspace.write"));
+  app.revokeClaim(await actor(admin), prior);
+  const resumed = once(child, "message");
+  assert.ok(child.kill("SIGCONT"));
+  child.send("resume");
+  const [early] = await bounded(resumed, "revoked endpoint");
+  assert.deepEqual(early, { refusal: "stale", endpoint: "stale" });
+  await admin.updateAccessAccount({ accountId: owner.id, permissions });
+  assert.ok((await actor(sender)).permissions.includes("workspace.write"));
   return async () => {
+    const replacement = app.inspect(await actor(sender), ticket.task);
+    assert.notEqual(replacement.claimId, prior.claimId);
+    assert.equal(replacement.phase, "captured");
+    const call = readFileSync(join(directory, "reviewer.jsonl"), "utf8").trimEnd().split("\n")
+      .map(line => JSON.parse(line)).find(r => r.call === replacement.call);
+    assert.equal(call.message, prior.message);
     const message = once(child, "message");
-    assert.ok(child.kill("SIGCONT"));
-    child.send("claim");
-    const [code] = await bounded(message, "stale check");
+    child.send(call);
+    const [late] = await bounded(message, "stale check");
     assert.deepEqual(await bounded(status, "stale exit"), [0, null]);
     old = undefined;
-    return { stopped: true, status: code };
+    assert.deepEqual(app.inspect(await actor(sender), ticket.task), replacement);
+    return { stopped: true, prior: prior.claimId, replacement: replacement.claimId,
+      call: call.call, early, late };
   };
 }
 
 const docs = [Buffer.from("red\ngreen\nred\n"), Buffer.from("orange\nblue\nblue\nblue\n")];
 const blocked = { code: "review_denied" };
-async function batch(index, mode) {
+async function batch(index, mode, delivery) {
   const owner = await actor(sender);
   const reviewer = await actor(peer);
   const start = queues();
@@ -152,7 +173,10 @@ async function batch(index, mode) {
   const managed = mode === "managed";
   const declarations = docs.map((bytes, i) => app.submit(owner, reviewer, index + "-" + i, bytes));
   const [first] = declarations;
-  const row = { mode, jobs, rejected: 0 };
+  if (index) app.switchDelivery(index - 1, delivery);
+  const row = { mode: app.policy().mode, delivery: app.deliveryState().mode, jobs, rejected: 0 };
+  assert.equal(row.mode, mode);
+  assert.equal(row.delivery, delivery);
   result.batches.push(row);
   assert.equal(app.prepare(owner, first.task, docs[0]), null);
   if (mode === "shadow") assert.equal(app.compare(owner, first.task), "waiting");
@@ -176,7 +200,31 @@ async function batch(index, mode) {
       assert.equal(app.answer(reviewer, question, "changed"), "conflict");
     }
     row.rejected++;
-    const ticket = app.prepare(owner, task, docs[i]);
+    let ticket;
+    if (i === 1) {
+      const frame = Object.freeze({ waiting: first.task, start: task, peerState: "idle" });
+      if (mode === "shadow") {
+        const snapshot = () => hash(readFileSync(join(directory, "operations.sqlite")));
+        const prior = snapshot();
+        assert.deepEqual(app.preview(owner, reviewer, frame), { start: "ready", question: "queue" });
+        assert.equal(snapshot(), prior);
+        row.previewUnchanged = true;
+      }
+      ticket = app.step(owner, reviewer, frame, docs[i]);
+      assert.equal(app.question(owner), null);
+      const notice = app.question(reviewer);
+      assert.equal(notice.task, first.task);
+      assert.equal(notice.question, first.question);
+      assert.equal(notice.artifact, first.artifact);
+      assert.throws(() => app.ackQuestion(owner, notice.id), blocked);
+      assert.throws(() => app.switchDelivery(index, "native"), { code: "drain_required" });
+      appendFileSync(join(out, "questions.jsonl"), JSON.stringify({ ...notice, recipient: hash(reviewer.id) }) +
+        "\n", { mode: 0o600, flush: true });
+      assert.equal(app.ackQuestion(reviewer, notice.id), "applied");
+      assert.equal(app.ackQuestion(reviewer, notice.id), "duplicate");
+      assert.equal(app.question(reviewer), null);
+      row.questionPosition = app.deliveryState().position;
+    } else ticket = app.prepare(owner, task, docs[i]);
     assert.ok(ticket);
     if (managed && i === 1) resume = await suspend(ticket);
     const send = device => device.sendMessage(agent, ticket.body, { activeTurnBehavior: "queue", messageId: ticket.message });
@@ -265,13 +313,14 @@ try {
   assert.equal(workspace.error, null);
   assert.equal(workspace.creation.agentId, agent);
   open();
-  await batch(0, "native");
+  result.reviewer = hash(reviewer);
+  await batch(0, "native", "native");
   await settle(result.batches[0]);
   result.switches.push(app.switchMode(0, "shadow").generation);
-  await batch(1, "shadow");
+  await batch(1, "shadow", "shadow");
   await settle(result.batches[1]);
   result.switches.push(app.switchMode(1, "managed").generation);
-  const resume = await batch(2, "managed");
+  const resume = await batch(2, "managed", "native");
   result.switches.push(app.switchMode(2, "native").generation);
   assert.throws(() => app.switchMode(2, "managed"), { code: "stale" });
   result.switches.push("stale");
@@ -291,7 +340,7 @@ try {
   }
   result.accountRestored = (await actor(sender)).id === owner && (await actor(peer)).id === reviewer;
   result.epochAfter = app.policy().generation;
-  await batch(3, "native");
+  await batch(3, "native", "managed");
   await settle(result.batches[3]);
   const claim = { op: "collect", message: managed.jobs[0].message };
   await admin.updateAccessAccount({ accountId: owner, permissions: ["workspace.read"] });
