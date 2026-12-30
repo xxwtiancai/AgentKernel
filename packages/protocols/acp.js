@@ -148,7 +148,8 @@ export async function connectAcp(transport, options = {}) {
       answer(requestId, entry, null);
       return;
     }
-    const question = /** @type {AcpPermission} */ ({ requestId, sessionId, toolCall, options });
+    /** @type {AcpPermission} */
+    const question = { requestId, sessionId, toolCall: { ...toolCall, toolCallId: toolCall.toolCallId }, options };
     Promise.resolve().then(() => entry.signal.signal.aborted ? null : onPermission(question, entry.signal.signal))
       .then(chosen => answer(requestId, entry, chosen), () => answer(requestId, entry, null))
       .catch(() => disconnect(failure("disconnected")));

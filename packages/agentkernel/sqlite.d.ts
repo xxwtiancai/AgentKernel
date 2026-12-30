@@ -11,6 +11,7 @@ export * from "./flows.js"
 export * from "./triggers.js"
 export * from "./board.js"
 export * from "./context.js"
+export * from "./remote.js"
 
 export interface Connection {
   readonly isTransaction: boolean
@@ -18,7 +19,7 @@ export interface Connection {
   prepare(sql: string): {
     get(...args: string[]): Record<string, unknown> | undefined
     all(...args: string[]): Record<string, unknown>[]
-    run(...args: (string | number)[]): { changes: number | bigint }
+    run(...args: (string | number | Uint8Array)[]): { changes: number | bigint }
   }
 }
 export interface DomainStore {

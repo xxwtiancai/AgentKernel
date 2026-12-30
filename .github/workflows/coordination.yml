@@ -52,6 +52,7 @@ jobs:
           cp -R tests/pressure "$RUNNER_TEMP/app/"
           cp -R tests/workspace "$RUNNER_TEMP/app/"
           cp -R tests/protocols "$RUNNER_TEMP/app/"
+          cp -R tests/journey "$RUNNER_TEMP/app/"
           cp tests/origin/managed.mjs "$RUNNER_TEMP/app/origin/"
           cp tests/origin/t3-pressure*.mjs "$RUNNER_TEMP/app/origin/"
           cp -R tests/origin/g4 "$RUNNER_TEMP/app/origin/"
@@ -149,6 +150,12 @@ jobs:
           cd "$RUNNER_TEMP/app"
           git --version > "$RUNNER_TEMP/evidence/workspace-git.txt"
           node --test --test-timeout=45000 workspace/*.test.mjs | tee "$RUNNER_TEMP/evidence/workspace.tap"
+      - name: Recover a reviewed publication through board, context, workflow and workspace
+        if: always() && matrix.node == '24.14.0'
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/app"
+          node --test --test-timeout=60000 journey/*.test.mjs | tee "$RUNNER_TEMP/evidence/journey.tap"
       - name: Observe independent protocol agents over stdio and loopback HTTP
         if: always() && matrix.node == '24.14.0'
         shell: bash

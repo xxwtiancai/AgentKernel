@@ -19,6 +19,7 @@ export { openFlows } from "./flows.js";
 export { openTriggers } from "./triggers.js";
 export { openBoard } from "./board.js";
 export { openContext } from "./context.js";
+export { openRemoteInbox } from "./remote.js";
 
 /** @param {string | Connection} source @param {string} scope @param {"host" | "team"} mode
  * @param {SQLiteOptions["pool"]} [pool] @param {SQLiteOptions["watermark"]} [watermark]

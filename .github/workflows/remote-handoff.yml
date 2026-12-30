@@ -1,0 +1,116 @@
+name: Remote inbox across hosted workers
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/remote-handoff.yml'
+      - 'tests/remote/**'
+      - 'packages/store/remote*.js'
+      - 'packages/core/placement.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      archive: ${{ steps.send.outputs.archive }}
+      issuer: ${{ steps.send.outputs.issuer }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - id: send
+        name: Persist the caller checkpoint and sign the outbound requests
+        run: bash tests/remote/run.sh dispatch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: handoff-sdk-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/transfer/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: handoff-controller-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dispatch/
+          if-no-files-found: warn
+          retention-days: 14
+
+  receive:
+    needs: dispatch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      receiver: ${{ steps.execute.outputs.receiver }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: handoff-sdk-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/transfer
+      - id: execute
+        name: Commit each report and interrupt three writers before the return
+        env:
+          SDK_DIGEST: ${{ needs.dispatch.outputs.archive }}
+          ISSUER: ${{ needs.dispatch.outputs.issuer }}
+        run: bash tests/remote/run.sh receive
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: handoff-receiver-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/receive/
+          if-no-files-found: warn
+          retention-days: 14
+
+  recover:
+    needs: [dispatch, receive]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: handoff-sdk-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/transfer
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: handoff-controller-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/dispatch
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: handoff-receiver-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/receive
+      - name: Reopen the original intent and independently check every delivery
+        env:
+          SDK_DIGEST: ${{ needs.dispatch.outputs.archive }}
+          ISSUER: ${{ needs.dispatch.outputs.issuer }}
+          RECEIVER: ${{ needs.receive.outputs.receiver }}
+        run: bash tests/remote/run.sh recover
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: handoff-recovered-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/recover/
+          if-no-files-found: warn
+          retention-days: 14

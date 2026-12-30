@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { once } from "node:events";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
+import { openRemoteInbox } from "agentkernel-scheduler/sqlite";
+import { authority, digest, host, open, operation, save, target } from "./transfer.mjs";
+
+const [, , run, file, issuer, folder, name, receiver] = process.argv;
+assert.equal(host(), receiver);
+const { jobs, input } = open(file, issuer);
+const op = jobs.find(job => job.task === name);
+const trusted = operation(run, name, digest(input));
+assert.deepEqual(op, trusted);
+const db = new DatabaseSync(join(folder, name + ".sqlite"));
+const inbox = openRemoteInbox(db, target(run), () => authority(trusted, 1));
+const bytes = Buffer.from(input);
+const accepted = inbox.accept(op, bytes);
+assert.equal(accepted.duplicate, false);
+const claim = inbox.claim(op);
+assert.equal(claim.task, accepted.task);
+assert.ok(Buffer.from(claim.input).equals(bytes));
+assert.equal(inbox.claim(op), undefined);
+const key = digest(claim.key);
+execFileSync(process.execPath, [fileURLToPath(new URL("./effect.mjs", import.meta.url)),
+  folder, name, key, accepted.task, trusted.inputDigest, receiver],
+{ input: claim.input, timeout: 5000 });
+const output = readFileSync(join(folder, name + ".csv"));
+assert.equal(inbox.complete(op, claim.task, output), "applied");
+assert.equal(inbox.complete(op, claim.task, output), "duplicate");
+assert.throws(() => inbox.complete(op, claim.task, Buffer.from("changed")));
+const committed = inbox.inspect(op);
+assert.equal(committed.digest, digest(output));
+assert.equal(committed.observation.remoteTask, claim.task);
+const release = once(process, "message");
+process.send({ key, task: claim.task, digest: committed.digest, pid: process.pid });
+const [command] = await release;
+assert.equal(command, "return");
+save(join(folder, name + ".direct"), JSON.stringify(committed.observation));
+db.close();
+process.disconnect();
