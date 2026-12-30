@@ -70,6 +70,15 @@ test("A newline case must supply two lines of data and identify the missing quot
   assert.throws(() => addRegression(dir, approval));
 });
 
+test("A regex matching literal backslashes instead of line breaks cannot be installed", t => {
+  const dir = fixture(t);
+  edit(dir, first);
+  addRegression(dir, request);
+  const before = read(dir);
+  assert.throws(() => edit(dir, first.replace('[",]', '[",\\\\r\\\\n]')), /Invalid field expression/);
+  assert.equal(read(dir), before);
+});
+
 test("The reviewer must choose an actual CSV line separator and two nonempty lines", t => {
   const dir = fixture(t);
   edit(dir, first);

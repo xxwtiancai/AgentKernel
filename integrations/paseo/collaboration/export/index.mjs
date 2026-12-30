@@ -138,6 +138,9 @@ export function revise(dir) {
     "Repair the reviewed version. Fields with embedded line breaks must stay inside one CSV field.",
     "Handle LF, CR and CRLF. Preserve the quote, comma and empty-column requirements.",
     description(candidate), "Reviewer test data follows.", read(dir, "regression.json"), instructions,
+    "You are editing a .mjs file directly. A regex literal is not a JSON string.",
+    "For example, the regex literal /[\\t]/ matches a tab. Use exactly one backslash per control character in your regex.",
+    "Double backslashes match literal letters. Check that your expression still leaves ordinary words unquoted.",
   ].join("\n");
 }
 
