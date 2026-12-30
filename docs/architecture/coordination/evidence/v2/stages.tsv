@@ -2,9 +2,9 @@
 G1	G0 和正式授权	本阶段指定出口通过	packages/agentkernel/v2.js	https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153
 G1R	G1	首条路径通过	M04 M05 M07 M09 M17 M18	https://github.com/xxwtiancai/AgentKernel/actions/runs/52794079871
 G6a	G1	三家首入口通过	PA01-14 TC01-14 OR01-13	Paseo PA09、Orca OR01 和 OR04、T3 TC07 无额外效果
-G2a	G1R 和 Paseo G6a	开发中	paseo.tsv	HP15 交接和通知恢复、HP17 宿主受理后无新输入的队列重开
-G2	G2a	等待前置	B2	按七步真实模型协作核对
-G3	G2a	等待前置	M03-M07 M17 M18	通信与故障恢复
+G2a	G1R 和 Paseo G6a	首路径通过	paseo.tsv	https://github.com/xxwtiancai/AgentKernel/actions/runs/52811764293
+G2	G2a	开发中	B2	Codex 和 Claude Code 的隔离后端兼容性与 36 例分组判分
+G3	G2a	开发中	M03-M07 M17 M18	先移植后继寻址和分桶优先级合并
 G4	G3	等待前置	M08 M09 B1	共享资源和公平性
 G5	G3 G4	等待前置	M10-M15	工作流和执行环境
 G6b	对应 G6a 和 G3，资源需 G4，远端及工作流需 G5	等待前置	M19 F12-F14	各家 L1 及回退
