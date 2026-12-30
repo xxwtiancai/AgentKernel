@@ -19,7 +19,7 @@ diff --git a/packages/server/src/server/agent/agent-manager.ts b/packages/server
 --- a/packages/server/src/server/agent/agent-manager.ts
 +++ b/packages/server/src/server/agent/agent-manager.ts
 @@ -1,3 +1,4 @@
-+import { checkNamedAnswer } from "../../../named.mjs";
++import { checkNamedAnswer, requiresNamedReview } from "../../../named.mjs";
  import { isDeepStrictEqual } from "node:util";
  import { setImmediate } from "node:timers/promises";
  import type {
@@ -28,3 +28,9 @@ diff --git a/packages/server/src/server/agent/agent-manager.ts b/packages/server
 +      await checkNamedAnswer(this, agentId, requestId, response, options?.caller);
        const result = await agent.session.respondToPermission(requestId, response);
        agent.pendingPermissions.delete(requestId);
+@@ -9417,4 +9419,5 @@
+   ): Promise<boolean> {
++    if (response.behavior === "allow" && requiresNamedReview(this, agent.id, request)) return false;
+     agent.policyAnsweredPermissions.add(request.id);
+     try {
+       // Not `respondToPermission`: it republishes the provider's pending requests, which would show

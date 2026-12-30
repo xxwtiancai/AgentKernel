@@ -4,7 +4,6 @@ import { once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { createMemoryDeviceKeyStore, generateDeviceKeypair } from "@getpaseo/client";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { CLIENT_CAPS } from "@getpaseo/protocol/client-capabilities";
@@ -18,6 +17,7 @@ import { WebSocket } from "ws";
 import { createPaseoDaemon } from "./src/server/bootstrap.ts";
 import { loadConfig } from "./src/server/config.ts";
 import { createPaseoToolCatalog } from "./src/server/agent/tools/paseo-tools.ts";
+import { answerFromToolPolicy } from "./src/server/agent/tool-policy.ts";
 import { CodexAppServerAgentClient } from "./src/server/agent/providers/codex-app-server-agent.ts";
 
 const [, , side, output] = process.argv;
@@ -80,9 +80,7 @@ async function propose(agent, label) {
   session.emitSyntheticPlanApprovalRequest(label);
   const [request] = agent.session.getPendingPermissions();
   assert.equal(request.kind, "plan");
-  for (let i = 0; i < 100 && !agentManager.getPendingPermissions(agent.id).some(p => p.id === request.id); i++) {
-    await delay(50);
-  }
+  await agentManager.drainSessionEvents(agent.id);
   assert.ok(hasRequest(agent, request.id));
   return request.id;
 }
@@ -124,13 +122,14 @@ try {
   assert.equal(target.workspaceId, workspaceId);
   const facts = { mode: "L2", namespace: "paseo.permission", policy: "named", generation: 1,
     principal: "issuer", instance: "issuer", authorized: true, nowMs: Date.now(), capacity: 0, targets: {} };
-  if (managed) {
+  const native = { serverId, agentManager, agentStorage, logger };
+  async function protect(agent) {
     const { protectTarget } = await import("./named.mjs");
-    const native = { serverId, agentManager, agentStorage, logger };
     protectTarget({ ...native, catalog: createPaseoToolCatalog(native), facts, scope,
       generation: 1, policy: facts.policy, build: "45e16b0b7e6ab5f51d3eb2784b25d0cab395990c" },
-      store, child.id, id => requests.get(id));
+      store, agent.id, id => requests.get(id));
   }
+  if (managed) await protect(child);
   async function issue(task) {
     const id = await propose(child, task);
     const item = { id, agentId: child.id, createdAt: target.createdAt, workspaceId,
@@ -180,6 +179,11 @@ try {
 
   const second = await issue("second");
   assert.notEqual(first, second);
+  if (managed) {
+    await assert.rejects(admin.respondToPermissionAndWait(child.id, second, response),
+      /Named permission denied/);
+    observed.pendingAfterOwner = hasRequest(child, second);
+  }
   const substitution = await asAgent(child.id, second);
   if (substitution.isError) {
     assert.match(JSON.stringify(substitution.content), /Named permission denied/);
@@ -208,6 +212,26 @@ try {
   });
   observed.tokenAfterClose = closed.status;
   await closed.arrayBuffer();
+
+  if (managed) {
+    const policyAgent = async toolPolicy => {
+      const agent = await agentManager.createAgent({ ...config, toolPolicy }, undefined, { workspaceId });
+      await protect(agent);
+      return agent;
+    };
+    const auto = await policyAgent({ preapproved: [{ kind: "tool", name: "CodexPlanApproval" }], unmatched: "ask" });
+    const pending = await propose(auto, "Named approval");
+    const rule = answerFromToolPolicy(auto.config.toolPolicy, auto.session.getPendingPermissions()[0]);
+    const denied = await policyAgent({ preapproved: [], unmatched: "deny" });
+    sessions.get(denied.id).emitSyntheticPlanApprovalRequest("No automatic grant");
+    const [request] = denied.session.getPendingPermissions();
+    assert.equal(answerFromToolPolicy(denied.config.toolPolicy, request).behavior, "deny");
+    await agentManager.drainSessionEvents(denied.id);
+    observed.policy = {
+      matchingRule: rule.behavior, namedPending: hasRequest(auto, pending),
+      automaticDenial: !hasRequest(denied, request.id),
+    };
+  }
 } finally {
   CodexAppServerAgentClient.prototype.createSession = create;
   await mcp.close();

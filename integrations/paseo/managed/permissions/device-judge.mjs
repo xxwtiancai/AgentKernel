@@ -9,6 +9,8 @@ function expected(managed) {
     agentSubstitution: managed ? "refused" : "consumed",
     protectedPending: managed, peerPending: true, tokenAfterClose: 401, modelRequests: 0,
     gates: managed ? ["deny", null] : [],
+    ...(managed ? { pendingAfterOwner: true,
+      policy: { matchingRule: "allow", namedPending: true, automaticDenial: true } } : {}),
   };
 }
 
@@ -36,6 +38,11 @@ if (process.argv[2]) {
       x => { x.agentSubstitution = managed ? "consumed" : "refused"; },
       x => { x.revoked = "timeout"; }, x => { x.distinctAccounts = false; },
     ];
+    if (managed) faults.push(
+      x => { x.pendingAfterOwner = false; },
+      x => { x.policy.namedPending = false; }, x => { x.policy.automaticDenial = false; },
+      x => { x.policy.matchingRule = "deny"; },
+    );
     for (const corrupt of faults) {
       const bad = structuredClone(row);
       corrupt(bad);

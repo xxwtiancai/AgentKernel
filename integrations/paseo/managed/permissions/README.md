@@ -43,7 +43,7 @@ provider accepting an answer. This trial uses no client or credential.
 The [device trial](devices.mjs) starts the pinned Paseo daemon twice.
 It runs the original source first. The second copy uses the
 [host patch](session.patch) and the [named reviewer check](named.mjs).
-Each run uses a new directory, an invited device, three idle Codex
+Each comparison uses a new directory, an invited device, three idle Codex
 sessions and an agent MCP credential. Only the loopback interface is
 available. The [judge](device-judge.mjs) checks the following observations.
 
@@ -59,6 +59,14 @@ available. The [judge](device-judge.mjs) checks the following observations.
 - Closing the parent invalidates its MCP credential. The unrelated
   request stays pending.
 
+The managed run also checks two paths outside that comparison. A daemon
+owner who lacks the named assignment must leave the request pending.
+Paseo's [automatic permission handler](https://github.com/getpaseo/paseo/blob/45e16b0b7e6ab5f51d3eb2784b25d0cab395990c/packages/server/src/server/agent/agent-manager.ts#L9411-L9424)
+calls the provider directly. The patch keeps a matching automatic grant
+pending for named review and leaves automatic refusals in force. Two
+extra sessions check those policies. The total process times and memory
+figures include these checks and cannot establish a performance change.
+
 The trial calls Paseo's
 [plan approval method](https://github.com/getpaseo/paseo/blob/45e16b0b7e6ab5f51d3eb2784b25d0cab395990c/packages/server/src/server/agent/providers/codex-app-server-agent.ts#L4753-L4792)
 directly to exercise a deterministic pending request. Both trials retain
@@ -72,5 +80,5 @@ The application registers its target before issuing the plans and owns
 the reviewer assignments. Each assignment permits one exact response.
 The gate records the decision before delivery. If delivery fails, check
 the provider before retrying. The in-memory assignments cannot recover
-across a restart. Automatic approval, CLI delivery, plugin cancellation,
+across a restart. CLI delivery, plugin cancellation,
 and archive still need separate checks.

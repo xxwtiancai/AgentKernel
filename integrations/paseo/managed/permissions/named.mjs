@@ -16,16 +16,22 @@ export function protectTarget(host, store, agentId, lookup) {
   protectedTargets.set(host.agentManager, targets);
 }
 
+export function requiresNamedReview(manager, agentId, request) {
+  return request?.kind === "plan" && protectedTargets.get(manager)?.has(agentId) === true;
+}
+
 export async function checkNamedAnswer(manager, agentId, requestId, response, caller) {
   const target = protectedTargets.get(manager)?.get(agentId);
   if (!target) return;
+  const pending = manager.getPendingPermissions(agentId).find(p => p.id === requestId);
+  if (pending && !requiresNamedReview(manager, agentId, pending)) return;
   const authorization = sessions.get(caller);
   sessions.delete(caller);
   const mandate = target.lookup(requestId);
   if (!authorization || !mandate || caller.origin.agentId !== undefined ||
       principal(caller) !== mandate.item.assignee || mandate.item.agentId !== agentId ||
       mandate.item.id !== requestId || canonical(response) !== canonical(mandate.response) ||
-      !manager.getPendingPermissions(agentId).some(p => p.id === requestId && p.kind === "plan")) {
+      !pending) {
     throw new Error("Named permission denied");
   }
   const host = { ...target.host, caller, authorization };
