@@ -19,9 +19,11 @@ function interrupted(t, phase) {
   assert.ifError(child.error);
   assert.equal(child.signal, "SIGKILL", child.stderr);
   const marker = JSON.parse(child.stdout);
-  const received = () => readFileSync(join(dir, "receiver.jsonl"), "utf8").trim().split("\n").map(JSON.parse);
+  const received = () => readFileSync(join(dir, "receiver.jsonl"), "utf8")
+    .trim().split("\n").map(line => JSON.parse(line));
   const first = received();
   assert.equal(first.length, 1);
+  for (const field of ["taskId", "attemptId", "grant"]) assert.ok(first[0][field]);
   return { dir, marker, received, original: first[0] };
 }
 
@@ -36,7 +38,7 @@ test("G1R M01.2 a completed function survives process death without another invo
     assert.equal(replay.id, original.taskId);
     assert.deepEqual(await replay.result(), expected);
     await assert.rejects(team.delegate({ ...job, input: { ...job.input, id: 1 } }), { code: "conflict" });
-    assert.deepEqual((await team.list()).map(t => t.id), [original.taskId]);
+    assert.deepEqual((await team.list()).map(item => item.id), [original.taskId]);
   } finally {
     await team.close();
   }
@@ -76,6 +78,8 @@ test("G1R F03 a crash after the external write requires evidence before settleme
     assert.equal(pending.id, original.taskId);
     assert.equal(pending.status, "uncertain");
     assert.equal(pending.next, "reconcile");
+    assert.equal(pending.attempts[0].id, original.attemptId);
+    assert.equal(pending.attempts[0].grant, original.grant);
     const replay = await team.delegate(job);
     assert.equal(replay.id, original.taskId);
     await assert.rejects(replay.result(), { code: "uncertain" });
