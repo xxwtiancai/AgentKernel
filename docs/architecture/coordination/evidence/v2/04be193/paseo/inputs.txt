@@ -1,0 +1,53 @@
+45e16b0b7e6ab5f51d3eb2784b25d0cab395990c
+{
+  node: '24.16.0',
+  acorn: '8.16.0',
+  ada: '3.4.4',
+  amaro: '1.1.9',
+  ares: '1.34.6',
+  brotli: '1.2.0',
+  cldr: '48.0',
+  icu: '78.3',
+  llhttp: '9.4.1',
+  merve: '1.2.2',
+  modules: '137',
+  napi: '10',
+  nbytes: '0.1.4',
+  ncrypto: '0.0.1',
+  nghttp2: '1.68.0',
+  nghttp3: '',
+  ngtcp2: '',
+  openssl: '3.5.6',
+  simdjson: '4.6.1',
+  simdutf: '6.4.0',
+  sqlite: '3.53.0',
+  tz: '2026b',
+  undici: '7.25.0',
+  unicode: '17.0',
+  uv: '1.52.1',
+  uvwasi: '0.0.23',
+  v8: '13.6.233.17-node.49',
+  zlib: '1.3.1-e00f703',
+  zstd: '1.5.7'
+}
+11.13.0
+1b461f3b554bd9c811b50bc7446d3f3a633e44f827b39661a95e41a5cf6a0d69  package-lock.json
+79d5aedce6aa0adc547336dc1bd34c5cc9308ba110fac7079ed97515ee573ad3  LICENSE
+405656e2dbe4f25844341ca8b45d1041efe7bc80d991e1c36296aa43c54d0abe  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/managed/codex-input/run.sh
+40a5e16ea2a6e0342d669bde0e050219b281802071b7eb66151d5f67729babe3  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/managed/codex-input/control.mjs
+c91e87520317b6464582b06499bc1c801a7bcfda374fbee3eef33cc0819678af  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/managed/codex-input/judge.mjs
+20ca25cf70b3fa887065050e6e5676b417b3aef98d34f7585a047e008a835f81  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/managed/codex-input/instrument.mjs
+826afecd88de021e4cf045a823409c5736e12664cb101b9f093712850e6ffeae  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/managed/codex-input/forward.patch
+1985fb072b20beb1631eebe0b1368d9fa0d1b764e5dd3c36c7bf3765e572880b  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/managed/codex-input/../receipts/bridge.mjs
+packages/client/src/daemon-client-core.ts: OK
+packages/server/src/server/daemon-worker.ts: OK
+packages/server/src/server/session.ts: OK
+packages/server/src/server/websocket-server.ts: OK
+packages/server/src/server/agent/agent-manager.ts: OK
+packages/server/src/server/agent/providers/codex-app-server-agent.ts: OK
+packages/server/src/server/agent/providers/codex/app-server-transport.ts: OK
+b28e3b26813383046e8b012887871187b59a4b1df3373bed963b521e7f1d3eeb  /home/runner/work/_temp/paseo-input.cixwvgjR/clients/node_modules/.package-lock.json
+c5447a6d68be121a918d972bf54aed6d0e08bd4d5f1ec9ce01509ca0efc7b1f0  src/server/websocket-server.ts
+4b3ae99b346841a549da6d787367377af076989f79bf83f1643653983c859b15  src/server/agent/providers/codex/app-server-transport.ts
+993d6941989ab514a8a247ff02a64874dad4fb25b2594df29166cdaab3fb0aa0  /home/runner/work/_temp/out/native.json
+c9f9c087be225f7e9cb490e232928de430c11de15ba843b8ae3f916210301a18  src/server/agent/providers/codex-app-server-agent.ts

@@ -90,3 +90,7 @@ T3 的附件清理与 TC07 的完成投递是两个不同入口。后者的原�
 [权限路径](https://github.com/xxwtiancai/AgentKernel/actions/runs/52799540918)在固定版 Paseo 的真实授权、调用者策略和工具目录上检查了 P.X07 和 HP16 的部分条件。[读取记录](29666c4/paseo/)只显示子项和孙项。准许指定子项，具名人工项由人拒绝。合成调用主体、受控审批要求和内建权限判断只能支持模块结论。实际提供方是否收到批准仍需另验。
 
 [8 项回报验证](https://github.com/xxwtiancai/AgentKernel/actions/runs/52800525353)包含 [Codex 原始输入与调用约束](1b60e6e/paseo-reports.tap)。只接受同实例、同线程、同轮次的一条受管输入。合批、多输入、缺号、不同轮次、工具名或参数错配不得推进。测试明确构造提供方字段，只证明处理这些输入的行为，不证明真实客户端发出了这些字段。
+
+[HP13 原路径重装](https://github.com/xxwtiancai/AgentKernel/actions/runs/52801486692)改用宿主设置保存安装代次。[实测](a516d10/paseo/)在同目录重装、不同目录重装和回写旧代次时均拒绝旧操作，重载及停用再启用保留当前代次。旧记录仍在，第二个安装未继承它们的控制权。
+
+[单条真实输入](https://github.com/xxwtiancai/AgentKernel/actions/runs/52802203916)在隔离网络中走过固定版 Paseo 和 Codex 0.180.0。原版入队有号，原始 userMessage.clientId 为空。[补丁](../../../../../integrations/paseo/managed/codex-input/forward.patch)保留已有消息号，[原始事件](04be193/paseo/forwarded.json)与入队回执、线程、进程、轮次匹配。两组都被回环拒绝器拒绝一次。只计 E3 输入关联，不计工具调用或模型成果。

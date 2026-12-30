@@ -42,3 +42,5 @@ ts	phase	decision	why	evidence	result
 2026-12-30T17:17:29Z	G2a	只接受一份实际接收输入和同轮工具调用，封存载荷摘要	不同账号或新旧轮次不会因同文而串单	https://github.com/xxwtiancai/AgentKernel/actions/runs/52800525353	1b60e6e 八项 E2 通过，真实提供方正例仍待核对
 2026-12-30T17:20:59Z	G2a	检验原生客户端是否自己保留调用方消息号	输入可达和离线终态分开检查	https://github.com/xxwtiancai/AgentKernel/actions/runs/52800897626	未改宿主已有入队、turn/start 应答和原始输入，clientId 为空，离线终态超时
 2026-12-30T17:24:01Z	G2a	复核离线终态是否会在 30 秒内返回	若仅缺网络重试设置，关闭重试后应有明确失败记录	https://github.com/xxwtiancai/AgentKernel/actions/runs/52801433294	设置关闭重试仍无终态。两次都在原对照提前停止，尚无转发组结果
+2026-12-30T17:24:04Z	G2a	用宿主设置绑定安装代次，重载与重装分开处理	安装目录不能代表一次安装，原目录也可能重复使用	https://github.com/xxwtiancai/AgentKernel/actions/runs/52801486692	a516d10 同目录和不同目录重装均拒旧，旧任务仍在。管理员离线恢复仍未验
+2026-12-30T17:29:06Z	G2a	在隔离回环入口拒绝请求并读取实际原始输入事件	把输入关联与离线失败分开观察，同时保留两侧输出	https://github.com/xxwtiancai/AgentKernel/actions/runs/52802203916	04be193 原版 clientId 缺失，转发后与真实入队项一致。两组各拒绝一次，模型未调用
