@@ -25,7 +25,7 @@ def validate(version):
 def sources():
     """List all non-executable assets, including the portable pool build recipe."""
     files = {"README.md": ROOT / "scripts/BINARY_README.md.in"}
-    for name in ("LICENSE", "SECURITY.md", "THIRD_PARTY_NOTICES.md", "licenses/Go.txt",
+    for name in ("LICENSE", "SECURITY.md", "THIRD_PARTY_NOTICES.md", "licenses/Go.txt", "licenses/orca-MIT.txt",
                  "docs/operations.md", "docs/replay.md", "docs/adapters.md", "examples/Makefile"):
         files[name] = ROOT / name
     # The standalone pool rebuild uses the same paths in existing archives.

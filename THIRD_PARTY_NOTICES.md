@@ -54,10 +54,10 @@ functions in [lifecycle-transition.ts](https://github.com/stablyai/orca/blob/8a2
 with the [synchronous runner](https://github.com/stablyai/orca/blob/8a238481be32889e88b0c8c1abe4bb4049069fea/src/main/runtime/orchestration/db/lifecycle-write-transaction-runner.ts).
 It uses a fixed savepoint name, supports writes only and rejects asynchronous
 callbacks. The caller owns the outer transaction and all external effects.
-The [origin tests](tests/store/origin.test.mjs) cover nested writes and
+The [origin tests](https://github.com/xxwtiancai/AgentKernel/blob/bffb423377da5c65fedfba17291b537201bd2462/tests/store/origin.test.mjs) cover nested writes and
 automatic rollback. They require Node 24 and its built-in SQLite module.
 
-The [source inventory](docs/architecture/coordination/evidence/source-reuse.tsv)
+The [source inventory](https://github.com/xxwtiancai/AgentKernel/blob/3efcb0dbcdc013af8b4b098a7b71d618d60f7fde/docs/architecture/coordination/evidence/source-reuse.tsv)
 records the three upstream helper digests. The runner's SHA-256 is
 `108b022b0754c138a9d11762cb3ec3deb5d91ad83c9d10c9e345bfabc90c115f`.
 Recheck the upstream [outer rollback](https://github.com/stablyai/orca/blob/8a238481be32889e88b0c8c1abe4bb4049069fea/src/main/runtime/orchestration/db/dispatch-context/db-task-dispatch-invariant.test.ts#L74-L100),
