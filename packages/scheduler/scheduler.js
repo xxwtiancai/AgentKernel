@@ -22,7 +22,7 @@ export class Scheduler {
   #waiting = 0;
   #queues = new Map();
   #last;
-
+  #deadlines = new Set();
   #active = new Map();
   #perSession;
   #maxWaiting;
@@ -47,6 +47,7 @@ export class Scheduler {
 
   resize(limit) {
     positive(limit);
+    this.#expire();
     for (const queue of this.#queues.values()) {
       for (const ticket of queue) {
         if (ticket.weight > limit) throw new RangeError("limit would strand a waiting request");
@@ -62,25 +63,34 @@ export class Scheduler {
     if (queue.size) this.#queues.set(session, queue);
   }
 
+  #expire() {
+    if (!this.#deadlines.size) return;
+    // Every waiter has the same timeout, so insertion order is deadline order.
+    const now = performance.now();
+    for (const ticket of this.#deadlines) {
+      if (ticket.deadline > now) break;
+      ticket.remove(refusal("queue_timeout"));
+    }
+  }
+
   #drain() {
+    this.#expire();
     while (this.#queues.size && this.#used < this.#limit) {
-      let session = this.#queues.keys().next().value;
-      if (this.#queues.size > 1 && session === this.#last) {
-        this.#rotate(session);
-        session = this.#queues.keys().next().value;
+      let session, deferred;
+      for (const key of this.#queues.keys()) {
+        if ((this.#active.get(key) ?? 0) >= this.#perSession) continue;
+        session = key;
+        if (session !== this.#last) break;
+        deferred = key;
       }
-      if ((this.#active.get(session) ?? 0) >= this.#perSession) {
-        session = undefined;
-        for (const key of this.#queues.keys()) {
-          if ((this.#active.get(key) ?? 0) < this.#perSession) {
-            session = key;
-            break;
-          }
-        }
-        if (session === undefined) return;
-      }
+      if (session === undefined) return;
+      if (deferred && deferred !== session) this.#rotate(deferred);
       const queue = this.#queues.get(session);
       const ticket = queue.values().next().value;
+      if (ticket.signal?.aborted) {
+        ticket.remove(ticket.signal.reason);
+        continue;
+      }
       if (ticket.deadline !== undefined && performance.now() >= ticket.deadline) {
         ticket.remove(refusal("queue_timeout"));
         continue;
@@ -107,11 +117,14 @@ export class Scheduler {
       const queue = this.#queues.get(session) ?? new Set();
       let timer;
       const detach = () => {
-        if (timer !== undefined) clearTimeout(timer);
+        if (timer !== undefined) {
+          clearTimeout(timer);
+          this.#deadlines.delete(ticket);
+        }
         signal?.removeEventListener("abort", cancel);
       };
       const ticket = {
-        weight,
+        weight, signal,
         deadline: undefined,
         grant() { detach(); resolve(); },
         remove: reason => {
@@ -139,6 +152,7 @@ export class Scheduler {
       }
       if (this.#waitTimeoutMs !== undefined) {
         ticket.deadline = performance.now() + this.#waitTimeoutMs;
+        this.#deadlines.add(ticket);
         const expire = () => {
           const remaining = ticket.deadline - performance.now();
           if (remaining > 0) {

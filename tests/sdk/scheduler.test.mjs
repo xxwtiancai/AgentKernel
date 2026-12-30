@@ -152,3 +152,68 @@ test("P48 limits are validated and callback errors return both capacity and the 
   assert.equal(await next, 2);
   assert.deepEqual(q.status(), { limit: 2, used: 0, running: 0, waiting: 0 });
 });
+
+test("P48 a full first lane cannot hide another eligible lane from rotation", async () => {
+  const q = new Scheduler(2, { perSession: 1 });
+  const a = gate(), b = gate(), c = gate(), started = [];
+  const first = q.run("A", () => a.promise);
+  const second = q.run("B", () => b.promise);
+  const backlog = [q.run("A", () => started.push("A")), q.run("B", () => started.push("B")),
+    q.run("C", () => { started.push("C"); return c.promise; })];
+  b.release();
+  await second;
+  assert.deepEqual(started, ["C"]);
+  c.release();
+  a.release();
+  await Promise.all([first, ...backlog]);
+});
+
+test("P48 waiting caps and resizing ignore an overdue ticket before its timer is serviced", async () => {
+  const q = new Scheduler(2, { maxWaiting: 1, waitTimeoutMs: 25 });
+  const barrier = gate();
+  const first = q.run("A", () => barrier.promise, { weight: 2 });
+  const expired = assert.rejects(q.run("B", () => assert.fail("overdue"), { weight: 2 }), { code: "queue_timeout" });
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+  const next = q.run("C", () => 9);
+  q.resize(1);
+  assert.equal(q.status().waiting, 1);
+  barrier.release();
+  assert.equal(await next, 9);
+  await Promise.all([expired, first]);
+});
+
+test("P48 an overdue heavy job alone does not prevent a shrink", async () => {
+  const q = new Scheduler(2, { waitTimeoutMs: 25 });
+  const hold = gate();
+  const first = q.run("A", () => hold.promise);
+  const expired = assert.rejects(q.run("B", () => 2, { weight: 2 }), { code: "queue_timeout" });
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+  q.resize(1);
+  hold.release();
+  await Promise.all([expired, first]);
+});
+
+test("aborting siblings never transiently grants a cancelled callback the last slot", async () => {
+  const q = new Scheduler(2);
+  const hold = gate(), controller = new AbortController();
+  const first = q.run("A", () => hold.promise);
+  const children = [2, 1].map(weight => assert.rejects(
+    q.run("B" + weight, () => assert.fail("cancelled"), { signal: controller.signal, weight }),
+    { name: "AbortError" }));
+  controller.abort();
+  assert.deepEqual(q.status(), { limit: 2, used: 1, running: 1, waiting: 0 });
+  const other = q.run("D", () => "ok");
+  assert.equal(q.status().running, 2);
+  hold.release();
+  await Promise.all([first, other, ...children]);
+});
+
+test("P48 rotate the previous winner behind all newly eligible tenants", async () => {
+  const q = new Scheduler(1, { perSession: 1 });
+  const hold = gate(), events = [];
+  const first = q.run("A", () => hold.promise);
+  const waiting = ["A", "B", "C", "D"].map(id => q.run(id, () => events.push(id)));
+  hold.release();
+  await Promise.all([first, ...waiting]);
+  assert.deepEqual(events, ["B", "C", "D", "A"]);
+});
