@@ -25,6 +25,12 @@ export function openChannel(directory, scope) {
   ) STRICT`);
   const inputs = db.prepare("SELECT * FROM review_inputs WHERE scope=? AND message=?");
   const pin = db.prepare("INSERT OR IGNORE INTO review_inputs VALUES (?, ?, ?, ?, ?, ?)");
+  db.exec(`CREATE TABLE IF NOT EXISTS review_transfers (
+    scope TEXT NOT NULL, task TEXT NOT NULL, epoch INTEGER NOT NULL,
+    owner TEXT NOT NULL, successor TEXT NOT NULL, PRIMARY KEY(scope, task, epoch)
+  ) STRICT`);
+  const permitted = db.prepare("SELECT owner, successor FROM review_transfers WHERE scope=? AND task=? AND epoch=?");
+  const grant = db.prepare("INSERT INTO review_transfers VALUES (?, ?, ?, ?, ?)");
   function artifact(id) {
     if (!/^ak2-[a-f0-9]{64}$/.test(id)) throw new Error("Missing review reference");
     const bytes = readFileSync(join(directory, id));
@@ -101,19 +107,98 @@ export function openChannel(directory, scope) {
   function collect(message, account) {
     return transaction(db, () => {
       const item = find.get(scope, message);
-      if (!item || item.owner !== account) throw new Error("Unavailable review");
+      if (!item) throw new Error("Unavailable review");
       const { caller, report } = JSON.parse(item.invocation);
       const state = store.read();
+      const attempt = state.graph.attempts.find(turn => turn.id === report.attempt);
+      const current = state.graph.tasks.find(task => task.id === attempt?.task);
+      if (caller.account !== item.owner || current?.owner !== account || current.current !== report.attempt) {
+        throw new Error("Unavailable review");
+      }
       const binding = state.instances.find(i => i.attempt === report.attempt && i.grant === report.grant);
       if (!binding || binding.instance !== caller.instance || state.generation !== caller.epoch) {
         throw new Error("Stale review");
       }
       const auth = reviewFacts(caller.agent, caller.agent, binding.instance);
+      auth.targets[account] = mailbox(account);
       return reports.report({ ...caller, artifact: artifact(message) }, report, auth).outcome;
     });
   }
 
-  return { store, reports, prepare, verify, submission, admit, receive, collect,
+  function allowHandoff(task, epoch, owner, successor) {
+    transaction(db, () => {
+      const row = store.read().graph.tasks.find(t => t.id === task);
+      if (!row || row.owner !== owner || row.epoch !== epoch || typeof successor !== "string" ||
+          !successor.trim() || successor === owner || successor === "@host") throw new Error("Invalid successor");
+      const prior = permitted.get(scope, task, epoch);
+      if (!prior) grant.run(scope, task, epoch, owner, successor);
+      else if (prior.successor !== successor || prior.owner !== owner) throw new Error("Conflicting successor");
+    });
+  }
+
+  function control(account, input) {
+    return transaction(db, () => {
+      const state = store.read();
+      const { op, epoch } = input;
+      const gate = op === "answer" ? state.gates.find(g => g.id === input.question && g.to === account) : null;
+      const row = state.graph.tasks.find(t => t.id === (gate?.task ?? input.task));
+      if (!row || (op === "answer" ? !gate : row.owner !== account)) throw new Error("Unavailable review");
+      let fact;
+      if (op === "answer") {
+        fact = { kind: "resolve", id: input.question, body: input.body };
+      } else if (op === "handoff") {
+        const transfer = permitted.get(scope, row.id, epoch);
+        if (transfer?.owner !== account) throw new Error("Unauthorized transfer");
+        fact = { kind: "handoff", task: row.id, epoch, to: transfer.successor };
+      } else if (op === "stop") {
+        fact = { kind: "stop", task: row.id, epoch };
+      } else throw new Error("Unknown control");
+      const id = JSON.stringify(["review", op, row.id, input.question ?? epoch]);
+      const turn = state.instances.find(t => t.attempt === row.current);
+      const auth = reviewFacts(account, row.target, turn?.instance ?? row.target);
+      return store.apply({ schema: 2, scope, actor: account, id, fact }, auth).outcome;
+    });
+  }
+
+  function mailbox(account) {
+    return { state: "idle", instance: account, caps: { routes: ["queue"], dedup: true, lookup: false, cancel: false } };
+  }
+
+  function recipient(account) {
+    const auth = reviewFacts("@host", account, account);
+    auth.targets[account] = mailbox(account);
+    return auth;
+  }
+
+  function next(account) {
+    const { graph } = store.read();
+    for (const action of graph.pending) {
+      const { intent } = action;
+      if (intent.kind !== "deliver" || intent.target !== account || intent.route !== "queue") continue;
+      const mail = graph.mail.find(m => m.id === intent.message);
+      if (mail?.kind !== "result" || mail.to !== account || mail.delivery !== "pending") continue;
+      if (action.state === "ready" && !store.claim(action.id, recipient(account))) return null;
+      if (action.state !== "ready" && action.state !== "inflight") return null;
+      return { id: nativeId(mail.id), task: mail.task, body: mail.body };
+    }
+    return null;
+  }
+
+  function ack(account, id) {
+    return transaction(db, () => {
+      const { graph } = store.read();
+      const mail = graph.mail.find(m => m.kind === "result" && m.to === account && nativeId(m.id) === id);
+      if (!mail) throw new Error("Unavailable notification");
+      if (mail.delivery === "accepted") return "duplicate";
+      const action = graph.pending.find(a => a.intent.kind === "deliver" && a.intent.target === account &&
+        a.intent.message === mail.id && a.state === "inflight");
+      if (!action) throw new Error("Unclaimed notification");
+      return store.apply({ schema: 2, scope, actor: "@host", id: JSON.stringify(["ack", account, id]),
+        fact: { kind: "receipt", action: action.id, evidence: "accepted" } }, recipient(account)).outcome;
+    });
+  }
+
+  return { store, reports, prepare, verify, submission, admit, receive, collect, allowHandoff, control, next, ack,
     close() { store.close(); db.close(); } };
 }
 
