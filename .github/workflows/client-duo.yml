@@ -1,0 +1,46 @@
+name: Persisted Pi and OpenCode capacity review
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/client-duo.yml'
+      - 'integrations/clients/duo/**'
+      - 'integrations/clients/install.sh'
+      - 'integrations/clients/meter.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: g5-client-duo
+  cancel-in-progress: false
+
+jobs:
+  client:
+    name: Review and revise a versioned allocation using two installed clients
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Check negative controls and run an installed SDK with a live client
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/out" "$RUNNER_TEMP/prepare"
+          env -i "PATH=$PATH" "HOME=$RUNNER_TEMP/prepare" GITHUB_ACTIONS=true CI=true RUNNER_OS=Linux \
+            "OUT=$RUNNER_TEMP/out" "RUNNER_TEMP=$RUNNER_TEMP" \
+            bash integrations/clients/duo/run.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: duo-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 14
