@@ -20,6 +20,7 @@ const archive = item => appendFileSync(join(dir, "traffic.jsonl"), JSON.stringif
 const ok = result => ({ result: legacy ? result : { ...result, resultType: "complete" } });
 const error = (code, message) => ({ error: { code, message } });
 const content = text => ({ content: [{ type: "text", text: String(text) }] });
+const unknown = { type: "example.org/ledger", text: "receipt" };
 const form = (message, type) => ({
   method: "elicitation/create",
   params: { mode: "form", message, requestedSchema: { type: "object",
@@ -57,10 +58,24 @@ function processRequest({ id, method, params }) {
     const tool = params.name;
     const amount = params.arguments.amounts.reduce((sum, n) => sum + n, 0);
     if (tool === "sum") return ok(content(amount));
+    if (tool === "attachments") {
+      const uri = "ledger://travel/total";
+      const text = String(amount);
+      return ok({ content: [
+        { type: "text", text },
+        { type: "resource_link", uri, name: "total" },
+        { type: "resource", resource: { uri, text } },
+        { type: "resource", resource: { uri, blob: Buffer.from(text).toString("base64") } },
+        { type: "image", mimeType: "image/png", data: "iVBORw0KGgo=" },
+        { type: "audio", mimeType: "audio/wav", data: "UklGRg==" },
+      ] });
+    }
+    if (tool === "invalid-block") return ok({ content: [...content(amount).content, params.arguments.block] });
     if (tool === "invalid") return ok({ isError: true, ...content("Invalid receipt") });
     if (tool === "instant") {
       post.run(id, amount, "travel");
       if (mode === "cut") process.exit(0);
+      if (mode === "unknown-block") return ok({ content: [unknown] });
       return ok(content(amount));
     }
     if (mode === "tag") return { result: { resultType: "other", ...content(amount) } };
@@ -70,7 +85,8 @@ function processRequest({ id, method, params }) {
     const task = { id: randomUUID(), tool, amount, status: "working", created: now, updated: now,
       questions: { amount: form("Confirm the total", "number"), city: form("Enter city", "string") } };
     save.run(task.id, JSON.stringify(task));
-    return { result: { resultType: "task", ...summary(task) } };
+    return { result: { resultType: "task", ...summary(task),
+      ...(mode === "unknown-block" && { result: { content: [unknown] } }) } };
   }
   const data = find.get(params.taskId);
   if (!data) return error(-32602, "Task not found");
@@ -115,7 +131,8 @@ function processRequest({ id, method, params }) {
   if (mode === "cut-get") process.exit(0);
   return ok({ ...summary(task),
     ...(task.status === "input_required" && { inputRequests: task.questions }),
-    ...(task.result && { result: task.result }), ...(task.error && { error: task.error }),
+    ...(task.result && { result: mode === "unknown-block" ? { ...task.result, content: [unknown] } : task.result }),
+    ...(task.error && { error: task.error }),
     ...(mode === "cross" && { taskId: randomUUID() }) });
 }
 

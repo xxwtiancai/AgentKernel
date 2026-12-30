@@ -205,6 +205,104 @@ test("M10.4 legacy initialization supports direct tools without inferring suppor
   assert.equal(count("notifications/initialized"), 1);
 });
 
+test("M10.5 direct replies with unknown content preserve the original operation after a real charge", timeout, async t => {
+  const { connect, count, traffic } = setup(t);
+  const first = await connect("unknown-block");
+  const request = job("rail", "instant");
+  await assert.rejects(first.client.call(request), { code: "protocol" });
+  first.child.kill();
+  await first.exit;
+  first.db.close();
+  const { client } = await connect();
+  const receipt = await client.call(request);
+  assert.equal(receipt.kind, "unknown");
+  assert.equal(receipt.requestId, traffic().find(f => f.in?.method === "tools/call").in.id);
+  assert.equal((await client.readResource("ledger://travel/total")).contents[0].text, "49");
+  assert.equal(count("tools/call"), 1);
+});
+
+test("M10.5 unknown content in a completed task leaves its ID available to poll after reconnect", timeout, async t => {
+  const { connect, count } = setup(t);
+  const first = await connect("unknown-block");
+  const request = job("rail", "late");
+  const ticket = await first.client.call(request);
+  assert.equal(ticket.detailed, false);
+  assert.equal("result" in ticket.task, false);
+  await assert.rejects(first.client.get("rail"), { code: "protocol" });
+  first.child.kill();
+  await first.exit;
+  first.db.close();
+  const { client } = await connect();
+  assert.deepEqual(await client.call(request), ticket);
+  const receipt = await client.get("rail");
+  assert.equal(receipt.task.taskId, ticket.task.taskId);
+  assert.equal(receipt.task.status, "completed");
+  assert.equal(receipt.task.result.content[0].text, "travel:49");
+  assert.equal((await client.readResource("ledger://travel/total")).contents[0].text, "49");
+  assert.equal(count("tools/call"), 1);
+  assert.equal(count("tasks/get"), 2);
+});
+
+test("M10.5 upgrading an old receipt cannot turn an unsupported block into a trusted result", timeout, async t => {
+  const { connect, count } = setup(t);
+  const first = await connect();
+  const request = job("old-direct", "instant");
+  const direct = await first.client.call(request);
+  const deferred = job("old-task", "late");
+  await first.client.call(deferred);
+  const terminal = await first.client.get(deferred.operation);
+  first.child.kill();
+  await first.exit;
+  // The previous decoder accepted these two stored results.
+  first.db.exec(`
+    UPDATE agentkernel_mcp SET state = json_set(state, '$.receipt.result.content[0].type', 'vendor')
+      WHERE json_extract(state, '$.receipt.kind') = 'result';
+    UPDATE agentkernel_mcp SET state = json_set(state, '$.receipt.task.result.content[0].type', 'vendor')
+      WHERE json_extract(state, '$.receipt.kind') = 'task';
+  `);
+  first.db.close();
+  const { client } = await connect();
+  const unknown = await client.call(request);
+  assert.equal(unknown.kind, "unknown");
+  assert.equal(unknown.requestId, direct.requestId);
+  assert.equal("result" in unknown, false);
+  const handle = await client.call(deferred);
+  assert.equal(handle.detailed, false);
+  assert.equal("result" in handle.task, false);
+  const current = await client.get(deferred.operation);
+  assert.equal(current.task.taskId, terminal.task.taskId);
+  assert.equal(current.task.result.content[0].text, "travel:49");
+  assert.equal(count("tools/call"), 2);
+  assert.equal(count("tasks/get"), 2);
+  assert.equal((await client.readResource("ledger://travel/total")).contents[0].text, "98");
+});
+
+test("M10.5 both MCP versions check every block and preserve supported attachments", timeout, async t => {
+  const { connect } = setup(t);
+  const uri = "ledger://travel/total";
+  const invalid = [
+    { type: "other", text: "extra" }, { type: "text", text: 49 },
+    { type: "image", data: "MQ==" }, { type: "audio", mimeType: "audio/wav", data: "!" },
+    { type: "resource_link", uri }, { type: "resource_link", name: "total" },
+    { type: "resource", resource: { uri, text: "49", blob: "NDk=" } },
+    { type: "resource", resource: { uri, blob: 49 } },
+  ];
+  for (const mode of ["modern", "legacy"]) {
+    const { client } = await connect(mode);
+    const result = await client.call(job(mode, "attachments"));
+    assert.equal(result.kind, "result");
+    assert.deepEqual(result.result.content.map(block => block.type),
+      ["text", "resource_link", "resource", "resource", "image", "audio"]);
+    assert.equal(result.result.content[3].resource.blob, "NDk=");
+    for (const [number, block] of invalid.entries()) {
+      const request = job(mode + number, "invalid-block");
+      request.arguments.block = block;
+      await assert.rejects(client.call(request), { code: "protocol" });
+      assert.equal((await client.call(request)).kind, "unknown");
+    }
+  }
+});
+
 test("M10.5 reject wrong versions, opaque result variants, crossed task identities and unnegotiated tasks", timeout, async t => {
   const { connect } = setup(t);
   await assert.rejects(connect("version"), { code: "unsupported" });

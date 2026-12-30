@@ -50,10 +50,8 @@ function observe(value, state) {
     if (taskId !== previous.task.taskId || createdAt !== previous.task.createdAt ||
         Date.parse(lastUpdatedAt) < Date.parse(previous.task.lastUpdatedAt) ||
         (terminal.has(previous.task.status) && previous.task.status !== status)) throw fault("protocol");
-    if (status === "completed") {
-      object(rest.result);
-      toolResult(rest.result);
-    } else if (status === "failed") rpcError(rest.error);
+    if (status === "completed") toolResult(rest.result);
+    else if (status === "failed") rpcError(rest.error);
     else if (status === "input_required") {
       const pending = rest.inputRequests;
       object(pending);
@@ -76,10 +74,34 @@ function observe(value, state) {
     }
     if (("error" in rest) !== (status === "failed") || ("result" in rest) !== (status === "completed") ||
         ("inputRequests" in rest) !== (status === "input_required")) throw fault("protocol");
+  } else {
+    delete rest.result;
+    delete rest.error;
+    delete rest.inputRequests;
   }
   state.after = Date.now() + pollIntervalMs;
   const task = { taskId, status, createdAt, lastUpdatedAt, ttlMs, pollIntervalMs, ...rest };
   return /** @type {Handle} */ ({ ...previous, kind: "task", detailed, task });
+}
+
+/** Recheck results written by older decoders without authorizing another call.
+ * @param {McpReceipt} receipt @returns {McpReceipt} */
+function storedReceipt(receipt) {
+  try {
+    if (receipt.kind === "result" || receipt.kind === "tool_error") toolResult(receipt.result);
+    if (receipt.kind === "task" && receipt.detailed && receipt.task.status === "completed") {
+      toolResult(receipt.task.result);
+    }
+    return receipt;
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "protocol")) throw error;
+    if (receipt.kind === "task" && receipt.detailed && receipt.task.status === "completed") {
+      const { result, ...task } = receipt.task;
+      return { ...receipt, detailed: false, task };
+    }
+    const { operation, context, message, requestId, version } = receipt;
+    return { kind: "unknown", operation, context, message, requestId, version };
+  }
 }
 
 /** @param {McpAnswer} answer */
@@ -177,7 +199,9 @@ export async function connectMcp(db, channel, { identity: binding, authorize, ti
     const entry = load.get(key);
     if (!entry || entry.issuer !== issuer || typeof entry.state !== "string" ||
         (request && entry.request !== request)) throw fault("conflict");
-    return { key, previous: entry.state, state: JSON.parse(entry.state) };
+    const state = JSON.parse(entry.state);
+    state.receipt = storedReceipt(state.receipt);
+    return { key, previous: entry.state, state };
   }
   /** @param {Entry} entry @param {McpReceipt} receipt */
   function save(entry, receipt) {

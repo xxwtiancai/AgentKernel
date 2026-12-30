@@ -8,6 +8,7 @@ import { id } from "../core/graph.js";
 import { canonical } from "../core/wire.js";
 import { decideWithLate, readLate } from "./late.js";
 import { checkJournal, checkWatermark, compatible, installHistory, installSnapshots } from "./migration.js";
+import { operationWrite } from "./operations.js";
 import { transaction } from "./transaction.js";
 export { transaction };
 export { openProjection } from "./projection.js";
@@ -19,6 +20,8 @@ export { openFlows } from "./flows.js";
 export { openTriggers } from "./triggers.js";
 export { openBoard } from "./board.js";
 export { openContext } from "./context.js";
+export { openCheckpoints } from "./checkpoints.js";
+export { openOperations } from "./operations.js";
 export { openForks } from "./forks.js";
 export { openRemoteInbox } from "./remote.js";
 
@@ -179,7 +182,7 @@ function writerHead(db, scope, watermark, current) {
 }
 
 /** @param {string | Connection} source @param {string} scope @param {SQLiteOptions} [options]
- * @returns {DomainStore} */
+ * @returns {DomainStore & { [operationWrite]: <T>(write: () => T) => T }} */
 export function openStore(source, scope, options) {
   const pool = options?.pool === undefined ? undefined : { ...options.pool };
   if (pool) {
@@ -297,7 +300,7 @@ export function openStore(source, scope, options) {
         reason: "unknown", next: "reconcile" }));
   }
 
-  return { read, apply, claim, recover, history, unresolved, close };
+  return { read, apply, claim, recover, history, unresolved, close, [operationWrite]: commit };
 }
 
 /** @param {string} path @returns {Storage} */

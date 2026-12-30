@@ -26,6 +26,10 @@ The application supplies `db`, `child`, `identity` and `authorize`. The tool nam
 
 ## Results and control
 
+Both [2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/schema#contentblock) and [2025-11-25](https://modelcontextprotocol.io/specification/2025-11-25/schema#contentblock) define five tool content types. The adapter accepts text, images, audio, resource links, and embedded resources. It checks the required fields and decodes base64 data for validation. It neither fetches links nor interprets media. This profile accepts object-valued `structuredContent`.
+
+An unknown content type or malformed block rejects the whole reply with `code: "protocol"`. An identical direct call then returns `kind: "unknown"` with the original request ID. For a rejected task result, poll the existing task again. The same rules apply when an older database contains an unsupported result. Neither recovery path sends another `tools/call`.
+
 - `capabilities()` returns the negotiated version and flags. Refresh a modern connection with `discover()` before using a changed configuration. Refresh invalidates the old snapshot first. On disconnect, reconnect with the original application identity and database.
 - `call(request)` persists the operation and initial JSON-RPC ID before sending. An identical replay reads the stored receipt. A changed payload under the same scoped operation ID fails. Store the database under the same access controls as tool inputs and outputs.
 - A receipt identifies the original context, message, operation, protocol and JSON-RPC request. `kind: "result"` and `kind: "tool_error"` are direct responses. `kind: "unknown"` means the tool call has no usable receipt. Reconcile those effects at the application before attempting any new operation.

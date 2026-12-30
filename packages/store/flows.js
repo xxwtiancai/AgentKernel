@@ -1,5 +1,5 @@
 /** @import { Connection } from "../agentkernel/sqlite.js" */
-/** @import { FlowActor, FlowAddress, FlowDefinition, FlowFields, FlowReport, FlowSnapshot, FlowStart, FlowStep, FlowStore } from "../agentkernel/flows.js" */
+/** @import { FlowActor, FlowAddress, FlowDefinition, FlowFields, FlowOptions, FlowReport, FlowSnapshot, FlowStart, FlowStep, FlowStore, FlowTicket } from "../agentkernel/flows.js" */
 import { canonical } from "../core/wire.js";
 import { id, uniqueIds } from "../core/graph.js";
 import { resolveTransition } from "../core/routing.js";
@@ -10,12 +10,14 @@ import { transaction } from "./transaction.js";
 /** @typedef {{ start: FlowStart, status: FlowSnapshot["status"], reason?: string, outputs: FlowSnapshot["outputs"],
  *    visits: Record<string, number>, active: Work[], committed: Work[] }} Run */
 
-/** @param {FlowFields | undefined} schema @param {unknown} value */
-function checkFields(schema, value) {
+/** @param {FlowFields | undefined} schema @param {unknown} value @param {boolean} [partial] */
+export function checkFields(schema, value, partial = false) {
   if (!schema) return;
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError("Expected structured data");
   for (const [key, type] of Object.entries(schema)) {
-    if (!Object.hasOwn(value, key) || typeof Reflect.get(value, key) !== type) throw new TypeError("Invalid field " + key);
+    if (Object.hasOwn(value, key) ? typeof Reflect.get(value, key) !== type : !partial) {
+      throw new TypeError("Invalid field " + key);
+    }
   }
 }
 
@@ -128,13 +130,20 @@ function advance(run, spec, scope) {
   }
 }
 
-/** @param {Connection} db @param {string} scope
- * @param {import("../agentkernel/flows.js").FlowOptions} [options] @returns {FlowStore} */
-export function openFlows(db, scope, options = {}) {
+/** @param {Connection} db @param {string} scope @param {FlowOptions} [options] @returns {FlowStore} */
+export function openFlows(db, scope, options) {
+  return openFlowDriver(db, scope, options).flows;
+}
+
+/** @param {Connection} db @param {string} scope @param {FlowOptions} [options] */
+export function openFlowDriver(db, scope, options = {}) {
   id(scope);
   checkJournal(db);
   db.exec(`CREATE TABLE IF NOT EXISTS agentkernel_flows (key TEXT PRIMARY KEY, definition TEXT NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS agentkernel_flow_runs (key TEXT PRIMARY KEY, data TEXT NOT NULL) STRICT;
+    CREATE TABLE IF NOT EXISTS agentkernel_flow_checkpoints (
+      ticket TEXT PRIMARY KEY, plan TEXT NOT NULL, journal TEXT NOT NULL, revision INTEGER NOT NULL
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS agentkernel_flow_positions (
       scope TEXT PRIMARY KEY, generation INTEGER NOT NULL, revision INTEGER NOT NULL
     ) STRICT;`);
@@ -164,7 +173,7 @@ export function openFlows(db, scope, options = {}) {
     position(true);
   });
   const advancePosition = db.prepare("UPDATE agentkernel_flow_positions SET revision=revision+1 WHERE scope=? AND generation=?");
-  function bump() {
+  function increment() {
     if (Number(advancePosition.run(access, generation).changes) !== 1) throw new Error("Workflow authority changed");
   }
   const definition = db.prepare("SELECT definition FROM agentkernel_flows WHERE key=?");
@@ -172,8 +181,14 @@ export function openFlows(db, scope, options = {}) {
   const runs = db.prepare("SELECT data FROM agentkernel_flow_runs WHERE key=?");
   const create = db.prepare("INSERT INTO agentkernel_flow_runs VALUES (?,?)");
   const update = db.prepare("UPDATE agentkernel_flow_runs SET data=? WHERE key=?");
+  const checkpoint = db.prepare("SELECT plan FROM agentkernel_flow_checkpoints WHERE ticket=?");
 
-  /** @param {FlowStart} start @returns {FlowDefinition} */
+  /** @param {Work} entry @param {string} [plan] */
+  function checkOwner({ step, key }, plan) {
+    if (checkpoint.get(canonical({ step, key }))?.plan !== plan) throw new Error("Checkpoint owns workflow claim");
+  }
+
+  /** @param {Pick<FlowStart, "workflow" | "version">} start @returns {FlowDefinition} */
   function lookup({ workflow, version }) {
     const value = definition.get(canonical([scope, workflow, version]))?.definition;
     if (typeof value !== "string") throw new Error("Unknown workflow version");
@@ -188,12 +203,13 @@ export function openFlows(db, scope, options = {}) {
   }
   /** @param {Run} run */
   function save(run) {
-    bump();
+    increment();
     if (Number(update.run(canonical(run), canonical([scope, run.start.id])).changes) !== 1) {
       throw new Error("Lost workflow run");
     }
   }
-  return {
+  /** @type {FlowStore} */
+  const flows = {
     watermark: () => position(),
     define(definitionInput) {
       const encoded = canonical(definitionInput);
@@ -205,7 +221,7 @@ export function openFlows(db, scope, options = {}) {
         const previous = definition.get(key);
         if (previous && previous.definition !== encoded) throw new Error("Workflow version conflict");
         if (previous) return "duplicate";
-        bump();
+        increment();
         insert.run(key, encoded);
         return "applied";
       });
@@ -225,7 +241,7 @@ export function openFlows(db, scope, options = {}) {
         /** @type {Run} */
         const run = { start: input, status: "active", outputs: {}, visits: {}, active: [], committed: [] };
         enter(run, scope, spec.states[spec.initial]);
-        bump();
+        increment();
         create.run(key, canonical(run));
         return "applied";
       });
@@ -273,7 +289,10 @@ export function openFlows(db, scope, options = {}) {
         }
         if (evidence === "unknown") return "held";
         if (evidence !== "not-started") throw new Error("Unsupported workflow evidence");
+        checkOwner(entry);
         if (verifyNonexecution?.(structuredClone(ticket)) !== true) throw new Error("Unverified workflow nonexecution");
+        // The host callback can attach a checkpoint in this transaction.
+        checkOwner(entry);
         delete entry.key;
         delete entry.claimant;
         save(run);
@@ -281,29 +300,7 @@ export function openFlows(db, scope, options = {}) {
       });
     },
     complete(ticket, report, actor) {
-      const encoded = canonical(report);
-      const { step, key } = ticket;
-      id(key);
-      return transaction(db, () => {
-        const run = load(step.run);
-        const spec = lookup(run.start);
-        const entry = [...run.active, ...run.committed].find(work => work.key === key);
-        if (!entry || canonical(entry.step) !== canonical(step)) throw new Error("Unknown workflow claim");
-        const state = spec.states[step.state];
-        if (authorize(state, actor) !== entry.claimant) throw new Error("Workflow worker changed");
-        if (entry.report) {
-          if (canonical(entry.report) !== encoded) throw new Error("Conflicting workflow report");
-          return "duplicate";
-        }
-        if (run.status !== "active") throw new Error("Closed workflow run");
-        resolveTransition(spec.states, step.state, report.ending, run.visits);
-        if (report.ending.engineResult === undefined) checkFields(state.resultFields, report.output);
-        if (report.redo && (state.items || report.ending.engineResult !== undefined)) throw new Error("Invalid rework");
-        entry.report = report;
-        advance(run, spec, scope);
-        save(run);
-        return "applied";
-      });
+      return settle(ticket, report, actor);
     },
     cancel(key, reason) {
       id(reason);
@@ -316,6 +313,47 @@ export function openFlows(db, scope, options = {}) {
         save(run);
         return "applied";
       });
+    },
+  };
+
+  /** @param {FlowTicket} ticket @param {FlowReport} report @param {FlowActor} actor
+   * @param {string} [plan] @returns {"applied" | "duplicate"} */
+  function settle(ticket, report, actor, plan) {
+    const encoded = canonical(report);
+    const { step, key } = ticket;
+    id(key);
+    return transaction(db, () => {
+      const run = load(step.run);
+      const spec = lookup(run.start);
+      const entry = [...run.active, ...run.committed].find(work => work.key === key);
+      if (!entry || canonical(entry.step) !== canonical(step)) throw new Error("Unknown workflow claim");
+      const state = spec.states[step.state];
+      if (authorize(state, actor) !== entry.claimant) throw new Error("Workflow worker changed");
+      if (entry.report) {
+        if (canonical(entry.report) !== encoded) throw new Error("Conflicting workflow report");
+        return "duplicate";
+      }
+      if (run.status !== "active") throw new Error("Closed workflow run");
+      resolveTransition(spec.states, step.state, report.ending, run.visits);
+      if (report.ending.engineResult === undefined) checkFields(state.resultFields, report.output);
+      if (report.redo && (state.items || report.ending.engineResult !== undefined)) throw new Error("Invalid rework");
+      checkOwner(entry, plan);
+      entry.report = report;
+      advance(run, spec, scope);
+      save(run);
+      return "applied";
+    });
+  }
+
+  /** @param {FlowAddress} step */
+  function resultFields(step) {
+    return lookup(step).states[step.state].resultFields;
+  }
+  return {
+    flows, settle, resultFields,
+    bump() {
+      position();
+      increment();
     },
   };
 }

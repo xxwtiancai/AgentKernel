@@ -1,6 +1,5 @@
 /** @import { McpStdio, McpToolResult, McpResourceResult } from "../agentkernel/mcp.js" */
 import { canonical } from "../core/wire.js";
-import { id } from "../core/graph.js";
 
 /** @param {string | number} code @param {string} [detail] */
 export function fault(code, detail = String(code)) {
@@ -25,8 +24,31 @@ export function complete(value) {
   if (value.resultType !== undefined && value.resultType !== "complete") throw fault("protocol");
 }
 
-/** @param {Record<string, unknown>} value @returns {McpToolResult} */
+/** @param {unknown} data */
+function binary(data) {
+  if (typeof data !== "string") throw fault("protocol");
+  try { atob(data); } catch { throw fault("protocol"); }
+}
+
+/** @param {Record<string, unknown>} entry */
+function resource(entry) {
+  if (typeof entry.uri !== "string" || !entry.uri.trim() ||
+      (entry.mimeType !== undefined && typeof entry.mimeType !== "string")) throw fault("protocol");
+}
+
+/** @param {unknown} entry */
+function resourceContents(entry) {
+  object(entry);
+  resource(entry);
+  if ("blob" in entry) {
+    if ("text" in entry) throw fault("protocol");
+    binary(entry.blob);
+  } else if (typeof entry.text !== "string") throw fault("protocol");
+}
+
+/** @param {unknown} value @returns {McpToolResult} */
 export function toolResult(value) {
+  object(value);
   complete(value);
   if (!Array.isArray(value.content) || (value.isError !== undefined && typeof value.isError !== "boolean")) {
     throw fault("protocol");
@@ -34,8 +56,25 @@ export function toolResult(value) {
   if (value.structuredContent !== undefined) object(value.structuredContent);
   for (const block of value.content) {
     object(block);
-    id(block.type);
-    if (block.type === "text" && typeof block.text !== "string") throw fault("protocol");
+    switch (block.type) {
+      case "text":
+        if (typeof block.text !== "string") throw fault("protocol");
+        break;
+      case "image":
+      case "audio":
+        if (typeof block.mimeType !== "string" || !block.mimeType.trim()) throw fault("protocol");
+        binary(block.data);
+        break;
+      case "resource_link":
+        resource(block);
+        if (typeof block.name !== "string") throw fault("protocol");
+        break;
+      case "resource":
+        resourceContents(block.resource);
+        break;
+      default:
+        throw fault("protocol");
+    }
   }
   return /** @type {McpToolResult} */ (/** @type {unknown} */ (value));
 }
@@ -44,12 +83,7 @@ export function toolResult(value) {
 export function resourceResult(value) {
   complete(value);
   if (!Array.isArray(value.contents)) throw fault("protocol");
-  for (const entry of value.contents) {
-    object(entry);
-    id(entry.uri);
-    if ((typeof entry.text === "string") === (typeof entry.blob === "string") ||
-        (entry.mimeType !== undefined && typeof entry.mimeType !== "string")) throw fault("protocol");
-  }
+  for (const entry of value.contents) resourceContents(entry);
   return /** @type {McpResourceResult} */ (/** @type {unknown} */ (value));
 }
 
