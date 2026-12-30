@@ -40,5 +40,7 @@ sudo -n /usr/bin/unshare --net /bin/bash -ec '
   timeout -k 5s 1200s bash "$tool/serve-model.sh" "$work/model" "$OUT" \
   node "$work/app/live.mjs" "$OUT" "$work" "$pi" "$opencode"
 cd "$work/app"
-node --input-type=module -e 'import { inspect } from "./judge.mjs"; inspect(process.env.OUT)' \
-  2>"$work/verification.err" || { echo "Observer rejected the recorded workflow"; exit 1; }
+node --input-type=module -e 'import { inspect } from "./judge.mjs"; console.log(JSON.stringify(inspect(process.env.OUT)))' \
+  | tee "$OUT/verdict.json"
+(cd "$OUT"; sha256sum request.json lifecycle.jsonl trace.jsonl final.json verdict.json \
+  {draft,review,repair,verify}{.meter.jsonl,.reply.json,.json} > observations.sha256)

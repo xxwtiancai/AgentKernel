@@ -16,7 +16,7 @@ function example() {
   const request = { project, original: { capacity: 16, occupied: 3 }, current: { capacity: 9, occupied: 4 } };
   const draft = { slots: 13, project }, review = { maximum: 5, decision: "reject" };
   const repair = { project, slots: 5 }, verify = { decision: "accept", maximum: 5 };
-  const files = { "request.json": json(request), "draft.json": lines([draft]), "repair.json": lines([repair]) };
+  const files = { "draft.json": lines([draft]), "repair.json": lines([repair]) };
   const turns = [
     ["draft", "pi", [request.original], draft],
     ["review", "opencode", [request.current, draft], review],
@@ -80,6 +80,12 @@ test("F18 the observer reads both policies in emitted key order and both JSON re
 test("F18 reject incorrect or unlinked decisions even if metered input and output still match", t => {
   for (const mutate of [
     s => { s.request.current = s.request.original; },
+    s => {
+      // Every byte and link agrees, but the rejected review computed the wrong available capacity.
+      const old = json(s.request.current);
+      s.request.current.occupied++;
+      for (const turn of s.trace.slice(1)) turn.prompt = turn.prompt.replace(old, json(s.request.current));
+    },
     s => { s.trace[3].client = "pi"; },
     s => { s.trace[1].pid = s.trace[0].pid; },
     s => { s.trace[3].session = s.trace[1].session; },
@@ -116,6 +122,8 @@ test("F18 detect detached, missing and additional model evidence", t => {
     files => { files["verify.json"] = files["review.json"]; },
     files => { delete files["repair.reply.json"]; },
     files => { files["draft.meter.jsonl"] = files["review.meter.jsonl"]; },
+    files => { files["repair.meter.jsonl"] = files["repair.meter.jsonl"].replace(/"output":"[a-f0-9]+"/u,
+      '"output":"' + hash("altered") + '"'); },
     files => { files["extra.meter.jsonl"] = files["review.meter.jsonl"]; },
     files => { files["verify.meter.jsonl"] += files["verify.meter.jsonl"]; },
     files => { delete files["repair.meter.jsonl"]; },

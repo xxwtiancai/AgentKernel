@@ -1,0 +1,7 @@
+# Capacity policy review with two CLI clients
+
+The [hosted workflow](../../../.github/workflows/client-duo.yml) runs the installed SQLite, team and CLI entry points against Pi 1.12.0 and OpenCode 2.7.0. Each is installed separately from the [existing verified pins](../install.sh). All model traffic stays inside the private network namespace with the same local Ollama and Qwen3 4B model used in the [single-turn checks](../README.md).
+
+Pi drafts a JSON policy from the first set of counters. Capacity usage changes before review. OpenCode receives the actual policy file and the new counters, and its verdict chooses the next step. A rejection returns the saved version and review to Pi. The final reviewer receives the corrected bytes. Each stage has an independently launched CLI, a fresh working directory, one metered request, and a durable flow claim. Replaying the command and the result must not invoke either client again. The coordinator reopens the database between all stages.
+
+Inspect `controls.tap` before reading the observations. The observer compares the four sets of prompt and reply bytes, CLI exits, independent usage counts, exact artifact digests and the available capacity recomputed from the original counters. An early acceptance, incorrect correction or unresolved outcome fails this test. The proposal stays a data file. No generated code is executed and no allocation is deployed. Automated review does not authorize a human-only action.
