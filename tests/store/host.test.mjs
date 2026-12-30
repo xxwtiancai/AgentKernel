@@ -375,7 +375,11 @@ test("F02 a stopped attempt keeps its report key across reopen and cannot settle
   for (const task of ["drop", "keep"]) apply(db, submit(task));
   const starts = db.apply(tick("start-both"), facts(host, { capacity: 2 })).actions;
   assert.deepEqual(starts.map(a => a.intent.task), ["drop", "keep"]);
-  const [drop, keep] = starts.map(a => f.accept(db, a));
+  const [drop, keep] = starts.map(action => {
+    assert.equal(db.claim(action.id, facts(host, { capacity: 2 })).state, "inflight");
+    assert.equal(apply(db, receipt(action, "accepted")).outcome, "applied");
+    return action.intent;
+  });
   apply(db, event("stop-first", "A", { kind: "stop", task: "drop", epoch: 0 }));
   const late = report(drop, "archived");
   assert.equal(apply(db, late).outcome, "stale");
@@ -393,4 +397,36 @@ test("F02 a stopped attempt keeps its report key across reopen and cannot settle
     assert.deepEqual(reader.history(facts()).map(entry => entry.event), [late]);
   }
   assert.equal(apply(reader, report(keep, "accepted")).outcome, "applied");
+});
+
+test("R07 a scheduled retry survives two store restarts and can start only once when due", t => {
+  const f = fixture(t);
+  let store = f.open();
+  apply(store, submit("T"));
+  const first = f.accept(store, apply(store, tick("initial")).actions[0]);
+  const failure = report(first, "quota");
+  failure.fact.outcome = "failed";
+  assert.equal(apply(store, failure).outcome, "applied");
+  apply(store, release(first));
+  const retry = event("retry", "A", { kind: "retry", task: "T", epoch: 0, notBeforeMs: 100 });
+  assert.equal(apply(store, retry).outcome, "applied");
+  assert.equal(apply(store, retry).outcome, "duplicate");
+  assert.equal(apply(store, { ...retry, fact: { ...retry.fact, notBeforeMs: 5 } }).outcome, "conflict");
+  for (const nowMs of [60, 70]) {
+    store = f.reopen(store);
+    assert.equal(store.recover(facts(host, { nowMs })).graph.attempts.length, 1);
+    const check = store.apply(tick("early-" + nowMs), facts(host, { nowMs }));
+    assert.deepEqual(check.actions, []);
+    assert.equal(check.next.graph.attempts.length, 1);
+  }
+  assert.deepEqual(store.apply(tick("no-capacity"), facts(host, { nowMs: 100, capacity: 0 })).actions, []);
+  const due = facts(host, { nowMs: 100 });
+  const [start] = store.apply(tick("due"), due).actions;
+  assert.equal(start.intent.task, "T");
+  assert.notEqual(start.intent.attempt, first.attempt);
+  assert.deepEqual(store.apply(tick("again"), due).actions, []);
+  assert.equal(store.claim(start.id, { ...due, nowMs: 99 }), undefined);
+  assert.equal(store.claim(start.id, due).state, "inflight");
+  assert.equal(store.claim(start.id, due), undefined);
+  assert.equal(store.read().graph.attempts.length, 2);
 });
