@@ -1,3 +1,5 @@
+export * from "./batch.js"
+
 export interface Workspace {
   readonly id: string
   readonly instance: string

@@ -8,6 +8,7 @@ import { id } from "../core/graph.js";
 import { canonical } from "../core/wire.js";
 import { transaction } from "../store/transaction.js";
 import { branch, digest, git, oid, refuse, revision } from "./git.js";
+export { openPublicationBatch } from "./batch.js";
 
 /** @typedef {{ item: Workspace; owner: string; stamp: string; setup: boolean; link?: string;
  * phase: "allocated" | "initializing" | "ready" | "closing" | "closed";
