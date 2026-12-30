@@ -1,0 +1,58 @@
+name: Installed workbench and responsive review
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - 'packages/workbench/**'
+      - 'packages/agentkernel/workbench.d.ts'
+      - 'examples/console/**'
+      - 'tests/workbench/**'
+      - '.github/workflows/workbench.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Install the archive and check local permissions, replay and recovery
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/evidence"
+          mkdir "$out" "$RUNNER_TEMP/console"
+          npm pack --silent --ignore-scripts --pack-destination "$out"
+          (cd "$out"; sha256sum *.tgz > SHA256SUMS)
+          cp examples/console/* tests/workbench/browser.mjs "$RUNNER_TEMP/console/"
+          cd "$RUNNER_TEMP/console"
+          printf '%s\n' '{"type":"module","private":true}' > package.json
+          npm install --offline --ignore-scripts --no-fund --no-audit --no-save "$out"/*.tgz
+          node --test --test-timeout=20000 service.test.mjs | tee "$out/service.tap"
+      - name: Compare two concurrent devices and real browser observations
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/console"
+          export OUT="$RUNNER_TEMP/evidence"
+          google-chrome --version > "$OUT/browser.txt"
+          timeout -k 6s 110s node browser.mjs
+      - name: Check the browser module
+        if: always()
+        run: |
+          npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext \
+            --allowJs --checkJs packages/workbench/index.js
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: workbench-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: warn
+          retention-days: 14
