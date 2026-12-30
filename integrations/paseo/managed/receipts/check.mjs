@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-function check(row, managed) {
+function check(row, mode) {
+  const pending = mode === "native-pending";
+  const managed = mode === "managed";
   assert.deepEqual(row.hold, {
     held: ["keep-a", "cancel", "keep-b"], promoted: ["keep-a", "keep-b"],
     effects: [["keep-a", "keep-b"]], edit: "already_dispatching", queued: 0,
   });
   assert.deepEqual(row.loss, {
-    failure: "injected receipt failure", saved: 0, queued: 0,
-    attempts: managed ? 1 : 2, effects: managed ? 1 : 2,
-    state: managed ? "uncertain" : "native-resubmission",
-    afterEvidence: managed ? "active" : null, workCompleted: false,
+    failure: "injected receipt failure", saved: pending ? 1 : 0, queued: 0,
+    attempts: managed || pending ? 1 : 2, effects: managed || pending ? 1 : 2,
+    state: managed ? "uncertain" : pending ? "pending" : "completed",
+    afterEvidence: managed ? "active" : pending ? "completed" : null, workCompleted: false,
   });
   assert.deepEqual(row.expiry, { retained: ["at-limit", "pending"], pruned: 1 });
   assert.deepEqual(row.admission, { queuedBefore: 1, effectsBefore: 0, effectsAfter: 1, queuedAfter: 0 });
@@ -19,7 +21,7 @@ function check(row, managed) {
 }
 
 const read = file => JSON.parse(readFileSync(file, "utf8"));
-const [baseline, candidate] = process.argv.slice(2);
+const [baseline, fixed, candidate] = process.argv.slice(2);
 if (!baseline) {
   const valid = {
     hold: { held: ["keep-a", "cancel", "keep-b"], promoted: ["keep-a", "keep-b"],
@@ -31,7 +33,7 @@ if (!baseline) {
     intent: { queuedBefore: 0, effectsBefore: 0, effectsAfter: 1, queuedAfter: 0 },
     elapsedNs: 1, maxRSSKiB: 1,
   };
-  check(valid, true);
+  check(valid, "managed");
   const mutations = [
     v => v.hold.effects[0].push("cancel"), v => v.hold.effects[0].reverse(),
     v => { v.hold.edit = "withdrawn"; }, v => { v.loss.effects++; }, v => { v.loss.effects--; },
@@ -42,11 +44,13 @@ if (!baseline) {
   for (const corrupt of mutations) {
     const record = structuredClone(valid);
     corrupt(record);
-    assert.throws(() => check(record, true), assert.AssertionError);
+    assert.throws(() => check(record, "managed"), assert.AssertionError);
   }
   console.log(JSON.stringify({ rejected: mutations.length, equivalent: true }));
 } else {
-  check(read(baseline), false);
-  if (candidate) check(read(candidate), true);
-  console.log(JSON.stringify({ native: true, managed: Boolean(candidate), endpoint: "local document writer" }));
+  check(read(baseline), "native");
+  if (fixed) check(read(fixed), "native-pending");
+  if (candidate) check(read(candidate), "managed");
+  console.log(JSON.stringify({ native: true, pending: Boolean(fixed),
+    managed: Boolean(candidate), endpoint: "local document writer" }));
 }

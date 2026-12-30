@@ -53,9 +53,17 @@ at the queue boundary. No provider or model is contacted.
   writes, validates stale-proof rejection and checks completed and pending
   receipt retention at the 14-day cutoff.
 
-The native run is an A0 counterexample for this failure injection. It does
-not establish a same-capability A1 cost, platform-wide reliability or
-takeover. This slice does not verify the daemon's user authorization,
+The unmodified queue with a resubmitting caller is A0. A second caller
+uses Paseo's existing `MessageReceipts.send` and its `beforeDispatch`
+callback to persist a pending record immediately before the local write.
+For this injected failure the completed receipt is lost, but the native
+pending record should block a duplicate. The native caller verifies the
+receiver's record and completes the existing receipt before retrying.
+This A1 control applies to the receipt-loss case only. A successful
+recovery in both corrected paths supports parity for that case.
+
+This slice does not establish overall A1 cost, platform-wide reliability
+or takeover. It does not verify the daemon's user authorization,
 automatic reactivation on a new prompt, successful model calls, complex
 batches, real editing clients, or the complete seven-point host matrix.
 Those remain separate obligations. The time files cover both child

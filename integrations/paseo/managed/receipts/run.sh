@@ -7,7 +7,7 @@ revision=45e16b0b7e6ab5f51d3eb2784b25d0cab395990c
 [[ $(git -C "$HOST_SRC" rev-parse HEAD) == "$revision" ]]
 [[ $(node --version) == v24.16.0 ]]
 work=$(mktemp -d "$RUNNER_TEMP/receipts.XXXXXXXX")
-mkdir -p "$work"/{host,home,native,managed} "$OUT"
+mkdir -p "$work"/{host,home,native,native-pending,managed} "$OUT"
 git -C "$HOST_SRC" archive "$revision" | tar x -C "$work/host"
 cd "$work/host"
 {
@@ -56,7 +56,9 @@ JS
 }
 trial native
 node "$here/check.mjs" "$OUT/native-restart.json"
-sha256sum "$OUT/native-restart.json" "$KERNEL_TGZ" >> "$OUT/inputs.txt"
+trial native-pending
+node "$here/check.mjs" "$OUT/native-restart.json" "$OUT/native-pending-restart.json"
+sha256sum "$OUT/native-restart.json" "$OUT/native-pending-restart.json" "$KERNEL_TGZ" >> "$OUT/inputs.txt"
 mkdir -p "$work/consumer"
 (
   cd "$work/consumer"
@@ -66,4 +68,5 @@ mkdir -p "$work/consumer"
 mkdir -p node_modules
 ln -s "$work/consumer/node_modules/agentkernel-scheduler" node_modules/agentkernel-scheduler
 trial managed
-node "$here/check.mjs" "$OUT/native-restart.json" "$OUT/managed-restart.json" | tee "$OUT/verdict.json"
+node "$here/check.mjs" "$OUT/native-restart.json" "$OUT/native-pending-restart.json" \
+  "$OUT/managed-restart.json" | tee "$OUT/verdict.json"

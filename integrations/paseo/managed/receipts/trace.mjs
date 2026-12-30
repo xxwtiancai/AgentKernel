@@ -16,7 +16,7 @@ import { RECEIPT_RETENTION_MS } from "./src/server/receipt-lifecycle.ts";
 import { bindReceipts, nativeId } from "./bridge.mjs";
 
 const [mode, phase, dir] = process.argv.slice(2);
-assert.ok(["native", "managed"].includes(mode));
+assert.ok(["native", "native-pending", "managed"].includes(mode));
 assert.ok(["save", "restart"].includes(phase));
 const kernel = mode === "managed" ? await import("agentkernel-scheduler/sqlite") : null;
 const start = process.hrtime.bigint();
@@ -72,8 +72,17 @@ async function open(name) {
       const granted = managed ? bridge.admit(request) : request.admit();
       if (!granted) throw new Error("Dispatch fenced");
       const input = { recipientId, accountId: caller.account.id, messageIds, text: prompt, instance: "worker-1" };
-      const started = run(process.execPath, ["./receiver.mjs", log, JSON.stringify(input)],
+      const write = () => run(process.execPath, ["./receiver.mjs", log, JSON.stringify(input)],
         { timeout: 5_000 }).then(() => undefined);
+      const started = mode === "native-pending" && name === "loss"
+        ? receipts.send({
+          agentId: recipientId, messageId: messageIds[0], request: { prompt },
+          async send(beforeDispatch) {
+            await beforeDispatch();
+            await write();
+            return "queued";
+          },
+        }) : write();
       return { disposition: "turn_started", started };
     },
     onDelivered: item => bridge && item.id.startsWith("ak2-")
@@ -107,7 +116,7 @@ async function open(name) {
     database.close();
     work?.close();
   }
-  return { database, store, delivery, work, bridge, submit, dispatch, enqueue, enqueueWork, errors, edits, flush, close,
+  return { database, store, receipts, delivery, work, bridge, submit, dispatch, enqueue, enqueueWork, errors, edits, flush, close,
     stop: () => signals.emit("stop", recipient), received: () => read(log), calls: () => read(calls) };
 }
 
@@ -208,9 +217,23 @@ async function loss() {
       f.work.recover(facts());
       assert.equal(f.work.unresolved(facts()).length, 1);
     }
-    await f.enqueueWork(id);
+    const pending = mode === "native-pending";
+    if (pending) await assert.rejects(f.enqueueWork(id), /agent_request_outcome_unknown/);
+    else await f.enqueueWork(id);
     await f.flush();
-    const state = kernel ? f.work.read().graph.tasks[0].status : "native-resubmission";
+    const state = kernel ? f.work.read().graph.tasks[0].status :
+      f.database.read(sql => sql.get("SELECT state FROM message_receipts").state);
+    let afterEvidence = null;
+    if (pending) {
+      const [proof] = f.received();
+      assert.deepEqual([proof.recipientId, proof.instance, proof.accountId, proof.messageIds, proof.text],
+        [recipient, "worker-1", owner, [id], "review this patch"]);
+      await f.receipts.complete({ agentId: recipient, messageId: id,
+        fingerprint: fingerprintRequest({ prompt: proof.text }) });
+      afterEvidence = f.database.read(sql => sql.get("SELECT state FROM message_receipts").state);
+      await f.enqueueWork(id);
+      await f.flush();
+    }
     if (kernel) {
       const [proof] = f.received();
       const original = { ...proof, messageId: proof.messageIds[0] };
@@ -219,7 +242,7 @@ async function loss() {
       assert.deepEqual(f.work.unresolved(facts()), []);
     }
     return { ...lost, state, attempts: f.calls().length, effects: f.received().length,
-      afterEvidence: kernel ? f.work.read().graph.tasks[0].status : null,
+      afterEvidence: kernel ? f.work.read().graph.tasks[0].status : afterEvidence,
       workCompleted: kernel ? f.work.read().graph.tasks[0].result !== undefined : false };
   } finally {
     await f.close();
