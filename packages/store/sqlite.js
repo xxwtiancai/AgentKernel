@@ -17,6 +17,7 @@ export { openAllocator } from "./allocation.js";
 export { openBudget } from "./budget.js";
 export { openFlows } from "./flows.js";
 export { openTriggers } from "./triggers.js";
+export { openBoard } from "./board.js";
 
 /** @param {string | Connection} source @param {string} scope @param {"host" | "team"} mode
  * @param {SQLiteOptions["pool"]} [pool] @param {SQLiteOptions["watermark"]} [watermark]
