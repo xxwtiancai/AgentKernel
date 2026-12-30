@@ -9,6 +9,7 @@ const root = import.meta.url;
 const pages = new Map([
   ["/", ["text/html", new URL("./index.html", root)]],
   ["/console.js", ["text/javascript", new URL("./console.js", root)]],
+  ["/page.css", ["text/css", new URL("./page.css", root)]],
   ["/workbench.js", ["text/javascript", ui]],
   ["/styles.css", ["text/css", new URL("./styles.css", ui)]],
 ]);

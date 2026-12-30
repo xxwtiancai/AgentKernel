@@ -84,18 +84,27 @@ pre span { display:block; padding:0 16px; white-space:pre-wrap; overflow-wrap:an
   .section-title { min-height:54px; padding:11px 16px }
 }
 @media(max-width:550px) {
-  .title,.connected,.progress { display:none }
+  .title { display:none }
+  .sync { gap:8px; font-size:12px }
   nav { height:60px }
   .brand { gap:9px }
-  header { padding:22px 0 18px }
+  header { padding:21px 0 18px; display:block }
+  .progress { display:flex; align-items:center; margin-top:10px; gap:12px; font-size:12px }
+  progress { flex:1; width:auto; margin:0 }
   h1 { letter-spacing:-1.4px }
   .task { gap:10px; padding:12px }
   .status { font-size:11px }
   .description strong { font-size:14px }
   .content { padding:16px }
   .heading { font-size:22px }
-  .actions { padding:14px 16px }
-  .actions button { padding:9px 11px; font-size:13px }
+  .actions { display:grid; grid-template-columns:1fr 1fr; padding:14px 16px }
+  .actions button { padding:10px 4px; font-size:13px }
   .tabs button { padding:6px 11px }
   .revision { font-size:12px }
+}
+@media(max-width:360px) {
+  .brand strong { font-size:16px }
+  .sync { gap:4px; font-size:11px }
+  .task { flex-wrap:wrap }
+  .description { flex-basis:55% }
 }
