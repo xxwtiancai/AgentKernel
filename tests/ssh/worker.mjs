@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { constants, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { openRemoteInbox } from "agentkernel-scheduler/sqlite";
 import { serveSshRequest } from "agentkernel-scheduler/ssh";
@@ -24,8 +24,12 @@ for await (const bytes of process.stdin) {
 const packet = new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(data));
 const name = JSON.parse(packet).operation.task;
 assert.ok(scenarios.includes(name));
-const record = (event, details) => appendFileSync("/work/effects.jsonl",
-  JSON.stringify({ event, name, pid: process.pid, uid: process.getuid(), ...details }) + "\n", { flush: true });
+// Keep writes on authorized paths. The jail has no procfs for descriptor lookup.
+const sync = constants.O_WRONLY | constants.O_CREAT | constants.O_SYNC;
+const create = { flag: sync | constants.O_EXCL, mode: 0o600 };
+const append = { flag: sync | constants.O_APPEND, mode: 0o600 };
+const record = (event, details) => writeFileSync("/work/effects.jsonl",
+  JSON.stringify({ event, name, pid: process.pid, uid: process.getuid(), ...details }) + "\n", append);
 const generation = existsSync("/work/" + name + ".committed") ? 2 : 1;
 const auth = authority(operation(name), generation);
 const db = new DatabaseSync("/work/receipts.sqlite");
@@ -55,7 +59,7 @@ function summarize(input, task) {
     const { count, sum } = totals.get(status);
     return [status, count, sum].join("\t") + "\n";
   }).join(""));
-  writeFileSync("/work/" + name + ".tsv", output, { flag: "wx", flush: true });
+  writeFileSync("/work/" + name + ".tsv", output.toString("utf8"), create);
   record("write", { task, digest: hash(output) });
   return output;
 }
@@ -74,7 +78,7 @@ if (reply) {
   const { observation, digest } = JSON.parse(reply);
   assert.equal(observation.kind, "report");
   if (generation === 1) {
-    writeFileSync("/work/" + name + ".committed", observation.remoteTask, { flag: "wx", flush: true });
+    writeFileSync("/work/" + name + ".committed", observation.remoteTask, create);
     record("committed", { task: observation.remoteTask, digest });
     if (name !== "normal") process.kill(process.pid, "SIGKILL");
   }
