@@ -1,0 +1,8 @@
+{
+  "owner": "billing",
+  "backend": "warehouse",
+  "task": "invoice-358",
+  "attempt": "pick-1",
+  "items": [{"units": 4, "cents": 275}, {"units": 3, "cents": 150}],
+  "currency": "EUR"
+}

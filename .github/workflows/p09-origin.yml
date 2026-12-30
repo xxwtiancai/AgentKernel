@@ -1,0 +1,66 @@
+name: P09 external suite observations and independent single-slot baseline
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/p09-origin.yml'
+      - 'tests/cost/b6/p09/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  external:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          path: observer
+          sparse-checkout: |
+            tests/cost/b6/p09/external.sh
+            tests/cost/b6/p09/external.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: coder/xum
+          ref: 07f3daad4adea779d4f2a57cd8beccf6bc5917c3
+          path: external
+          persist-credentials: false
+      - name: Read results from the unmodified host test command
+        working-directory: observer
+        run: |
+          env -i PATH=/usr/bin:/bin "HOME=$RUNNER_TEMP" CI=true GITHUB_ACTIONS=true RUNNER_OS=Linux \
+            "RUNNER_TEMP=$RUNNER_TEMP" "HOST_SRC=$GITHUB_WORKSPACE/external" \
+            /bin/bash tests/cost/b6/p09/external.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: p09-external-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/p09-external/
+          if-no-files-found: warn
+          retention-days: 14
+
+  independent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Check negative controls and exercise the independent order contract
+        run: bash tests/cost/b6/p09/run.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: p09-independent-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/p09-independent/
+          if-no-files-found: error
+          retention-days: 14
