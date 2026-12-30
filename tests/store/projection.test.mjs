@@ -166,3 +166,30 @@ test("F03 rollback, a stale sync and a failed checkpoint never leave half a proj
   assert.equal(recovered.frames.length, 1);
   assert.equal(recovered.view.counts.tasks, 1);
 });
+
+test("M18 diagnostics do not consume mail, answer gates or reconcile an uncertain grant", t => {
+  const f = fixture(t);
+  f.submit("work");
+  f.submit("review");
+  f.apply("gate", { kind: "gate", id: "question", task: "review", epoch: 0, to: "reader" }, "user");
+  f.apply("message", { kind: "post", mail: {
+    kind: "note", id: "memo", from: "user", to: "reader", body: "private note",
+  } }, "user");
+  const initial = f.projection.sync(f.mark());
+  assert.equal(initial.view.counts.openGates, 1);
+  assert.equal(initial.view.counts.pendingMail, 1);
+  const [start] = f.apply("run", { kind: "tick" }).actions;
+  assert.equal(f.store.claim(start.id, facts()).state, "inflight");
+  const recovered = f.store.recover(facts());
+  const result = f.reopen(true).replay(f.mark());
+  assert.equal(result.kind, "replay");
+  assert.equal(result.view.counts.unknown, 1);
+  assert.equal(result.view.counts.uncertain, 1);
+  assert.equal(result.view.counts.grants, 1);
+  assert.equal(result.view.counts.openGates, 1);
+  assert.equal(result.view.counts.pendingMail, 1);
+  assert.doesNotMatch(JSON.stringify(result), /private note|private prompt|reader|question/);
+  assert.deepEqual(f.store.read(), recovered);
+  assert.deepEqual(f.projection.sync(f.mark()), result);
+  assert.deepEqual(f.store.read(), recovered);
+});

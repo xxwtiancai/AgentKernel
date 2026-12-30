@@ -8,6 +8,7 @@ import { canonical } from "../core/wire.js";
 import { decideWithLate, readLate } from "./late.js";
 import { transaction } from "./transaction.js";
 export { transaction };
+export { openProjection } from "./projection.js";
 
 /** @param {string | Connection} source @param {string} scope @param {"host" | "team"} mode
  * @param {SQLiteOptions["pool"]} [pool] */

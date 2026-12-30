@@ -1,6 +1,7 @@
 import type { Action } from "./coordination.js"
 import type { Domain, DomainDecision, DomainEvent, Facts } from "./domain.js"
 import type { TeamStorage } from "./agents.js"
+export * from "./projection.js"
 
 export interface Connection {
   readonly isTransaction: boolean
