@@ -12,6 +12,9 @@ import { WebSocket } from "ws";
 const [, , mode, workspace, output, observer] = process.argv;
 const home = process.env.HOME;
 const schedules = join(home, "schedules");
+const counted = ["control", "native", "shadow"].includes(mode);
+const positive = mode === "control";
+const probe = join(home, "ak-events.jsonl");
 const observe = mode === "shadow" ? (await import(pathToFileURL(observer))).observe : null;
 const commands = [];
 const states = [];
@@ -38,6 +41,7 @@ function storedSchedule() {
 const worker = fork(resolve("src/server/daemon-worker.ts"), [], {
   execArgv: ["--import", "tsx"], silent: true,
   env: {
+    ...(counted && { AK_TRIAL: mode, AK_PROBE_FILE: probe, AK_SCHEDULE_ID: storedSchedule().id }),
     PATH: process.env.PATH, HOME: home, USERPROFILE: home, PASEO_HOME: home, CI: "true",
     PASEO_LISTEN: "127.0.0.1:0", PASEO_RELAY_ENABLED: "false",
     PASEO_WEB_UI_ENABLED: "false", PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
@@ -80,7 +84,10 @@ try {
     const schedule = response.schedule;
     if (!id) id = schedule.id;
     assert.equal(schedule.id, id);
-    assert.equal(schedule.lastRunAt, null);
+    if (positive) {
+      assert.ok(schedule.lastRunAt);
+      issued = schedule.runs.length;
+    } else assert.equal(schedule.lastRunAt, null);
     if (schedule.nextRunAt !== null) {
       assert.ok(Date.parse(schedule.nextRunAt) > Date.now() + 86_400_000);
     }
@@ -101,7 +108,8 @@ try {
     await call("Pause", { id });
   } else {
     id = storedSchedule().id;
-    for (const command of ["Inspect", "Resume", "Pause", "Pause"]) await call(command, { id });
+    const actions = positive ? ["RunOnce"] : ["Inspect", "Resume", "Pause", "Pause"];
+    for (const command of actions) await call(command, { id });
   }
   await client.close();
   worker.send({ type: "paseo:graceful-shutdown", reason: "test_shutdown" });
@@ -117,9 +125,24 @@ const saved = storedSchedule();
 assert.equal(saved.id, id);
 assert.equal(saved.status, "paused");
 assert.equal(saved.nextRunAt, null);
-assert.equal(saved.lastRunAt, null);
 assert.equal(saved.maxRuns, 1);
-assert.deepEqual(saved.runs, []);
+if (positive) {
+  assert.equal(saved.runs.length, 1);
+  assert.equal(saved.runs[0].status, "failed");
+  assert.equal(saved.runs[0].error, "PA09 execution blocked");
+} else {
+  assert.equal(saved.lastRunAt, null);
+  assert.deepEqual(saved.runs, []);
+}
+const hits = counted ? readFileSync(probe, "utf8").trim().split("\n").map(line => {
+  const hit = JSON.parse(line);
+  assert.equal(hit.scheduleId, saved.id);
+  if (["runId", "runner", "createAgent", "runAgent"].includes(hit.event)) {
+    assert.ok(hit.runId);
+    assert.equal(hit.runId, saved.runs[0]?.id);
+  }
+  return hit.event;
+}) : null;
 const db = new DatabaseSync(join(home, "paseo.db"), { readOnly: true });
 const counts = db.prepare(`SELECT
   (SELECT count(*) FROM agent_message_queue_items) AS mailbox,
@@ -130,6 +153,6 @@ const { updatedAt, pausedAt, ...stable } = saved;
 const identity = createHash("sha256").update(JSON.stringify(stable)).digest("hex");
 const stored = { schedules: 1, count: saved.runs.length, paused: !!pausedAt, ...counts };
 writeFileSync(output, JSON.stringify({
-  facts: { commands, states, armed, issued, stored }, advice, identity, elapsedNs,
+  facts: { commands, states, armed, issued, stored }, advice, hits, identity, elapsedNs,
   maxRSSKiB: process.resourceUsage().maxRSS, sqlite: process.versions.sqlite,
 }) + "\n", { flag: "wx" });
