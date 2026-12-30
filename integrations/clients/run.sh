@@ -64,12 +64,22 @@ left=$((810 - SECONDS))
 timeout -k 5s "${left}s" bash "$tool/prepare-model.sh" "$work/model" "$OUT"
 isolated /usr/bin/time -o "$OUT/run.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
   timeout -k 5s 1200s bash "$tool/serve-model.sh" "$work/model" "$OUT" \
-  node "$work/app/review.mjs" "$CLIENT" "$binary" "$OUT" "$work/project"
-jq -e --arg client "$CLIENT" --slurpfile log "$OUT/chat.jsonl" '
+  bash -ec '
+    status=0
+    for sample in prior fresh; do
+      mkdir -p "$3/$sample" "$4/$sample/project" "$4/$sample/home"
+      HOME="$4/$sample/home" node "$4/app/review.mjs" "$1" "$2" "$3/$sample" "$4/$sample/project" "$sample" || status=1
+    done
+    exit "$status"
+  ' _ "$CLIENT" "$binary" "$OUT" "$work"
+for sample in prior fresh; do
+jq -e --arg client "$CLIENT" --arg sample "$sample" --slurpfile log "$OUT/$sample/chat.jsonl" '
+  .sample == $sample and
   .ok and .phase == "complete" and .name == $client and .task == .replayed and .requests == 1 and
   .inputTokens > 0 and .outputTokens > 0 and .inputTokens + .outputTokens <= 32768 and
   .reply == (.queue | map(select(.ready)) | min_by(.order) | .name) and
   ($log | map(.event)) == ["request","response"] and
   .prompt == $log[0].input and .replyHash == $log[1].output and
   .inputTokens == $log[1].inputTokens and .outputTokens == $log[1].outputTokens and
-  ($client != "pi" or (.system != null and .system == $log[0].system))' "$OUT/observation.json"
+  ($client != "pi" or (.system != null and .system == $log[0].system))' "$OUT/$sample/observation.json"
+done

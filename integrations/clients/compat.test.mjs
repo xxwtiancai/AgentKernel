@@ -80,7 +80,7 @@ test("OpenCode keeps one step and only its pinned last-step notice may follow th
   assert.equal(config.agents.reviewer.steps, 1);
   assert.equal(config.providers.ollama.settings.baseURL, "");
   assert.equal(config.providers["ak-local"].settings.baseURL, baseURL);
-  assert.equal(config.providers["ak-local"].settings.apiKey, false);
+  assert.equal(config.providers["ak-local"].settings.apiKey, "ollama");
   assert.equal(config.model, "ak-local/" + model);
   assert.equal(config.providers["ak-local"].models[model].limit.context, 32768);
   assert.throws(() => openCodeConfig("https://example.com/v1"));

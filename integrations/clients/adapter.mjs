@@ -103,7 +103,7 @@ export function openCodeConfig(url) {
       ollama: { settings: { baseURL: "" } },
       "ak-local": {
         package: "@opencode/ai/providers/openai-compatible", name: "Metered local inference",
-        settings: { baseURL: url, apiKey: false, transport: "http", encoding: "none" },
+        settings: { baseURL: url, apiKey: "ollama", transport: "http", encoding: "none" },
         models: { [model]: {
           name: model, capabilities: { tools: false, reasoning: { supported: false } },
           limit: { context: 32768, input: 30720, output: 1024 },

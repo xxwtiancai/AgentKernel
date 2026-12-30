@@ -7,16 +7,20 @@ import { cliSession, judge } from "./adapter.mjs";
 import { hash, meter, model } from "./meter.mjs";
 
 assert.equal(process.env.GITHUB_ACTIONS, "true");
-const [, , name, binary, out, cwd] = process.argv;
-const id = randomInt(100, 900);
+const [, , name, binary, out, cwd, sample] = process.argv;
+assert.ok(["prior", "fresh"].includes(sample));
+const id = sample === "prior" ? 386 : randomInt(100, 900);
 const queue = [{ name: "Alpha", ready: false, order: id - 10 },
-  { name: "Beta", ready: true, order: id + randomInt(1, 9) },
+  { name: "Beta", ready: true, order: id + (sample === "prior" ? 8 : randomInt(1, 9)) },
   { name: "Gamma", ready: true, order: id }];
-if (randomInt(2)) [queue[1].order, queue[2].order] = [queue[2].order, queue[1].order];
-const prompt = "Which ready job has the smallest order number? Skip jobs where ready is false. " +
-  "Return only the job name with no punctuation.\n" + JSON.stringify(queue);
+if (sample === "fresh" && randomInt(2)) [queue[1].order, queue[2].order] = [queue[2].order, queue[1].order];
+const prompt = [
+  "Remove every job with ready=false. Compare the order numbers of ALL remaining jobs.",
+  "Pick the minimum number, regardless of the row order. Return only the corresponding name.",
+  ...queue.map(job => "order=" + job.order + " ready=" + job.ready + " name=" + job.name),
+].join("\n");
 const expected = queue.filter(r => r.ready).sort((a, b) => a.order - b.order)[0].name;
-const report = { name, model, queue, prompt: hash(prompt), phase: "start", ok: false };
+const report = { name, model, queue, sample, prompt: hash(prompt), phase: "start", ok: false };
 const observe = update => {
   Object.assign(report, update);
   writeFileSync(join(out, "observation.json"), JSON.stringify(report) + "\n", { flush: true, mode: 0o600 });
@@ -54,7 +58,7 @@ try {
   assert.equal(journal[1].response, hash(evidence.id));
   assert.ok(report.pid > 0 && report.attempt && report.permit && report.code === 0 && !report.signal);
   assert.equal(result.system, evidence.system);
-  observe({ phase: "model_answer" });
+  observe({ phase: "model_answer", reply: queue.some(r => r.name === result.text.trim()) ? result.text.trim() : "other" });
   judge(result, evidence, expected);
   observe({ phase: "complete", ok: true, reply: result.text.trim(), replayed: repeated.id, requests: 1,
     inputTokens: evidence.inputTokens, outputTokens: evidence.outputTokens });
