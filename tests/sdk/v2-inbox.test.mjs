@@ -62,6 +62,9 @@ test("M04.3 preview and search share a stable page without disclosing unauthoriz
   assert.equal("body" in first.items[0], false);
   assert.deepEqual(ids(f.page({ after: first.next })), ["two", "three"]);
   assert.equal(f.page({ view: "all", after: first.next }).kind, "unknown");
+  for (const changed of [{ namespace: "mobile" }, { policy: "new-limits" }]) {
+    assert.equal(f.page({ after: first.next }, f.facts("B", changed)).reason, "stale");
+  }
   assert.equal(f.page({ bodies: true }).reason, "authority");
   const auth = f.facts("B", { bodyIds: ["one", "others", "three"] });
   assert.deepEqual(f.page({ bodies: true, contains: "private" }, auth).items.map(i => i.body),
@@ -83,7 +86,8 @@ test("M04.5 revoked, stale and forged readers cannot inspect protected message b
   const trap = () => { throw new Error("unexpected body access"); };
   for (const m of state.graph.mail) Object.defineProperty(m, "body", { get: trap });
   assert.deepEqual(ids(readInbox(state, f.query(), caller)), ["one"]);
-  for (const changes of [{ authorized: false }, { generation: 2 }, { memberGeneration: 2 },
+  for (const changes of [{ authorized: false }, { namespace: "" }, { policy: undefined }, { targets: undefined },
+    { generation: 2 }, { memberGeneration: 2 },
     { instance: "stale" }, { principal: "C" }, { roster: undefined }, { nowMs: 40 },
     { roster: { ...caller.roster, revision: 1 } }, { targets: { B: { instance: "other" } } }]) {
     assert.equal(readInbox(state, request, { ...caller, ...changes }).kind, "unknown");

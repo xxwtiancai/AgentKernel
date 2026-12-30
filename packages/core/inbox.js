@@ -14,6 +14,8 @@ function reader(state, facts) {
   const roster = facts?.roster;
   const scope = state.graph.scope;
   if (!roster || state.rosterRevision === undefined || facts.authorized !== true || facts.capability ||
+      !facts.targets || !Number.isSafeInteger(roster.revision) || !Number.isSafeInteger(roster.updatedAtMs) ||
+      typeof facts.policy !== "string" || !facts.policy.trim() || typeof facts.namespace !== "string" || !facts.namespace.trim() ||
       facts.generation !== state.generation || (facts.mode !== "L2" && facts.mode !== "L3") ||
       !Number.isSafeInteger(facts.nowMs) || facts.nowMs < roster.updatedAtMs ||
       roster.scope !== scope || roster.revision < state.rosterRevision) return;
@@ -55,10 +57,11 @@ export function readInbox(state, query, facts) {
       !Number.isSafeInteger(limit) || limit < 1 || typeof bodies !== "boolean" ||
       (contains !== undefined && (!bodies || typeof contains !== "string" || !contains.length))) return invalid;
   if (bodies && !Array.isArray(facts.bodyIds)) return denied;
-  const prefix = canonical([facts.generation, facts.policy, facts.roster?.revision, view, bodies, contains ?? null]) + ":";
+  const prefix = canonical([facts.generation, facts.namespace, facts.policy, facts.roster?.revision,
+    view, bodies, contains ?? null]) + ":";
   if (after !== undefined && (typeof after !== "string" || !after.startsWith(prefix))) return stale;
 
-  const allowed = new Set(facts.bodyIds);
+  const allowed = new Set(bodies ? facts.bodyIds : undefined);
   const marks = new Map(state.inbox?.filter(r => matches(r, identity)).map(r => [r.message, r]));
   const messages = addressed(state, identity, facts);
   const byId = new Map(messages.map(m => [m.id, m]));
@@ -89,8 +92,8 @@ export function readInbox(state, query, facts) {
       ...(mark?.quarantinedAtMs === undefined ? {} : { quarantinedAtMs: mark.quarantinedAtMs }),
       ...(bodies ? { body: mail.body } : {}) };
   });
-  return { kind: "page", revision, items, ...(selected.hasMore
-    ? { hasMore: true, next: prefix + selected.next } : { hasMore: false }) };
+  return selected.hasMore ? { kind: "page", revision, items, hasMore: true, next: prefix + selected.next }
+    : { kind: "page", revision, items, hasMore: false };
 }
 
 /** @param {Domain} state @param {DomainEvent} event @param {Facts} facts
@@ -108,6 +111,7 @@ export function updateInbox(state, event, facts) {
   const marks = new Map(previous.filter(r => matches(r, recipient)).map(r => [r.message, r]));
   let changed = false;
   for (const message of messages) {
+    /** @type {InboxReceipt} */
     const mark = marks.get(message) ?? { message, recipient };
     if (operation === "restore") {
       if (mark.quarantinedAtMs === undefined) continue;
