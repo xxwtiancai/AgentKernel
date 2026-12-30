@@ -40,3 +40,5 @@ ts	phase	decision	why	evidence	result
 2026-12-30T17:13:34Z	G2a	核对原生工具目录与后代审批边界	终端操作和可见性不能授权具名人工审批	https://github.com/xxwtiancai/AgentKernel/actions/runs/52799540918	29666c4 真实策略与数据库模块通过，身份输入仍为合成
 2026-12-30T17:16:00Z	G2a	验证同一会话内缺输入号、合批、跨轮和工具编号错配	正文回退不能用来证明来源	https://github.com/xxwtiancai/AgentKernel/actions/runs/52800323416	7fd2aaf 缺少 Codex 工具绑定实现
 2026-12-30T17:17:29Z	G2a	只接受一份实际接收输入和同轮工具调用，封存载荷摘要	不同账号或新旧轮次不会因同文而串单	https://github.com/xxwtiancai/AgentKernel/actions/runs/52800525353	1b60e6e 八项 E2 通过，真实提供方正例仍待核对
+2026-12-30T17:20:59Z	G2a	检验原生客户端是否自己保留调用方消息号	输入可达和离线终态分开检查	https://github.com/xxwtiancai/AgentKernel/actions/runs/52800897626	未改宿主已有入队、turn/start 应答和原始输入，clientId 为空，离线终态超时
+2026-12-30T17:24:01Z	G2a	复核离线终态是否会在 30 秒内返回	若仅缺网络重试设置，关闭重试后应有明确失败记录	https://github.com/xxwtiancai/AgentKernel/actions/runs/52801433294	设置关闭重试仍无终态。两次都在原对照提前停止，尚无转发组结果

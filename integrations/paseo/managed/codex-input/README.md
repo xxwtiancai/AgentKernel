@@ -5,8 +5,9 @@ The [HP15 workflow](../../../../.github/workflows/paseo-input.yml) compares
 with a [one-line host patch](forward.patch). Each trial uses a fresh home,
 a real daemon, a managed workspace, one Codex 0.180.0 session and one queued
 message. The network namespace has only loopback. The client has no model
-credentials or remote endpoint access. Both sides connect to an unused
-loopback port with request and stream retries disabled. An offline provider failure is
+credentials or remote endpoint access. The loopback listener counts the
+request and refuses it with HTTP 403. It never forwards the request or
+returns any inference content. An offline provider failure is
 required. The test never records a model result.
 
 The host normally forwards the first message ID in a dispatch batch to

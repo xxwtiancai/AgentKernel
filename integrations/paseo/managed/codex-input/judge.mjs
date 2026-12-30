@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 function verify(row, forwarded) {
+  assert.equal(row.denied, 1);
   const { messageId, agentId, batch, wire, reply, input, terminal } = row;
   assert.match(messageId, /^ak2-[0-9a-f]{64}$/);
   assert.equal(row.receipt, messageId);
@@ -33,7 +34,7 @@ const paths = process.argv.slice(2);
 if (paths.length === 0) {
   const key = "ak2-" + "a".repeat(64);
   const expected = {
-    agentId: "A", messageId: key, receipt: key,
+    agentId: "A", messageId: key, receipt: key, denied: 1,
     batch: [{ agent: "A", ids: [key] }],
     wire: [{ pid: 1, agent: "A", rpc: 1, thread: "T", client: key }],
     reply: [{ pid: 1, rpc: 1, turn: "U", error: false }],
@@ -42,6 +43,7 @@ if (paths.length === 0) {
   };
   verify(expected, true);
   const faults = [
+    r => { r.denied = 0; },
     r => r.batch[0].ids.push("other"),
     r => { r.receipt = "other"; },
     r => { r.wire[0].client = null; },

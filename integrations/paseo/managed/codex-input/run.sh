@@ -48,7 +48,7 @@ trial() {
 model_provider = "offline"
 [model_providers.offline]
 name = "Offline input check"
-base_url = "http://127.0.0.1:1/v1"
+base_url = "http://127.0.0.1:11435/v1"
 wire_api = "responses"
 requires_openai_auth = false
 request_max_retries = 0
@@ -62,10 +62,12 @@ TOML
     timeout --kill-after=10s 160s node ak-input.mjs "$OUT/$side.json" "$here/../receipts/bridge.mjs"
 }
 
-trial native
-node "$here/judge.mjs" "$OUT/native.json"
+failure=0
+trial native || failure=1
+node "$here/judge.mjs" "$OUT/native.json" || failure=1
 sha256sum "$OUT/native.json" >> "$OUT/inputs.txt"
 (cd "$work/source" && git apply --check "$here/forward.patch" && git apply "$here/forward.patch")
 sha256sum src/server/agent/providers/codex-app-server-agent.ts >> "$OUT/inputs.txt"
-trial forwarded
+trial forwarded || failure=1
 node "$here/judge.mjs" "$OUT/native.json" "$OUT/forwarded.json" | tee "$OUT/verdict.json"
+exit "$failure"

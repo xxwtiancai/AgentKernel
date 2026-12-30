@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { fork } from "node:child_process";
+import { createServer } from "node:http";
 import { once } from "node:events";
 import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -13,7 +14,14 @@ const home = process.env.HOME;
 const agentId = "11111111-1111-4111-8111-111111111111";
 const { nativeId } = await import(pathToFileURL(bridge));
 const messageId = nativeId("workspace/input/1");
-const evidence = { agentId, messageId, batch: [], wire: [], reply: [], input: [], terminal: [] };
+const evidence = { agentId, messageId, batch: [], wire: [], reply: [], input: [], terminal: [], denied: 0 };
+const deny = createServer((request, response) => {
+  if (request.method === "POST" && request.url === "/v1/responses") evidence.denied++;
+  request.resume();
+  response.writeHead(403).end();
+});
+deny.listen(11435, "127.0.0.1");
+await once(deny, "listening");
 const start = process.hrtime.bigint();
 const worker = fork(resolve("src/server/daemon-worker.ts"), [], {
   execArgv: ["--import", "tsx"], silent: true,
@@ -81,6 +89,8 @@ try {
   worker.send({ type: "paseo:graceful-shutdown", reason: "test_shutdown" });
   assert.deepEqual(await bounded(exit, "shutdown"), [0, null]);
 } finally {
+  deny.close();
+  deny.closeAllConnections();
   clearInterval(heartbeat);
   if (worker.exitCode === null && worker.signalCode === null) worker.kill("SIGKILL");
   evidence.elapsedNs = Number(process.hrtime.bigint() - start);
