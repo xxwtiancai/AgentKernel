@@ -1,0 +1,39 @@
+name: Mixed SQLite host store versions
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/versions.yml'
+      - 'tests/versions/**'
+      - 'packages/store/migration.js'
+      - 'packages/store/sqlite.js'
+      - 'packages/core/domain.js'
+      - 'packages/core/wire.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cutover:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Verify independently installed SQLite consumer cutovers
+        run: bash tests/versions/run.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: mixed-sqlite-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/versions/
+          if-no-files-found: warn
+          retention-days: 14
