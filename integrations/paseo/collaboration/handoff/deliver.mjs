@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
+import { fork } from "node:child_process";
+import { once } from "node:events";
 import { createHash } from "node:crypto";
 import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const digest = value => createHash("sha256").update(value).digest("hex");
 
-export async function finishPair({ row, out, ledger, tickets, user, peer, reconnect, save, bounded }) {
+export async function finishPair({ row, out, ledger, tickets, user, peer, reconnect, save, bounded, log, file: database }) {
   const managed = row.arm === "managed";
+  let native;
   const [first, second] = tickets;
   const file = join(out, "inbox.jsonl");
   const rpc = (client, name, input) => bounded(
@@ -47,10 +50,20 @@ export async function finishPair({ row, out, ledger, tickets, user, peer, reconn
   }
 
   async function settle(client, owner, ticket, epoch) {
-    assert.equal(await collect(client, owner, ticket), "applied");
+    if (!managed && epoch === 1) {
+      const actor = await account(client, owner);
+      const child = fork(new URL("./settler.mjs", import.meta.url), [], { execArgv: [] });
+      const exit = once(child, "exit");
+      native = { child, exit };
+      const received = once(child, "message");
+      child.send({ file: database, scope: row.scope, account: actor, messageId: ticket.messageId });
+      const [proof] = await bounded(Promise.race([received, exit]), "native-commit");
+      assert.deepEqual(proof, { status: "applied", task: ticket.task, pid: child.pid });
+    } else assert.equal(await collect(client, owner, ticket), "applied");
     const result = await inspect(client, owner, ticket, epoch, "pending");
     if (managed) assert.equal(ledger.release(await account(client, owner), ticket.messageId), "applied");
     row.settlements.push(result);
+    log("settled", { task: ticket.task, notification: result.notification });
     save();
   }
 
@@ -84,6 +97,7 @@ export async function finishPair({ row, out, ledger, tickets, user, peer, reconn
     appendFileSync(file, JSON.stringify(receipt) + "\n", {
       flag: row.acknowledged.length ? "a" : "wx", mode: 0o600, flush: true,
     });
+    log("inbox", { task, notification });
     assert.equal(await ack(client, owner, item.id), "applied");
     assert.equal(await ack(client, owner, item.id), "duplicate");
     assert.equal(await next(client, owner), null);
@@ -126,7 +140,10 @@ export async function finishPair({ row, out, ledger, tickets, user, peer, reconn
     if (row.fault) {
       ledger.close();
       ledger = undefined;
-      ({ user, peer, ledger } = await reconnect());
+      ({ user, peer, ledger } = await reconnect(native));
+    } else if (native) {
+      native.child.send("close");
+      assert.deepEqual(await bounded(native.exit, "close-writer"), [0, null]);
     }
     await account(user, original);
     await replay(peer, first, one);
@@ -137,6 +154,7 @@ export async function finishPair({ row, out, ledger, tickets, user, peer, reconn
     assert.deepEqual(receipts, row.settlements.map(({ task, notification, output, owner }) =>
       ({ task, id: notification, output, recipient: owner })));
   } finally {
+    if (native && native.child.exitCode === null && !native.child.signalCode) native.child.kill("SIGKILL");
     ledger?.close();
   }
 }

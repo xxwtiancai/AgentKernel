@@ -98,6 +98,8 @@ if [[ $OPERATION == handoff ]]; then
   [[ $HOST_VERSION == 0.23.1 ]]
   cp -R "$here/handoff" .
   sha256sum handoff/*.mjs >> "$OUT/tools.txt"
+  node handoff/observe-writer.mjs
+  sha256sum src/server/plugins/runtime.ts >> "$OUT/tools.txt"
   sed -i 's@/\^ak2-\[a-f0-9\]@/^(?:ak2|a1)-[a-f0-9]@' src/server/websocket-server.ts
   grep -Fq '/^(?:ak2|a1)-[a-f0-9]' src/server/websocket-server.ts
 fi

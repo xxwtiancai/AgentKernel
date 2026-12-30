@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import test from "node:test";
 import { validatePair } from "./judge.mjs";
 
@@ -71,8 +71,25 @@ function sample(arm, fault) {
     host: "0.23.1", operation: "handoff", phase: "complete", fault, overlap: true, staleRefused: true,
     launch: { pid: pid + 1, pinned: true, strict: true, empty: true }, settlements, duplicates: 2,
     acknowledged: ["T2", "T1"], responses: measured([codex], meter, false), messages: measured(turns, messages, true),
-    ...(fault && { interruption: { before: pid + 2, after: pid + 3, signal: "SIGKILL" } }) };
-  return { row, control, meter, messages, inbox, timing: "seconds=2.2 maxRSSKiB=1000 exit=0\n",
+    ...(fault && { interruption: { before: pid + 2, after: pid + 3, writer: pid + 4, signal: "SIGKILL" } }) };
+  const timeline = [
+    { event: "t1-request", input: turns[0].input },
+    { event: "chat-queued", message: turns[1].message },
+    { event: "t2-queued", message: turns[2].message },
+    { event: "t1-result", output: turns[0].output },
+    { event: "captured", task: "T1", output: turns[0].output },
+    { event: "captured", task: "T2", output: turns[2].output },
+    { event: "settled", task: "T2", notification: settlements[0].notification },
+    { event: "settled", task: "T1", notification: settlements[1].notification },
+    ...(fault ? [
+      { event: "kill", daemon: pid + 2, writer: pid + 4 },
+      { event: "exit", daemon: pid + 2, writer: pid + 4, signal: "SIGKILL" },
+      { event: "reopen", daemon: pid + 3 },
+    ] : []),
+    { event: "inbox", task: "T2", notification: inbox[0].id },
+    { event: "inbox", task: "T1", notification: inbox[1].id },
+  ].map((event, index) => ({ seq: index + 1, id: randomUUID(), timestamp: 1000 + index, ...event }));
+  return { row, control, meter, messages, inbox, timeline, timing: "seconds=2.2 maxRSSKiB=1000 exit=0\n",
     expected, implement: "implement" };
 }
 
@@ -90,6 +107,76 @@ test("Synthetic controls count every real interface required for a clean or inte
   const clean = pair(false);
   clean[0].row.interruption = { signal: "SIGKILL", before: 10, after: 11 };
   assert.throws(() => validatePair(clean, "control"));
+});
+
+test("Codex input and reply may arrive in either order within a single turn", () => {
+  const trials = pair();
+  const events = trials[0].row.events;
+  events.splice(4, 2, "ak:input", "ak:reply");
+  validatePair(trials, "crash");
+  events[4] = "ak:reply";
+  assert.throws(() => validatePair(trials, "crash"));
+  events.splice(4, 3, "ak:input", "ak:answer", "ak:reply");
+  assert.throws(() => validatePair(trials, "crash"));
+});
+
+test("Swapping observations or dropping the crash cannot satisfy a declared overlap and restart", () => {
+  const good = pair();
+  for (const damage of [
+    a => { delete a.timeline; },
+    a => { a.timeline.pop(); },
+    a => { a.timeline[0].input = a.row.turns[2].input; },
+    a => { a.timeline[2].message = a.row.turns[0].message; },
+    a => { a.timeline[3].output = a.row.turns[2].output; },
+    a => { a.timeline[4].output = a.row.turns[1].output; },
+    a => { a.timeline[5].task = "T1"; },
+    a => { a.timeline[6].notification = a.inbox[1].id; },
+    a => { a.timeline[8].daemon = a.row.codex.pid; },
+    a => { a.timeline[9].signal = "SIGTERM"; },
+    a => { a.timeline[10].daemon = a.row.interruption.before; },
+    a => { a.timeline[11].notification = a.inbox[1].id; },
+    a => { a.timeline[12].id = a.timeline[0].id; },
+    a => { a.timeline[3].seq++; },
+    a => { a.timeline[3].timestamp = 0; },
+    a => { a.timeline[9].timestamp = a.timeline[6].timestamp; },
+    a => { a.timeline[12].timestamp += 3000; },
+    a => { a.timeline.splice(8, 3); },
+    a => { a.timeline[8].event = "exit"; },
+    a => { a.timeline[9].writer++; },
+    a => { a.timeline[9].unknown = true; },
+    a => { delete a.row.interruption.writer; },
+    a => { a.timeline[8].writer = a.timeline[9].writer = a.row.interruption.writer = a.row.interruption.before; },
+    (a, b) => { a.timeline[1].id = b.timeline[1].id; },
+  ]) {
+    const [a, b] = structuredClone(good);
+    damage(a, b);
+    assert.throws(() => validatePair([a, b], "crash"), String(damage));
+  }
+});
+
+test("A managed daemon may host its own writer but an uninterrupted run cannot stand in for a crash", () => {
+  const trials = pair();
+  const [, b] = trials;
+  b.timeline[8].writer = b.timeline[9].writer = b.row.interruption.writer = b.row.interruption.before;
+  validatePair(trials, "crash");
+  const control = pair(false);
+  for (const [index, trial] of control.entries()) {
+    trial.row.fault = true;
+    trial.row.interruption = trials[index].row.interruption;
+  }
+  assert.throws(() => validatePair(control, "crash"));
+});
+
+test("Contiguous sequence numbers cannot hide a late submission or a misplaced interruption", () => {
+  for (const [left, right] of [[2, 3], [6, 7], [7, 8], [9, 10], [10, 11]]) {
+    const trials = pair();
+    const { timeline } = trials[1];
+    const swap = (a, b) => ({ ...b, id: a.id, seq: a.seq, timestamp: a.timestamp });
+    const a = timeline[left], b = timeline[right];
+    timeline[left] = swap(a, b);
+    timeline[right] = swap(b, a);
+    assert.throws(() => validatePair(trials, "crash"));
+  }
 });
 
 test("A completed row cannot replace distinct actors, genuine route denial or per-device receipts", () => {

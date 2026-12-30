@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { timeline } from "./timeline.mjs";
+
+test("An arm owns one fresh durable journal with independent event identifiers", t => {
+  const out = mkdtempSync(join(tmpdir(), "handoff-journal-"));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  const file = join(out, "timeline.jsonl");
+  const append = timeline(out);
+  const input = createHash("sha256").update("first request").digest("hex");
+  const message = createHash("sha256").update("interjection").digest("hex");
+  append("t1-request", { input });
+  const first = readFileSync(file, "utf8");
+  assert.ok(first.endsWith("\n"));
+  assert.throws(() => timeline(out)("t1-request", { input }), { code: "EEXIST" });
+  assert.equal(readFileSync(file, "utf8"), first);
+  append("chat-queued", { message });
+  const [a, b] = readFileSync(file, "utf8").trimEnd().split("\n").map(line => JSON.parse(line));
+  assert.equal(a.seq, 1);
+  assert.equal(b.seq, 2);
+  assert.equal(a.event, "t1-request");
+  assert.equal(a.input, input);
+  assert.equal(b.event, "chat-queued");
+  assert.equal(b.message, message);
+  assert.ok(a.id && b.id && a.id !== b.id);
+  assert.ok(a.timestamp > 0 && b.timestamp >= a.timestamp);
+});

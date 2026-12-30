@@ -101,6 +101,36 @@ function delivery(row, inbox, reserve) {
   }
 }
 
+function checkTimeline(entries, row, inbox, seen, elapsedMs) {
+  const [first, chat, second] = row.turns;
+  const expected = [
+    { event: "t1-request", input: first.input },
+    { event: "chat-queued", message: chat.message },
+    { event: "t2-queued", message: second.message },
+    { event: "t1-result", output: first.output },
+    ...[first, second].map(({ task, output }) => ({ event: "captured", task, output })),
+    ...row.settlements.map(({ task, notification }) => ({ event: "settled", task, notification })),
+  ];
+  if (row.fault) {
+    const { before, writer, signal, after } = row.interruption;
+    expected.push({ event: "kill", daemon: before, writer },
+      { event: "exit", daemon: before, writer, signal }, { event: "reopen", daemon: after });
+  }
+  for (const { task, id } of inbox) expected.push({ event: "inbox", task, notification: id });
+  assert.equal(entries.length, expected.length);
+  let previous = 1;
+  for (const [index, { seq, id, timestamp, ...observation }] of entries.entries()) {
+    assert.equal(seq, index + 1);
+    assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.ok(!seen.has(id), "Repeated timeline event");
+    seen.add(id);
+    count(timestamp, previous);
+    previous = timestamp;
+    assert.deepEqual(observation, expected[index]);
+  }
+  assert.ok(previous - entries[0].timestamp <= elapsedMs + 11);
+}
+
 export function validatePair(trials, mode) {
   assert.ok(["control", "crash"].includes(mode));
   assert.equal(trials.length, 2);
@@ -120,7 +150,8 @@ export function validatePair(trials, mode) {
     assert.ok(!pids.has(pid), "Reused process");
     pids.add(pid);
   }
-  return trials.map(({ row, control: route, inbox, meter, messages, timing, expected, implement }, i) => {
+  const timelineIds = new Set();
+  return trials.map(({ row, control: route, inbox, meter, messages, timeline, timing, expected, implement }, i) => {
     const { arm, codex, turns, responses, messages: reviews } = row;
     assert.deepEqual(route, control);
     assert.equal(arm, arms[i]);
@@ -136,6 +167,7 @@ export function validatePair(trials, mode) {
       assert.equal(row.interruption.signal, "SIGKILL");
       processId(row.interruption.before);
       processId(row.interruption.after);
+      if (arm === "native" || row.interruption.writer !== row.interruption.before) processId(row.interruption.writer);
     } else assert.equal(row.interruption, undefined);
     for (const id of [row.scope, row.operator, row.peer, codex.session, turns[0].session]) reserve(id);
     processId(codex.pid);
@@ -144,8 +176,10 @@ export function validatePair(trials, mode) {
     assert.deepEqual(row.init, init);
     for (const name of ["ak:sender", "ak:batch"]) assert.equal(row.events.filter(e => e === name).length, 4);
     const ancillary = ["ak:sender", "ak:batch", "claude.init", "claude.replay"];
-    assert.deepEqual(row.events.filter(event => !ancillary.includes(event)), [
-      "ak:isolated", "ak:wire", "ak:reply", "ak:input", "ak:answer", "ak:terminal", "claude.spawn",
+    const events = row.events.filter(event => !ancillary.includes(event));
+    assert.deepEqual(events.splice(2, 2).sort(), ["ak:input", "ak:reply"]);
+    assert.deepEqual(events, [
+      "ak:isolated", "ak:wire", "ak:answer", "ak:terminal", "claude.spawn",
       ...turns.flatMap(() => ["claude.input", "claude.assistant", "claude.result"]),
     ]);
     assert.equal(codex.input, digest(implement));
@@ -177,6 +211,7 @@ export function validatePair(trials, mode) {
     const seconds = Number(clock[1]), maxRSSKiB = Number(clock[2]);
     count(maxRSSKiB);
     assert.ok(seconds <= 1200 && seconds * 1000 + 11 >= editor.end + reviewer.end);
+    checkTimeline(timeline, row, inbox, timelineIds, seconds * 1000);
     const requests = responses.requests + reviews.requests;
     const inputTokens = responses.inputTokens + reviews.inputTokens;
     const outputTokens = responses.outputTokens + reviews.outputTokens;
@@ -204,7 +239,7 @@ export function verify(out, original, mode) {
     const row = JSON.parse(file("pair.json"));
     assert.deepEqual(JSON.parse(file("routes.json")), control);
     return { row, control, timing: file("pair.time"), meter: lines("meter.jsonl"),
-      messages: lines("messages.jsonl"), inbox: lines("inbox.jsonl"),
+      messages: lines("messages.jsonl"), inbox: lines("inbox.jsonl"), timeline: lines("timeline.jsonl"),
       expected: requests(source, row.proposal), implement: task.implement };
   });
   const results = validatePair(trials, mode);

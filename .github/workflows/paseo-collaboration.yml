@@ -37,7 +37,7 @@ jobs:
           versions='["0.23.1","0.22.4"]'
           if [[ "$GITHUB_EVENT_NAME" == push ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             if ! git diff --quiet "$BEFORE" HEAD -- integrations/paseo/collaboration/handoff; then
-              tasks='["handoff-control"]'
+              tasks='["handoff-control","handoff-crash-1","handoff-crash-2","handoff-crash-3"]'
               versions='["0.23.1"]'
             elif git diff --quiet "$BEFORE" HEAD -- . ':(exclude)integrations/paseo/collaboration/export/**'; then
               tasks='["export"]'

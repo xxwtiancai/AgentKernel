@@ -12,7 +12,7 @@ import { finishPair } from "./deliver.mjs";
 const hash = value => createHash("sha256").update(value).digest("hex");
 
 export async function runPair({ row, home, out, source, user, peer, claude, instance, frames, raw,
-  usage, reviewed, bounded, save, monitor, restart }) {
+  usage, reviewed, bounded, save, monitor, restart, log }) {
   const managed = row.arm === "managed";
   const open = () => managed ? openManaged(join(home, "plugin-data", "ak-review"), row.scope)
     : openNative(join(home, "native.sqlite"), row.scope);
@@ -58,7 +58,11 @@ export async function runPair({ row, home, out, source, user, peer, claude, inst
   const failure = Promise.withResolvers();
   const tracker = await startMessages(out, remaining, { envelope, inputs }, async () => {
     try {
-      for (const ticket of order.slice(1)) await submit(ticket);
+      log("t1-request", { input: inputs[0] });
+      for (const ticket of order.slice(1)) {
+        await submit(ticket);
+        log(ticket.task === "chat" ? "chat-queued" : "t2-queued", { message: hash(ticket.messageId) });
+      }
       for (const ticket of tickets) {
         assert.equal(ledger.inspect(owner, ticket.messageId).status, "inflight");
         assert.equal(ledger.claim(owner, ticket), "duplicate");
@@ -111,6 +115,7 @@ export async function runPair({ row, home, out, source, user, peer, claude, inst
       observed.artifact = hash(ticket.artifact);
       assert.equal(ledger.capture(ticket, observed, reply, sender), "applied");
       assert.equal(ledger.capture(ticket, observed, reply, sender), "duplicate");
+      log("captured", { task: ticket.task, output: observed.output });
     }
     row.turns.push(observed);
     save();
@@ -119,6 +124,12 @@ export async function runPair({ row, home, out, source, user, peer, claude, inst
   row.phase = "review-grades";
   save();
   grade(source, row.proposal, row.turns);
-  const reconnect = async () => ({ ...await restart(), ledger: open() });
-  await finishPair({ row, out, ledger, tickets, user, peer, reconnect, save, bounded });
+  const reconnect = async native => {
+    const devices = await restart(native);
+    const ledger = open();
+    log("reopen", { daemon: row.interruption.after });
+    return { ...devices, ledger };
+  };
+  await finishPair({ row, out, ledger, tickets, user, peer, reconnect, save, bounded, log,
+    file: join(home, "native.sqlite") });
 }

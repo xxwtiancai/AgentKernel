@@ -29,6 +29,8 @@ let cKey = randomUUID(), aKey = randomUUID();
 const devices = { [codex]: randomUUID(), [claude]: randomUUID() };
 const row = { arm, model, operation, phase: "startup", events: [], codex: {}, claude: {}, denied: [], records: [] };
 let connected, worker, exited, heartbeat;
+let writer, log;
+const pluginExit = Promise.withResolvers();
 const keys = [];
 const reviewed = Promise.withResolvers();
 let cDone = Promise.withResolvers(), aDone = Promise.withResolvers();
@@ -62,11 +64,16 @@ function save() {
     responses: meter?.summary(), messages: messages?.summary() }) + "\n", { mode: 0o600 });
 }
 function observe(msg) {
+  if (msg.type === "witness:writer") writer = msg.writer;
+  if (msg.type === "witness:exit") pluginExit.resolve(msg);
   if (msg.type === "paseo:ready") connected.resolve(msg);
   if (!msg.type?.startsWith("ak:")) return;
   row.events.push(msg.type === "ak:claude" ? "claude." + msg.step : msg.type);
   if (msg.type === "ak:claude") {
     frames.push(msg);
+    if (log && msg.step === "result" && frames.filter(f => f.step === "result").length === 1) {
+      log("t1-result", { output: msg.hash });
+    }
     if (msg.step === "violation") row.violation = msg.reason;
     if (msg.step === "spawn") row.launch = { pid: msg.pid, pinned: msg.pinned, empty: msg.emptyTools, strict: msg.strict };
     if (msg.step === "init") row.init = { model: msg.model, version: msg.version, tools: msg.tools, servers: msg.servers };
@@ -261,6 +268,8 @@ try {
     if (dispatch) await dispatch.settle(implementation, row.codex, patch, sender(codex));
     if (operation === "handoff") {
       const { runPair } = await import("./handoff/live.mjs");
+      const { timeline } = await import("./handoff/timeline.mjs");
+      log = timeline(out);
       row.proposal = patch;
       row.fault = process.argv[7] === "crash";
       assert.ok(["control", "crash"].includes(process.argv[7]));
@@ -270,7 +279,7 @@ try {
       });
       const peer = await connect(invite.token);
       await runPair({ row, out, home, user, peer, claude, instance: devices[claude], frames, raw,
-        source: readFileSync(original, "utf8"), usage, reviewed, bounded, save, restart,
+        source: readFileSync(original, "utf8"), usage, reviewed, bounded, save, restart, log,
         monitor: value => { messages = value; messagesClosed = true; } });
     } else {
       row.phase = "interpret-proposal";
@@ -416,11 +425,23 @@ function turnsFor(user, owner) {
   };
 }
 
-async function restart() {
+async function restart(native) {
   const before = worker.pid;
+  const writing = native?.child.pid ?? writer;
+  assert.ok(writing && writing !== before);
+  log("kill", { daemon: before, writer: writing });
+  if (native) {
+    assert.ok(native.child.kill("SIGKILL"));
+    assert.deepEqual(await bounded(native.exit, "writer-exit"), [null, "SIGKILL"]);
+  } else {
+    worker.send({ type: "witness:interrupt", writer: writing });
+    assert.deepEqual(await bounded(pluginExit.promise, "plugin-exit"),
+      { type: "witness:exit", writer: writing, code: null, signal: "SIGKILL" });
+  }
   clearInterval(heartbeat);
   assert.ok(worker.kill("SIGKILL"));
   assert.deepEqual(await bounded(exited, "interrupt"), [null, "SIGKILL"]);
+  log("exit", { daemon: before, writer: writing, signal: "SIGKILL" });
   for (const client of clients.splice(0)) await client.close();
   launch();
   const endpoint = await bounded(Promise.race([connected.promise, exited.then(() => null)]), "restart");
@@ -436,7 +457,7 @@ async function restart() {
     assert.ok(!account.service && account.permissions.includes("workspace.write"));
     assert.equal(digest(account.id), expected);
   }
-  row.interruption = { before, after: worker.pid, signal: "SIGKILL" };
+  row.interruption = { before, after: worker.pid, signal: "SIGKILL", writer: writing };
   save();
   return { user, peer };
 }
