@@ -1,0 +1,2 @@
+{"recipientId":"worker","accountId":"editor","messageIds":["red"],"text":"review red","instance":"worker-1","callId":"35ac00e3-74c5-4b72-a865-75219a113d3c","digest":"b1eb1d3da5a85340a274619087a703019fb343b884708daacab2e7f532e6a5c5"}
+{"recipientId":"worker","accountId":"editor","messageIds":["blue"],"text":"review blue","instance":"worker-1","callId":"01064d1d-4bae-4ea3-a640-6e04793d593c","digest":"f33e2630666cf3835d6aeda1f9e251120b69a03cd2f4c591d496e31ede0e1d82"}

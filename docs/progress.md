@@ -2,8 +2,10 @@
 
 The [v2 verification log](architecture/coordination/evidence/v2/README.md)
 tracks G1 through G8. G1 verified the [Node API](api/v2.md) from a private
-tarball. Storage recovery and the three native preflights are in progress.
-Host takeover, model trials and public distribution remain unverified.
+tarball. The first [recovery path](api/sqlite.md) and the three G6a
+host preflights passed. G2a is checking Paseo delivery, permissions and
+report attribution. The first isolated Codex review returned one wrong
+answer. Two-agent collaboration, host takeover and G8 remain open.
 
 [简体中文](progress.zh-CN.md) · [Home](../README.md) · [Change log](../CHANGELOG.md) · [CI history](https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml)
 

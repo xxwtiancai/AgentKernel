@@ -53,3 +53,8 @@ ts	phase	decision	why	evidence	result
 2026-12-30T17:52:20Z	G2a	保留合法消息号，删除原始输入或替换指令	原回报绑定只验证消息号与产物，未核对实际输入字节	https://github.com/xxwtiancai/AgentKernel/actions/runs/52806550807	7c68dec 缺失原始内容仍被绑定。新增逐字节核对，授权从已持久化的对应操作读取
 2026-12-30T17:54:41Z	G2a	保留同线程两项测量及错误答案	输入和工具来源成立不能推导审查答案正确	https://github.com/xxwtiancai/AgentKernel/actions/runs/52806255569	304edc7 四次推理共 1240 入 72 出，两个真实工具调用，首个答案错误，整轮失败
 2026-12-30T17:54:41Z	G2a	逐字节核对输入并由宿主恢复许可	实测缺少正文、篡改正文、合批或来源不符时不绑定	https://github.com/xxwtiancai/AgentKernel/actions/runs/52806869421	8c687df 八项通过。新增的输入核对待在真实线程复测
+2026-12-30T18:02:31Z	G2a	按三个独立目录重复 P.X01 的各中断点	正常重开与中断分别存档	https://github.com/xxwtiancai/AgentKernel/actions/runs/52806869572	8c687df 两处中断均保留同一实例和未知，重放未重建
+2026-12-30T18:02:31Z	G2a	交接与迟报在原生队列重复三次	用独立接收端查可观察效果	https://github.com/xxwtiancai/AgentKernel/actions/runs/52807366264	bad3080 三组各三次，接入和补强外部效果持平。第三轮接入 3.61 秒，补强 1.38 秒
+2026-12-30T18:02:31Z	G2a	比较 Orca 进程拒绝与正式回报，增加只读复演	先后顺序改变实际结果归属	https://github.com/xxwtiancai/AgentKernel/actions/runs/52807550379	dbcc81c 31 步只读无写入，正式判定一致，原版不能单独判断产物
+2026-12-30T18:02:31Z	G2a	分开固定版会话包装与底层审批请求	包装后的会话未暴露生成计划请求的方法	https://github.com/xxwtiancai/AgentKernel/actions/runs/52807399770	ba2f445 原生入口访问失败。两侧改为观察实际会话创建并核对会话号
+2026-12-30T18:02:31Z	G2a	由真实已登录设备与 MCP 分别答复具名计划	只读可见性不等于答复权限	https://github.com/xxwtiancai/AgentKernel/actions/runs/52807936664	423d977 撤权后拒绝，受管组不允许代答。审批由宿主主动触发，未推理

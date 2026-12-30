@@ -1,0 +1,17 @@
+✔ A/B reuse the registered Orca symbol without its terminal or DB imports (1.156722ms)
+✔ OR10 ready current (0.137736ms)
+✔ OR10 ready replaced (0.068643ms)
+✔ OR10 start_unknown current (0.078288ms)
+✔ OR10 start_unknown replaced (0.10653ms)
+✔ OR10 stop_unknown current (0.05286ms)
+✔ OR10 stop_unknown replaced (0.285287ms)
+✔ OR10 stopping current (0.058287ms)
+✔ OR10 stopping replaced (0.07337ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 86.674051

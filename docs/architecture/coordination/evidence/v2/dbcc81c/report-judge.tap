@@ -1,0 +1,23 @@
+✔ F18 accepts complete report observations (1.775158ms)
+✔ F18 rejects lost order (4.389573ms)
+✔ F18 rejects missing observation (1.333907ms)
+✔ F18 rejects unknown admission (1.547547ms)
+✔ F18 rejects foreign source (0.771715ms)
+✔ F18 rejects artifact accepted (0.969181ms)
+✔ F18 rejects early unlock (0.977553ms)
+✔ F18 rejects wrong successor (0.605137ms)
+✔ F18 rejects extra action (0.903744ms)
+✔ F18 rejects lost late evidence (0.74144ms)
+✔ F18 rejects duplicate history write (0.739467ms)
+✔ F18 rejects premature release (0.711065ms)
+✔ F18 rejects preview writes (0.489824ms)
+✔ F18 rejects divergent preview (0.599848ms)
+✔ F18 rejects all rejected (0.702993ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 61.748873

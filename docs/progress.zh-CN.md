@@ -1,6 +1,6 @@
 # 开发进度
 
-[v2 开发与验证记录](architecture/coordination/evidence/v2/README.md)跟踪已授权的 G1 至 G8。已从私有压缩包验证 [G1 的 Node 入口](api/v2.md)。G1R 和 G6a 分别核验存储恢复与真实宿主预检。三家调度接管、真实模型和正式发行尚未完成。
+[v2 开发与验证记录](architecture/coordination/evidence/v2/README.md)跟踪已授权的 G1 至 G8。已从私有压缩包验证 [G1 的 Node 入口](api/v2.md)。[G1R 恢复首路径](api/sqlite.md)和 G6a 三家首入口预检已通过。G2a 正在核查 Paseo 派发、授权和回报归属。隔离 Codex 首次取得两份工具结果时有一份答错。双 Agent 协作、三家接管和 G8 尚未通过。
 
 [English](progress.md) · [首页](../README.zh-CN.md) · [变更记录](../CHANGELOG.md) · [CI 实时记录](https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml)
 
