@@ -9,7 +9,7 @@ build=$(mktemp -d "${RUNNER_TEMP:?}/review-build.XXXXXXXX")
 version=$(jq -er '.version' "$source/agentkernel-scheduler/package.json")
 case "$version" in
   0.2.0-g1r.5) name=ak-review-0.2.0-g2a.1.tar.gz ;;
-  0.2.0-g3.13|0.2.0-g3.14) name=ak-review-$version.tar.gz ;;
+  0.2.0-g3.13|0.2.0-g3.14|0.2.0-g5.14) name=ak-review-$version.tar.gz ;;
   *) echo "Unregistered review build" >&2; exit 1 ;;
 esac
 cd "$build"
