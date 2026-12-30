@@ -1,6 +1,6 @@
 {
   "name": "agentkernel-scheduler",
-  "version": "0.2.0-g1.5",
+  "version": "0.2.0-g1r.1",
   "private": true,
   "description": "Delegate agent tasks, route questions and schedule async tools in your application",
   "license": "MIT",
@@ -10,6 +10,10 @@
     ".": {
       "types": "./packages/agentkernel/index.d.ts",
       "node": "./packages/agentkernel/node.js"
+    },
+    "./sqlite": {
+      "types": "./packages/agentkernel/sqlite.d.ts",
+      "node": "./packages/store/sqlite.js"
     },
     "./v2": {
       "types": "./packages/agentkernel/v2.d.ts",
@@ -25,6 +29,12 @@
     "packages/agentkernel",
     "packages/core",
     "packages/runtime",
+    "packages/store",
+    "licenses/orca-MIT.txt",
+    "THIRD_PARTY_NOTICES.md",
+    "docs/api/v2.md",
+    "docs/api/membership.md",
+    "docs/api/wire.md",
     "packages/scheduler",
     "docs/api/README.md",
     "docs/api/README.zh-CN.md",

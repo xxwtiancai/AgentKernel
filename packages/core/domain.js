@@ -297,3 +297,40 @@ function canStart(task, state, ctx) {
     checkAccess(roster, { scope: roster.scope, actor: owner.id, instance: owner.instance,
       generation: owner.generation, action: "delegate", target: task.target });
 }
+
+/** @param {Domain} domain @param {Action} action @param {Facts} ctx */
+export function canClaim(domain, action, ctx) {
+  if (ctx.authorized !== true || ctx.generation !== domain.generation || ctx.principal !== "@host" ||
+      action.state !== "ready" || !Number.isSafeInteger(ctx.nowMs) || ctx.nowMs < 0) return false;
+  if (domain.rosterRevision !== undefined && (!ctx.roster || ctx.roster.scope !== domain.graph.scope ||
+      ctx.roster.revision < domain.rosterRevision || ctx.roster.updatedAtMs > ctx.nowMs)) return false;
+  const { intent, guard } = action;
+  const target = Object.hasOwn(ctx.targets, intent.target) && ctx.targets[intent.target];
+  if (!target || target.state === "offline") return false;
+  const { attempts, tasks, mail } = domain.graph;
+  const task = guard && tasks.find(t => t.id === guard.task);
+  if (guard && (!task || task.epoch !== guard.epoch || (guard.attempt && task.current !== guard.attempt))) return false;
+  if (intent.kind === "inspect") return target.caps.lookup;
+  if (intent.kind === "deliver") {
+    const m = mail.find(m => m.id === intent.message);
+    if (!m || m.to !== intent.target || m.delivery !== "pending" || target.state === "held" ||
+        !target.caps.routes.includes(intent.route)) return false;
+    if (ctx.roster) {
+      const recipient = active(ctx.roster, m.to);
+      if (!recipient || recipient.instance !== target.instance ||
+          !domain.recipients.some(r => r.message === m.id && r.to === m.to &&
+            r.generation === recipient.generation)) return false;
+    }
+    if (action.redeliveryUntilMs !== undefined &&
+        (!target.caps.dedup || ctx.nowMs >= action.redeliveryUntilMs)) return false;
+    return intent.route === "queue" || (intent.route === "wake" ? target.state === "idle" : target.state === "busy");
+  }
+  const attempt = attempts.find(a => a.id === intent.attempt);
+  if (!attempt || !task || attempt.task !== task.id || task.target !== intent.target ||
+      !domain.instances.some(t => t.attempt === attempt.id && t.grant === attempt.turnGrant &&
+        t.instance === target.instance)) return false;
+  if (intent.kind === "cancel") return attempt.stopRequested && target.caps.cancel;
+  return !attempt.stopRequested && attempt.phase === "dispatching" && attempt.grant === intent.grant &&
+    target.state === "idle" && canStart(task, domain, ctx) && Number.isSafeInteger(ctx.capacity) &&
+    attempts.filter(a => a.grant).length <= ctx.capacity;
+}

@@ -41,3 +41,26 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Orca
+
+The optional Node SQLite entry adapts the write transaction helpers from
+[Orca at 8a238481](https://github.com/stablyai/orca/tree/8a238481be32889e88b0c8c1abe4bb4049069fea/src/main/runtime/orchestration/db).
+Copyright (c) 2026 Lovecast Inc. The [MIT license](licenses/orca-MIT.txt)
+covers the adapted code.
+
+`packages/store/transaction.js` combines the begin, commit and rollback
+functions in [lifecycle-transition.ts](https://github.com/stablyai/orca/blob/8a238481be32889e88b0c8c1abe4bb4049069fea/src/main/runtime/orchestration/db/lifecycle-transition.ts#L16-L50)
+with the [synchronous runner](https://github.com/stablyai/orca/blob/8a238481be32889e88b0c8c1abe4bb4049069fea/src/main/runtime/orchestration/db/lifecycle-write-transaction-runner.ts).
+It uses a fixed savepoint name, supports writes only and rejects asynchronous
+callbacks. The caller owns the outer transaction and all external effects.
+The [origin tests](tests/store/origin.test.mjs) cover nested writes and
+automatic rollback. They require Node 24 and its built-in SQLite module.
+
+The [source inventory](docs/architecture/coordination/evidence/source-reuse.tsv)
+records the three upstream helper digests. The runner's SHA-256 is
+`108b022b0754c138a9d11762cb3ec3deb5d91ad83c9d10c9e345bfabc90c115f`.
+Recheck the upstream [outer rollback](https://github.com/stablyai/orca/blob/8a238481be32889e88b0c8c1abe4bb4049069fea/src/main/runtime/orchestration/db/dispatch-context/db-task-dispatch-invariant.test.ts#L74-L100),
+[inner failure](https://github.com/stablyai/orca/blob/8a238481be32889e88b0c8c1abe4bb4049069fea/src/main/runtime/orchestration/db/messages/message-batch-atomicity.test.ts#L85-L114)
+and [aborted mail write](https://github.com/stablyai/orca/blob/8a238481be32889e88b0c8c1abe4bb4049069fea/src/main/runtime/orchestration/workers/turn-stops/worker-background-waits.test.ts#L346-L361)
+cases when updating the port.

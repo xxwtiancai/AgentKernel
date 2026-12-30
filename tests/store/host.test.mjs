@@ -195,3 +195,98 @@ test("R11 a late report during unconfirmed cancellation cannot release or restar
   assert.equal(after.attempts[0].grant, undefined);
   assert.deepEqual(f.effects().map(a => a.kind), ["start", "cancel"]);
 });
+
+test("C01 seven-step single-slot handoff survives a process exit before the last notification", t => {
+  const f = fixture(t);
+  const a = f.open();
+  apply(a, submit("T1"));
+  apply(a, submit("T2"));
+  const dispatch = apply(a, tick("first")).actions;
+  assert.deepEqual(dispatch.map(action => action.intent.task), ["T1"]);
+  const first = f.accept(a, dispatch[0]);
+
+  const question = { id: "Q1", kind: "question", to: "A", body: "Which version?", followOwner: true };
+  const [ask] = apply(a, event("park", "W", { kind: "park", attempt: first.attempt, grant: first.grant,
+    open: [question], waitFor: [{ kind: "question", id: "Q1" }] })).actions;
+  assert.equal(f.accept(a, ask).target, "A");
+  assert.equal(a.read().graph.attempts[0].grant, undefined);
+
+  const [next] = apply(a, tick("second")).actions;
+  const second = f.accept(a, next);
+  assert.equal(second.task, "T2");
+  const [r2] = apply(a, report(second, "R2")).actions;
+  apply(a, release(second));
+  assert.equal(f.accept(a, r2).target, "A");
+  assert.equal(a.read().graph.mail.find(m => m.id === r2.intent.message).body, "R2");
+  assert.deepEqual(a.read().graph.tasks.map(t => t.status), ["waiting", "succeeded"]);
+
+  const [note] = apply(a, event("input", "A", { kind: "post", mail: {
+    kind: "note", id: "n", from: "A", to: "W", body: "unrelated",
+  } })).actions;
+  f.accept(a, note);
+  const [transfer] = apply(a, event("transfer", "A", { kind: "handoff", task: "T1", epoch: 0, to: "B" })).actions;
+  assert.equal(f.accept(a, transfer).target, "B");
+  assert.equal(apply(a, event("old-control", "A", { kind: "stop", task: "T1", epoch: 0 })).outcome, "stale");
+  const b = f.reopen(a);
+  assert.deepEqual(b.read().graph.tasks.map(t => [t.owner, t.epoch]), [["B", 1], ["A", 0]]);
+  assert.equal(b.read().graph.mail.find(m => m.id === "Q1").to, "B");
+
+  const answer = event("answer", "B", { kind: "post", mail: {
+    kind: "answer", from: "B", to: "W", task: "T1", attempt: first.attempt,
+    id: "reply", replyTo: "Q1", body: "first version",
+  } });
+  assert.equal(apply(b, answer).outcome, "applied");
+  const repeated = apply(b, answer);
+  assert.equal(repeated.outcome, "duplicate");
+  assert.deepEqual(repeated.actions, []);
+  const [resume] = apply(b, tick("resume")).actions;
+  const third = f.accept(b, resume);
+  assert.equal(third.kind, "resume");
+  assert.equal(third.attempt, first.attempt);
+  assert.deepEqual(third.messageIds, ["reply"]);
+  assert.equal(new Set([first.grant, second.grant, third.grant]).size, 3);
+  assert.equal(apply(b, release(first)).outcome, "stale");
+  assert.equal(b.read().graph.attempts.find(a => a.id === third.attempt).grant, third.grant);
+  f.close(b);
+
+  const crash = spawnSync(process.execPath, ["--input-type=module", "--eval", `
+    import { writeSync } from "node:fs";
+    import { openStore } from "agentkernel-scheduler/sqlite";
+    const [path, commands] = process.argv.slice(1);
+    const store = openStore(path, "project");
+    for (const [event, facts] of JSON.parse(commands)) {
+      const d = store.apply(event, facts);
+      if (d.outcome !== "applied") throw new Error(d.outcome);
+    }
+    writeSync(1, "committed");
+    process.kill(process.pid, "SIGKILL");
+  `, f.path, JSON.stringify([[report(third, "R1"), facts("W")], [release(third), facts()]])],
+  { encoding: "utf8", timeout: 5000 });
+  assert.ifError(crash.error);
+  assert.equal(crash.signal, "SIGKILL", crash.stderr);
+  assert.equal(crash.stdout, "committed");
+
+  const restored = f.open();
+  const state = restored.read().graph;
+  assert.deepEqual(state.tasks.map(t => [t.id, t.result]), [["T1", "R1"], ["T2", "R2"]]);
+  assert.deepEqual(state.pending.map(a => [a.intent.kind, a.intent.target]), [["deliver", "B"]]);
+  const [notification] = state.pending;
+  const result = state.mail.find(m => m.id === notification.intent.message);
+  assert.deepEqual([result.kind, result.task, result.attempt, result.body, result.delivery],
+    ["result", "T1", first.attempt, "R1", "pending"]);
+  assert.equal(state.attempts.filter(a => a.grant).length, 0);
+  const held = facts(host, { targets: { ...targets, B: { ...targets.B, state: "held" } } });
+  assert.equal(restored.claim(notification.id, held), undefined);
+  assert.deepEqual(restored.apply(tick("held"), held).actions, []);
+  assert.equal(restored.read().graph.tasks[0].result, "R1");
+  f.accept(restored, notification);
+  assert.equal(restored.claim(notification.id, facts()), undefined);
+  assert.deepEqual(restored.read().graph.pending, []);
+  const effects = f.effects().map(a => [a.kind, a.target, a.task ?? a.message]);
+  assert.deepEqual(effects, [
+    ["start", "W", "T1"], ["deliver", "A", "Q1"], ["start", "W", "T2"],
+    ["deliver", "A", r2.intent.message], ["deliver", "W", "n"], ["deliver", "B", "Q1"],
+    ["resume", "W", "T1"], ["deliver", "B", notification.intent.message],
+  ]);
+  t.diagnostic(JSON.stringify({ boundary: crash.stdout, effects }));
+});

@@ -13,6 +13,10 @@ export interface Execution {
 }
 
 export type Agent<I, O> = (input: I, context: Execution) => O
+declare const storageBrand: unique symbol
+export interface TeamStorage {
+  readonly [storageBrand]: true
+}
 export interface Session<I, O> {
   readonly id: Id
   run(input: I, context: Execution & { readonly sessionId: Id }): O
