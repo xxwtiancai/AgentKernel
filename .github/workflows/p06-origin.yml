@@ -1,0 +1,48 @@
+name: P06 original OpenChamber redelivery
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/p06-origin.yml'
+      - 'tests/cost/b6/p06/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  observe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: openchamber/openchamber
+          ref: 77238646834926a445f21f1bb31efbb440215194
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Reject damaged traces before exercising the original store and delivery loop
+        shell: bash
+        run: |
+          export OUT="$RUNNER_TEMP/p06-results"
+          export HOST_SRC="$GITHUB_WORKSPACE/upstream"
+          mkdir "$RUNNER_TEMP/clean-home"
+          env -i "PATH=$PATH" "HOME=$RUNNER_TEMP/clean-home" CI=true RUNNER_OS=Linux GITHUB_ACTIONS=true \
+            "RUNNER_TEMP=$RUNNER_TEMP" "HOST_SRC=$HOST_SRC" "OUT=$OUT" "ImageOS=$ImageOS" "ImageVersion=$ImageVersion" \
+            "GITHUB_SERVER_URL=$GITHUB_SERVER_URL" "GITHUB_REPOSITORY=$GITHUB_REPOSITORY" "GITHUB_RUN_ID=$GITHUB_RUN_ID" \
+            bash tests/cost/b6/p06/run.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: p06-origin-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/p06-results/
+          if-no-files-found: warn
+          retention-days: 14

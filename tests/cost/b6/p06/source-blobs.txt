@@ -1,0 +1,14 @@
+6a9621709b871757b8a26d5ab173f63f1aab6065 LICENSE
+c8ff97ad57896a1d2bdbde54fa0320595a231e80 package.json
+dd170c12fc65cddde3b14c85a814506a4916e2f7 bun.lock
+8c9c1f85eda08ec109221ebc2475bb0d037cd2fa packages/web/package.json
+ed34421b160b9df5edd4a1f9ce899f8720d28821 packages/web/server/lib/orchestrator/database.ts
+282d2176b39d819c29bf2aa3e22b893c00a0869b packages/web/server/lib/message-search/sqlite.ts
+5adf6db9cfa61389803f25194b833e7c799f40db packages/web/server/lib/opencode/synthetic-conflict.ts
+734b3e9facb3bcc1b3aa3439bc1d1d54b130f309 packages/web/server/lib/pools/worker-access.ts
+520d2a3fbec8916aa92d86e83e48c16cedd993b3 packages/web/server/lib/pools/store.ts
+ec2c1f465d7b96c6a7e571aa9b62e3e40523e1a4 packages/web/server/lib/pools/queue.ts
+a9a2e457ca45205af87d125b8e14166acb71f343 packages/web/server/lib/pools/contracts.ts
+76ff9e1942c3fa86c7c3b236fdb45b482aa886ec packages/web/server/lib/pools/messaging.ts
+991d971da3dca09280f14043f26c2467b931c23d packages/web/server/lib/pools/messaging.test.js
+00d098ab0a7139a40a8332d9bcf6e246c06311bb packages/web/server/lib/pools/status.ts
