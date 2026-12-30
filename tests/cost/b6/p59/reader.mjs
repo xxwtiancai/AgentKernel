@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFileSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { constants as fs, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const [, , recipient, sender] = process.argv;
@@ -9,11 +9,11 @@ for (const name of readdirSync(inbox).sort()) {
   assert.equal(name, message.id + ".json");
   assert.equal(message.to, recipient);
   assert.equal(message.from, sender);
-  appendFileSync("reads.jsonl", JSON.stringify(message) + "\n", { flush: true });
+  writeFileSync("reads.jsonl", JSON.stringify(message) + "\n", { flag: fs.O_WRONLY | fs.O_SYNC | fs.O_APPEND });
   const amount = /^(\d+) x (\d+)$/u.exec(message.body);
   if (!amount || message.replyTo) continue;
   const reply = { version: 1, id: "reply-" + message.id, from: recipient, to: sender,
     body: String(Number(amount[1]) * Number(amount[2])), replyTo: message.id };
   writeFileSync(join("queue", recipient, sender, "reply.json"), JSON.stringify(reply) + "\n",
-    { flag: "wx", flush: true });
+    { flag: fs.O_WRONLY | fs.O_SYNC | fs.O_CREAT | fs.O_EXCL });
 }

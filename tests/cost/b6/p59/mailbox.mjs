@@ -1,4 +1,4 @@
-import { linkSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { constants as fs, linkSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 function decode(bytes, from, to) {
@@ -32,7 +32,7 @@ export function scan(root, from, to, onAppend) {
     const target = join(root, "inbox", to, from, message.id + ".json");
     const temporary = file + ".part";
     const record = JSON.stringify(message) + "\n";
-    writeFileSync(temporary, record, { flush: true });
+    writeFileSync(temporary, record, { flag: fs.O_WRONLY | fs.O_SYNC | fs.O_CREAT | fs.O_TRUNC });
     let appended = false;
     try {
       linkSync(temporary, target);
