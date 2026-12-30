@@ -8,6 +8,10 @@ import { pipeline } from "node:stream/promises";
 const model = "qwen3:4b-instruct-2507-q4_K_M";
 const context = 32_768;
 const routes = new Set(["/v1/messages", "/v1/messages?beta=true"]);
+export function isHeadProbe(method, url, headers) {
+  return method === "HEAD" && url === "/" && headers["transfer-encoding"] === undefined &&
+    (headers["content-length"] === undefined || headers["content-length"] === "0");
+}
 const hash = value => createHash("sha256").update(value).digest("hex");
 const bounded = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
 class EvidenceError extends Error {}
@@ -160,12 +164,19 @@ export async function startMessages(out, remaining) {
   const violations = new Set();
   const stop = new AbortController();
   let inputTokens = 0, outputTokens = 0, active = false;
+  let probes = 0;
 
   const server = createServer(async (req, res) => {
     function reject(status, reason) {
       violations.add(reason);
       if (res.headersSent) res.destroy();
       else res.writeHead(status).end();
+    }
+    if (isHeadProbe(req.method, req.url, req.headers)) {
+      probes++;
+      req.resume();
+      res.writeHead(405).end();
+      return;
     }
     if (req.method !== "POST" || !routes.has(req.url)) return reject(404, "unexpected_route");
     if (active || violations.size || calls.length >= budget.requests ||
@@ -261,7 +272,7 @@ export async function startMessages(out, remaining) {
       const errors = [...violations];
       const completed = calls.filter(call => call.outputHash !== undefined).length;
       if (!calls.length || completed !== calls.length) errors.push("missing_usage");
-      return { model, requests: calls.length, completed, inputTokens, outputTokens,
+      return { model, probes, requests: calls.length, completed, inputTokens, outputTokens,
         calls: structuredClone(calls), violations: errors, ok: !errors.length };
     },
   };

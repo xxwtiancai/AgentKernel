@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { messageStream, inspectRequest, checkRemaining } from "./messages.mjs";
+import { messageStream, inspectRequest, checkRemaining, isHeadProbe } from "./messages.mjs";
+
+test("Claude transport probes cannot hide a model request, query or body", () => {
+  assert.equal(isHeadProbe("HEAD", "/", {}), true);
+  assert.equal(isHeadProbe("HEAD", "/", { "content-length": "0" }), true);
+  for (const [method, url, headers] of [
+    ["GET", "/", {}], ["POST", "/", {}], ["HEAD", "/v1/messages", {}],
+    ["HEAD", "/?beta=true", {}], ["HEAD", "/", { "content-length": "1" }],
+    ["HEAD", "/", { "transfer-encoding": "chunked" }],
+  ]) assert.equal(isHeadProbe(method, url, headers), false);
+});
 
 const model = "qwen3:4b-instruct-2507-q4_K_M";
 const hash = value => createHash("sha256").update(value, "utf8").digest("hex");

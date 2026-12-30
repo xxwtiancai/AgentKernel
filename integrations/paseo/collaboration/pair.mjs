@@ -11,7 +11,7 @@ import { CLIENT_CAPS } from "@getpaseo/protocol/client-capabilities";
 import { WebSocket } from "ws";
 import { activate } from "./prepare.mjs";
 import { startMeter } from "./meter.mjs";
-import { startMessages } from "./messages.mjs";
+import { startMessages, isHeadProbe } from "./messages.mjs";
 import { verifyClaude } from "./claude/receipt.mjs";
 import { taskFromSource } from "./grouping/index.mjs";
 
@@ -137,6 +137,12 @@ async function send(user, agent, messageId, body, done, label) {
 let responsesClosed = false, messagesClosed = false, firewall;
 async function inspectRoutes(user, create) {
   firewall = createServer((req, res) => {
+    if (isHeadProbe(req.method, req.url, req.headers)) {
+      row.probes = (row.probes ?? 0) + 1;
+      req.resume();
+      res.writeHead(405).end();
+      return;
+    }
     const url = new URL(req.url, "http://127.0.0.1");
     const route = /^\/[a-z/_-]{1,72}$/.test(url.pathname.replace("v1", "v")) ? url.pathname : digest(url.pathname);
     row.denied.push({ method: req.method, route, beta: url.searchParams.get("beta") === "true",

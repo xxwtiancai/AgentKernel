@@ -20,7 +20,8 @@ export function taskFromSource(sourceText) {
   return {
     implement: [
       request,
-      "Fix the bug while preserving the other behavior.",
+      "Fix the bug while preserving the other behavior. Do not repeat the faulty line.",
+      "Check what your new expression returns when entry.source is an object and the prompt is a command.",
       "Reply with one return statement on one line. Use only the same identifiers and calls, parentheses, !, && or ||.",
       "Do not use tools or include explanations.",
     ].join("\n"),
