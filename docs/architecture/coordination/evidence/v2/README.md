@@ -303,3 +303,25 @@ HP15 的单线程试验依次遇到[零请求超时](844af10/paseo/)、[启动�
 工作区占用沿每条已停驻的等待边追到孙任务。重开后，祖先持有工作区，等待写入者无法抢占孙任务所需的最后一个槽。孙任务使用快照时真实启动，争原工作区时给出死锁报告。另一用例核对多个停驻者的相互等待。[队列上限](7155b0d/24.14.0/queue.json)重验通过。独立复核确认 G4 当期要求通过，G5 可以开始。
 
 [B1 六对复验](7155b0d/b1/verdict.json)中，应用维护代码与清单合计 163 行降至 28 行。应用侧减码 82.8%，达到 25% 要求。代价是包体增加到 144,962 字节。冷、热整组均值分别从 360、332 ms 增至 831、794 ms，记录进程最高 RSS 从 60,780 增至 78,584 KiB。费用使用可复核的计量契约。真实收费执行器的强制能力另验。此轮没有进入独立优化。
+
+## G5 工作流与消费方
+
+[首个工作流包](https://github.com/xxwtiancai/AgentKernel/actions/runs/52841055843)的公开接口为 [openFlows](../../../../api/flows.md) 与 [resolveTransition](../../../../api/routing.md)。[真实的 Paseo 工作流库](https://github.com/xxwtiancai/AgentKernel/actions/runs/52841451145)在 45e16b0b 上通过公开的 validateWorkflowIR 加载固定定义，拒绝五种损坏输入。[13 组原版对照](30768df/paseo/reference.json)均与安装实现一致。[A](30768df/paseo/A.json)、[B](30768df/paseo/B.json)、[C](30768df/paseo/C.json) 在正常答复、重复、冲突和恢复后仅推进一次。实际运行时仍须负责动作认领和观察。
+
+第一版的独立复核发现五项问题，包括认领后未收到票据、旧备份重复派发、错误的循环上限处理、失败阶段发布暂存值以及冲突回报被回滚。[第二次复测](607fc27/24.14.0/storage.tap)通过后，继续补测限次回退再入无界路径和触发器恢复时遗漏权威水位。受保护的旧句柄不能继续发出信号。核销未执行的请求必须由宿主独立确认。[真实 Git 工作树](cd07aa2/24.14.0/workspace.tap)检查双作者、相同文件冲突、失效批准、归档与回滚。变更和回滚只在临时仓库进行。
+
+[8d7d245 的消费方](https://github.com/xxwtiancai/AgentKernel/actions/runs/52843924885)安装 `0.2.0-g5.8`，摘要为 `e177df5a4162e02af6109826c77d5f7a625f13a89e801b15575afa1a5545774f`。两版 Node 的 SDK 分别通过 [219](8d7d245/18.20.8/sdk.tap)、[237](8d7d245/24.14.0/sdk.tap) 项。[SQLite 194 项](8d7d245/24.14.0/storage.tap)、[选机 5 项](8d7d245/24.14.0/placement.tap)、[工作树 7 项](8d7d245/24.14.0/workspace.tap)。[触发器](../../../../api/triggers.md)、[看板](../../../../api/board.md)、[上下文授权](../../../../api/context.md)和[配对重连](../../../../api/placement.md)适用范围见各入口。回环两个进程只证明同机传输。工单回写使用独立本地接收者，不计真实 GitHub 服务写入。
+
+### G5 真实客户端
+
+[Gemini CLI 0.74.1](https://github.com/xxwtiancai/AgentKernel/actions/runs/52843859579)初次在尚未声明受信任的目录退出。复测确认目录为空、路径属于本次临时作业后，只在该进程认可它。[客户端记录](ee5c087/clients/gemini-qwen/observation.json)与[独立网关](ee5c087/clients/gemini-qwen/gateway.jsonl)核对到一次 Qwen3 4B Instruct 2507 Q4_K_M 请求，输入 193、输出 2 个 token。没有调用官方模型服务。
+
+[Pi 和 OpenCode 首测](cd07aa2/clients/)分别遇到系统前置消息误拒、额外模型发现请求。后续保留[旧实现重跑](72e5031/clients/)和[适配器调整后的 Pi](ee5c087/clients/pi/observation.json) 与 [OpenCode](ee5c087/clients/opencode/observation.json)。Pi 实际选了 Beta，正确答案是 Gamma。OpenCode 在本地提供方检查阶段退出，零次模型请求。两者都保留失败，下一轮固定加入该错例和新生成输入。
+
+## G6b 真实宿主局部切换
+
+- [Orca 原生 Run 信箱](https://github.com/xxwtiancai/AgentKernel/actions/runs/52839496800)的[补充入口](f96fce5/orca/)证明可替换选批。[认领事务](https://github.com/xxwtiancai/AgentKernel/actions/runs/52842836883)使用 G4.11 验证七种模式。每种各三轮，[双开](3ecd992/orca/both.json)与[只开就绪](3ecd992/orca/claim.json)共用问题和派发输入。独立审查仍需旧执行者已认领后再暂停、换代、恢复的实测。
+- [T3 完成收件](f96fce5/t3/local-verdict.json)只覆盖资格。[原始批次规划入口](https://github.com/xxwtiancai/AgentKernel/actions/runs/52842516804)在 G5.2 上[验证](977ef55/t3/cohort-verdict.json)预留、两次合批、抑制和延期。四个未提交事件都进入判断。缺失事件时拒绝。跨进程旧执行者和分配后切换仍需复验。
+- [Paseo 通知选择](https://github.com/xxwtiancai/AgentKernel/actions/runs/52839842347)在[五种模式](811140f/paseo/verdict.json)各核对三次。[私有委派入口](https://github.com/xxwtiancai/AgentKernel/actions/runs/52843520072)沿用 G2 的 G3.14 插件，正常、三次中断共观察 [32 次写入](72e5031/adoption/verdict.json)。明确未准入的回执、双职责开关和实际在途旧写者仍须补测。
+
+三个入口都保留原生执行器。当前验收范围限上述分支，各家仍需按 F12、F13、F14 与同一组最终产物核对。未将局部判断的成功换算成 L2 接管、生产代码删除或迁移收益。

@@ -1,0 +1,11 @@
+✔ TC02 the reference body matches the frozen T3 transition at lines 99 to 139 (1.24899ms)
+✔ TC02 compare account feedback with the source under the same timestamped input (5.565017ms)
+✔ TC02 equal-time old launch is ambiguous in T3 and remains blocked with sequence evidence (0.251929ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 78.75128

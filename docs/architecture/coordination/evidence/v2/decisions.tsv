@@ -130,3 +130,13 @@ ts	phase	decision	why	evidence	result
 2026-12-30T21:07:17Z	G4	应用代码和通用运行时分开归属	使用补齐订阅的同能基线复验 25% 判据	https://github.com/xxwtiancai/AgentKernel/actions/runs/52839456892	7155b0d 六对实测 163 到 28，应用侧通过，耗时及内存增加
 2026-12-30T21:07:17Z	G6b	先切换 T3 父项的完成投递资格	T3 继续负责消费与实际派发	https://github.com/xxwtiancai/AgentKernel/actions/runs/52839497810	f96fce5 六种模式通过，旧进程、独立派发路径及全量接管仍待验
 2026-12-30T21:07:17Z	G5	继续持久工作流、环境与执行入口	G3 与 G4 当期独立签收	https://github.com/xxwtiancai/AgentKernel/tree/7155b0d	按固定 Paseo 步骤转换和 T3 选机来源进入开发
+2026-12-30T21:37:22Z	G5	先用公开定义校验和固定路由比对三条来源	失败与超时不能走通配业务边	https://github.com/xxwtiancai/AgentKernel/actions/runs/52841451145	30768df 公开验证器拒绝 5 组损坏定义，13 组路由一致
+2026-12-30T21:37:22Z	G5	用进程中断和独立水位核对工作流恢复	票据丢失时不得重复执行，旧备份不得认领	https://github.com/xxwtiancai/AgentKernel/actions/runs/52842781641	607fc27 恢复已认领未返回的票据，保留失败结果和超限终态
+2026-12-30T21:37:22Z	G5	核对本地 Git 树、配置和精确回退	不干扰用户工作树和未保存的改动	https://github.com/xxwtiancai/AgentKernel/actions/runs/52842058856	cd07aa2 七项 Git 集成全部通过
+2026-12-30T21:37:22Z	G5	保留授权来源和工单输入水位	在途评论不可被旧结果吞并	https://github.com/xxwtiancai/AgentKernel/actions/runs/52843695888	cd6b595 工单、PR 和领取竞争通过本机隔离契约，未写外部服务
+2026-12-30T21:37:22Z	G5	授权的内容分叉和流隔离	分叉不继承写权限和审批	https://github.com/xxwtiancai/AgentKernel/actions/runs/52843924885	8d7d245 安装包 SDK 219、237，SQLite 194，工作区 7，选机 5
+2026-12-30T21:37:22Z	G5	将 Gemini CLI 协议显式映射到本地网关	客户端拒绝未声明的工作目录	https://github.com/xxwtiancai/AgentKernel/actions/runs/52843859579	ee5c087 在新的空测试目录信任该进程，193 输入 2 输出，单轮通过
+2026-12-30T21:37:22Z	G5	Pi 和 OpenCode 独立判分	兼容性不足和模型选错分开记录	https://github.com/xxwtiancai/AgentKernel/actions/runs/52843859481	ee5c087 Pi 错选 Beta，OpenCode 未发出推理请求，失败
+2026-12-30T21:37:22Z	G6b	Orca 认领时判断就绪	同一事件检查消息与认领分别切换	https://github.com/xxwtiancai/AgentKernel/actions/runs/52842836883	3ecd992 七组各三轮，旧进程认领后暂停另验
+2026-12-30T21:37:22Z	G6b	T3 在分配前比较完成批次	保留未提交事件，缺失时拒绝切换	https://github.com/xxwtiancai/AgentKernel/actions/runs/52842516804	977ef55 预留合批抑制延期通过，代次隔离另验
+2026-12-30T21:37:22Z	G6b	Paseo 复用实际插件委派与问题映射	核对原生队列与插件间的切换	https://github.com/xxwtiancai/AgentKernel/actions/runs/52843520072	72e5031 正常与中断三组共 32 次外部写入，明确未执行核销另验

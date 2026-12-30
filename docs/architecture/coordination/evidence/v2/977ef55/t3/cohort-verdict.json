@@ -1,0 +1,1 @@
+{"path":"TC07","modes":["native","shadow","kernel","disabled"],"kinds":["reserve","merge","merge","suppress","delay"],"uncommitted":["subagent.updated","run.updated","node.updated","turn-item.updated"],"incomplete":"refused","receiver":["queue_after_active"]}

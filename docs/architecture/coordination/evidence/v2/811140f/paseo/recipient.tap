@@ -1,0 +1,11 @@
+✔ A second device cannot alert an account that is looking at the target (9.488588ms)
+✔ Shadow can disagree without changing the decision, managed and native never both run (1.086485ms)
+✔ A reconfiguration during selection invalidates its result (0.236353ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 231.052821

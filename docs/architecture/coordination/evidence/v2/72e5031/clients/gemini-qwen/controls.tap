@@ -1,0 +1,12 @@
+✔ Gemini sends the entire declared system, session context and user text to one local model (2.072119ms)
+✔ Gemini receives streamed multi-byte text and exact final Ollama usage (5.25437ms)
+✔ Missing, aborted, remote, truncated or unmetered generation cannot produce a terminal receipt (15.523807ms)
+✔ The actual session, prompt, final CLI output and token totals must agree (6.255862ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 107.475604

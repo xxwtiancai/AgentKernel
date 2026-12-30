@@ -1,0 +1,10 @@
+✔ The host captures projected uncommitted records once and the SDK cannot modify host arrays (1.097817ms)
+✔ An incomplete command must remain diagnostic in shadow and fail before reservation under the kernel (0.605579ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 52.824877

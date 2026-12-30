@@ -1,0 +1,11 @@
+✔ A shadow projection cannot claim a grant or mutate the installed review domain (44.411962ms)
+✔ Managed questions and reports are bound to the original actor and artifact (22.900821ms)
+✔ Two admitted questions cannot be confused by identical owner and document (15.792265ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 157.087768

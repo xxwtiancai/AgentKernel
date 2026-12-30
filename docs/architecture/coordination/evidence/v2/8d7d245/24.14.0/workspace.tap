@@ -1,0 +1,21 @@
+(node:5002) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:5042) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:5043) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ M11.1 two processes reuse a single checkout and retry after a killed initializer (149.777829ms)
+✔ M11.1 failed preparation keeps the original reservation and a successful retry runs once (59.64191ms)
+✔ M11.2 and M11.4 two authors edit the same file, one selected commit reaches only the integration branch (204.209408ms)
+✔ M11.3 stale approval cannot publish a reworked commit, a new target, or unsaved edits (200.549831ms)
+✔ M11.1 cleanup preserves untracked, modified, ignored and replaced directories (144.588152ms)
+✔ M11.4 a stopped owner archives a clean detached candidate once and can recover a new instance (101.570312ms)
+✔ M11.4 rejects checked-out targets, ambiguous references and an unowned state directory (117.218537ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1025.544423
