@@ -14,10 +14,10 @@ mkdir -p "$work"/{home,app,project}
   uname -srmo
   sha256sum "$here"/*.{sh,mjs} "$here"/../{meter.mjs,install.sh} "$tool"/{prepare,serve}-model.sh
 } > "$OUT/inputs.txt"
-node --test "$here/controls.test.mjs" | tee "$OUT/controls.tap"
+node --test "$here"/{controls,policy}.test.mjs | tee "$OUT/controls.tap"
 npm pack --ignore-scripts --silent --pack-destination "$OUT"
 (cd "$OUT"; sha256sum *.tgz > SHA256SUMS)
-cp "$here"/{live,judge}.mjs "$here"/../meter.mjs "$work/app/"
+cp "$here"/{live,judge,policy}.mjs "$here"/../meter.mjs "$work/app/"
 (
   cd "$work/app"
   printf '%s\n' '{"private":true,"type":"module"}' > package.json
@@ -38,9 +38,18 @@ sudo -n /usr/bin/unshare --net /bin/bash -ec '
 ' _ "$(id -u)" "$(id -g)" /usr/bin/env -i "HOME=$work/home" "PATH=$PATH" CI=true GITHUB_ACTIONS=true \
   /usr/bin/time -o "$OUT/run.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
   timeout -k 5s 1200s bash "$tool/serve-model.sh" "$work/model" "$OUT" \
-  node "$work/app/live.mjs" "$OUT" "$work" "$pi" "$opencode"
+  bash -ec '
+    status=0
+    for sample in prior prior2 fresh; do
+      mkdir "$1/$sample" "$2/$sample"
+      node "$2/app/live.mjs" "$1/$sample" "$2/$sample" "$3" "$4" "$sample" || status=1
+    done
+    exit "$status"
+  ' _ "$OUT" "$work" "$pi" "$opencode"
 cd "$work/app"
-node --input-type=module -e 'import { inspect } from "./judge.mjs"; console.log(JSON.stringify(inspect(process.env.OUT)))' \
-  | tee "$OUT/verdict.json"
-(cd "$OUT"; sha256sum request.json lifecycle.jsonl trace.jsonl final.json verdict.json \
-  {draft,review,repair,verify}{.meter.jsonl,.reply.json,.json} > observations.sha256)
+for sample in prior prior2 fresh; do
+  node --input-type=module -e 'import { inspect } from "./judge.mjs"; console.log(JSON.stringify(inspect(process.argv[1])))' \
+    "$OUT/$sample" | tee "$OUT/$sample/verdict.json"
+  (cd "$OUT/$sample"; sha256sum request.json lifecycle.jsonl trace.jsonl final.json verdict.json \
+    {draft,review,repair,verify}{.meter.jsonl,.reply.json,.json} > observations.sha256)
+done

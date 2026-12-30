@@ -6,13 +6,19 @@ import { DatabaseSync } from "node:sqlite";
 import { openFlows } from "agentkernel-scheduler/sqlite";
 import { createTeam, session } from "agentkernel-scheduler/v2";
 import { createCliSession } from "agentkernel-scheduler/clients";
+import { validateReview } from "./policy.mjs";
 import { hash, meter, model } from "./meter.mjs";
 
 assert.equal(process.env.GITHUB_ACTIONS, "true");
-const [, , dir, root, pi, opencode] = process.argv;
+const [, , dir, root, pi, opencode, sample] = process.argv;
 const capacity = randomInt(7, 14);
 const occupied = randomInt(1, 4);
-const request = {
+assert.ok(["prior", "prior2", "fresh"].includes(sample));
+const request = sample === "prior" ? {
+  project: "cedar-5915", original: { capacity: 8, occupied: 1 }, current: { capacity: 8, occupied: 2 },
+} : sample === "prior2" ? {
+  project: "cedar-2119", original: { capacity: 12, occupied: 3 }, current: { capacity: 12, occupied: 6 },
+} : {
   project: "cedar-" + randomInt(1000, 10000),
   original: { capacity, occupied }, current: { capacity, occupied: occupied + randomInt(1, 4) },
 };
@@ -64,9 +70,11 @@ function question(stage, state) {
     const content = read(prior + ".json").trimEnd();
     assert.deepEqual(JSON.parse(content), state.outputs[prior][prior]);
     lines.push("Proposed policy: " + content,
-      "Compare the proposed slots with the maximum. Never use the proposed number to compute the maximum.",
-      'If equal, choose "accept". If different, choose "reject".',
-      'Return only the JSON object with keys "decision" and "maximum" (the computed integer).');
+      "Perform the calculation before choosing the decision. Output maximum first.",
+      "Evaluate this rule exactly for the given proposal:",
+      "maximum = capacity - occupied",
+      'decision = (slots === maximum) ? "accept" : "reject"',
+      'Return one JSON object in this key order: "maximum" (integer), "decision" (string).');
   }
   return lines.join("\n");
 }
@@ -118,7 +126,7 @@ for (let round = 0; round < 4; round++) {
     assert.deepEqual(Object.keys(data).sort(), author ? ["project", "slots"] : ["decision", "maximum"]);
     if (author) {
       assert.equal(data.project, request.project);
-      assert.ok(Number.isSafeInteger(data.slots) && data.slots > 0 && data.slots <= capacity);
+      assert.ok(Number.isSafeInteger(data.slots) && data.slots > 0 && data.slots <= request.original.capacity);
     } else {
       assert.ok(["accept", "reject"].includes(data.decision));
       assert.ok(Number.isSafeInteger(data.maximum));
@@ -127,6 +135,15 @@ for (let round = 0; round < 4; round++) {
     const file = author ? stage : stage === "review" ? "draft" : "repair";
     const artifact = hash(read(file + ".json"));
     append("trace.jsonl", { ...trace, artifact });
+    if (!author) {
+      try {
+        validateReview(state.input.current, state.outputs[file][file], data);
+      } catch (error) {
+        assert.equal(flows.complete(ticket, { ending: { engineResult: "error" } }, identity), "applied");
+        assert.equal(flows.read("release").status, "failed");
+        throw error;
+      }
+    }
     const report = { ending: { outcome: author ? "ready" : data.decision }, output: data };
     assert.equal(flows.complete(ticket, report, identity), "applied");
     assert.equal(flows.complete(ticket, report, identity), "duplicate");
