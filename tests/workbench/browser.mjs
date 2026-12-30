@@ -34,9 +34,13 @@ browser.stdio[4].on("data", chunk => {
 function call(method, params = {}, sessionId) {
   const id = ++sequence;
   const reply = Promise.withResolvers();
+  const timer = setTimeout(() => {
+    waiters.delete(id);
+    reply.reject(new Error("Timed out waiting for " + method + " #" + id));
+  }, 30_000);
   waiters.set(id, reply);
   browser.stdio[3].write(JSON.stringify({ id, method, params, sessionId }) + "\0");
-  return reply.promise;
+  return reply.promise.finally(() => clearTimeout(timer));
 }
 async function tab(width, height) {
   const { targetId } = await call("Target.createTarget", { url: "about:blank" });
@@ -61,12 +65,15 @@ async function tab(width, height) {
   await evaluate("document.fonts.ready.then(()=>true)");
   assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth"), true);
   const capture = async name => {
+    console.log("Capture", name);
+    await run("Page.bringToFront");
     const image = await run("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
     writeFileSync(join(process.env.OUT, name + ".png"), Buffer.from(image.data, "base64"));
   };
   const click = selector => query("root.querySelector(" + JSON.stringify(selector) + ").click()");
   const act = async name => {
     const current = await query("root.querySelector('main').dataset.revision");
+    console.log("Command", name, "at revision", current);
     await click("[data-action=" + name + "]");
     await expect("root.querySelector('main').dataset.revision !== " + JSON.stringify(current));
   };
