@@ -1,0 +1,7 @@
+{"pid":2593,"mode":"begin","version":"0.2.0-g5.15"}
+{"pid":2608,"mode":"upgrade","version":"0.2.0-g5.28"}
+{"pid":2615,"mode":"crash","version":"0.2.0-g5.28"}
+{"pid":2622,"mode":"advance","version":"0.2.0-g5.28"}
+{"pid":2636,"mode":"crash","version":"0.2.0-g5.28"}
+{"pid":2643,"mode":"finish","version":"0.2.0-g5.15"}
+{"pid":2664,"mode":"verify","version":"0.2.0-g5.28"}

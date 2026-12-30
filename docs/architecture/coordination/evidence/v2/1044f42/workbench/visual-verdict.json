@@ -1,0 +1,101 @@
+{
+  "score": 96,
+  "verdict": "pass",
+  "category_match": true,
+  "differences": [
+    "The JSON Lines project has distinct task names and its own cancellation status.",
+    "Workspace switching and filtering use native selectors above the existing cards."
+  ],
+  "suggestions": [
+    "Preserve chronological order after reload."
+  ],
+  "reasoning": "The narrow screenshot shows the active workspace, cancelled review and blocked export without clipping. The five earlier captures match byte for byte. The server reports revision 12 for JSON Lines while the completed CSV remains at revision 34.",
+  "pass": true,
+  "reference": "docs/assets/queue-lab.png",
+  "source": 52858061133,
+  "next_actions": [],
+  "previous": [
+    {
+      "score": 88,
+      "verdict": "revise",
+      "category_match": true,
+      "differences": [
+        "The default document margin leaves an unintentional white border around both viewport sizes.",
+        "The narrow view hides completion progress and the connection indicator.",
+        "The narrow action bar breaks into uneven lines."
+      ],
+      "suggestions": [
+        "Remove the document margin in the example only.",
+        "Show a compact completion count and connection state on a phone.",
+        "Use an even action grid for small screens."
+      ],
+      "reasoning": "The existing green status and dark code panel work at both widths. Correct the page edge and preserve state on narrow screens before accepting the example."
+    },
+    {
+      "score": 95,
+      "verdict": "pass",
+      "category_match": true,
+      "differences": [
+        "The task pane is narrower than in the queue demo to make room for the patch.",
+        "The mobile view stacks the review and task list."
+      ],
+      "suggestions": [
+        "Maintain the full-page background and visible progress indicator at narrow widths."
+      ],
+      "reasoning": "Both captured widths show the established typographic hierarchy, readable patch and clearly separated actions. No unintended border or overlap is visible.",
+      "pass": true,
+      "reference": "docs/assets/queue-lab.png",
+      "source": 52850659699,
+      "next_actions": []
+    },
+    {
+      "score": 95,
+      "verdict": "pass",
+      "category_match": true,
+      "differences": [
+        "The review panel shows the chronological handoff and approval trail."
+      ],
+      "suggestions": [
+        "Preserve chronological order after reload."
+      ],
+      "reasoning": "All nine visible review events are in order, with the owner and status still visible. Both overview images match the previous capture byte for byte. The later test timed out before the final export capture.",
+      "pass": true,
+      "reference": "docs/assets/queue-lab.png",
+      "source": 52852026326,
+      "next_actions": []
+    },
+    {
+      "score": 96,
+      "verdict": "pass",
+      "category_match": true,
+      "differences": [
+        "The completed view shows the delivered CSV task and the final three receipts."
+      ],
+      "suggestions": [
+        "Preserve chronological order after reload."
+      ],
+      "reasoning": "All nine review events and the final export appear in chronological order. Neither column clips labels or controls, and the progress meter agrees with the selected task. The mobile and desktop overviews are byte-identical to their approved captures.",
+      "pass": true,
+      "reference": "docs/assets/queue-lab.png",
+      "source": 52852689976,
+      "next_actions": []
+    },
+    {
+      "score": 95,
+      "verdict": "pass",
+      "category_match": true,
+      "differences": [
+        "A labelled workspace menu replaces the fixed breadcrumb.",
+        "The task list now offers a compact filter and live counts."
+      ],
+      "suggestions": [
+        "Preserve chronological order after reload."
+      ],
+      "reasoning": "The desktop and narrow layout preserve task hierarchy, state and the diff. Both workspace names and counts fit, with clearly separated controls. The second mobile workspace observation accessed its status before loading and needs a separate functional retry.",
+      "pass": true,
+      "reference": "docs/assets/queue-lab.png",
+      "source": 52857773162,
+      "next_actions": []
+    }
+  ]
+}

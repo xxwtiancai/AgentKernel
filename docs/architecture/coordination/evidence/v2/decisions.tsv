@@ -171,3 +171,8 @@ ts	phase	decision	why	evidence	result
 2026-12-30T22:54:59Z	U01	保留 T3 工具集与冻结条件的差异	小组件未进入父线程目录	https://github.com/xxwtiancai/AgentKernel/actions/runs/52855776819	b86fa94 原始差异三项
 2026-12-30T22:54:59Z	U01	明确提供原生功能开关并记录注册值	逐项验证原 105 个名称，不删条件	https://github.com/xxwtiancai/AgentKernel/actions/runs/52856668711	9ede878 构造条件下差异为零
 2026-12-30T22:54:59Z	G5	M14.4 只读消费工单与拉取请求	真实记录重放不派发、不回复	https://github.com/xxwtiancai/AgentKernel/actions/runs/52856668679	9ede878 两个已关闭 PR，三条评论
+2026-12-30T23:03:27Z	G5	M12.3 M12.5 撤回后限制会话复用	清理被授权前保留已暂存的别名	https://github.com/xxwtiancai/AgentKernel/actions/runs/52856961658	8aa1bda 同机双进程通过
+2026-12-30T23:03:27Z	G7	重建旧包在安装前校验	原始权限变化或内容变化均未放行	https://github.com/xxwtiancai/AgentKernel/actions/runs/52857358507	b865399 141 个权限差异
+2026-12-30T23:03:27Z	G7	升级后交还当前状态	重开保留原始待办	https://github.com/xxwtiancai/AgentKernel/actions/runs/52857688771	92aa2f6 G5.15 G5.28 通过
+2026-12-30T23:03:27Z	G7	再核 SQLite 双向迁移	不能丢失或重复写入发票	https://github.com/xxwtiancai/AgentKernel/actions/runs/52857773207	0079d59 G5.15 G5.29 通过
+2026-12-30T23:03:27Z	G7	工作区切换前清除旧卡片	控制只能绑定到原始工作区	https://github.com/xxwtiancai/AgentKernel/actions/runs/52858061133	1044f42 输出与取消互相独立

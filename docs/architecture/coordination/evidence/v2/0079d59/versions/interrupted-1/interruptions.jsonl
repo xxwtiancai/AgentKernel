@@ -1,0 +1,2 @@
+{"kind":"upgrade","pid":2447,"signal":"SIGKILL","before":5,"after":6,"reopened":5}
+{"kind":"rollback","pid":2468,"signal":"SIGKILL","before":10,"after":11,"reopened":10}

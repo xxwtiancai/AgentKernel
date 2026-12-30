@@ -1,0 +1,38 @@
+TAP version 13
+# Subtest: F10 M20.5 two installed SQLite consumers keep one invoice through upgrade and handback normal
+ok 1 - F10 M20.5 two installed SQLite consumers keep one invoice through upgrade and handback normal
+  ---
+  duration_ms: 368.707361
+  type: 'test'
+  ...
+# {"name":"normal","previous":"0.2.0-g5.15","current":"0.2.0-g5.29","interrupts":0,"effects":4,"result":"EUR 57"}
+# Subtest: F10 M20.5 two installed SQLite consumers keep one invoice through upgrade and handback interrupted-1
+ok 2 - F10 M20.5 two installed SQLite consumers keep one invoice through upgrade and handback interrupted-1
+  ---
+  duration_ms: 442.077812
+  type: 'test'
+  ...
+# {"name":"interrupted-1","previous":"0.2.0-g5.15","current":"0.2.0-g5.29","interrupts":2,"effects":4,"result":"EUR 57"}
+# Subtest: F10 M20.5 two installed SQLite consumers keep one invoice through upgrade and handback interrupted-2
+ok 3 - F10 M20.5 two installed SQLite consumers keep one invoice through upgrade and handback interrupted-2
+  ---
+  duration_ms: 442.679489
+  type: 'test'
+  ...
+# {"name":"interrupted-2","previous":"0.2.0-g5.15","current":"0.2.0-g5.29","interrupts":2,"effects":4,"result":"EUR 57"}
+# Subtest: F10 M20.5 two installed SQLite consumers keep one invoice through upgrade and handback interrupted-3
+ok 4 - F10 M20.5 two installed SQLite consumers keep one invoice through upgrade and handback interrupted-3
+  ---
+  duration_ms: 437.435129
+  type: 'test'
+  ...
+# {"name":"interrupted-3","previous":"0.2.0-g5.15","current":"0.2.0-g5.29","interrupts":2,"effects":4,"result":"EUR 57"}
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1733.184616

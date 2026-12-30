@@ -405,3 +405,11 @@ G5 最新独立审查还提出接收后认领前崩溃、执行中重连、MCP �
 ## G5 GitHub 只读观察
 
 [首轮](https://github.com/xxwtiancai/AgentKernel/actions/runs/52856368321)在[反例校验](cba88df/github/controls.tap.gz)阶段拒绝带毫秒的 UTC 时间。已增加整秒与毫秒的同值复验、非法日期拒绝、旧认领结算和本地状态分歧检查。[第二轮](https://github.com/xxwtiancai/AgentKernel/actions/runs/52856668679)通过[五项检查](9ede878/github/controls.tap)，用只读 GET 取得本仓两个已关闭的 PR、对应工单及三条评论。[观察记录](9ede878/github/observations.jsonl)核对头提交，重开后去重，零认领、零外发。未保存评论原文。独立普通工单的编辑、关单、乱序等输入为本地契约用例。真实平台外部写入仍无证据。[同包测试](https://github.com/xxwtiancai/AgentKernel/actions/runs/52856668672)为 G5.27，摘要 `d41ce8ad77b73228b0b220aa8c26e2b568651187e7415981439e6a7969472ad1`，[SQLite 253 项](9ede878/24.14.0/storage.tap)通过。
+
+## G5 会话交接和 G7 混合版本
+
+[8aa1bda 的 G5.28](https://github.com/xxwtiancai/AgentKernel/actions/runs/52856961658)覆盖共享 SQLite 权威内的[M12.3、M12.5 会话迁移](../../../../api/handover.md)。[检查](8aa1bda/24.14.0/storage.tap)包含三次激活后回执丢失、三次双进程竞争、撤回后重放同水位旧请求和已暂存的目标会话清理。丢失共同写入权时必须拒绝。此处只验证同机多进程。
+
+[旧包重建首测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52857358507)在安装前因摘要不一致失败。逐一核对 141 个文件，内容全部相同，旧档中 0644 的权限被解包环境改为 0600。临时根目录仍保持私有，仅恢复抽取的原文件权限。未更改 G5.15 的固定摘要。[G5.28](https://github.com/xxwtiancai/AgentKernel/actions/runs/52857688771) 与 [G5.29](https://github.com/xxwtiancai/AgentKernel/actions/runs/52857773207)分别从 G5.15 的独立安装升级、再交还旧版。先验[损坏记录](0079d59/versions/controls.tap)，两次各有[正常一例及三组中断场景](0079d59/versions/roundtrip.tap)，后三组每组在升级及交还各中断一次。原问题、待发动作和去重保留。每例独立进程观察四个动作、一份发票。两组都复核包摘要、数据库、信箱和输出文件。仅覆盖 SQLite 宿主域，未判平台升级。
+
+[0079d59](https://github.com/xxwtiancai/AgentKernel/actions/runs/52857773142) G5.29 摘要 `b7d9743dca15154939d705270c0fe6cd616313d05c4bb3b846bb1065057e2d9c`。通过 [263 项 SQLite](0079d59/24.14.0/storage.tap)和[76 项协议](0079d59/24.14.0/protocols.tap)。工作台新测试[首次](https://github.com/xxwtiancai/AgentKernel/actions/runs/52857773162)在新工作区加载前查询了已撤下的卡片。等待目标工作区与取消状态同时出现后，[同包复测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52858061133)通过。[CSV](1044f42/workbench/browser.json)四项完成且版本 34 不变，[JSON Lines](1044f42/workbench/second.json)停在 12，审查取消、导出阻塞。[桌面](1044f42/workbench/desktop.png)、[窄屏](1044f42/workbench/mobile.png)和[切换后的取消](1044f42/workbench/cancelled.png)在 Chrome 检查，未宣称移动真机通过。终端输入占位、通知回执和断连的独立审查另有补测。
