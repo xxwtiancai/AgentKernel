@@ -15,6 +15,8 @@ const digest = data => createHash("sha256").update(data).digest("hex");
 let source = readFileSync(file, "utf8");
 assert.equal(digest(source), "e6dc3471203496525d11fcecdfef666782b4ee4eb37450632cf5cf6a877dee08");
 assert.equal(digest(readFileSync(join(dir, "query.ts"))), "7ffa155176ee12eb5a6c5cfea2e56f9ed85785d20175eb446959446a39c76ab0");
+assert.equal(digest(readFileSync("src/utils/spawn.ts")), "eeb92be06c0aeed2a04a9b552ec3d7af4cf218a159c10dd67700d82819dfd277");
+source = 'import { waitForSpawnedPid } from "../../../../utils/spawn.js";\n' + source;
 
 function after(anchor, patch) {
   assert.equal(source.split(anchor).length, 2, "Pinned Claude provider changed");
@@ -94,13 +96,19 @@ after("            this.childProcess = child;", `
               const emptyTools = args.includes("--tools=") ||
                 (args.includes("--tools") && args[args.indexOf("--tools") + 1] === "");
               const strict = args.includes("--strict-mcp-config");
-              this.akEvent("spawn", { pinned: Boolean(pinned), emptyTools, strict });
-              if (!pinned || !emptyTools || !strict || !child.pid ||
+              if (!pinned || !emptyTools || !strict ||
                   args.some(arg => arg.includes("dangerously-skip-permissions"))) {
                 this.akEvent("violation", { reason: "unsafe-argv" });
                 child.kill("SIGKILL");
                 throw new Error("Unverified Claude invocation");
               }
+              void waitForSpawnedPid(child).then(pid => {
+                if (!pid || this.childProcess !== child || child.pid !== pid) {
+                  this.akEvent("violation", { reason: "missing-process" });
+                  return;
+                }
+                this.akEvent("spawn", { pinned: true, emptyTools, strict });
+              });
               child.once("error", error => this.akFailure(error));
               child.once("exit", (code, signal) => {
                 if (!this.closed && this.childProcess === child && (signal || code !== 0)) {
