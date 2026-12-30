@@ -7,7 +7,7 @@ import { cliSession, judge } from "./adapter.mjs";
 import { hash, meter, model } from "./meter.mjs";
 
 assert.equal(process.env.GITHUB_ACTIONS, "true");
-const [, , name, binary, out, cwd, sample] = process.argv;
+const [, , name, binary, out, sample] = process.argv;
 assert.ok(["prior", "fresh"].includes(sample));
 const id = sample === "prior" ? 386 : randomInt(100, 900);
 const queue = [{ name: "Alpha", ready: false, order: id - 10 },
@@ -30,12 +30,18 @@ const observe = update => {
 const log = join(out, "chat.jsonl");
 const proxy = await meter(log, prompt, name);
 try {
-  const client = cliSession({ name, binary, url: proxy.url, home: process.env.HOME, cwd, observe });
+  const client = cliSession({ name, binary, url: proxy.url, home: process.env.HOME, observe });
+  assert.equal(client.profile.client, name);
+  assert.equal(client.profile.turns, 1);
+  assert.equal(client.profile.tools, false);
   const failed = Promise.withResolvers();
   const agent = session({ id: client.id, async run(input, context) {
     try {
       observe({ phase: "cli" });
-      return await client.run(input, context);
+      const result = await client.run(input, context);
+      assert.deepEqual(await client.run(input, context), result);
+      await assert.rejects(client.run(input, { ...context, grant: "a-second-turn" }), { code: "failed", reason: "unsupported" });
+      return result;
     } catch (error) {
       failed.reject(error);
       throw error;

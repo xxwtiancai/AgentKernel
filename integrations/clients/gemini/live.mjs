@@ -7,7 +7,7 @@ import { digest, backend, alias } from "./gateway.mjs";
 import { geminiClient } from "./client.mjs";
 
 assert.equal(process.env.GITHUB_ACTIONS, "true");
-const [, , binary, out, cwd] = process.argv;
+const [, , binary, out] = process.argv;
 const order = randomInt(100, 700);
 const jobs = [{ job: "Oak", ready: false, order: order - 10 }, { job: "Lake", ready: true, order },
   { job: "Hill", ready: true, order: order + randomInt(1, 9) }];
@@ -21,7 +21,7 @@ const observe = update => {
   writeFileSync(join(out, "observation.json"), JSON.stringify(report) + "\n", { flush: true, mode: 0o600 });
 };
 const log = join(out, "gateway.jsonl");
-const client = geminiClient({ home: process.env.HOME, binary, cwd, log, observe });
+const client = geminiClient({ home: process.env.HOME, binary, log, observe });
 const failed = Promise.withResolvers();
 const reviewer = session({ id: client.id, async run(input, context) {
   try { return await client.run(input, context); }
@@ -40,7 +40,7 @@ try {
   assert.equal(repeated.id, handle.id);
   assert.deepEqual(await repeated.result(), result);
   observe({ ...result, replayed: repeated.id, phase: "verify" });
-  assert.ok(report.pid > 0 && report.attempt && report.permit && report.code === 0 && !report.term);
+  assert.ok(report.pid > 0 && report.attempt && report.permit && report.code === 0 && !report.signal);
   const rows = readFileSync(log, "utf8").trimEnd().split("\n").map(line => JSON.parse(line));
   assert.deepEqual(rows.map(row => row.event), ["incoming", "request", "response"]);
   const [, sent, received] = rows;

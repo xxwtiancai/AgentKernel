@@ -1,6 +1,6 @@
 {
   "name": "agentkernel-scheduler",
-  "version": "0.2.0-g5.22",
+  "version": "0.2.0-g5.23",
   "private": true,
   "description": "Delegate agent tasks, route questions and schedule async tools in your application",
   "license": "MIT",
@@ -38,6 +38,10 @@
     "./callback": {
       "types": "./packages/agentkernel/callback.d.ts",
       "node": "./packages/protocols/callback.js"
+    },
+    "./clients": {
+      "types": "./packages/agentkernel/clients.d.ts",
+      "node": "./packages/protocols/clients.js"
     },
     "./process": {
       "types": "./packages/agentkernel/process.d.ts",
@@ -114,6 +118,7 @@
     "docs/api/placement.md",
     "docs/api/workspace.md",
     "docs/api/process.md",
+    "docs/api/clients.md",
     "docs/api/reports.md",
     "docs/api/artifacts.md",
     "docs/api/a2a.md",

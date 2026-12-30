@@ -48,6 +48,6 @@ left=$((810 - SECONDS))
 timeout -k 5s "${left}s" bash "$tool/prepare-model.sh" "$work/model" "$OUT"
 isolated /usr/bin/time -o "$OUT/run.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
   timeout -k 5s 1200s bash "$tool/serve-model.sh" "$work/model" "$OUT" \
-  node "$work/app/live.mjs" "$binary" "$OUT" "$work/project"
+  node "$work/app/live.mjs" "$binary" "$OUT"
 jq -e '.ok and .phase == "complete" and .task == .replayed and .requests == 1 and
   .inputTokens > 0 and .outputTokens > 0 and .inputTokens + .outputTokens <= 32768' "$OUT/observation.json"

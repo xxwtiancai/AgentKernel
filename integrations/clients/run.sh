@@ -67,8 +67,8 @@ isolated /usr/bin/time -o "$OUT/run.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
   bash -ec '
     status=0
     for sample in prior fresh; do
-      mkdir -p "$3/$sample" "$4/$sample/project" "$4/$sample/home"
-      HOME="$4/$sample/home" node "$4/app/review.mjs" "$1" "$2" "$3/$sample" "$4/$sample/project" "$sample" || status=1
+      mkdir -p "$3/$sample" "$4/$sample/home"
+      HOME="$4/$sample/home" node "$4/app/review.mjs" "$1" "$2" "$3/$sample" "$sample" || status=1
     done
     exit "$status"
   ' _ "$CLIENT" "$binary" "$OUT" "$work"
