@@ -4,6 +4,7 @@ on:
   push:
     branches: [codex/v2-recovery]
     paths:
+      - 'tests/versions/host-package.sh'
       - '.github/workflows/paseo-adoption.yml'
       - 'integrations/paseo/adoption/**'
   workflow_dispatch:
@@ -24,15 +25,11 @@ jobs:
         with:
           node-version: '24.14.0'
           package-manager-cache: false
-      - name: Recreate the verified G5.15 package
+      - name: Recreate the verified G5.39 package
         shell: bash
         run: |
-          mkdir "$RUNNER_TEMP/kernel" "$RUNNER_TEMP/out" "$RUNNER_TEMP/isolated"
-          git archive 810b835e5de3c00b555e66cdce1ff56e5c55d2c2 | tar x -C "$RUNNER_TEMP/kernel"
-          cd "$RUNNER_TEMP/kernel"
-          file=$(npm pack --ignore-scripts --silent)
-          echo "867a99060f34d47ac3a0126ae11564c686e5a2de98a47abfe78531498d557623  $file" | sha256sum -c
-          echo "KERNEL_TGZ=$PWD/$file" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/out" "$RUNNER_TEMP/isolated"
+          bash tests/versions/host-package.sh
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: getpaseo/paseo

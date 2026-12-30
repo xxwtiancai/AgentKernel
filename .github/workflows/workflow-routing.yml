@@ -3,6 +3,7 @@ on:
   push:
     branches: [codex/v2-recovery]
     paths:
+      - 'tests/versions/host-package.sh'
       - 'tests/origin/g5/**'
       - '.github/workflows/workflow-routing.yml'
   workflow_dispatch:
@@ -26,12 +27,8 @@ jobs:
       - name: Reproduce the tested G5 workflow package
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP"/{consumer,results,kernel}
-          git archive c9d773eb794a2a10ed63ea080df76d54973bcb63 | tar xf - -C "$RUNNER_TEMP/kernel"
-          cd "$RUNNER_TEMP/kernel"
-          file=$(npm pack --silent --ignore-scripts)
-          echo "b0cf2cd874eda377db3789e255a299ecc26422bca843a77d56f17a8ef9d671fa  $file" | sha256sum -c
-          echo "KERNEL_TGZ=$PWD/$file" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP"/{consumer,results}
+          bash tests/versions/host-package.sh
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: getpaseo/paseo

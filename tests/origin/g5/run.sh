@@ -39,7 +39,7 @@ printf '%s\n' '{"private":true,"type":"module"}' > package.json
 npm install --offline --ignore-scripts --no-save --no-fund --no-audit "$KERNEL_TGZ"
 mkdir -p node_modules/@getpaseo
 ln -s "$work/host/packages/workflows" node_modules/@getpaseo/workflows
-cmp node_modules/agentkernel-scheduler/tests/origin/g5/PASEO-LICENSE.txt origin/g5/PASEO-LICENSE.txt
+cmp node_modules/agentkernel-scheduler/licenses/Paseo-Apache-2.0.txt origin/g5/PASEO-LICENSE.txt
 node origin/g5/paseo.mjs "$OUT/validated.json" | tee "$OUT/reference.json"
 sha256sum origin/g5/reference.mts "$OUT/validated.json" >> "$OUT/routing-sources.txt"
 for route in A B C; do

@@ -4,6 +4,7 @@ on:
   push:
     branches: [codex/v2-recovery]
     paths:
+      - 'tests/versions/host-package.sh'
       - 'integrations/orca/claim/**'
       - 'integrations/orca/local/mailbox.ts'
       - 'integrations/orca/local/mailbox.patch'
@@ -26,15 +27,11 @@ jobs:
         with:
           node-version: '24.14.0'
           package-manager-cache: false
-      - name: Reproduce the reviewed G5.15 archive
+      - name: Reproduce the reviewed G5.39 archive
         shell: bash
         run: |
-          mkdir "$RUNNER_TEMP/sdk" "$RUNNER_TEMP/results"
-          git archive 810b835e5de3c00b555e66cdce1ff56e5c55d2c2 | tar x -C "$RUNNER_TEMP/sdk"
-          cd "$RUNNER_TEMP/sdk"
-          file=$(npm pack --silent --ignore-scripts)
-          echo "867a99060f34d47ac3a0126ae11564c686e5a2de98a47abfe78531498d557623  $file" | sha256sum -c
-          echo "KERNEL_TGZ=$PWD/$file" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/results"
+          bash tests/versions/host-package.sh
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: stablyai/orca
