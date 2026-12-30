@@ -132,3 +132,55 @@ test("M08.5 the allocator owns membership in a frozen cycle", t => {
   assert.throws(() => queue.enqueue({ ...request("child", "snapshot"), turnPool: "other" }), TypeError);
   assert.deepEqual(queue.read().queued, []);
 });
+
+test("M09.3 a waiting writer cannot reserve the turn needed to release its own worktree", t => {
+  const { dir, queue, open, grant } = fixture(t);
+  const releaseWorktree = hold(dir, "worktree");
+  const releaseTurn = hold(dir, "turn");
+  const writer = request("writer", "worktree");
+  queue.enqueue(writer);
+  queue.enqueue({ ...request("warmup", "snapshot"), needs: needs("snapshot") });
+  const warmup = queue.step(tick("age-writer"), 2).grant;
+  assert.equal(queue.claim(warmup, 2, actor("warmup")), true);
+  assert.equal(queue.observe(warmup, "exited", actor("warmup")), true);
+  assert.deepEqual(queue.read().cursor.waiting, [{ id: writer.id, remaining: 0 }]);
+  const child = request("child", "snapshot");
+  queue.enqueue(child);
+  releaseTurn();
+  assert.equal(queue.park(grant, { child, turnReleased: true }, actor("parent")), true);
+  queue.close();
+  const reopened = open();
+  const denied = reopened.step(tick("guard"), 3, undefined, [{ id: "child", code: "denied" }]);
+  assert.equal(denied.status, "idle");
+  assert.ok(denied.reasons.some(r => r.id === writer.id && r.code === "capacity" && r.pool === "worktree"));
+  runChild(dir, reopened, "progress", "snapshot");
+  assert.equal(readFileSync(join(dir, "effects"), "utf8"), "child:snapshot\n");
+  assert.equal(existsSync(join(dir, "worktree")), true);
+  releaseWorktree();
+  assert.equal(reopened.observe(grant, "exited", actor("parent")), true);
+  const next = reopened.step(tick("resume-writer"), 6);
+  assert.equal(next.grant.request.id, writer.id);
+  assert.equal(reopened.claim(next.grant, 6, actor("writer")), true);
+});
+
+test("M09.3 a wait cycle through two different parked owners reports both blocking pools", t => {
+  const { queue, grant, open } = fixture(t);
+  queue.configure(2, capacities(1).map(p => p.id === "turn" ? { ...p, capacity: 2 } : p));
+  const other = { ...request("other", "snapshot"), turnPool: "turn" };
+  queue.enqueue(other);
+  const second = queue.step(tick("sibling"), 2).grant;
+  assert.equal(queue.claim(second, 2, actor("other")), true);
+  assert.equal(queue.observe(second, "running", actor("other")), true);
+  const left = request("left", "snapshot");
+  const right = request("right", "worktree");
+  queue.enqueue(left);
+  queue.enqueue(right);
+  assert.equal(queue.park(grant, { child: left, turnReleased: true }, actor("parent")), true);
+  assert.equal(queue.park(second, { child: right, turnReleased: true }, actor("other")), true);
+  const blocked = open().step(tick("cycle"), 3);
+  assert.equal(blocked.status, "idle");
+  assert.deepEqual(blocked.reasons, [
+    { id: "left", code: "deadlock", pool: "snapshot" },
+    { id: "right", code: "deadlock", pool: "worktree" },
+  ]);
+});

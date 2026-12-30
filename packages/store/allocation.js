@@ -33,26 +33,51 @@ function permitted(request, identity) {
 }
 
 /** @param {AllocationState["queued"]} queued @param {readonly Held[]} held @param {readonly WorkPool[]} pools */
-function deadlocks(queued, held, pools) {
-  /** @type {Map<string, string>} */
-  const conflicts = new Map();
-  if (!held.some(entry => entry.parkedFor)) return conflicts;
-  const waiting = new Map(queued.map(request => [request.id, request]));
-  const limits = new Map(pools.map(pool => [pool.id, pool.capacity]));
+function parkedConstraints(queued, held, pools) {
+  /** @type {Map<string, { pool: string; code: string }>} */
+  const blocked = new Map();
+  if (!held.some(entry => entry.parkedFor)) return blocked;
+  const requests = new Map(queued.map(row => [row.id, row]));
+  const limits = new Map(pools.map(p => [p.id, p.capacity]));
+  /** @type {Map<string, number>} */
+  const retained = new Map();
+  /** @type {Map<string, { child: AllocationRequest; resident: AllocationRequest["needs"] }>} */
+  const parents = new Map();
   for (const { grant, parkedFor } of held) {
-    const child = parkedFor && waiting.get(parkedFor);
+    const child = parkedFor && requests.get(parkedFor);
     if (!child) continue;
-    for (const { pool, units } of grant.request.needs) {
-      if (pool === grant.request.turnPool) continue;
+    const resident = grant.request.needs.filter(n => n.pool !== grant.request.turnPool);
+    parents.set(grant.id, { child, resident });
+    for (const { pool, units } of resident) retained.set(pool, (retained.get(pool) ?? 0) + units);
+  }
+
+  /** @param {AllocationRequest} request */
+  function needsRelease(request) {
+    for (const { pool, units } of request.needs) {
       const capacity = limits.get(pool);
-      const needed = child.needs.find(need => need.pool === pool)?.units;
-      if (capacity != null && needed && needed <= capacity && needed > capacity - units) {
-        conflicts.set(child.id, pool);
-        break;
-      }
+      if (capacity != null && units <= capacity && units > capacity - (retained.get(pool) ?? 0)) return pool;
     }
   }
-  return conflicts;
+  // A queued writer that needs a parked parent's lock cannot reserve its child's turn.
+  for (const row of queued) {
+    const pool = needsRelease(row);
+    if (pool) blocked.set(row.id, { code: "capacity", pool });
+  }
+  // Remove parents that could finish without another parked owner releasing.
+  let size;
+  do {
+    size = parents.size;
+    for (const [grant, { child, resident }] of parents) {
+      if (needsRelease(child)) continue;
+      parents.delete(grant);
+      for (const { pool, units } of resident) retained.set(pool, (retained.get(pool) ?? 0) - units);
+    }
+  } while (size !== parents.size);
+  for (const { child } of parents.values()) {
+    const pool = needsRelease(child);
+    if (pool) blocked.set(child.id, { code: "deadlock", pool });
+  }
+  return blocked;
 }
 
 /** @param {Connection} db */
@@ -177,15 +202,17 @@ export function openAllocator(source, authority) {
       head.nowMs = integer(nowMs, head.nowMs);
       const { queued, pools, held } = snapshot(head);
       const restrictions = new Map(blocked.map(row => [key(row.id), key(row.code)]));
-      const conflicts = deadlocks(queued, held, pools);
+      const conflicts = parkedConstraints(queued, held, pools);
       const candidates = queued.map(row => {
-        const reason = restrictions.get(row.id) ?? row.blocked ?? (conflicts.has(row.id) ? "deadlock" : undefined);
+        const reason = restrictions.get(row.id) ?? row.blocked ?? conflicts.get(row.id)?.code;
         return { ...row, ...(reason && { blocked: reason }), ...(row.order > receipt.watermark && { deferred: true }) };
       });
       const { selected, cursor, reasons: obstacles } = selectWork(candidates, pools,
         { nowMs, policy, agingMs, requested, cursor: head.cursor });
-      const reasons = obstacles.map(reason => reason.code === "deadlock" && conflicts.has(reason.id)
-        ? { ...reason, pool: conflicts.get(reason.id) } : reason);
+      const reasons = obstacles.map(reason => {
+        const conflict = conflicts.get(reason.id);
+        return conflict?.code === reason.code ? { ...reason, pool: conflict.pool } : reason;
+      });
       /** @type {AllocationGrant | undefined} */
       let grant;
       let veto = false;
