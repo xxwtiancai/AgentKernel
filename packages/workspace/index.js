@@ -268,16 +268,30 @@ export function openWorkspaces({ repository, root }) {
     });
   }
 
-  /** @type {Workspaces["rollback"]} */
-  function rollback(publication, grant) {
+  /** @param {Publication} publication @param {Approval} grant @param {boolean} historical */
+  function validateRollback(publication, grant, historical) {
     const { version, ...prior } = publication;
-    authorize(grant, "rollback", prior.target, version);
+    authorize(grant, "rollback", prior.target, version, historical);
     if (prior.owner !== grant.owner || digest([rootId, prior]) !== version ||
         existing(repo, receiptRef(prior.decision)) !== prior.revision ||
         revision(repo, oid(prior.revision) + "^1") !== prior.previous) refuse("stale");
+    return { ...prior, tree: oid(git(repo, ["rev-parse", "--verify", oid(prior.previous) + "^{tree}"]).text()) };
+  }
+
+  /** @type {Workspaces["rolledBack"]} */
+  function rolledBack(publication, grant) {
+    const prior = validateRollback(publication, grant, true);
+    const receipt = receiptFor(grant, prior.revision);
+    if (receipt && git(repo, ["show", "-s", "--format=%T %P", receipt.revision]).text() !==
+        [prior.tree, prior.revision].join(" ")) refuse("conflict");
+    return receipt;
+  }
+
+  /** @type {Workspaces["rollback"]} */
+  function rollback(publication, grant) {
+    const prior = validateRollback(publication, grant, false);
     return transaction(db, () => publish(grant, prior.revision, () => ({
-      tree: oid(git(repo, ["rev-parse", "--verify", oid(prior.previous) + "^{tree}"]).text()),
-      parents: [prior.revision],
+      tree: prior.tree, parents: [prior.revision],
     })));
   }
 
@@ -319,5 +333,5 @@ export function openWorkspaces({ repository, root }) {
     });
   }
 
-  return { prepare, capture, preview, published, apply, rollback, release, close };
+  return { prepare, capture, preview, published, apply, rolledBack, rollback, release, close };
 }

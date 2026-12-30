@@ -61,6 +61,8 @@ export interface Workspaces {
   /** Read an exact historical receipt. The original approval may have expired. */
   published(item: Workspace, preview: Extract<Preview, { status: "ready" }>, authority: Approval): Publication | undefined
   apply(item: Workspace, preview: Extract<Preview, { status: "ready" }>, authority: Approval): Publication
+  /** Inspect a prior, independently authorized rollback without issuing a new write. */
+  rolledBack(receipt: Publication, authority: Approval): Publication | undefined
   rollback(receipt: Publication, authority: Approval): Publication
   release(owner: string, item: Workspace, evidence: { instance: string; stopped: boolean }): Release
   close(): void

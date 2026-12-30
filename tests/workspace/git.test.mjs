@@ -272,7 +272,9 @@ test("M11.4 reconnect can inspect an expired approval's receipt without authoriz
   const receipt = manager.apply(item, review, grant);
   manager.close();
   const resumed = open();
-  const reverted = resumed.rollback(receipt, permit(receipt, "rollback"));
+  const undo = { ...permit(receipt, "rollback"), expiresAtMs: grant.expiresAtMs };
+  assert.equal(resumed.rolledBack(receipt, undo), undefined);
+  const reverted = resumed.rollback(receipt, undo);
   while (Date.now() < grant.expiresAtMs) {
     await new Promise(resolve => setTimeout(resolve, grant.expiresAtMs - Date.now() + 5));
   }
@@ -280,6 +282,11 @@ test("M11.4 reconnect can inspect an expired approval's receipt without authoriz
   const refs = () => git(repository, "for-each-ref", "--format=%(refname) %(objectname)");
   const before = refs();
   assert.deepEqual(resumed.published(item, review, grant), receipt);
+  assert.throws(() => resumed.rollback(receipt, undo), { code: "denied" });
+  assert.deepEqual(open().rolledBack(receipt, undo), reverted);
+  assert.throws(() => resumed.rolledBack(receipt, { ...undo, expiresAtMs: undo.expiresAtMs + 1 }), { code: "conflict" });
+  assert.throws(() => resumed.rolledBack({ ...receipt, previous: receipt.revision }, undo), { code: "stale" });
+  assert.throws(() => resumed.rolledBack(receipt, grant), { code: "denied" });
   assert.throws(() => resumed.published(item, review, { ...grant, expiresAtMs: grant.expiresAtMs + 1 }),
     { code: "conflict" });
   assert.throws(() => resumed.published(item, review, { ...grant, actor: "different" }), { code: "conflict" });
