@@ -24,14 +24,14 @@ jobs:
         with:
           node-version: '24.14.0'
           package-manager-cache: false
-      - name: Recreate the verified G3.14 package
+      - name: Recreate the verified G5.15 package
         shell: bash
         run: |
           mkdir "$RUNNER_TEMP/kernel" "$RUNNER_TEMP/out" "$RUNNER_TEMP/isolated"
-          git archive 49fdab3331d51c89bc33627dd9fe17b882e99c15 | tar x -C "$RUNNER_TEMP/kernel"
+          git archive 810b835e5de3c00b555e66cdce1ff56e5c55d2c2 | tar x -C "$RUNNER_TEMP/kernel"
           cd "$RUNNER_TEMP/kernel"
           file=$(npm pack --ignore-scripts --silent)
-          echo "2d4f86fece05a6773099de87d2dbf9a05c5ae2f1a598bd6248984e0a87b4bf3b  $file" | sha256sum -c
+          echo "867a99060f34d47ac3a0126ae11564c686e5a2de98a47abfe78531498d557623  $file" | sha256sum -c
           echo "KERNEL_TGZ=$PWD/$file" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

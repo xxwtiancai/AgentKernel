@@ -49,8 +49,8 @@ cd packages/server
 mkdir -p node_modules managed adoption
 ln -s "$work/consumer/node_modules/agentkernel-scheduler" node_modules/agentkernel-scheduler
 bash "$shared/review/package.sh" "$work/consumer/node_modules" "$OUT"
-echo "87d53d08a8eeeba984bf80adb67e6ef4bf14577d49bc844bf7ab1e3dae470617  $OUT/ak-review-0.2.0-g3.14.tar.gz" | sha256sum -c
-tar xzf "$OUT/ak-review-0.2.0-g3.14.tar.gz" -C managed
+echo "5cfeb20c1b5d56878cda8628be54634af5a4a907d2c79f14e68294c64368962a  $OUT/ak-review-0.2.0-g5.15.tar.gz" | sha256sum -c
+tar xzf "$OUT/ak-review-0.2.0-g5.15.tar.gz" -C managed
 cp "$here"/*.mjs "$shared/live/prepare.mjs" adoption/
 node "$shared/review/attach-gateway.mjs"
 node adoption/attach.mjs

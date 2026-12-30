@@ -7,6 +7,7 @@ base="$cohort_dir/../preflight"
 (
   cd "$HOST_SRC"
   sha256sum -c <<'DIGESTS'
+67ecf6599e903959d963e0088f660eae83e639fb554b8f6f0493a324cc3cde5f  packages/provider-core/src/server/IdAllocator.ts
 0ba3115544d41fffc4d61cbc07d2445d6b54a3dea6ba51fbbccb8c0e63db6cc1  apps/server/src/orchestration-v2/EventSink.ts
 ce2aa1abe39d39017f595b2dc475271636a2bd5fb647b10db5a6bde89d50963a  apps/server/src/orchestration-v2/DelegatedTaskQuestionReactor.ts
 f083bce22f1e371ace671dba78f5150dd956d640fe789beb589bedd98b16ed54  apps/server/src/persistence/Sqlite.ts

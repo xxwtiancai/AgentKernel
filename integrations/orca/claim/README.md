@@ -1,6 +1,6 @@
 # Switch Orca's fresh worker admission
 
-The [G6b Orca entry](../../../docs/roadmap/agentkernel-v2-capabilities.md#L369) uses [Orca 8a238481](https://github.com/stablyai/orca/tree/8a238481be32889e88b0c8c1abe4bb4049069fea) and the private AgentKernel G4.11 package. [claim.patch](claim.patch) wires both callers of `claimTaskForStart`. The host still owns access checks, the write transaction, slot and worker identity, creator depth, mutation receipts, retry eligibility, placement and report settlement. The [upstream MIT notice](../../../licenses/orca-MIT.txt) applies to the patch.
+The [G6b Orca entry](../../../docs/roadmap/agentkernel-v2-capabilities.md#L369) uses [Orca 8a238481](https://github.com/stablyai/orca/tree/8a238481be32889e88b0c8c1abe4bb4049069fea) and the [pinned private package](../../../.github/workflows/orca-claim.yml). [claim.patch](claim.patch) wires both callers of `claimTaskForStart`. The host still owns access checks, the write transaction, slot and worker identity, creator depth, mutation receipts, retry eligibility, placement and report settlement. The [upstream MIT notice](../../../licenses/orca-MIT.txt) applies to the patch.
 
 ## Scope and activation
 
@@ -19,6 +19,14 @@ revision = changeClaimPolicy(db, owner, revision, null);
 The switch is local to a serving database object. Apply it before opening the Run to work. Reinstall it on restart. The supervisor must exclude any unconfigured writer for that Run. A change during a write transaction or at an unexpected policy revision fails. The managed route rechecks the Run owner and generation inside each claim. An unverified creator cannot obtain a managed claim. Same-key placement retries reuse the existing reservation after the owner check. Native retry rules still decide whether a failed attempt can be retried.
 
 Shadow only observes inputs already at the claim. It skips tasks with unobserved dependency states. It cannot change decisions. Managed admission projects the gate IDs and lifecycle holds, reads dependency rows inside the claim and refuses missing or cross-Run prerequisites. Only an explicit `ready` lets the native write continue. Disabling leaves outstanding Dispatch and placement records in place. An unregistered Run keeps native admission.
+
+## Local terminal reports
+
+Apply [report.patch](report.patch) independently and copy [report.ts](report.ts) to `src/main/runtime/orchestration/db/dispatch-context/agentkernel-report.ts`. Give `registerReports(db, owner, assessReport)` the current Run owner and the installed `agentkernel-scheduler/v2` function. Register only Runs where the host can attest each terminal report. Use a null policy to return the Run to native handling. Configure the same policy on each writer after restart.
+
+Set `startOptions.artifactSHA256` using the actual assigned bytes. At message ingress, insert the native `worker_done` and call `captureReport(db, message.id, source, artifact)` in one `commitMessageMutation` transaction. The trusted host supplies the sender's Dispatch, handle, pane, process incarnation and observed bytes. Never derive them from the worker's JSON. The added SQLite table retains this binding and a digest of the business result for each message. Keep the rows for the full replay horizon.
+
+Native lifecycle reconciliation still checks the sender, Task and Dispatch. The new hook classifies ownership inside the settlement transaction. The Dispatch identifies the attempt, its terminal resource identifies the grant and its consumer generation fences reattachment. The hook reads the newest Dispatch for the Task and the original accepted worker report observation. Exact repeats preserve the original receipt. A superseded receipt remains readable as history. An unknown version leaves the Task unmodified. The [hosted workload](report-trace.mjs) exercises rollback, restart, supersession and conflicting results against the same unmodified native entry. The [grader](report-grade.mjs) checks the decisions against independent database reads. Terminal and chat attribution remain separate.
 
 ## Hosted comparison
 

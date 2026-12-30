@@ -24,11 +24,12 @@ c10381685a0e09c4fcbcd8d1ee57873b2a4c992a405d49193328837f939d6f00  $db/worker-dis
 54b8607c06d732f0be83a7787cb7c2c6aea78872c2360b25a13d5f1c1a0a95b6  $db/worker-dispatch/worker-dispatch-authority.ts
 224e4d0a5b43841c645d54ca6d3f0aee4e0fadea7c777fea0ece46223c7f369b  $db/remote-owned/remote-placements.ts
 2e607e6b7560d25bc21cda8d0bce050895783de3bd5305d0c6a1e633af7abd9c  $db/dispatch-context/worker-report-settlement.ts
+e32063cc6993c6554382f43092d77f8715985d79341fcccfdf87858e604046f6  $db/../workers/lifecycle/lifecycle-reconciliation.ts
 655e80b5a86b20dcf0bdbcb2d1d0db690065a51583867a0ebb3c0292ac50bd2a  $db/messages/role-mailbox-delivery.ts
 HASHES
 } | tee "$OUT/sources.txt"
 git apply --check "$here/reference.patch"
-git apply --check "$here/claim.patch" "$here/../local/mailbox.patch"
+git apply --check "$here/claim.patch" "$here/report.patch" "$here/../local/mailbox.patch"
 node "$here/grade.mjs" | tee "$OUT/controls.json"
 cd "$work"
 fetch() {
@@ -58,12 +59,13 @@ locked zod 4.6.7 node_modules/zod
 locked @esbuild/linux-x64 0.28.2 esbuild
 mkdir -p node_modules/@orca
 ln -s "$host/src/packages/process-host" node_modules/@orca/process-host
-cp "$here/trace.mjs" .
+cp "$here"/{trace,report-trace}.mjs .
 cat > "$host/$db/claim-entry.ts" <<'TS'
 export { OrchestrationDb } from "./orchestration-db"
 export { reserveRemotePlacement } from "./remote-owned/remote-placements"
 export { openRemoteRunLink } from "./remote-owned/remote-run-links"
 export { getRemotePlacement, markRemotePlacementNeverSent } from "./remote-owned/remote-placement-hold"
+export { reconcileLifecycleMessage } from "../workers/lifecycle/lifecycle-reconciliation"
 TS
 bundle() {
   NODE_PATH="$work/node_modules" esbuild/bin/esbuild "$host/$db/claim-entry.ts" \
@@ -86,8 +88,19 @@ measure() {
   node "$here/grade.mjs" "$mode" "$OUT/$mode.json" "${2:-}" | tee "$OUT/$mode-verdict.json"
   (cd "$OUT" && sha256sum "$mode.json" > "$mode.sha256")
 }
+reports() {
+  local mode=$1
+  mkdir "$work/home-reports-$mode"
+  sudo -n /usr/bin/unshare --net /usr/bin/setpriv --reuid="$(id -u)" --regid="$(id -g)" \
+    --clear-groups --no-new-privs /usr/bin/env -i "PATH=$PATH" "HOME=$work/home-reports-$mode" "OUT=$OUT" CI=true \
+    /usr/bin/time -o "$OUT/reports-$mode.time" -f 'seconds=%e maxRSSKiB=%M status=%x' \
+    timeout -k 5s 300s node report-trace.mjs "$mode"
+  node "$here/report-grade.mjs" "$mode" "$OUT/reports-$mode.json" | tee "$OUT/reports-$mode-verdict.json"
+  (cd "$OUT" && sha256sum "reports-$mode.json" > "reports-$mode.sha256")
+}
 bundle native
 measure native
+reports native
 sha256sum data/seed.db >> "$OUT/sources.txt"
 git -C "$host" apply "$here/reference.patch"
 bundle reference
@@ -99,18 +112,21 @@ mkdir consumer
 cp package.json consumer/
 (cd consumer && npm install --offline --ignore-scripts --no-audit --no-fund --no-save "$KERNEL_TGZ")
 ln -s "$work/consumer/node_modules/agentkernel-scheduler" node_modules/agentkernel-scheduler
-git -C "$host" apply "$here/claim.patch" "$here/../local/mailbox.patch"
+git -C "$host" apply "$here/claim.patch" "$here/report.patch" "$here/../local/mailbox.patch"
 cp "$here/claim.ts" "$host/$db/tasks/agentkernel-claim.ts"
+cp "$here/report.ts" "$host/$db/dispatch-context/agentkernel-report.ts"
 cp "$here/../local/mailbox.ts" "$host/$db/messages/agentkernel-mail.ts"
 cat >> "$host/$db/claim-entry.ts" <<'TS'
 export { changeClaimPolicy } from "./tasks/agentkernel-claim"
+export { registerReports, captureReport } from "./dispatch-context/agentkernel-report"
 export { changeMailPolicy } from "./messages/agentkernel-mail"
 TS
 bundle candidate
 for mode in off shadow claim mail both; do
   measure "$mode" "$OUT/native.json"
 done
-git -C "$host" apply -R "$here/claim.patch" "$here/../local/mailbox.patch"
-for f in tasks/task-start-claim worker-dispatch/worker-dispatch-{start,authority} remote-owned/remote-placements messages/role-mailbox-delivery; do
+reports managed
+git -C "$host" apply -R "$here/claim.patch" "$here/report.patch" "$here/../local/mailbox.patch"
+for f in tasks/task-start-claim worker-dispatch/worker-dispatch-{start,authority} remote-owned/remote-placements messages/role-mailbox-delivery dispatch-context/worker-report-settlement; do
   cmp "$host/$db/$f.ts" "$HOST_SRC/$db/$f.ts"
 done

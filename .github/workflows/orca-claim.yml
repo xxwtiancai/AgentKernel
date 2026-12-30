@@ -26,14 +26,14 @@ jobs:
         with:
           node-version: '24.14.0'
           package-manager-cache: false
-      - name: Reproduce the reviewed G4.11 archive
+      - name: Reproduce the reviewed G5.15 archive
         shell: bash
         run: |
           mkdir "$RUNNER_TEMP/sdk" "$RUNNER_TEMP/results"
-          git archive 7155b0d2f84a8c7e819158b05fea93ab3f900983 | tar x -C "$RUNNER_TEMP/sdk"
+          git archive 810b835e5de3c00b555e66cdce1ff56e5c55d2c2 | tar x -C "$RUNNER_TEMP/sdk"
           cd "$RUNNER_TEMP/sdk"
           file=$(npm pack --silent --ignore-scripts)
-          echo "a290b33c6e59a07366053b2c3424d599f79eccac8ce22a1fd846cedbb36cb2a2  $file" | sha256sum -c
+          echo "867a99060f34d47ac3a0126ae11564c686e5a2de98a47abfe78531498d557623  $file" | sha256sum -c
           echo "KERNEL_TGZ=$PWD/$file" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

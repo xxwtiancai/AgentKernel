@@ -11,7 +11,7 @@ const excerpt = (a, b) => test.split("\n").slice(a - 1, b).join("\n");
 writeFileSync("Cohort.host.test.ts", `import { writeFileSync as saveObservation, readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { attachController, install, currentClaim } from "./ak-consumer/owner.mjs";
+import { attachController, install, currentClaim, transfer } from "./ak-consumer/owner.mjs";
 import { switchCohort } from "./ak-consumer/adapter.mjs";
 import { ProviderContinuationRequests } from "@t3tools/provider-core/server/ProviderContinuationRequests";
 ${excerpt(1, 98)}
@@ -65,12 +65,39 @@ ${excerpt(2292, 2292)}
 ${excerpt(2308, 2374)}
 ${readFileSync(new URL("dual.inc", import.meta.url), "utf8")}`);
 
+edit(file, "  const idAllocator = yield* IdAllocator.IdAllocatorV2;", `
+  const hostIds = yield* IdAllocator.IdAllocatorV2;
+  const countedIds = (names, counter) => Object.fromEntries(Object.entries(names).map(([name, issue]) =>
+    [name, (...args) => {
+      const trial = globalThis.__akDual;
+      if (trial) {
+        const counts = trial.trace[counter];
+        counts[name] = (counts[name] ?? 0) + 1;
+        const lane = trial.trace.byRole[trial.role];
+        const key = counter + "." + name;
+        lane[key] = (lane[key] ?? 0) + 1;
+      }
+      return Reflect.apply(issue, names, args);
+    }]));
+  const idAllocator = {
+    allocate: countedIds(hostIds.allocate, "allocations"),
+    derive: countedIds(hostIds.derive, "derived"),
+  };
+`);
 const message = "        cancelUnsettledEffects = yield* dispatchMessage(dispatched, events, effects);";
 edit(file, message, message + `
         if (globalThis.__akDual && command.messageId.startsWith("message:delegated-task-question:")) {
-          yield* dispatchDelegatedTaskRequest(
-            { ...globalThis.__akDual.command, commandId: command.commandId }, events, effects,
-          );
+          if (globalThis.__akDual.trace.mode === "discard") {
+            yield* idAllocator.allocate.message({ threadId: command.threadId, ordinal: 1 });
+          }
+          globalThis.__akDual.role = "dispatch";
+          try {
+            yield* dispatchDelegatedTaskRequest(
+              { ...globalThis.__akDual.command, commandId: command.commandId }, events, effects,
+            );
+          } finally {
+            globalThis.__akDual.role = "delivery";
+          }
         }`);
 prefix(file, "    const committed = yield* eventSink\n      .commitCommand({", `
     if (command.type === "delegated_task.remote.complete") globalThis.__akCohort?.cut?.("paused");
@@ -85,6 +112,13 @@ prefix("EventSink.ts", "          const reserved = yield* commandReceipts.insert
             });
           }`);
 if (process.argv[2] !== "native") {
+  prefix(file, '      const denied = assessBatchReplay(command, receipt, null, null, false);',
+    '      if (globalThis.__akCohort?.reports) globalThis.__akCohort.deniedFirst = true;');
+  prefix(file, '      return yield* new OrchestratorDispatchError({\n        commandId: command.commandId, commandType: command.type, cause: "Completion replay: " + denied,',
+    '      globalThis.__akCohort?.reports?.push(denied);');
+  prefix(file, '      if (replay !== "duplicate") {', '      globalThis.__akCohort?.reports?.push(replay);');
+  prefix(file, '        if (acceptance !== "apply") throw new Error("Unavailable completion batch: " + acceptance);',
+    '        globalThis.__akCohort?.reports?.push(acceptance);');
   prefix(file, "    gate?.observe(result);", '    globalThis.__akCohort?.cut?.("race");');
   prefix(file, '    if (committed.receipt.status === "rejected") {',
     '    if (command.type === "delegated_task.remote.complete") globalThis.__akCohort?.cut?.("drain");');

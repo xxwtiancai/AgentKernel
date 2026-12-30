@@ -4,7 +4,7 @@ This slice covers HP13–HP15 and M19.1, M19.4 and M19.5 at a private review que
 
 ## Reproduce the installation
 
-[The Actions job](../../../.github/workflows/paseo-adoption.yml) builds scheduler `0.2.0-g3.14` from `49fdab3331d51c89bc33627dd9fe17b882e99c15`. The installation SHA-256 is `2d4f86fece05a6773099de87d2dbf9a05c5ae2f1a598bd6248984e0a87b4bf3b`. The review plugin SHA-256 is `87d53d08a8eeeba984bf80adb67e6ef4bf14577d49bc844bf7ab1e3dae470617`.
+[The Actions job](../../../.github/workflows/paseo-adoption.yml) builds scheduler `0.2.0-g5.15` from `810b835e5de3c00b555e66cdce1ff56e5c55d2c2`. The installation SHA-256 is `867a99060f34d47ac3a0126ae11564c686e5a2de98a47abfe78531498d557623`. The review plugin SHA-256 is `5cfeb20c1b5d56878cda8628be54634af5a4a907d2c79f14e68294c64368962a`.
 
 [run.sh](run.sh) uses [Paseo 45e16b0b](https://github.com/getpaseo/paseo/tree/45e16b0b7e6ab5f51d3eb2784b25d0cab395990c). It checks the upstream Apache-2.0 license, the original queue, session and dispatch sources before applying the [grouping patch](../managed/receipts/groups.patch), [G2 gateway](../managed/review/attach-gateway.mjs) and [private queue binding](attach.mjs). Keep Paseo's license with its source. The existing pinned Codex CLI provisions the workspace. The private agent routes only to the document worker. The test environment admits loopback traffic only.
 

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { canonical, createDomain, decide, decidePart } from "agentkernel-scheduler/v2";
+import { assessReport, canonical, createDomain, decide, decidePart } from "agentkernel-scheduler/v2";
 import { openStore, transaction } from "agentkernel-scheduler/sqlite";
 import { openReports } from "../managed/review/server/reports.mjs";
 import { nativeId } from "../managed/review/server/receipts/bridge.mjs";
@@ -13,10 +13,13 @@ const host = "@host";
 function check(ok, code = "review_denied") {
   if (!ok) throw Object.assign(new Error("Review unavailable"), { code });
 }
-function principal(account) {
-  check(account?.service === false && typeof account.id === "string" && account.id.trim() &&
+function writable(account) {
+  return Boolean(account?.service === false && typeof account.id === "string" && account.id.trim() &&
     account.id !== host && account.permissions?.includes("workspace.write") &&
     account.permissions.includes("workspace.read"));
+}
+function principal(account) {
+  check(writable(account));
   return account.id;
 }
 
@@ -81,6 +84,30 @@ export function openAdoption(directory, scope, agent, instance) {
       item.task === ticket.task && item.owner === ticket.owner && item.artifact === ticket.artifact &&
       item.phase === phase, "stale");
     return item;
+  }
+  function bind(item) {
+    return {
+      scope, operation: item.message, generation: item.generation, version: item.artifact,
+      attempt: hash(canonical([item.task, hash(item.attempt), item.call])),
+      grant: hash(canonical([hash(item.grant), item.claimId])),
+      instance: hash(canonical([agent, instance])),
+    };
+  }
+  function authority(account, item) {
+    const authorized = writable(account) && (!item || account.id === item.owner);
+    if (!authorized || item?.mode !== "managed" || !item.call ||
+        !["executing", "captured", "settled"].includes(item.phase)) return { authorized, current: null };
+    const domain = state.read();
+    const task = domain.graph.tasks.find(t => t.id === item.task);
+    if (!task) return { authorized, current: null };
+    if (task.owner !== account.id) return { authorized: false, current: null };
+    const turn = domain.graph.attempts.find(t => t.id === task.current);
+    const target = domain.instances.find(i => i.attempt === task.current && i.grant === turn?.turnGrant);
+    if (!turn || !target || turn.stopRequested) return { authorized, current: null };
+    const expected = bind({ ...item, attempt: turn.id, grant: turn.turnGrant });
+    expected.instance = hash(canonical([task.target, target.instance]));
+    return { authorized, current: expected,
+      ...(item.reportBinding && { prior: { binding: item.reportBinding, result: JSON.parse(item.output) } }) };
   }
   const event = (actor, id, fact) => ({ actor, schema: 2, scope, id, fact });
   const apply = (actor, id, fact) => state.apply(event(actor, id, fact), facts(actor));
@@ -317,22 +344,38 @@ export function openAdoption(directory, scope, agent, instance) {
     },
     beginWrite(ticket, call) {
       check(typeof call === "string" && call.trim());
-      transaction(db, () => {
+      return transaction(db, () => {
         const item = claimed(ticket, "admitted");
-        write({ ...item, phase: "executing", call });
+        const issued = write({ ...item, phase: "executing", call });
+        if (issued.mode === "managed") return bind(issued);
       });
     },
-    capture(ticket, result) {
-      transaction(db, () => {
-        const item = claimed(ticket, "executing");
+    capture(ticket, result, account) {
+      return transaction(db, () => {
+        const row = byMessage.get(scope, ticket.message);
+        const item = row && read(row);
+        if (!item || item.mode === "managed" || ticket.mode === "managed") {
+          const decision = assessReport({ binding: result?.binding, result: result?.summary }, authority(account, item));
+          if (["denied", "stale", "unknown"].includes(decision)) return decision;
+          if (result.message !== item.message || result.artifact !== item.artifact || result.call !== item.call ||
+              result.claimId !== item.claimId || ticket.claimId !== item.claimId || ticket.owner !== item.owner ||
+              ticket.generation !== item.generation || ticket.task !== item.task || ticket.artifact !== item.artifact ||
+              ticket.attempt !== item.attempt || ticket.grant !== item.grant) return "stale";
+          if (decision !== "apply") return decision;
+          if (item.phase !== "executing") return "unknown";
+          live(item);
+          item.reportBinding = result.binding;
+        } else {
+          claimed(ticket, "executing");
+          check(result.message === item.message && result.artifact === item.artifact &&
+            result.claimId === item.claimId && item.call === result.call);
+        }
         const { message } = item;
-        check(result.message === message && result.artifact === item.artifact &&
-          result.claimId === item.claimId && item.call === result.call);
         const output = canonical(result.summary);
         if (item.mode === "managed") {
           const caller = { account: item.owner, agent, instance, epoch: 1, callId: result.call };
-          const authority = facts(host);
-          reports.accept({ ...caller, messageId: message, artifact: readFileSync(join(directory, message)) }, authority);
+          const hostFacts = facts(host);
+          reports.accept({ ...caller, messageId: message, artifact: readFileSync(join(directory, message)) }, hostFacts);
           check(apply(host, "accept-" + item.task,
             { kind: "receipt", action: item.action, evidence: "accepted" }).outcome === "applied");
           const report = { attempt: item.attempt, grant: item.grant, outcome: "succeeded", result: output };
@@ -342,7 +385,31 @@ export function openAdoption(directory, scope, agent, instance) {
             facts(agent)).outcome === "applied");
         }
         write({ ...item, phase: "captured", call: result.call, output });
+        return "apply";
       });
+    },
+    assessAck(account, ticket, notice) {
+      const row = find.get(scope, ticket.task);
+      const item = row && read(row);
+      const auth = authority(account, item);
+      const report = { binding: ticket.binding, result: notice?.body };
+      if (!auth.authorized || !auth.current || !auth.prior || item.phase !== "settled") {
+        return assessReport(report, { authorized: auth.authorized, current: null });
+      }
+      const mail = state.read().graph.mail.find(m => m.kind === "result" && m.task === item.task &&
+        m.attempt === item.attempt && m.to === account.id);
+      if (!mail) return "unknown";
+      if (notice.task !== mail.task || nativeId(mail.id) !== notice.id) return "stale";
+      const accepted = assessReport(report, { ...auth,
+        prior: { binding: auth.prior.binding, result: item.output } });
+      if (accepted !== "duplicate") return accepted;
+      if (notice.body !== mail.body) return "conflict";
+      const claimed = state.read().graph.pending.some(a => a.intent.kind === "deliver" && a.intent.message === mail.id &&
+        a.intent.target === account.id && a.state === "inflight");
+      const receipt = { binding: { ...report.binding, operation: notice.id }, result: notice.body };
+      const expected = { binding: { ...auth.current, operation: nativeId(mail.id) }, result: mail.body };
+      return assessReport(receipt, { authorized: true, current: claimed || mail.delivery === "accepted" ? expected.binding : null,
+        ...(mail.delivery === "accepted" && { prior: expected }) });
     },
     inspect: owned,
     next(account) {
@@ -370,8 +437,13 @@ export function openAdoption(directory, scope, agent, instance) {
         check(item.phase === "captured" || item.phase === "settled");
         if (item.phase === "settled") return "duplicate";
         if (item.mode === "managed") {
-          const result = state.read().graph.tasks.find(t => t.id === task);
+          const graph = state.read().graph;
+          const result = graph.tasks.find(t => t.id === task);
           check(result?.status === "succeeded" && result.result === item.output);
+          const mail = graph.mail.find(m => m.task === task && m.kind === "result" &&
+            m.attempt === item.attempt && m.to === item.owner);
+          check(mail && mail.body === item.output);
+          item.notification = nativeId(mail.id);
           check(apply(host, "release-" + task, { kind: "release", grant: item.grant }).outcome === "applied");
         }
         write({ ...item, phase: "settled" });

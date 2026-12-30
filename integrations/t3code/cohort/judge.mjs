@@ -47,6 +47,22 @@ function refusal(row) {
   for (const key of ["messages", "runs", "outbox", "attempts"]) assert.equal(row.after[key], row.before[key]);
 }
 
+function reports(row) {
+  assert.equal(row.mode, "reports");
+  assert.deepEqual(row.reports, ["duplicate", "conflict", "stale", "stale", "apply", "unknown", "denied"]);
+  assert.deepEqual(row.delivered, ["delivered", "delivered", "delivered"]);
+  assert.equal(row.deniedFirst, true);
+  assert.equal(row.allocations, 1);
+  assert.equal(row.offers, 1);
+  assert.equal(row.receives, 1);
+  assert.equal(row.after.messages, row.before.messages + 1);
+  assert.equal(row.after.runs, row.before.runs + 1);
+  assert.deepEqual(row.effects, ["queue_after_active"]);
+  assert.ok(row.staged[1].includes("run.updated") && row.staged[1].includes("subagent.updated"));
+  assert.deepEqual(row.observed.map(r => [r.kind, r.frozen, r.agrees, r.pending === r.applied]),
+    ["reserve", "merge", "merge"].map(kind => [kind, true, true, true]));
+}
+
 function changed(row, phase) {
   assert.equal(row.hit, phase);
   assert.equal(row.mode, phase);
@@ -75,17 +91,33 @@ function changed(row, phase) {
 function dual(row, mode) {
   assert.equal(row.mode, mode);
   assert.equal(row.pending, true);
+  assert.ok(row.allocations && row.derived);
+  assert.ok(row.allocations.event > 0 && row.derived.delegatedTaskNode > 0 &&
+    row.derived.delegatedTaskThread > 0 && row.derived.delegatedTaskMessage > 0);
+  for (const counters of [row.allocations, row.derived]) {
+    for (const count of Object.values(counters)) assert.ok(Number.isSafeInteger(count) && count > 0);
+  }
+  assert.ok(Number.isSafeInteger(row.before.sequence) && Number.isSafeInteger(row.before.parent));
+  assert.ok(row.before.sequence >= row.before.parent && row.before.parent > 0);
   const roles = ["delivery", "dispatch"];
   const selected = roles.filter(role => mode === "both" || mode === "withdraw" || mode === "shadow" || mode === role);
   assert.deepEqual(row.decisions, selected.map(role => ({
     role, generation: 1, mode: mode === "shadow" ? "shadow" : "kernel", allowed: true, agrees: true,
   })));
+  const { byRole } = row;
+  assert.ok(byRole.delivery["allocations.event"] > 0 && byRole.dispatch["allocations.event"] > 0);
+  for (const counter of ["allocations", "derived"]) {
+    for (const [name, count] of Object.entries(row[counter])) {
+      const key = counter + "." + name;
+      assert.equal((byRole.delivery[key] ?? 0) + (byRole.dispatch[key] ?? 0), count);
+    }
+  }
   assert.equal(row.after.attempts, row.before.attempts);
   if (mode === "withdraw") {
     assert.deepEqual(row.entry, []);
     assert.equal(row.questions, 0);
     assert.equal(row.children, 0);
-    for (const key of ["runs", "messages", "outbox"]) assert.equal(row.after[key], row.before[key]);
+    for (const key of ["runs", "messages", "outbox", "sequence", "parent"]) assert.equal(row.after[key], row.before[key]);
     return;
   }
   assert.equal(row.entry.length, 1);
@@ -93,6 +125,10 @@ function dual(row, mode) {
   assert.deepEqual(guarded, mode === "native" ? [] : roles);
   assert.ok(events.includes("thread.created") && events.includes("subagent.updated"));
   assert.equal(events.filter(type => type === "run.created").length, 2);
+  assert.equal(row.after.sequence - row.before.sequence, events.length);
+  assert.ok(row.after.parent > row.before.parent && row.after.parent <= row.after.sequence);
+  assert.ok(row.allocations.event >= events.length);
+  assert.ok(row.childSequence > row.before.sequence && row.childSequence <= row.after.sequence);
   assert.equal(row.after.runs, row.before.runs + 2);
   assert.equal(row.after.messages, row.before.messages + 2);
   assert.equal(row.children, 1);
@@ -101,7 +137,8 @@ function dual(row, mode) {
   assert.equal(row.queued, "queued");
   assert.ok(typeof row.childStatus === "string" && row.childStatus !== "queued");
   assert.ok(effects > 0);
-  return { events, effects, before: row.before, after: row.after, child: row.childStatus };
+  return { events, effects, before: row.before, after: row.after, child: row.childStatus,
+    allocations: row.allocations, derived: row.derived, byRole, childSequence: row.childSequence };
 }
 
 const folder = process.argv[2];
@@ -154,18 +191,36 @@ if (!folder) {
   ], entry: [{ roles: ["delivery", "dispatch"], effects: 1,
     events: ["thread.created", "subagent.updated", "run.created", "run.created"] }],
   children: 1, questions: 1, bound: true, queued: "queued", childStatus: "starting",
-  before: good.before, after: { ...good.after, messages: 3, runs: 3 } };
-  dual(dualSample, "delivery");
+  childSequence: 16,
+  byRole: { delivery: { "allocations.event": 1 }, dispatch: { "allocations.event": 3, "derived.delegatedTaskNode": 1,
+    "derived.delegatedTaskMessage": 1, "derived.delegatedTaskThread": 1 } },
+  allocations: { event: 4 }, derived: { delegatedTaskNode: 1, delegatedTaskMessage: 1, delegatedTaskThread: 1 },
+  before: { ...good.before, sequence: 12, parent: 8 },
+  after: { ...good.after, messages: 3, runs: 3, sequence: 16, parent: 14 } };
+  const reference = dual(dualSample, "delivery");
+  const discarded = structuredClone(dualSample);
+  discarded.allocations.message = 1;
+  discarded.byRole.delivery["allocations.message"] = 1;
+  assert.throws(() => assert.deepEqual(dual(discarded, "delivery"), reference), assert.AssertionError);
   for (const patch of [{ decisions: [] }, { entry: [...dualSample.entry, ...dualSample.entry] },
     { entry: [{ ...dualSample.entry[0], roles: ["delivery"] }] }, { children: 2 }, { questions: 0 }]) {
     assert.throws(() => dual({ ...dualSample, ...patch }, "delivery"), assert.AssertionError);
   }
-  console.log(JSON.stringify({ accepted: 4, rejected: faults.length + 12 }));
+  const reviewed = { ...good, mode: "reports", deniedFirst: true,
+    observed: good.observed.slice(0, 3), delivered: Array(3).fill("delivered"),
+    reports: ["duplicate", "conflict", "stale", "stale", "apply", "unknown", "denied"] };
+  reports(reviewed);
+  for (const patch of [{ deniedFirst: false }, { delivered: ["delivered"] },
+      { reports: reviewed.reports.with(1, "duplicate") }, { reports: reviewed.reports.with(3, "apply") }]) {
+    assert.throws(() => reports({ ...reviewed, ...patch }), assert.AssertionError);
+  }
+  console.log(JSON.stringify({ accepted: 5, rejected: faults.length + 17 }));
 } else {
   const read = mode => JSON.parse(readFileSync(join(folder, "t3-cohort-" + mode + ".json"), "utf8"));
   const original = check(read("native"), "native");
   for (const mode of modes.slice(1)) assert.deepEqual(check(read(mode), mode), original);
   refusal(read("incomplete"));
+  reports(read("reports"));
   for (const phase of ["race", "drain"]) changed(read(phase), phase);
   const pauses = [1, 2, 3].map(i => read("paused-" + i));
   for (const trial of pauses) changed(trial, "paused");
@@ -173,7 +228,18 @@ if (!folder) {
   const host = pair("native");
   for (const lane of ["shadow", "delivery", "dispatch", "both"]) assert.deepEqual(pair(lane), host);
   pair("withdraw");
+  const discarded = pair("discard");
+  assert.equal(discarded.allocations.message, (host.allocations.message ?? 0) + 1);
+  assert.throws(() => assert.deepEqual(discarded, host), assert.AssertionError);
+  assert.equal(discarded.byRole.delivery["allocations.message"],
+    (host.byRole.delivery["allocations.message"] ?? 0) + 1);
+  const corrected = structuredClone(discarded);
+  for (const [counts, field] of [[corrected.allocations, "message"], [corrected.byRole.delivery, "allocations.message"]]) {
+    if (--counts[field] === 0) delete counts[field];
+  }
+  assert.deepEqual(corrected, host);
   console.log(JSON.stringify({ path: "TC07", modes, kinds, uncommitted: original.staged[1],
+    reports: read("reports").reports, discarded: discarded.allocations,
     interrupted: pauses.map(row => row.stop), simultaneous: host,
     incomplete: "refused", receiver: original.effects }));
 }

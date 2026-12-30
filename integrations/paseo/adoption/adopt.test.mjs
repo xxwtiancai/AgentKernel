@@ -253,7 +253,7 @@ test("The host gateway can drain a refused submission without treating a lost re
     const ready = app.prepare(alice, item.task, bytes);
     const batch = { recipientId: "agent", caller: { account: alice }, uploadedImages: [],
       messageIds: [ready.message], prompt: ready.body };
-    await assert.rejects(dispatchReview(home, "daemon", "instance", batch, alice, () => {
+    await assert.rejects(dispatchReview(home, "daemon", "instance", batch, () => alice, () => {
       if (phase === "admitting") throw new Error("lost reply");
       return false;
     }), phase === "refused" ? /Unavailable review/ : /lost reply/);
@@ -262,4 +262,60 @@ test("The host gateway can drain a refused submission without treating a lost re
     if (phase === "refused") assert.equal(app.switchMode(0, "shadow").generation, 1);
     else assert.throws(() => app.switchMode(1, "native"), { code: "drain_required" });
   }
+});
+
+test("A managed receiver classifies each real invocation against the original claim before writing", t => {
+  const { app, channel, directory } = setup(t);
+  const job = start(app, channel, "managed");
+  const permit = () => channel.admit({
+    recipientId: "agent", caller: { account: alice }, messageIds: [job.message], prompt: job.body,
+    admit: () => true,
+  }, reviewFacts("@host", "agent", "generation"));
+  assert.equal(app.admit(job, permit), true);
+  assert.equal(app.capture(job, null, bob), "denied");
+  assert.equal(app.capture(job, null, alice), "unknown");
+  const binding = app.beginWrite(job, "child-call");
+  assert.equal(binding.operation, job.message);
+  assert.equal(binding.version, job.artifact);
+  assert.equal(binding.generation, job.generation);
+  const summary = { duplicates: ["first"], lines: 3 };
+  const result = { binding, message: job.message, claimId: job.claimId, artifact: job.artifact, call: "child-call", summary };
+  const image = () => readFileSync(join(directory, "operations.sqlite"));
+  const before = image();
+  for (const [field, value] of Object.entries(binding)) {
+    const altered = { ...result, binding: { ...binding, [field]: field === "generation" ? value + 1 : value + "-old" } };
+    assert.equal(app.capture(job, altered, alice), "stale");
+  }
+  assert.equal(app.capture(job, { ...result, claimId: "replaced" }, alice), "stale");
+  assert.equal(app.capture(job, { ...result, artifact: "another document" }, alice), "stale");
+  assert.equal(app.capture(job, { ...result, message: "another dispatch" }, alice), "stale");
+  assert.equal(app.capture(job, result, { ...alice, service: true }), "denied");
+  assert.equal(app.capture(job, result, { ...alice, permissions: [] }), "denied");
+  assert.deepEqual(image(), before);
+  assert.equal(app.capture(job, result, alice), "apply");
+  const after = image();
+  const fresh = openAdoption(directory, "scope", "agent", "generation");
+  t.after(() => fresh.close());
+  const reopened = image();
+  assert.equal(fresh.capture(job, result, alice), "duplicate");
+  assert.equal(fresh.capture(job, { ...result, summary: { lines: 3, duplicates: ["first"] } }, alice), "duplicate");
+  assert.equal(fresh.capture(job, { ...result, summary: { lines: 4 } }, alice), "conflict");
+  assert.equal(fresh.capture({ ...job, claimId: "old" }, result, alice), "stale");
+  assert.deepEqual(image(), reopened);
+  assert.notDeepEqual(after, before);
+  assert.equal(channel.collect(job.message, alice.id), "applied");
+  assert.equal(app.collect(alice, job.task), "applied");
+  const item = channel.next(alice.id);
+  const step = { task: job.task, binding };
+  const initial = image();
+  assert.equal(app.assessAck(bob, step, item), "denied");
+  assert.equal(app.assessAck(alice, { ...step, task: "missing" }, item), "unknown");
+  assert.equal(app.assessAck(alice, { ...step, binding: { ...binding, instance: "prior" } }, item), "stale");
+  assert.equal(app.assessAck(alice, step, { ...item, id: "older" }), "stale");
+  assert.equal(app.assessAck(alice, step, { ...item, body: "changed" }), "conflict");
+  assert.equal(app.assessAck(alice, step, item), "apply");
+  assert.deepEqual(image(), initial);
+  assert.equal(channel.ack(alice.id, item.id), "applied");
+  assert.equal(app.assessAck(alice, step, item), "duplicate");
+  assert.equal(app.assessAck(alice, step, { ...item, body: "changed" }), "conflict");
 });

@@ -159,6 +159,57 @@ const requests = yield* ProviderContinuationRequests;
     const wakeRun = first.runs.find(r => r.id === wake.runId);
     assert.equal(wakeRun.status, "queued");
     trace.first = reservation.taskIds.map(id => tasks.indexOf(id));
+    if (mode === "reports") {
+      trace.reports = [];
+      const position = eventSink.latestSequence({ threadId: parentThreadId });
+      const replay = (index, result) => orchestrator.dispatch({
+        type: "delegated_task.remote.complete", commandId: CommandId.make("finish-0"),
+        parentThreadId, taskId: tasks[index], status: "completed", result, stoppedThere: "ran-out",
+      });
+      const check = (effect, expected, exit) => Effect.gen(function* () {
+        const before = yield* position;
+        const count = trace.reports.length;
+        const outcome = yield* Effect.exit(effect);
+        assert.equal(outcome._tag, exit);
+        assert.equal(trace.reports.length, count + 1);
+        assert.equal(trace.reports[count], expected);
+        assert.equal(yield* position, before);
+      });
+      yield* check(finish(0), "duplicate", "Success");
+      yield* check(replay(0, "Changed result"), "conflict", "Failure");
+      yield* check(replay(1, "Done 0"), "stale", "Failure");
+      const afterReplay = yield* read;
+      assert.equal(state(afterReplay, 0).result, "Done 0");
+      assert.deepEqual(owner(afterReplay).delegatedCompletion.delivery, reservation);
+      yield* finish(2);
+      yield* settle;
+      const joined = yield* read;
+      const membership = owner(joined).delegatedCompletion.delivery;
+      assert.deepEqual(membership.taskIds, tasks.slice(0, 3));
+      assert.equal(membership.messageId, reservation.messageId);
+      yield* check(finish(0), "stale", "Failure");
+      assert.deepEqual(owner(yield* read).delegatedCompletion.delivery, membership);
+      yield* orchestrator.dispatch({
+        type: "notification.delivery.accept", commandId: CommandId.make("accept-cohort"),
+        threadId: parentThreadId, messageId: wake.id,
+      });
+      yield* settle;
+      assert.equal(trace.reports.at(-1), "apply");
+      const acknowledged = yield* read;
+      assert.equal(owner(acknowledged).delegatedCompletion.delivery, null);
+      trace.delivered = tasks.slice(0, 3).map((_, i) => state(acknowledged, i).completionDelivery.state);
+      assert.deepEqual(trace.delivered, ["delivered", "delivered", "delivered"]);
+      yield* check(finish(0), "unknown", "Failure");
+      const prior = currentClaim(requests, parentThreadId, "delivery");
+      transfer(db, prior, "native");
+      yield* check(finish(0), "denied", "Failure");
+      assert.equal(trace.deniedFirst, true);
+      assert.equal(deliveries(yield* read).length, 1);
+      trace.after = (yield* snapshot)[0];
+      delete globalThis.__akCohort;
+      report();
+      return;
+    }
     yield* finish(2);
     yield* settle;
     const queued = yield* read;

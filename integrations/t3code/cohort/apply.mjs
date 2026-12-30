@@ -17,10 +17,43 @@ const replace = (start, end, value) => {
 };
 
 prefix(1, `import { selectCohort, admission, checkClaim, currentClaim, type Choice, type Stamp } from "./ak-consumer/adapter.mjs";
-import { CurrentQuestion } from "./CohortContext.ts";`);
+import { CurrentQuestion } from "./CohortContext.ts";
+import { approved, assessAcceptance, assessBatchReplay, knownBatch } from "./ak-consumer/reports.mjs";`);
 prefix(2200, `  const claimed = Context.Reference<Stamp[] | undefined>("ak/t3/cohort-claim", { defaultValue: () => undefined });`);
 replace(2651, 2651, '      options: { readonly updateDelegatedCompletionOnly?: boolean; readonly claims?: readonly Stamp[] } = {},');
 replace(19339, 19339, '      yield* writeSystemEvents(completionEvents, [], { updateDelegatedCompletionOnly: true, claims: [completionPlan.stamp] });');
+prefix(2876, `    if (message?.delegatedCompletion && input.command.type === "notification.delivery.accept") {
+      const proof = currentClaim(continuationRequests, projection.thread.id, "delivery");
+      if (proof.mode === "kernel") {
+        (yield* claimed)?.push(proof);
+        const acceptance = assessAcceptance(input, message, parentRun, approved(continuationRequests, proof));
+        if (acceptance !== "apply") throw new Error("Unavailable completion batch: " + acceptance);
+      }
+    }`);
+prefix(20619, `    const replayOwner = command.type === "delegated_task.remote.complete"
+      ? currentClaim(continuationRequests, command.parentThreadId, "delivery") : undefined;
+    if (replayOwner?.mode === "kernel" && !approved(continuationRequests, replayOwner)) {
+      const denied = assessBatchReplay(command, receipt, null, null, false);
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId, commandType: command.type, cause: "Completion replay: " + denied,
+      });
+    }`);
+prefix(20648, `    if (replayOwner?.mode === "kernel" && command.type === "delegated_task.remote.complete") {
+      const known = receipt.commandType === command.type ? knownBatch(storedEvents) : null;
+      const current = known && (yield* projectionStore.getThreadRecords(
+        command.parentThreadId, ["runs", "subagents"], {
+          runIds: [known.owner.id as RunId], subagentIds: [known.task.id as NodeId],
+        },
+      ).pipe(Effect.mapError(cause => new OrchestratorProjectionError({
+        threadId: command.parentThreadId, cause,
+      }))));
+      const replay = assessBatchReplay(command, receipt, known, current, approved(continuationRequests, replayOwner));
+      if (replay !== "duplicate") {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId, commandType: command.type, cause: "Completion replay: " + replay,
+        });
+      }
+    }`);
 prefix(20773, `    const activeQuestion = yield* CurrentQuestion;
     const claims: Stamp[] = activeQuestion && activeQuestion.command === command.commandId
       ? [activeQuestion.stamp] : [];`);
@@ -78,7 +111,7 @@ ${original(18675, 18676)}
     if (stamp.mode !== "shadow") checkClaim(continuationRequests, stamp);
     return { ...result, stamp };
   });`);
-for (const name of ["adapter.mjs", "adapter.d.mts", "owner.mjs", "owner.d.mts"]) {
+for (const name of ["adapter.mjs", "adapter.d.mts", "owner.mjs", "owner.d.mts", "reports.mjs", "reports.d.mts"]) {
   copyFileSync(new URL(name, import.meta.url), "ak-consumer/" + name, constants.COPYFILE_EXCL);
 }
 writeFileSync(file, patched.filter(line => line !== null).join("\n"));

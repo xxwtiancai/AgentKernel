@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const hash = value => createHash("sha256").update(value).digest("hex");
+const reportChoices = { applied: "apply", denied: "denied", unknown: "unknown",
+  stale: "stale", duplicate: "duplicate", conflict: "conflict" };
 const expected = [
   { label: "first", text: "red\ngreen\nred\n", summary: { lines: 3, duplicates: ["red"] } },
   { label: "second", text: "orange\nblue\nblue\nblue\n", summary: { lines: 4, duplicates: ["blue"] } },
@@ -13,6 +15,8 @@ function judge(report, writes, inbox, crash, questions) {
   assert.equal(report.finished, true);
   assert.equal(report.crash, crash);
   assert.ok(report.distinct);
+  assert.match(report.scope, /^[0-9a-f]{64}$/);
+  assert.match(report.instance, /^[0-9a-f]{64}$/);
   assert.deepEqual(report.switches, [1, 2, "drain_required", 3, "stale"]);
   const { stopped, prior, replacement, call, early, late } = report.stale;
   assert.equal(stopped, true);
@@ -66,6 +70,23 @@ function judge(report, writes, inbox, crash, questions) {
       assert.equal(record.artifact, job.artifact);
       assert.deepEqual(record.summary, expectedJob.summary);
       assert.equal(record.call, job.call);
+      if (managed) {
+        assert.match(job.attempt, /^[0-9a-f]{64}$/);
+        assert.match(job.grant, /^[0-9a-f]{64}$/);
+        const expectedBinding = {
+          scope: report.scope, operation: job.message, generation: 2, instance: report.instance,
+          attempt: hash(JSON.stringify([job.task, job.attempt, record.call])),
+          grant: hash(JSON.stringify([job.grant, record.claimId])),
+          version: record.artifact,
+        };
+        assert.deepEqual(record.binding, expectedBinding);
+        assert.deepEqual(job.binding, expectedBinding);
+        assert.deepEqual(job.capture, reportChoices);
+        assert.deepEqual(job.ack, reportChoices);
+      } else {
+        assert.equal(record.binding, undefined);
+        for (const name of ["binding", "capture", "ack", "attempt", "grant"]) assert.equal(job[name], undefined);
+      }
       const delivered = inbox.find(line => line.task === job.task);
       assert.ok(delivered);
       assert.equal(delivered.recipient, report.owner);
@@ -91,6 +112,13 @@ function validate(args) {
     ([r]) => { r.stale.prior = r.stale.replacement; },
     ([r]) => { r.batches[1].previewUnchanged = false; },
     ([r]) => { r.batches[2].delivery = "managed"; },
+    ([r]) => { r.batches[2].jobs[0].capture.conflict = "duplicate"; },
+    ([r]) => { r.batches[2].jobs[1].ack.stale = "apply"; },
+    ([r]) => { r.batches[2].jobs[0].grant = r.batches[2].jobs[1].grant; },
+    ([r]) => { r.batches[2].jobs[1].attempt = r.batches[2].jobs[0].attempt; },
+    ([r]) => { r.batches[1].jobs[1].capture = reportChoices; },
+    ([, w]) => { w[5].binding.instance = hash("other device"); },
+    ([, w]) => { w[5].binding.version = w[4].artifact; },
     ([, , , , q]) => { q[1].task = q[0].task; },
     ([, , , , q]) => { q[2].recipient = "wrong"; },
     ([r]) => { r.epochAfter = 0; },
@@ -109,14 +137,26 @@ function validate(args) {
 
 if (!process.argv[2]) {
   const writes = [], inbox = [], questions = [];
+  const scope = hash("scope"), instance = hash("instance");
   const batches = ["native", "shadow", "managed", "native"].map((mode, index) => {
     const jobs = expected.toReversed().map(({ text, label, summary }) => {
       const task = index + label;
       const message = (mode === "managed" ? "ak2-" : "l1-") + hash(task);
       writes.push({ message, pid: 1, artifact: hash(text), call: task, summary, claimId: "claim-" + task });
       inbox.push({ recipient: "owner", message, task, notification: task, summary });
-      return { label, task, artifact: hash(text), question: task, message, call: task,
+      const job = { label, task, artifact: hash(text), question: task, message, call: task,
         preview: mode === "shadow" ? "ready" : undefined };
+      if (mode === "managed") {
+        job.attempt = hash(task);
+        job.grant = hash(message);
+        job.binding = { scope, instance, operation: message, version: job.artifact, generation: 2,
+          attempt: hash(JSON.stringify([task, job.attempt, task])),
+          grant: hash(JSON.stringify([job.grant, "claim-" + task])) };
+        writes.at(-1).binding = structuredClone(job.binding);
+        job.capture = { ...reportChoices };
+        job.ack = { ...reportChoices };
+      }
+      return job;
     });
     questions.push({ id: "q" + index, task: jobs[1].task, question: jobs[1].question,
       recipient: "peer", artifact: jobs[1].artifact });
@@ -124,7 +164,7 @@ if (!process.argv[2]) {
       delivery: ["native", "shadow", "native", "managed"][index], questionPosition: index + 1,
       previewUnchanged: mode === "shadow" };
   });
-  validate([{ finished: true, crash: true, owner: "owner", distinct: true,
+  validate([{ finished: true, crash: true, owner: "owner", distinct: true, scope, instance,
     reviewer: "peer", switches: [1, 2, "drain_required", 3, "stale"],
     stale: { stopped: true, prior: "old", replacement: writes[4].claimId, call: writes[4].call,
       early: { refusal: "stale", endpoint: "stale" }, late: { negative: "stale", positive: "stale" } },
@@ -132,7 +172,7 @@ if (!process.argv[2]) {
     interruption: { signal: "SIGKILL", before: 1, after: 2 }, batches,
     native: { completed: 8, queued: 0, next: 9 }, managed: { accepted: 2, held: 0, answered: 2 },
     wrongReceipt: true, replays: 8, revoked: true }, writes, inbox, true, questions]);
-  console.log(JSON.stringify({ rejected: 17 }));
+  console.log(JSON.stringify({ rejected: 24 }));
 } else {
   const dir = process.argv[2];
   const read = (label, name) => readFileSync(join(dir, label, name), "utf8").trimEnd();

@@ -16,7 +16,14 @@ const requests = yield* ProviderContinuationRequests;
       (SELECT count(*) FROM orchestration_v2_projection_runs) AS runs,
       (SELECT count(*) FROM orchestration_v2_effect_outbox) AS outbox,
       (SELECT coalesce(sum(attempt_count),0) FROM orchestration_v2_effect_outbox) AS attempts`;
-    const trace = { mode, decisions, entry: [], before: (yield* snapshot)[0] };
+    const snapshotWithPosition = Effect.gen(function* () {
+      const state = (yield* snapshot)[0];
+      const sequence = yield* eventSink.latestSequence();
+      const parent = yield* eventSink.latestSequence({ threadId: parentThreadId });
+      return { ...state, sequence, parent };
+    });
+    const trace = { mode, decisions, entry: [], allocations: {}, derived: {},
+      byRole: { delivery: {}, dispatch: {} }, before: yield* snapshotWithPosition };
     const command = {
       type: "delegated_task.request", parentThreadId, parentRunId: parentRun.id,
       parentNodeId: parentRun.rootNodeId, task: "Independent dispatch", completionWake: "always",
@@ -24,7 +31,7 @@ const requests = yield* ProviderContinuationRequests;
       createdBy: "agent", creationSource: "mcp",
     };
     globalThis.__akDual = {
-      trace, command, withdraw() {
+      trace, command, role: "delivery", withdraw() {
         if (mode === "withdraw") {
           assert.equal(switchCohort(requests, parentThreadId, 1, "native", undefined, "dispatch"), 2);
         }
@@ -39,7 +46,7 @@ const requests = yield* ProviderContinuationRequests;
     const remaining = yield* projections.getRuntimeRequest(task.childThreadId, question.payload.id);
     assert.equal(remaining.status, "pending");
     trace.pending = remaining.id === question.payload.id;
-    trace.after = (yield* snapshot)[0];
+    trace.after = yield* snapshotWithPosition;
     trace.questions = wakes.length;
     trace.children = added.length;
     if (mode === "withdraw") {
@@ -64,6 +71,7 @@ const requests = yield* ProviderContinuationRequests;
       trace.bound = true;
       trace.queued = waiting.status;
       trace.childStatus = launched.runs[0].status;
+      trace.childSequence = yield* eventSink.latestSequence({ threadId: sibling.childThreadId });
     }
     saveObservation(process.env.AK_TRACE, JSON.stringify(trace) + "\n", { flag: "wx" });
   }).pipe(Effect.provide(DelegatedTaskQuestionReactor.layer.pipe(Layer.provideMerge(layerTest))));

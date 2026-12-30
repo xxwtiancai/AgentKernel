@@ -19,12 +19,13 @@ for (const line of lines) {
 }
 const summary = { lines: lines.length, duplicates: [...duplicates].sort() };
 const record = { call: randomUUID(), claimId: ticket.claimId, pid: process.pid, artifact, message, summary };
-const encoded = JSON.stringify(record) + "\n";
 const app = openAdoption(directory, scope, agent, instance);
 try {
-  app.beginWrite(ticket, record.call);
+  const binding = app.beginWrite(ticket, record.call);
+  if (binding) record.binding = binding;
 } finally {
   app.close();
 }
+const encoded = JSON.stringify(record) + "\n";
 appendFileSync(join(directory, "reviewer.jsonl"), encoded, { mode: 0o600, flush: true });
 process.stdout.write(encoded);

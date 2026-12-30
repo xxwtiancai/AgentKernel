@@ -34,7 +34,7 @@ try {
   process.send({ refusal, endpoint });
   const [late] = await replay;
   const negative = attempt(() => app.admit(job, () => false));
-  const positive = attempt(() => app.capture(job, late));
+  const positive = app.capture(job, late, actor);
   process.send({ negative, positive });
 } finally {
   app.close();

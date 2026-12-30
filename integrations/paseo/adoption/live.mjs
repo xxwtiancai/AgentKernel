@@ -13,6 +13,7 @@ import { WebSocket } from "ws";
 import { activate } from "./prepare.mjs";
 import { openChannel } from "../managed/review/server/review/channel.mjs";
 import { hash, openAdoption } from "./adopt.mjs";
+import { acknowledge } from "./gateway.mjs";
 
 const [, , out, trial] = process.argv;
 const home = process.env.HOME;
@@ -22,6 +23,7 @@ const permissions = ["workspace.read", "workspace.write"];
 const agent = randomUUID(), instance = randomUUID();
 const keys = [0, 1, 2].map(() => createMemoryDeviceKeyStore(generateDeviceKeypair()));
 const deliveries = new Map();
+const classified = new Map();
 const result = { crash: trial !== "normal", batches: [], switches: [], replays: 0 };
 let phase, worker, timer, exited, endpoint, admin, sender, peer, scope, app, channel, old;
 const save = () => writeFileSync(join(out, "case.json"), JSON.stringify(result) + "\n", { mode: 0o600 });
@@ -61,6 +63,10 @@ async function launch() {
   exited = once(worker, "exit");
   worker.on("message", msg => {
     if (msg.type === "paseo:ready") ready.resolve(msg.listen);
+    if (msg.type === "ak:classified") {
+      assert.ok(!classified.has(msg.row.message));
+      classified.set(msg.row.message, msg.row);
+    }
     if (msg.type === "ak:delivered") deliveries.get(msg.id)?.resolve(msg);
     if (msg.type === "ak:failure") {
       result.admissionFailure = msg.stage;
@@ -244,8 +250,31 @@ async function batch(index, mode, delivery) {
     deliveries.delete(ticket.message);
     const saved = app.inspect(owner, task);
     assert.equal(saved.phase, "captured");
-    jobs.push({ task, question, label: i ? "second" : "first", artifact: saved.artifact,
-      message: saved.message, call: saved.call, preview: ticket.preview });
+    const job = { task, question, label: i ? "second" : "first", artifact: saved.artifact,
+      message: saved.message, call: saved.call, preview: ticket.preview };
+    if (managed) {
+      const proof = readFileSync(join(directory, "reviewer.jsonl"), "utf8").trimEnd().split("\n")
+        .map(line => JSON.parse(line)).find(record => record.message === saved.message);
+      const current = await actor(sender);
+      assert.deepEqual(saved.reportBinding, proof.binding);
+      const turn = channel.store.read().graph.attempts.find(execution => execution.task === task);
+      assert.equal(classified.get(saved.message).claimId, proof.claimId);
+      job.attempt = hash(turn.id);
+      job.grant = hash(turn.grant);
+      const image = () => hash(readFileSync(join(directory, "operations.sqlite")));
+      const beforeReport = image();
+      job.binding = proof.binding;
+      job.capture = {
+        applied: classified.get(saved.message).decision,
+        denied: app.capture(saved, null, reviewer),
+        unknown: app.capture({ ...saved, message: randomUUID() }, proof, current),
+        stale: app.capture(saved, { ...proof, binding: { ...proof.binding, instance: "previous-connection" } }, current),
+        duplicate: app.capture(saved, proof, current),
+        conflict: app.capture(saved, { ...proof, summary: { lines: -1 } }, current),
+      };
+      assert.equal(image(), beforeReport);
+    } else assert.ok(!classified.has(saved.message));
+    jobs.push(job);
     if (i === 1) row.pendingBlocked = app.prepare(owner, first.task, docs[0]) === null;
     save();
   }
@@ -282,7 +311,20 @@ async function settle(row) {
       recipient: hash(owner.id), summary: JSON.parse(item.body) }) + "\n", { mode: 0o600, flush: true });
     if (row.mode === "managed") {
       assert.equal(await next(peer), null);
-      assert.equal((await ack(sender, item.id)).status, "applied");
+      const beforeAck = channel.store.read();
+      const confirm = (device, receipt, message) =>
+        bounded(acknowledge(device, receipt, message), "authenticated acknowledgment");
+      ticket.ack = {
+        denied: await confirm(peer, ticket, item),
+        unknown: await confirm(sender, { ...ticket, task: randomUUID() }, item),
+        stale: await confirm(sender, { ...ticket, binding: { ...ticket.binding, grant: "old-grant" } }, item),
+        conflict: await confirm(sender, ticket, { ...item, body: "other review" }),
+      };
+      assert.deepEqual(channel.store.read(), beforeAck);
+      ticket.ack.applied = await confirm(sender, ticket, item);
+      const committed = channel.store.read();
+      ticket.ack.duplicate = await confirm(sender, ticket, item);
+      assert.deepEqual(channel.store.read(), committed);
       assert.equal((await ack(sender, item.id)).status, "duplicate");
     } else {
       assert.equal(app.next(reviewer), null);
@@ -300,6 +342,8 @@ try {
   await activate(admin, plugin);
   scope = await activeScope();
   assert.match(scope, /^[a-f0-9]{64}$/);
+  result.scope = scope;
+  result.instance = hash(JSON.stringify([agent, instance]));
   sender = await invite(1);
   peer = await invite(2);
   const owner = (await actor(sender)).id;
