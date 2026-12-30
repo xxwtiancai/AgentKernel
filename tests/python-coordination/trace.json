@@ -1,0 +1,38 @@
+{
+  "scope": "team/春🌲",
+  "jobs": [
+    {"key": "9007199254740993", "input": "红"},
+    {"key": "9007199254740994", "input": "blue"}
+  ],
+  "question": "Ship this version?",
+  "answers": ["hold", "accept"],
+  "events": [
+    {"schema":2,"id":"9007199254740993","actor":"@host","scope":"team/春🌲","fact":{"kind":"tick"}},
+    {"schema":2,"id":"hold","actor":"Ada","scope":"team/春🌲","fact":{"kind":"hold","id":"gate","task":"t","epoch":0}},
+    {"schema":2,"id":"7","actor":"Ada","scope":"team/春🌲","fact":{"kind":"submit","to":"worker","input":"\n","after":[],"lane":"team/春🌲","task":"t","version":"1"}},
+    {"schema":2,"id":"8","actor":"worker","scope":"team/春🌲","fact":{"kind":"park","attempt":"a","grant":"g","open":[{"kind":"question","to":"Ada","id":"问","body":"Ship this version?"}],"waitFor":[{"kind":"question","id":"问"}]}},
+    {"schema":2,"id":"9","actor":"Ada","scope":"team/春🌲","fact":{"kind":"post","mail":{"kind":"answer","id":"accepted","replyTo":"问","from":"Ada","to":"worker","task":"t","attempt":"a","body":"yes"}}},
+    {"schema":2,"id":"10","actor":"worker","scope":"team/春🌲","fact":{"kind":"report","attempt":"a","grant":"new","outcome":"succeeded","result":"✓"}},
+    {"schema":2,"id":"11","actor":"@host","scope":"team/春🌲","fact":{"kind":"release","grant":"new"}},
+    {"schema":2,"id":"12","actor":"@host","scope":"team/春🌲","fact":{"kind":"receipt","action":"a","evidence":"unknown","sendGeneration":3}},
+    {"schema":2,"id":"13","actor":"Ada","scope":"team/春🌲","fact":{"kind":"dependencies","task":"t","epoch":0,"version":"initial","revision":7,"add":["a"],"remove":["b"]}}
+  ],
+  "invalid": [
+    {"schema":1,"id":"e","actor":"@host","scope":"s","fact":{"kind":"tick"}},
+    {"schema":2,"id":"e","actor":"@host","scope":"s","fact":{"kind":"future"}},
+    {"schema":2,"id":"e","actor":"a","scope":"s","fact":{"kind":"report","attempt":"a","outcome":"failed","result":"err"}},
+    {"schema":2,"id":"e","actor":"a","scope":"s","fact":{"kind":"retry","task":"t","epoch":0,"notBeforeMs":-1}},
+    {"schema":2,"id":"e","actor":"a","scope":"s","fact":{"kind":"post","mail":{"kind":"answer","id":"m","from":"a","to":"b","task":"t","attempt":"a","body":"x"}}},
+    {"schema":2,"id":"e","actor":"a","scope":"s","fact":{"kind":"dependencies","task":"t","epoch":0,"version":"initial","revision":7,"add":["a"],"remove":["a"]}}
+  ],
+  "expected": {
+    "callbacks":["红","blue","blue/accept","红/hold","compile","test"],
+    "replyOrder":["blue/accept","红/hold"],
+    "pending":["waiting","waiting"],
+    "finished":["succeeded","succeeded"],
+    "joined":"COMPILE/TEST",
+    "cancelled":"cancelled",
+    "replayed":true,
+    "changed":"conflict"
+  }
+}

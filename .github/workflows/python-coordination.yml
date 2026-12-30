@@ -1,0 +1,63 @@
+name: Native Python collaboration
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/python-coordination.yml'
+      - 'pyproject.toml'
+      - 'bindings/python/**'
+      - 'tests/python-coordination/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.13']
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Compare both isolated installations using one stable trace
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/results"
+          dir="$RUNNER_TEMP/app"
+          mkdir "$out" "$dir"
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          { git rev-parse HEAD; python --version; node --version; sha256sum tests/python-coordination/trace.json; } > "$out/environment.txt"
+          npm pack --ignore-scripts --silent --pack-destination "$out"
+          python -m pip wheel --no-deps --wheel-dir "$out" .
+          (cd "$out"; sha256sum *.whl *.tgz > SHA256SUMS)
+          cp -R tests/python-coordination "$dir/"
+          cd "$dir"
+          python -m venv env
+          env/bin/python -m pip install --no-index --no-deps "$out"/*.whl
+          mkdir home
+          env -i PATH="$dir/env/bin" HOME="$dir/home" CI=true GITHUB_ACTIONS=true \
+            "$dir/env/bin/python" -I -m unittest discover -v -s python-coordination 2>&1 | tee "$out/python.log"
+          env -i PATH="$dir/env/bin" HOME="$dir/home" CI=true GITHUB_ACTIONS=true \
+            "$dir/env/bin/python" -I python-coordination/replay.py > "$out/python.json"
+          npm install --ignore-scripts --no-audit --no-fund --no-save --offline "$out"/*.tgz
+          node python-coordination/replay.mjs > "$out/node.json"
+          cmp "$out/python.json" "$out/node.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: python-coordination-${{ matrix.python }}-${{ github.sha }}
+          path: ${{ runner.temp }}/results/
+          if-no-files-found: error
+          retention-days: 14
