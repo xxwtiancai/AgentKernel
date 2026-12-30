@@ -1,6 +1,6 @@
 {
   "name": "agentkernel-scheduler",
-  "version": "0.2.0-g5.36",
+  "version": "0.2.0-g5.37",
   "private": true,
   "description": "Delegate agent tasks, route questions and schedule async tools in your application",
   "license": "MIT",
@@ -50,6 +50,10 @@
     "./process": {
       "types": "./packages/agentkernel/process.d.ts",
       "node": "./packages/protocols/process.js"
+    },
+    "./maildir": {
+      "types": "./packages/agentkernel/maildir.d.ts",
+      "node": "./packages/workspace/maildir.js"
     },
     "./artifacts": {
       "types": "./packages/agentkernel/artifacts.d.ts",
@@ -134,6 +138,7 @@
     "docs/api/clients.md",
     "docs/api/reports.md",
     "docs/api/artifacts.md",
+    "docs/api/maildir.md",
     "docs/api/a2a.md",
     "docs/api/acp.md",
     "docs/api/remote.md",
