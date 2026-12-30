@@ -1,0 +1,40 @@
+name: P59 installed and independent file mailboxes
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/p59-compare.yml'
+      - 'tests/cost/b6/compare59/**'
+      - 'tests/cost/b6/compare48/pairing*.mjs'
+      - 'tests/cost/b6/compare48/consumer.json'
+      - 'tests/cost/b6/p59/**'
+      - 'packages/workspace/maildir.js'
+      - 'packages/agentkernel/maildir.d.ts'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Validate the frozen file observer and compare six alternating pairs
+        run: bash tests/cost/b6/compare59/run.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: p59-comparison-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/p59-comparison/
+          if-no-files-found: error
+          retention-days: 14

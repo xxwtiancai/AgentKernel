@@ -1,0 +1,16 @@
+# B6 paired file delivery
+
+The [Actions comparison](../../../../.github/workflows/p59-compare.yml) repeats the [independent A1 workload](../p59/README.md) from [fb12029](https://github.com/xxwtiancai/AgentKernel/tree/fb12029ff09f724b6a766069c74186302ebfdff1/tests/cost/b6/p59). Its [first verified run](https://github.com/xxwtiancai/AgentKernel/actions/runs/52860827923) is the control for P59.C and P59.R. No P59 upstream code or package is used. A0 and compatibility with real P59 deployments remain unknown.
+
+## Scope and decision
+
+The job checks [the archived hashes](frozen.sha256) and runs the damaged-record, pairing and timing controls before packaging B. A uses the A1 mailbox and B uses the [installed SDK entry](../../../../docs/api/maildir.md) through a [one-line binding](candidate.mjs). Both use the same dispatcher, reader, observer, message bytes and judge. Each run uses a private 0700 root, a single scanner per route and a local filesystem. The processes run as an unprivileged user inside a private network namespace. The frozen observer gives each child permission to read its own application and to read and write its own trial directory.
+
+Six matched pairs alternate AB and BA on one runner. The [six-pair order check](../compare48/pairing.mjs) and [installation manifest](../compare48/consumer.json) are shared with the P48 comparison. Every arm repeats five ordinary and three interrupted trials in the original order. A trial must isolate damaged input, preserve offline deliveries, deduplicate the committed request, and return a single reply for 875 cents to the original sender. Failed arms remain in the order log with partial observations. Any missing, failed or inconsistent trial prevents a paired result.
+
+## Evidence and cost
+
+- `order.txt` records every arm and exit code. The numbered directories contain time, errors, process observations, physical inbox and quarantine contents, append logs and read logs. `controls.tap` contains the independent observer controls. `SHA256SUMS` covers the observed files and the installable tarball.
+- `measures.json` retains per-trial elapsed milliseconds, process wall and CPU seconds, and peak RSS in KiB. `verdict.json` reports medians, ranges and paired B minus A1 differences over six pairs. It separates the total for the five normal cases from the total for the three interrupted cases. Both include process creation and filesystem observation. The job makes no speed claim or service throughput estimate.
+- `cost.tsv` records raw physical lines, nonblank lines excluding pure comments, and bytes. A1 counts the entire delivery implementation. B counts the consumer binding and manifest plus the dedicated SDK transport, types and export. Existing graph and wire helpers, generated lockfile, shared business reader, verification and staging are separate. The complete package manifest is inventory only. `sdk.patch` preserves changes to the relevant SDK files since the control, including unrelated manifest changes for review.
+- A positive difference in application lines alone cannot establish lower maintenance cost. The [counting rules](../../../../docs/architecture/coordination/evidence/comparisons.md) retain dedicated library code until evidence establishes reuse. These file trials do not decide the three hosts' migration targets.
