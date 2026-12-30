@@ -80,11 +80,16 @@ async function open(name) {
       const { recipientId, messageIds, caller, prompt } = request;
       assert.equal(caller.account.id, owner);
       appendFileSync(calls, JSON.stringify(messageIds) + "\n", { flush: true });
-      if (name === "reopen") await edit(messageIds[0]);
-      else edits.push((await delivery.withdraw(recipientId, messageIds[0])).status);
+      if (name !== "reopen") edits.push((await delivery.withdraw(recipientId, messageIds[0])).status);
       const managed = bridge && messageIds.some(id => id.startsWith("ak2-"));
       const granted = managed ? bridge.admit(request) : request.admit();
       if (!granted) throw new Error("Dispatch fenced");
+      if (managed && name === "admission") {
+        const before = work.read();
+        const cancel = await bridge.cancelQueued(delivery, prior.admission.ticket, facts(owner));
+        assert.equal(cancel.status, "already_dispatching");
+        assert.deepEqual(work.read(), before);
+      }
       const input = { recipientId, accountId: caller.account.id, messageIds, text: prompt, instance: "worker-1" };
       const write = () => run(process.execPath, ["./receiver.mjs", log, JSON.stringify(input)],
         { timeout: 5_000 }).then(() => undefined);
@@ -97,6 +102,7 @@ async function open(name) {
             return "queued";
           },
         }) : write();
+      if (name === "reopen") await edit(messageIds[0]);
       return { disposition: "turn_started", started };
     },
     onDelivered: item => bridge && item.id.startsWith("ak2-")
@@ -196,19 +202,22 @@ async function reopen() {
         await f.enqueue("keep-b", "second");
         await f.enqueue("editable", "edit before dispatch");
       });
-      const id = kernel ? nativeId(action) : "native";
-      return { action, id, held: held.map(v => v === id ? "cancel" : v) };
+      const submission = f.bridge?.submission(action);
+      const id = submission?.messageId ?? "native";
+      return { action, id, ticket: submission?.cancellation, held: held.map(v => v === id ? "cancel" : v) };
     }
-    const { action, id, held } = prior.reopen;
+    const { action, id, ticket, held } = prior.reopen;
     const queue = await f.delivery.list(recipient);
     assert.ok(queue.held && queue.items.every(m => m.held));
     assert.deepEqual(queue.items.map(m => m.id), ["keep-a", id, "keep-b", "editable"]);
     const cancel = authority => f.bridge
-      ? f.bridge.cancelQueued(f.delivery, { actionId: action, task: "patch", epoch: 0 }, authority)
+      ? f.bridge.cancelQueued(f.delivery, ticket, authority)
       : f.delivery.withdraw(recipient, id);
     if (kernel) {
       const before = f.work.read();
       await assert.rejects(cancel(facts("intruder")));
+      await assert.rejects(f.bridge.cancelQueued(f.delivery, { ...ticket, epoch: 1 }, facts(owner)));
+      await assert.rejects(f.bridge.cancelQueued(f.delivery, { ...ticket, actionId: "keep-a" }, facts(owner)));
       await assert.rejects(cancel({ ...facts(owner), authorized: false }));
       await assert.rejects(cancel({ ...facts(owner), targets: {
         worker: { ...targets.worker, instance: "replacement" },
@@ -217,6 +226,8 @@ async function reopen() {
       assert.deepEqual(await f.delivery.list(recipient), queue);
     }
     const cancellation = (await cancel(facts(owner))).status;
+    if (kernel) await assert.rejects(f.bridge.cancelQueued(f.delivery,
+      { ...ticket, actionId: "unrelated" }, facts(owner)));
     const replay = (await cancel(facts(owner))).status;
     if (kernel) {
       assert.equal(f.work.read().graph.tasks[0].status, "cancelled");
@@ -245,7 +256,8 @@ async function admission(beforeEnqueue) {
       const id = f.submit();
       if (beforeEnqueue) return { id, queuedBefore: (await f.store.listAll()).length, effectsBefore: f.received().length };
       const saved = await park(f, () => f.enqueueWork(id));
-      return { id: saved[0], queuedBefore: saved.length, effectsBefore: f.received().length };
+      return { id: saved[0], queuedBefore: saved.length, effectsBefore: f.received().length,
+        ticket: f.bridge?.submission(id).cancellation };
     }
     const { id, queuedBefore, effectsBefore } = prior[name];
     if (beforeEnqueue) {

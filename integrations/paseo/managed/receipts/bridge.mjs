@@ -44,8 +44,11 @@ export function bindReceipts(work, facts) {
       const job = graph.tasks.find(t => t.id === task);
       const actor = authority.principal;
       const execution = instances.find(i => i.attempt === job?.current);
+      const current = authority.roster?.members.find(m => m.id === job?.target && m.leftAtRevision === undefined);
       if (authority.authorized !== true || !job || job.owner !== actor || job.epoch !== epoch ||
-          !execution || execution.instance !== authority.targets[job.target]?.instance) {
+          !execution || execution.instance !== authority.targets[job.target]?.instance ||
+          (authority.roster && (!current || current.generation !== execution.generation ||
+            current.instance !== execution.instance))) {
         throw new Error("Queue cancellation denied");
       }
       const messageId = nativeId(actionId);

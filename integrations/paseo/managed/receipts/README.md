@@ -28,9 +28,14 @@ An ID is not a credential.
    An empty queue cannot authorize another send. Only pass independently
    verified receiver evidence to `confirm`. A confirmed delivery leaves
    the task active. A separate report must still provide its result.
-4. Cancel through the original task owner and withdraw its saved native
-   message before allowing a held prefix to resume. If a dispatch already
-   owns the item, preserve its identity and reconcile it first.
+4. Keep the `cancellation` value from `submission(actionId)` with the
+   original operation. Call `cancelQueued(delivery, cancellation, authority)`
+   with the authenticated task owner's current facts and the authorized
+   queue. The bridge commits the stop before withdrawing the native
+   message. On interruption, repeat the same cancellation before you
+   resume the held queue. The native command may return `not_found` after
+   a successful withdrawal. If the item is already dispatching, preserve
+   its identity and reconcile it first.
 
 ## What the job measures
 
@@ -44,9 +49,14 @@ at the queue boundary. No provider or model is contacted.
   receipt fails. One child prepares independent database files for these
   states. After the child confirms all boundaries and receives SIGKILL, a
   new process opens each file. The supervisor verifies the exit signal.
-- P.X03 holds two ordinary posts around a cancelled assignment. Withdrawal
-  and manual promotion must preserve the two remaining posts in order.
-  Withdrawal during dispatch must report that dispatch already started.
+- P.X03 compares manual promotion with a new user message after restart.
+  In each case the two legitimate posts retain their order. The cancelled
+  assignment must never reach the receiver. The second trace runs
+  [Paseo's edit command](https://github.com/getpaseo/paseo/blob/45e16b0b7e6ab5f51d3eb2784b25d0cab395990c/packages/app/src/composer/queue/actions.ts#L14-L41)
+  and its provider-switch mapper from the verified source. The command
+  restores a queued post. When dispatch has started, the host rejects
+  withdrawal, the command signals the conflict, and the draft stays intact.
+  The test supplies a direct queue binding and an in-memory draft.
 - P.X04 uses a temporary SQLite trigger to reject only the completion
   write. The native caller repeats the same request on reopen. The managed
   caller checks the same operation first. The judge counts actual receiver
@@ -64,7 +74,7 @@ recovery in both corrected paths supports parity for that case.
 
 This slice does not establish overall A1 cost, platform-wide reliability
 or takeover. It does not verify the daemon's user authorization,
-automatic reactivation on a new prompt, successful model calls, complex
-batches, real editing clients, or the complete seven-point host matrix.
+successful model calls, mixed-author batches, the rendered editor,
+or the complete seven-point host matrix.
 Those remain separate obligations. The time files cover both child
 processes. The JSON timing and RSS cover only the restart process.
