@@ -125,3 +125,8 @@ ts	phase	decision	why	evidence	result
 2026-12-30T21:00:27Z	G4	把容量拒绝与实际接收日志分开	记录有效调度机会和外部进程峰值	https://github.com/xxwtiancai/AgentKernel/actions/runs/52838541680	1493958 持续插队与缩容的真实接收记录再次通过
 2026-12-30T21:00:27Z	G4	补测等待中写入者阻挡让位子任务	父项持有的资源会引入间接等待环	https://github.com/xxwtiancai/AgentKernel/commit/6159128	先验父子直接冲突，另加间接保留和双父项互等，等待复验
 2026-12-30T21:00:27Z	G6b	并行试用三家非资源类 L1 入口	各家 G6a 与 G3 已达标，资源和远端职责保留先决条件	https://github.com/xxwtiancai/AgentKernel/tree/53a482e	实际宿主初次切换仍待验
+2026-12-30T21:07:17Z	G2	G3.14 同构建复测两版本命令和仓库修改	真实交接所用宿主适配要与实现审查一致	https://github.com/xxwtiancai/AgentKernel/actions/runs/52838050482	2675536 两版本配对均通过，合并 7a33c22 的独立交接证据，G2 七步首路径通过
+2026-12-30T21:07:17Z	G4	沿等待链追到实际排队的后代	中间子任务让位后仍须保留祖先的驻留资源约束	https://github.com/xxwtiancai/AgentKernel/actions/runs/52839456909	7155b0d 独立复核通过，203 和 221 项 SDK，152 项 SQLite，8 项 PostgreSQL
+2026-12-30T21:07:17Z	G4	应用代码和通用运行时分开归属	使用补齐订阅的同能基线复验 25% 判据	https://github.com/xxwtiancai/AgentKernel/actions/runs/52839456892	7155b0d 六对实测 163 到 28，应用侧通过，耗时及内存增加
+2026-12-30T21:07:17Z	G6b	先切换 T3 父项的完成投递资格	T3 继续负责消费与实际派发	https://github.com/xxwtiancai/AgentKernel/actions/runs/52839497810	f96fce5 六种模式通过，旧进程、独立派发路径及全量接管仍待验
+2026-12-30T21:07:17Z	G5	继续持久工作流、环境与执行入口	G3 与 G4 当期独立签收	https://github.com/xxwtiancai/AgentKernel/tree/7155b0d	按固定 Paseo 步骤转换和 T3 选机来源进入开发

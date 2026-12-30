@@ -1,0 +1,13 @@
+✔ B1 compares the same handoff across independent stores with different opaque keys (1.642864ms)
+✔ B1 never treats swapped results or equal counts as equivalent effects (1.272221ms)
+✔ B1 rejects broken launch, reply, version and recipient links before comparing arms (5.955044ms)
+✔ B1 normalizes a generated notification ID and preserves its original result (0.334294ms)
+✔ B1 binds cancellation to the active attempt after a retry (0.218427ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 51.028584

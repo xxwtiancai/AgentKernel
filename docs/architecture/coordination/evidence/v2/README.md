@@ -1,6 +1,6 @@
 # AgentKernel v2 开发与验证记录
 
-**G1、G1R、三家 G6a、Paseo G2a 首路径和 G3 当期要求通过。当前并行推进 G2、G4 和 G6b 的非资源职责。** [阶段清单](stages.tsv)按主案依赖关系排序。参见 [Paseo 九项核对](paseo.tsv)和 [G3 的同包复验](#g3-exit)。
+**G1、G1R、三家 G6a、Paseo G2a 首路径和 G3 当期要求通过。G2 首条真实协作与 G4 当期要求通过。正在开发 G5 与 G6b。** [阶段清单](stages.tsv)按主案依赖关系排序。参见 [Paseo 九项核对](paseo.tsv)和 [G3 的同包复验](#g3-exit)。
 
 [G1 候选 d5667ee](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153) 在 [Node 18](d5667ee/18.20.8/) 和 [Node 24](d5667ee/24.14.0/) 各通过 135 项 SDK 测试、11 项判分器检查和 7 项来源检查，零跳过。包含断联后确认停止、同名新成员不能继承原结果的[失败后复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771)。[嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790443925)通过。两端包 `agentkernel-scheduler-0.2.0-g1.5.tgz` 的 SHA-256 均为 `1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446`。G1 仅签收主案第 5 节的当期要求。
 
@@ -280,3 +280,26 @@ HP15 的单线程试验依次遇到[零请求超时](844af10/paseo/)、[启动�
 旧周期和新周期交错重开时，四个子进程依次执行 A1、A2、A3、B1。手动插队、新租户、新父任务与 3→1→3 缩放均保留真实接收观察。[队列上限](2000189/24.14.0/queue.json)使用两个同库写入者。第 10,001 项收到 queue_full，已有请求的幂等重放不额外占位。取消和成功预留各释放一个排队位置，进程峰值 RSS 136,112 KiB。这只验证边界与可恢复性，不外推到 C05 全部压力组合。独立审查随后发现等待工作区的写入者可能反过来预约子任务所需的唯一轮次。该问题单独复验。
 
 [嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52838413766)另验两个 Node 与 Python 组合。G6b 只推进各家各自预检过的非资源职责。三家切换、停用、回退及在途工作均须逐个实测。
+
+### G2 当期验收
+
+[同包复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52838050482)与[交接中断](https://github.com/xxwtiancai/AgentKernel/actions/runs/52837665612)均使用 SDK `0.2.0-g3.14` 及插件 `87d53d08…4617`。两次之间只增加了构建记录核对。独立审查确认主案第 5 节 G2 的首条协作路径通过。两版本四组命令回归均为 36/36。仓库任务首版均在真实反例失败，返工后均通过。八个配对作业共 56 次有计量的真实请求。审查轮次由同一会话按序执行。倒序核对针对业务回报的结算。
+
+| 宿主 | 分组原生与接入秒数 | CSV 原生与接入秒数 |
+| --- | --- | --- |
+| 0.22.4 | [27.01 与 25.04](2675536/paseo/grouping-0.22.4/verdict.json) | [72.45 与 72.51](2675536/paseo/export-0.22.4/verdict.json) |
+| 0.23.1 | [50.48 与 50.61](2675536/paseo/grouping-0.23.1/verdict.json) | [55.28 与 54.61](2675536/paseo/export-0.23.1/verdict.json) |
+
+旧版本只验证本地 IPC 配对，双账号交接只验证主版本。客户端使用开源推理后端。官方模型端点未测。此次签收不覆盖完整 B2、三家接管或 G8 最终复验。
+
+### G4 工作区预约补测
+
+[6159128](https://github.com/xxwtiancai/AgentKernel/actions/runs/52838883821) 的[外部子进程记录](6159128/24.14.0/storage.tap)确认等待写入者不会占用释放其工作区所需的执行槽，两个持有者互相等待时报告具体资源。SQLite 150 项通过。独立复核又发现多层让位时缺少祖先占用，单独在后续构建验证。
+
+### G4 当期验收
+
+[7155b0d 的安装验收](https://github.com/xxwtiancai/AgentKernel/actions/runs/52839456909)、[PostgreSQL](https://github.com/xxwtiancai/AgentKernel/actions/runs/52839456937)和 [B1 配对](https://github.com/xxwtiancai/AgentKernel/actions/runs/52839456892)三份包的 SHA-256 均为 `a290b33c6e59a07366053b2c3424d599f79eccac8ce22a1fd846cedbb36cb2a2`。版本 0.2.0-g4.11。Node 18 和 24 分别过 [203](7155b0d/18.20.8/sdk.tap) 和 [221](7155b0d/24.14.0/sdk.tap) 项，[SQLite 152 项](7155b0d/24.14.0/storage.tap)和 [PostgreSQL 8 项](7155b0d/postgres/postgres.tap)通过，零跳过。
+
+工作区占用沿每条已停驻的等待边追到孙任务。重开后，祖先持有工作区，等待写入者无法抢占孙任务所需的最后一个槽。孙任务使用快照时真实启动，争原工作区时给出死锁报告。另一用例核对多个停驻者的相互等待。[队列上限](7155b0d/24.14.0/queue.json)重验通过。独立复核确认 G4 当期要求通过，G5 可以开始。
+
+[B1 六对复验](7155b0d/b1/verdict.json)中，应用维护代码与清单合计 163 行降至 28 行。应用侧减码 82.8%，达到 25% 要求。代价是包体增加到 144,962 字节。冷、热整组均值分别从 360、332 ms 增至 831、794 ms，记录进程最高 RSS 从 60,780 增至 78,584 KiB。费用使用可复核的计量契约。真实收费执行器的强制能力另验。此轮没有进入独立优化。

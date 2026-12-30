@@ -1,0 +1,12 @@
+✔ G4 reject a missing scenario, false denial, wrong first grant, stale release or repeated grant (63.080834ms)
+✔ Frozen workload, common Orca task store and T3 pressure reference (1.56241ms)
+✔ The local start check and its retry predicates match Orca 8a238481 (0.500698ms)
+✔ Model windows, selection and the pure multi-pool calculation match T3 d162d2b4 (0.437147ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 109.57294

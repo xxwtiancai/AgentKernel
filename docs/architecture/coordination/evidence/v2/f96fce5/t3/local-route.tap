@@ -1,0 +1,11 @@
+✔ TC07 the installed package owns eligibility, including pending mailbox steer and stale replay (1.519569ms)
+✔ F12 a shadow discrepancy cannot allocate, take over, or cross a thread or runtime (0.177207ms)
+✔ F13 a ticket from a previous owner cannot become current after ABA, including a failed switch (0.416988ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 47.729242
