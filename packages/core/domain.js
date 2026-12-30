@@ -9,7 +9,7 @@ import { active, checkAccess } from "./membership.js";
 export function createDomain(scope, generation = 1) {
   if (!Number.isSafeInteger(generation) || generation < 1) throw new RangeError("Invalid generation");
   return { schema: 2, generation, graph: initialSnapshot(scope),
-    owners: [], recipients: [], gates: [], holds: [], plans: [], reviews: [], instances: [], receipts: [] };
+    endpoints: [], owners: [], recipients: [], gates: [], holds: [], plans: [], reviews: [], instances: [], receipts: [] };
 }
 
 /** @param {Id} task @param {Pick<Domain, "gates" | "holds">} state */
@@ -251,6 +251,20 @@ export function decide(state, input, ctx) {
     if (!started) break;
   }
   if (ctx.roster) bindRecipients(next, ctx.roster);
+  const previous = new Map(state.endpoints.map(e => [e.action, e]));
+  next.endpoints = next.graph.pending.map(({ id: action, intent }) => {
+    const bound = previous.get(action);
+    if (bound) return bound;
+    if (intent.kind === "inspect") {
+      const original = previous.get(intent.original);
+      if (!original) throw new Error("Missing original endpoint");
+      return { ...original, action };
+    }
+    const member = ctx.roster && active(ctx.roster, intent.target);
+    const instance = ctx.targets[intent.target]?.instance;
+    id(instance, "endpoint instance");
+    return { action, instance, ...(member && { generation: member.generation }) };
+  });
   next.receipts = [...state.receipts, { key, payload, decisionId, revision: next.graph.revision,
     instance: ctx.instance, ...(ctx.memberGeneration !== undefined && { memberGeneration: ctx.memberGeneration }) }];
   return { next, expectedRevision, outcome: "applied", decisionId, actions, reasons };
@@ -307,6 +321,11 @@ export function canClaim(domain, action, ctx) {
   const { intent, guard } = action;
   const target = Object.hasOwn(ctx.targets, intent.target) && ctx.targets[intent.target];
   if (!target || target.state === "offline") return false;
+  const endpoint = domain.endpoints.find(e => e.action === action.id);
+  if (!endpoint || endpoint.instance !== target.instance) return false;
+  const member = ctx.roster && active(ctx.roster, intent.target);
+  if (ctx.roster && (!member || member.instance !== target.instance ||
+      member.generation !== endpoint.generation)) return false;
   const { attempts, tasks, mail } = domain.graph;
   const task = guard && tasks.find(t => t.id === guard.task);
   if (guard && (!task || task.epoch !== guard.epoch || (guard.attempt && task.current !== guard.attempt))) return false;
@@ -328,7 +347,7 @@ export function canClaim(domain, action, ctx) {
   const attempt = attempts.find(a => a.id === intent.attempt);
   if (!attempt || !task || attempt.task !== task.id || task.target !== intent.target ||
       !domain.instances.some(t => t.attempt === attempt.id && t.grant === attempt.turnGrant &&
-        t.instance === target.instance)) return false;
+        t.instance === target.instance && t.generation === member?.generation)) return false;
   if (intent.kind === "cancel") return attempt.stopRequested && target.caps.cancel;
   return !attempt.stopRequested && attempt.phase === "dispatching" && attempt.grant === intent.grant &&
     target.state === "idle" && canStart(task, domain, ctx) && Number.isSafeInteger(ctx.capacity) &&

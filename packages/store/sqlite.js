@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { canClaim, createDomain, decide } from "../core/domain.js";
+import { canonical } from "../core/wire.js";
 import { transaction } from "./transaction.js";
 export { transaction };
 
@@ -57,6 +58,22 @@ function database(source, scope, mode) {
 export function openStore(source, scope) {
   const { db, load, save, close } = database(source, scope, "host");
   const read = () => load().domain;
+  db.exec(`CREATE TABLE IF NOT EXISTS agentkernel_late (
+    scope TEXT NOT NULL, entry TEXT NOT NULL, PRIMARY KEY(scope, entry)
+  ) STRICT`);
+  const late = db.prepare("INSERT OR IGNORE INTO agentkernel_late VALUES (?, ?)");
+  const entries = db.prepare("SELECT entry FROM agentkernel_late WHERE scope = ? ORDER BY rowid");
+
+  function requireHost(facts, current) {
+    if (facts.authorized !== true || facts.principal !== "@host" ||
+        facts.generation !== current.generation || facts.mode !== "L2" ||
+        (facts.roster && facts.roster.scope !== scope)) throw new Error("Host authority required");
+  }
+
+  function history(facts) {
+    requireHost(facts, read());
+    return entries.all(scope).map(row => JSON.parse(row.entry));
+  }
 
   function apply(event, facts, expectedRevision) {
     return transaction(db, () => {
@@ -64,6 +81,15 @@ export function openStore(source, scope) {
       const decision = decide(current, event, facts);
       if (decision.outcome === "applied") {
         save(decision.next, undefined, expectedRevision ?? decision.expectedRevision);
+      } else if (event.fact.kind === "report" && decision.outcome === "stale") {
+        const { attempt, grant } = event.fact;
+        const original = current.graph.attempts.find(a => a.id === attempt);
+        const work = current.graph.tasks.find(t => t.id === original?.task);
+        if (original?.stopRequested && work?.target === event.actor &&
+            current.instances.some(i => i.attempt === attempt && i.grant === grant &&
+              i.instance === facts.instance && i.generation === facts.memberGeneration)) {
+          late.run(scope, canonical({ event, namespace: facts.namespace, instance: facts.instance }));
+        }
       }
       return decision;
     });
@@ -82,7 +108,20 @@ export function openStore(source, scope) {
       return action;
     });
   }
-  return { read, apply, claim, close };
+  function recover(facts) {
+    return transaction(db, () => {
+      const current = read();
+      requireHost(facts, current);
+      for (const action of current.graph.pending) {
+        if (action.state !== "inflight" || action.intent.kind === "inspect") continue;
+        apply({ schema: 2, scope, actor: "@host", id: canonical([action.id, current.graph.revision]),
+          fact: { kind: "receipt", action: action.id, evidence: "unknown" } },
+        { ...facts, namespace: "agentkernel.recovery" });
+      }
+      return read();
+    });
+  }
+  return { read, apply, claim, recover, history, close };
 }
 
 export function sqlite(path) {

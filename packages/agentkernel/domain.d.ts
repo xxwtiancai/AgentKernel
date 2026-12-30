@@ -68,6 +68,7 @@ export interface Domain {
   schema: 2
   generation: number
   graph: Snapshot
+  endpoints: readonly { action: string; instance: string; generation?: number }[]
   rosterRevision?: number
   owners: readonly { task: string; epoch: number; generation: number; targetGeneration: number }[]
   recipients: readonly { message: string; to: string; generation: number }[]

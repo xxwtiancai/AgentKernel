@@ -704,6 +704,14 @@ function transition(snapshot, event, context, held, canReceive) {
   const tx = new Transition(snapshot, event, context);
   tx.apply();
   if (!tx.reasons.some(r => r.code === "stale" || r.code === "conflict")) {
+    if (canReceive && event.fact.kind === "stop") {
+      const stopped = get(tx.tasks, event.fact.task);
+      for (const m of tx.mail.values()) {
+        if (m.kind !== "result" || m.task !== stopped.id || m.delivery !== "pending") continue;
+        tx.withdraw(m);
+        m.delivery = "suppressed";
+      }
+    }
     tx.route(canReceive);
     refresh(tx.tasks, tx.mail, tx.answers, held);
     if (!tx.actions.some(a => startsTurn(a.intent))) tx.dispatch();

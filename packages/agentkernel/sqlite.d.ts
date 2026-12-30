@@ -14,6 +14,8 @@ export interface DomainStore {
   read(): Domain
   apply(event: DomainEvent, facts: Facts, expectedRevision?: number): DomainDecision
   claim(actionId: string, facts: Facts): Action | undefined
+  recover(facts: Facts): Domain
+  history(facts: Facts): readonly { event: DomainEvent; namespace: string; instance: string }[]
   close(): void
 }
 export declare function transaction<T>(db: Pick<Connection, "exec" | "isTransaction">,
