@@ -1,0 +1,15 @@
+b5562102d0ff8a55169bfbbfb43f43b28047405a
+pi
+v24.14.0
+11.9.0
+Linux runnervmdxvd2 7.0.0-1020-azure #21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:36:36 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+840fba134358c8ee59d9f0c9a7b111d55f3a0cfad13f9cdce9bd47c6ee6582a6  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/adapter.mjs
+8bf3cfd4a77e06b1af2b6bdfd9eae809a1cc08a39b3ee63c58ed5e193e911944  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/compat.test.mjs
+1ed2c9557c60a300b84230f96c7a709f14a1aeed8a588003d099c441d4d965a5  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/meter.mjs
+3657d9939588a95b72955c45553dd0915139617bddf3a52a093ff66db6b4f44e  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/review.mjs
+1cd166754a3d4c96f5bc7726452af97adf7b73337dd6a8a98679d8191697d2a0  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/install.sh
+f49f4609b24ecf1721e383b1e75650946dc974b5e6fdf89139dcf43bdbb5c714  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/run.sh
+32b6a85f56b4e7202f7a07d2bdaf28793c2cbf0e6a76a42cb7efc100f183408f  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/../paseo/managed/tool/prepare-model.sh
+023587922420c9f7736c159708b8e0a711d9e0cee1aa600a783521b198ef569b  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/../paseo/managed/tool/serve-model.sh
+0122e2481f4934cad25fc8c3b8637ba70c1aa6c38e984989a7a1f6d89fc54d77  node_modules/.package-lock.json
+e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774  /home/runner/work/_temp/agent-clients.wJXPhZhx/client/node_modules/.bin/pi

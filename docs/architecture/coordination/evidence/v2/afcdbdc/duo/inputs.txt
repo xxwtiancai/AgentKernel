@@ -1,0 +1,15 @@
+afcdbdcb1edfa539f476b6b263fed672b36fab70
+v24.14.0
+11.9.0
+Linux 7.0.0-1020-azure x86_64 GNU/Linux
+86ba93e8563165209f7ead7c9c45277b39397fc1c75610cbbee003661f6232bb  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/duo/run.sh
+588511044ec28b5eeddb53180303b53ab7ac90e62743a21efc3b67710d50e465  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/duo/controls.test.mjs
+d2dbc923b7387f114718c605bb62585219ce2c99fd8bdb52f0455664a00be9c8  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/duo/judge.mjs
+72593d94d38aee167a82ccc2c69fd987642217be2fbfc5f4a036871ad545d90d  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/duo/live.mjs
+1ed2c9557c60a300b84230f96c7a709f14a1aeed8a588003d099c441d4d965a5  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/duo/../meter.mjs
+1cd166754a3d4c96f5bc7726452af97adf7b73337dd6a8a98679d8191697d2a0  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/duo/../install.sh
+32b6a85f56b4e7202f7a07d2bdaf28793c2cbf0e6a76a42cb7efc100f183408f  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/duo/../../paseo/managed/tool/prepare-model.sh
+023587922420c9f7736c159708b8e0a711d9e0cee1aa600a783521b198ef569b  /home/runner/work/AgentKernel/AgentKernel/integrations/clients/duo/../../paseo/managed/tool/serve-model.sh
+0122e2481f4934cad25fc8c3b8637ba70c1aa6c38e984989a7a1f6d89fc54d77  node_modules/.package-lock.json
+e79626f2dd6f94aa45d30f3fa63cd84319a6eefcd150b353cfaf274366926774  /home/runner/work/_temp/duo.seejns3s/pi/node_modules/.bin/pi
+bf3ddd8cf109662af4653847461b6e557dc3cf5b1595af72bfea8dbc837f9f6a  /home/runner/work/_temp/duo.seejns3s/opencode/opencode

@@ -176,3 +176,7 @@ ts	phase	decision	why	evidence	result
 2026-12-30T23:03:27Z	G7	升级后交还当前状态	重开保留原始待办	https://github.com/xxwtiancai/AgentKernel/actions/runs/52857688771	92aa2f6 G5.15 G5.28 通过
 2026-12-30T23:03:27Z	G7	再核 SQLite 双向迁移	不能丢失或重复写入发票	https://github.com/xxwtiancai/AgentKernel/actions/runs/52857773207	0079d59 G5.15 G5.29 通过
 2026-12-30T23:03:27Z	G7	工作区切换前清除旧卡片	控制只能绑定到原始工作区	https://github.com/xxwtiancai/AgentKernel/actions/runs/52858061133	1044f42 输出与取消互相独立
+2026-12-30T23:13:24Z	G7	设备命令分离输入提交和确认，通知按连接核对	防止换端后误用原操作	https://github.com/xxwtiancai/AgentKernel/actions/runs/52858465941	f95ebd8 协议 81 存储 267
+2026-12-30T23:13:24Z	G7	归一化 SDK 安装分支及 wheel 时间来源	相同内容须能重建同包	https://github.com/xxwtiancai/AgentKernel/actions/runs/52859131901	b556210 与两版 Python 构建逐字节相同
+2026-12-30T23:13:24Z	G5	真实双客户端交接	首例复核者同意在 6 个槽内使用 7 个	https://github.com/xxwtiancai/AgentKernel/actions/runs/52859107912	b556210 模型错误，失败
+2026-12-30T23:13:24Z	G5	保留第二次错误裁决	复核者同意在 6 个槽内使用 9 个	https://github.com/xxwtiancai/AgentKernel/actions/runs/52859228349	afcdbdc 模型错误，失败

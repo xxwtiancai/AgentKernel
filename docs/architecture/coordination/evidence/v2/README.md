@@ -413,3 +413,13 @@ G5 最新独立审查还提出接收后认领前崩溃、执行中重连、MCP �
 [旧包重建首测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52857358507)在安装前因摘要不一致失败。逐一核对 141 个文件，内容全部相同，旧档中 0644 的权限被解包环境改为 0600。临时根目录仍保持私有，仅恢复抽取的原文件权限。未更改 G5.15 的固定摘要。[G5.28](https://github.com/xxwtiancai/AgentKernel/actions/runs/52857688771) 与 [G5.29](https://github.com/xxwtiancai/AgentKernel/actions/runs/52857773207)分别从 G5.15 的独立安装升级、再交还旧版。先验[损坏记录](0079d59/versions/controls.tap)，两次各有[正常一例及三组中断场景](0079d59/versions/roundtrip.tap)，后三组每组在升级及交还各中断一次。原问题、待发动作和去重保留。每例独立进程观察四个动作、一份发票。两组都复核包摘要、数据库、信箱和输出文件。仅覆盖 SQLite 宿主域，未判平台升级。
 
 [0079d59](https://github.com/xxwtiancai/AgentKernel/actions/runs/52857773142) G5.29 摘要 `b7d9743dca15154939d705270c0fe6cd616313d05c4bb3b846bb1065057e2d9c`。通过 [263 项 SQLite](0079d59/24.14.0/storage.tap)和[76 项协议](0079d59/24.14.0/protocols.tap)。工作台新测试[首次](https://github.com/xxwtiancai/AgentKernel/actions/runs/52857773162)在新工作区加载前查询了已撤下的卡片。等待目标工作区与取消状态同时出现后，[同包复测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52858061133)通过。[CSV](1044f42/workbench/browser.json)四项完成且版本 34 不变，[JSON Lines](1044f42/workbench/second.json)停在 12，审查取消、导出阻塞。[桌面](1044f42/workbench/desktop.png)、[窄屏](1044f42/workbench/mobile.png)和[切换后的取消](1044f42/workbench/cancelled.png)在 Chrome 检查，未宣称移动真机通过。终端输入占位、通知回执和断连的独立审查另有补测。
+
+## M16 设备命令与 M20 安装
+
+[f95ebd8](https://github.com/xxwtiancai/AgentKernel/actions/runs/52858465941) 的[真实 PTY](f95ebd8/24.14.0/protocols.tap)在启动前拒绝超长帧时释放容量，记录输入的预约、提交、确认三个位置。历史截断和脱离后重连不重复计费。只支持重新附着到仍在运行的监督进程。重启后可读已保存历史。[跨设备提醒](f95ebd8/24.14.0/storage.tap)按连接命名空间区分回执，既有预约在重开后可查。确认到达前切换窗格只结算旧请求，保留未读。未接触个人设备或实际推送平台。
+
+[b556210 的 SDK](https://github.com/xxwtiancai/AgentKernel/actions/runs/52859131901)、[两版 Python](https://github.com/xxwtiancai/AgentKernel/actions/runs/52859107773)及[Node 独立消费方](https://github.com/xxwtiancai/AgentKernel/actions/runs/52859107750)按[摘要表](b556210/sdk/SHA256SUMS)核对。Node 包 0.2.0-g5.31 `77d25053fe851cff709fd3e232ec42c1368e588ff2bdda6b49c3083ec420840e`，Python 包 0.2.0.dev3 `768abbe21d1b6f75aee500ed8df5cbd9e0343081a8c60ac9ddd008d40cdf16bc`。两份 wheel 与嵌入测试构建逐字节一致。两种 Python 各 14 项过，轨迹与独立 Node 输出一致。Node 18 和 24 的 SDK 222、240 项，[SQLite 267 项](b556210/24.14.0/storage.tap)、[协议 81 项](b556210/24.14.0/protocols.tap)、工作区 17、流程 6 项通过。实际 [Pi 与 OpenCode](https://github.com/xxwtiancai/AgentKernel/actions/runs/52859107732)单轮样本复验通过。
+
+## M10.3 与 M13.1 交接中的错误裁决
+
+[第一组](https://github.com/xxwtiancai/AgentKernel/actions/runs/52859107912)的[模型原始回报](b556210/duo/trace.jsonl)中，环境从占用 1 个槽变为占用 2 个，复核者算出剩余 6 个，却同意了原配置 7 个。[第二组](https://github.com/xxwtiancai/AgentKernel/actions/runs/52859228349)的[原始回报](afcdbdc/duo/trace.jsonl)同样计算出上限 6，仍接受 9 个。两例均在测试内失败，未部署任何策略。后续由宿主在提交决定前独立检查容量，模型无权放宽硬约束。原始失败输入和新输入一并重验。
