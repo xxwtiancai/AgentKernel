@@ -324,3 +324,47 @@ test("F03 late evidence after stop is durable, separately from the active result
   assert.equal(apply(b, late).outcome, "stale");
   assert.deepEqual(b.history(facts()).map(r => r.event), [late]);
 });
+
+test("F06 stopping after a lost notification does not allow redelivery under a valid key", t => {
+  const f = fixture(t);
+  const a = f.open();
+  apply(a, submit("T"));
+  const turn = f.accept(a, apply(a, tick("dispatch")).actions[0]);
+  const [notice] = apply(a, report(turn, "done")).actions;
+  apply(a, release(turn));
+  f.execute(a, notice);
+  const dedup = facts(host, { targets: { ...targets, A: { ...targets.A, caps: { ...caps, dedup: true } } } });
+  a.apply(receipt(notice, "unknown"), dedup);
+  apply(a, event("stop", "A", { kind: "stop", task: "T", epoch: 0 }));
+  const b = f.reopen(a);
+  const retry = b.apply(event("retry", host,
+    { kind: "redeliver", action: notice.id, validUntilMs: 20 }), dedup);
+  assert.deepEqual(retry.actions, []);
+  assert.equal(b.claim(notice.id, dedup), undefined);
+  assert.equal(b.read().graph.tasks[0].result, "done");
+  assert.deepEqual(f.effects().map(e => e.kind), ["start", "deliver"]);
+});
+
+test("R10 a lost lookup and repeated empty reads leave one actionable manual check", t => {
+  const f = fixture(t);
+  const a = f.open();
+  apply(a, submit("T"));
+  const [start] = apply(a, tick("first")).actions;
+  f.execute(a, start);
+  const [check] = apply(a, receipt(start, "unknown")).actions;
+  f.execute(a, check);
+  const b = f.reopen(a);
+  const before = b.recover(facts());
+  for (const nowMs of [10, 1_000, 60_000]) {
+    const current = facts(host, { nowMs });
+    assert.deepEqual(b.unresolved(current), [
+      { action: start.id, target: "W", task: "T", reason: "unknown", next: "reconcile" },
+    ]);
+    assert.deepEqual(b.recover(current), before);
+    assert.equal(b.claim(start.id, current), undefined);
+  }
+  assert.throws(() => b.unresolved(facts("A")));
+  apply(b, receipt(start, "accepted"));
+  assert.deepEqual(b.unresolved(facts()), []);
+  assert.deepEqual(f.effects().map(e => e.kind), ["start", "inspect"]);
+});
