@@ -81,13 +81,13 @@ export function selectMail(snapshot, request) {
     if (entry.to !== reader.actor) continue;
     if (!ordinal(entry.generation)) return invalid;
     if (entry.generation !== reader.generation) continue;
-    if (entry.visible === false) continue;
-    if (entry.visible !== true || typeof entry.unread !== "boolean" ||
-        !validId(entry.id) || !validId(entry.type) || !ordinal(entry.sequence) ||
-        typeof entry.priority !== "string" || !Object.hasOwn(rank, entry.priority) ||
+    if (!validId(entry.id) || !ordinal(entry.sequence) ||
         ids.has(entry.id) || positions.has(entry.sequence)) return invalid;
     ids.add(entry.id);
     positions.add(entry.sequence);
+    if (entry.visible === false) continue;
+    if (entry.visible !== true || typeof entry.unread !== "boolean" || !validId(entry.type) ||
+        typeof entry.priority !== "string" || !Object.hasOwn(rank, entry.priority)) return invalid;
     if (!entry.unread || !types.has(entry.type)) continue;
     const bucket = buckets.get(entry.type);
     if (bucket) bucket.push(entry);

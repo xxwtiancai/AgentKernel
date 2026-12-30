@@ -86,6 +86,18 @@ test("M05.2 an invalid position or incomplete snapshot cannot masquerade as an e
   assert.deepEqual(selectMail(inbox, { ...query, revision: 9 }), { kind: "unknown", reason: "stale" });
 });
 
+test("M04.5 a hidden row cannot share a visible item's identity or its position", () => {
+  for (const [id, sequence] of [["public", 2], ["private", 1]]) {
+    const hidden = { ...envelope(id, sequence), visible: false,
+      get body() { throw new Error("hidden content"); },
+      get type() { throw new Error("hidden metadata"); } };
+    const visible = envelope("public", 1);
+    for (const rows of [[hidden, visible], [visible, hidden]]) {
+      assert.deepEqual(selectMail(snapshot(rows), query), { kind: "unknown", reason: "invalid" });
+    }
+  }
+});
+
 test("M04.3 continuation cannot cross readers, filters, revisions or channel order", () => {
   const inbox = snapshot([envelope("one", 1), envelope("two", 2), envelope("three", 3)]);
   const { next } = selectMail(inbox, query);
