@@ -86,6 +86,8 @@ isolated() {
   ' _ "$(id -u)" "$(id -g)" /usr/bin/env -i "HOME=$home" "PATH=$PATH" CI=true GITHUB_ACTIONS=true "$@"
 }
 
+mkdir "$work/check"
+isolated "$work/check" timeout -k 8s 135s node pair.mjs "$OUT" "$frozen" routes
 remaining=$((810 - SECONDS))
 (( remaining > 0 ))
 timeout -k 5s "${remaining}s" bash "$shared/tool/prepare-model.sh" "$work/models" "$OUT"

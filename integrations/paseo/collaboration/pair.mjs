@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { createServer } from "node:http";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createMemoryDeviceKeyStore, generateDeviceKeypair } from "@getpaseo/client";
@@ -15,13 +16,14 @@ import { verifyClaude } from "./claude/receipt.mjs";
 import { taskFromSource } from "./grouping/index.mjs";
 
 const [, , out, original] = process.argv;
+const inspect = process.argv[4] === "routes";
 const home = process.env.HOME;
 const model = "qwen3:4b-instruct-2507-q4_K_M";
 const task = taskFromSource(readFileSync(original, "utf8"));
 const digest = value => createHash("sha256").update(value).digest("hex");
 const codex = randomUUID(), claude = randomUUID();
 const cKey = randomUUID(), aKey = randomUUID();
-const row = { model, phase: "startup", events: [], codex: {}, claude: {} };
+const row = { model, phase: "startup", events: [], codex: {}, claude: {}, denied: [] };
 const connected = Promise.withResolvers();
 const cDone = Promise.withResolvers(), aDone = Promise.withResolvers();
 const worker = fork(resolve("src/server/daemon-worker.ts"), [], {
@@ -44,7 +46,7 @@ const frames = [];
 const clients = [];
 let address, meter, messages;
 function save() {
-  writeFileSync(join(out, "pair.json"), JSON.stringify({ ...row,
+  writeFileSync(join(out, inspect ? "routes.json" : "pair.json"), JSON.stringify({ ...row,
     responses: meter?.summary(), messages: messages?.summary() }) + "\n", { mode: 0o600 });
 }
 worker.on("message", msg => {
@@ -132,7 +134,31 @@ async function send(user, agent, messageId, body, done, label) {
   return frame;
 }
 
-let responsesClosed = false, messagesClosed = false;
+let responsesClosed = false, messagesClosed = false, firewall;
+async function inspectRoutes(user, create) {
+  firewall = createServer((req, res) => {
+    const url = new URL(req.url, "http://127.0.0.1");
+    const route = /^\/[a-z/_-]{1,72}$/.test(url.pathname.replace("v1", "v")) ? url.pathname : digest(url.pathname);
+    row.denied.push({ method: req.method, route, beta: url.searchParams.get("beta") === "true",
+      otherParams: [...url.searchParams.keys()].filter(k => k !== "beta").length });
+    req.resume();
+    res.writeHead(403).end();
+    save();
+  });
+  firewall.listen(11436, "127.0.0.1");
+  await once(firewall, "listening");
+  await create("claude", claude, "wks_fedcba9876543210");
+  const message = "What can go wrong if a slash command shares a batch with an ordinary message?";
+  await bounded(user.sendMessage(claude, message, { activeTurnBehavior: "queue", messageId: aKey }), "control-send");
+  await bounded(aDone.promise, "denial", 60000);
+  assert.equal(row.launch?.pinned, true);
+  assert.equal(row.init?.tools, 0);
+  assert.equal(row.init?.servers, 0);
+  assert.ok(row.denied.some(r => r.route === "/v1/messages" && r.method === "POST"));
+  assert.ok(row.violation);
+  assert.equal(frames.some(f => f.step === "result" && f.ok), false);
+  assert.ok(row.denied.every(r => r.route === "/v1/messages" && r.method === "POST"));
+}
 try {
   address = await bounded(Promise.race([connected.promise, exited.then(() => null)]), "listen");
   assert.match(address, /^127\.0\.0\.1:\d+$/);
@@ -161,48 +187,51 @@ try {
     assert.equal(workspace.error, null);
     assert.equal(workspace.creation.agentId, agentId);
   };
-  meter = await startMeter(out, true);
-  await create("codex", codex, "wks_0123456789abcdef");
-  await send(user, codex, cKey, task.implement, cDone, "codex");
-  await meter.close();
-  responsesClosed = true;
-  const usage = meter.summary();
-  row.phase = "verify-codex";
-  save();
-  const patch = verifyCodex(usage);
-  row.phase = "interpret-proposal";
-  save();
-  const review = task.review(patch);
-  row.proposal = patch;
-  messages = await startMessages(out, { requests: 24 - usage.requests,
-    inputTokens: 262144 - usage.inputTokens, outputTokens: 32768 - usage.outputTokens });
-  await create("claude", claude, "wks_fedcba9876543210");
-  const reply = await send(user, claude, aKey, review, aDone, "claude");
-  await messages.close();
-  messagesClosed = true;
-  row.phase = "verify-claude";
-  save();
-  const measured = messages.summary();
-  assert.equal(measured.ok, true);
-  assert.equal(measured.requests, 1);
-  const [call] = measured.calls;
-  assert.ok(call.inputHashes.includes(digest(review)));
-  const proof = verifyClaude(frames, { agent: claude, client: aKey, input: digest(review), output: call.outputHash });
-  assert.equal(digest(proof.assistant), call.messageHash);
-  assert.equal(digest(reply.text), call.outputHash);
-  assert.notEqual(proof.pid, row.codex.pid);
-  row.claude = { pid: proof.pid, session: digest(proof.session), turn: digest(proof.turn),
-    item: digest(proof.uuid), assistant: call.messageHash, message: digest(aKey),
-    input: digest(review), output: call.outputHash };
-  row.grade = task.grade(patch, reply.text);
-  if (row.grade.reviewPassed) row.regression = reply.text;
-  row.phase = "grade";
-  save();
-  assert.equal(row.grade.passed, true);
+  if (inspect) await inspectRoutes(user, create);
+  else {
+    meter = await startMeter(out, true);
+    await create("codex", codex, "wks_0123456789abcdef");
+    await send(user, codex, cKey, task.implement, cDone, "codex");
+    await meter.close();
+    responsesClosed = true;
+    const usage = meter.summary();
+    row.phase = "verify-codex";
+    save();
+    const patch = verifyCodex(usage);
+    row.phase = "interpret-proposal";
+    save();
+    const review = task.review(patch);
+    row.proposal = patch;
+    messages = await startMessages(out, { requests: 24 - usage.requests,
+      inputTokens: 262144 - usage.inputTokens, outputTokens: 32768 - usage.outputTokens });
+    await create("claude", claude, "wks_fedcba9876543210");
+    const reply = await send(user, claude, aKey, review, aDone, "claude");
+    await messages.close();
+    messagesClosed = true;
+    row.phase = "verify-claude";
+    save();
+    const measured = messages.summary();
+    assert.equal(measured.ok, true);
+    assert.equal(measured.requests, 1);
+    const [call] = measured.calls;
+    assert.ok(call.inputHashes.includes(digest(review)));
+    const proof = verifyClaude(frames, { agent: claude, client: aKey, input: digest(review), output: call.outputHash });
+    assert.equal(digest(proof.assistant), call.messageHash);
+    assert.equal(digest(reply.text), call.outputHash);
+    assert.notEqual(proof.pid, row.codex.pid);
+    row.claude = { pid: proof.pid, session: digest(proof.session), turn: digest(proof.turn),
+      item: digest(proof.uuid), assistant: call.messageHash, message: digest(aKey),
+      input: digest(review), output: call.outputHash };
+    row.grade = task.grade(patch, reply.text);
+    if (row.grade.reviewPassed) row.regression = reply.text;
+    row.phase = "grade";
+    save();
+    assert.equal(row.grade.passed, true);
+  }
   for (const client of clients) await client.close();
   worker.send({ type: "paseo:graceful-shutdown", reason: "test_shutdown" });
   assert.deepEqual(await bounded(exited, "shutdown"), [0, null]);
-  assert.equal(row.violation, undefined);
+  if (!inspect) assert.equal(row.violation, undefined);
   row.phase = "complete";
 } catch (error) {
   row.failure = { kind: error.name, code: typeof error.code === "string" ? error.code : undefined,
@@ -211,6 +240,10 @@ try {
   process.exitCode = 1;
 } finally {
   clearInterval(heartbeat);
+  if (firewall) {
+    firewall.closeAllConnections();
+    firewall.close();
+  }
   if (worker.exitCode === null && worker.signalCode === null) process.kill(-worker.pid, "SIGKILL");
   if (meter && !responsesClosed) await meter.close();
   if (messages && !messagesClosed) await messages.close();
