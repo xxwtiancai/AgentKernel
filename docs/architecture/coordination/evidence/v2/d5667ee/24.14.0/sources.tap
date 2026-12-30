@@ -1,0 +1,15 @@
+✔ v1 cannot bind a gate to a task before its first attempt (3.195911ms)
+✔ v1 can dispatch unrelated work on a repeated answer with new eligibility (0.74662ms)
+✔ a replay after failure neither reopens the task nor replaces its first answer (0.724138ms)
+✔ only the last open gate releases the task, and only to pending if a dependency remains (0.248591ms)
+✔ opening or resolving another gate leaves completed work completed (0.156458ms)
+✔ a dependency must exist in the same run, even if already complete (0.414444ms)
+✔ a repeated completion cannot replace another prerequisite or a real answer (1.918794ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 58.501891

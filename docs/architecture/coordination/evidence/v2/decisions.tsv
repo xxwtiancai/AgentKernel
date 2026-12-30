@@ -11,3 +11,4 @@ ts	phase	decision	why	evidence	result
 2026-12-30T16:13:53Z	G1	默认驱动调用同一个 decide 并保留未知执行许可	未核对的会话不能当作已经结束	https://github.com/xxwtiancai/AgentKernel/actions/runs/52789084042	70fa68c 通过 130 项 SDK 检查及类型检查
 2026-12-30T16:14:56Z	G1	区分可见、可请求执行和可审批	同名工具可能由不同策略与部署控制	https://github.com/xxwtiancai/AgentKernel/actions/runs/52789284723	0760e21 两项反例失败
 2026-12-30T16:18:48Z	G1	新增同名替换和断联后取消的反例	独立复核发现结果可能错投，停止确认也会因状态变化被拒绝	https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771	5506204 两个反例失败
+2026-12-30T16:20:44Z	G1	向新负责人投递前检查代次，允许按原许可确认停止	保留已提交成果，避免错投与单槽永久占用	https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153	d5667ee 两个 Node 版本各 135 项通过，复核包摘要一致。进入 G1R 和 G6a

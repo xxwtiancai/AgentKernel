@@ -1,5 +1,9 @@
 # AgentKernel v2 开发与验证记录
 
+**当前推进 G1R 与 G6a。** [阶段清单](stages.tsv)按主案的依赖关系排序。[G1 候选 d5667ee](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153) 在 [Node 18](d5667ee/18.20.8/) 和 [Node 24](d5667ee/24.14.0/) 各通过 135 项 SDK 测试、11 项判分器检查和 7 项来源检查，零跳过。包含断联后确认停止、同名新成员不能继承原结果的[失败后复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771)。[嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790443925)通过。两端包 `agentkernel-scheduler-0.2.0-g1.5.tgz` 的 SHA-256 均为 `1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446`。G1 仅签收主案第 5 节的当期要求。
+
+最新 [B0 配对](d5667ee/24.14.0/candidate.jsonl)中，Node 24 原生 4 行，接入 6 行。六次首个成功输入原生 0.069 至 0.118 ms，接入 5.905 至 6.195 ms。进程峰值内存原生 45,024 至 45,212 KiB，接入 48,392 至 48,928 KiB。仅为同一批小函数的实际开销。
+
 设计基线为 [3efcb0d](https://github.com/xxwtiancai/AgentKernel/tree/3efcb0dbcdc013af8b4b098a7b71d618d60f7fde)。用户已授权在本仓开发分支执行 G1 至 G8。原方案中的授权状态仅描述当时的设计阶段。执行顺序与退出条件沿用[主案第 5 节](../../../../roadmap/prd-agentkernel-v2.md)和[验证规范](../../../../roadmap/test-spec-agentkernel-v2.md)。不合并主分支，不公开发布，不进入 G9。
 
 [需求索引](requirements.tsv)原样保留 G0-04 的 1,010 个编号。SHA-256 为 `ef92087b5ebfae26dbdc60a735796fe37d1aa3cd273471ade915b70a1262d696`。文件内行号相对设计基线。以[入口总账](../../coverage/README.md)及其子清单为完整范围。索引含阶段、实验及反例，不能作完成率分母。后续证据按同一编号追加到[决策记录](decisions.tsv)及下表。

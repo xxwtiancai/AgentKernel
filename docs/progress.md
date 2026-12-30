@@ -1,5 +1,10 @@
 # Development status
 
+The [v2 verification log](architecture/coordination/evidence/v2/README.md)
+tracks G1 through G8. G1 verified the [Node API](api/v2.md) from a private
+tarball. Storage recovery and the three native preflights are in progress.
+Host takeover, model trials and public distribution remain unverified.
+
 [简体中文](progress.zh-CN.md) · [Home](../README.md) · [Change log](../CHANGELOG.md) · [CI history](https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml)
 
 **Development preview · 2026-12-29.** Use the source checkout to try the

@@ -1,5 +1,7 @@
 # 开发进度
 
+[v2 开发与验证记录](architecture/coordination/evidence/v2/README.md)跟踪已授权的 G1 至 G8。已从私有压缩包验证 [G1 的 Node 入口](api/v2.md)。G1R 和 G6a 分别核验存储恢复与真实宿主预检。三家调度接管、真实模型和正式发行尚未完成。
+
 [English](progress.md) · [首页](../README.zh-CN.md) · [变更记录](../CHANGELOG.md) · [CI 实时记录](https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml)
 
 **开发预览 · 2026-12-29。** 当前实现可从源码构建。实测报告中的版本号用于识别当时的本地构建，项目尚未发布稳定版。
