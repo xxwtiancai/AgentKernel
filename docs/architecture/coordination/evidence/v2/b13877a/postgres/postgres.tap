@@ -1,0 +1,222 @@
+TAP version 13
+# Subtest: The isolated test transport preserves bind parameters, SQLSTATE and transaction lifetime
+ok 1 - The isolated test transport preserves bind parameters, SQLSTATE and transaction lifetime
+  ---
+  duration_ms: 85.34028
+  type: 'test'
+  ...
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# Subtest: 16 a late PostgreSQL release cannot clear the grant held by the next scope
+ok 2 - 16 a late PostgreSQL release cannot clear the grant held by the next scope
+  ---
+  duration_ms: 874.015345
+  type: 'test'
+  ...
+# {"writersAtBarrier":2,"startsAtBarrier":1,"writesBeforeRelease":2,"completedSequence":[1,0,2]}
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# Subtest: M07.1 committed keys, payloads and scope boundaries survive PostgreSQL reconnect
+ok 3 - M07.1 committed keys, payloads and scope boundaries survive PostgreSQL reconnect
+  ---
+  duration_ms: 398.366755
+  type: 'test'
+  ...
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# Subtest: F01 two processes in different domains reserve one shared slot and retain it during R10
+ok 4 - F01 two processes in different domains reserve one shared slot and retain it during R10
+  ---
+  duration_ms: 390.492251
+  type: 'test'
+  ...
+# {"scopes":2,"startsAtBarrier":1,"externalWritesAtBarrier":1,"recovered":"uncertain","afterRelease":"start"}
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# Subtest: R11 late reports remain visible once after cancellation and cannot free an occupied slot
+ok 5 - R11 late reports remain visible once after cancellation and cannot free an occupied slot
+  ---
+  duration_ms: 145.629206
+  type: 'test'
+  ...
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# Subtest: M07.1 a rejected journal append rolls back the pool counter, action and receipt together
+ok 6 - M07.1 a rejected journal append rolls back the pool counter, action and receipt together
+  ---
+  duration_ms: 162.757613
+  type: 'test'
+  ...
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# Subtest: M07.1 a connection with outstanding writes cannot be adopted or committed
+ok 7 - M07.1 a connection with outstanding writes cannot be adopted or committed
+  ---
+  duration_ms: 55.544472
+  type: 'test'
+  ...
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_pools" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_domains" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_journal" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_late" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_command" already exists, skipping
+# NOTICE:  relation "agentkernel_pg_legacy" already exists, skipping
+# Subtest: F02 a verified late key cannot settle another task or become a different command after reconnect
+ok 8 - F02 a verified late key cannot settle another task or become a different command after reconnect
+  ---
+  duration_ms: 244.055508
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1495.064311

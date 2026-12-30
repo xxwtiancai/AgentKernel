@@ -1,0 +1,1 @@
+[Object: null prototype] { sqlite: '3.51.2' }

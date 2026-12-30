@@ -1,0 +1,1 @@
+{"samples":300,"cuts":{"before-commit":36,"after-commit":36,"after-claim":36,"received":36,"before-result-commit":36,"after-result-commit":36,"notified":36,"control":36,"refused":12},"deniedProfiles":["inspect without lookup","redeliver without dedup"]}

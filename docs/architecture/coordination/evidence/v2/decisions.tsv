@@ -88,3 +88,14 @@ ts	phase	decision	why	evidence	result
 2026-12-30T19:33:58Z	G3	损坏投影只从权威修订补齐	落后备份不能授权新的外部动作	https://github.com/xxwtiancai/AgentKernel/actions/runs/52822165191	6db6b0a SQLite 86 项，独立只读重放与可逆同步通过
 2026-12-30T19:33:58Z	G3	授予正文权限后才搜索，读取与确认分开记录	仅有元数据权限不能借助过滤器读正文	https://github.com/xxwtiancai/AgentKernel/actions/runs/52823420115	3a7c17b 双 Node SDK 167 和 170 项，SQLite 86 项，PostgreSQL 52823420084 八项。同一包
 2026-12-30T19:33:58Z	G2	先验限制语法再应用 C02 真实工作树修改	候选不能执行任意表达式	https://github.com/xxwtiancai/AgentKernel/actions/runs/52823290567	dc165c4 两侧首轮均被编辑器拒绝，未写入候选文件。两组各 560 入、40 出，保留摘要
+2026-12-30T20:07:21Z	G2	真实工作树的受限编辑器保留失败数据	首版的拒绝只有摘要，无法判断输入问题	https://github.com/xxwtiancai/AgentKernel/actions/runs/52824123778	b89467a 两组均用字符串标签替代变量，未提交修改
+2026-12-30T20:07:21Z	G2	首次完成有效仓库写入	逐个检查通过语法验证的三个声明	https://github.com/xxwtiancai/AgentKernel/actions/runs/52824881021	9169209 两侧均写入正确的列与引号处理。审查返回字面反斜杠，不能充当换行
+2026-12-30T20:07:21Z	G2	独立复查 JSON 解码后的换行	禁止自动把错误测试数据转换为通过	https://github.com/xxwtiancai/AgentKernel/actions/runs/52825941528	91c3167 两组仍无真实换行，一组还误判无需引用
+2026-12-30T20:07:21Z	G2	改用审查者明确选择换行编码和各行数据	验收继续要求旧版失败、新版通过	https://github.com/xxwtiancai/AgentKernel/actions/runs/52827624450	19cb6d4 真实审查用例已写入。两组返工的正则转义错误，均拒绝
+2026-12-30T20:07:21Z	G2	复查返工代码而不代写答案	保留复审所需的真实文件与返回内容	https://github.com/xxwtiancai/AgentKernel/actions/runs/52828590415	14b2e96 原生仍双重转义，接入组未改变文件，未通过
+2026-12-30T20:07:21Z	G3	迁移和回滚按独立水位校验	旧持有人不得在换代后继续写入	https://github.com/xxwtiancai/AgentKernel/actions/runs/52824880958	9169209 额外通过投影换代和等待父任务的旧取消重放，SQLite 93 项
+2026-12-30T20:07:21Z	G3	补具名授权、发送代次、停止后撤销与群发的身份检查	独立评审发现自动策略和过期投递风险	https://github.com/xxwtiancai/AgentKernel/actions/runs/52827684277	b13877a SDK 176 和 193 项、SQLite 97 项、PostgreSQL 52827684295 八项。上一轮类型失败单列
+2026-12-30T20:07:21Z	G3	冻结 G3.13 后复测 Paseo 主版本与旧版入口	旧包宿主通过不计作新包证据	88ed7a4/paseo	六组实测通过。群发时点与原始未知效果仍需后续独立复核
+2026-12-30T20:07:21Z	G3	停止重投后保留原效果，区分端点失配与失权	缺少去重的接收者不应允许重投	https://github.com/xxwtiancai/AgentKernel/actions/runs/52829359138	49fdab3 先拒绝不支持情形，再在支持去重的接收者上核对迟到回执。SQLite 106，SDK 178 和 196
+2026-12-30T20:07:21Z	G3	四类额外动作逐个中断	只验首发不足以证明恢复、取消、核对及重新投递	https://github.com/xxwtiancai/AgentKernel/actions/runs/52829173543	c67472c 共 300 个样本，252 处强制中断，36 个对照，12 个能力拒绝
+2026-12-30T20:07:21Z	G3	按冻结随机种子核对双写者和接收方	以实际接收和授权记录检查重复及交错	https://github.com/xxwtiancai/AgentKernel/actions/runs/52829269378	abf8604 共 100 个种子、10000 个业务事件、21432 次决策、5428 次外部效果

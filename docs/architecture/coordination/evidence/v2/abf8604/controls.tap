@@ -1,0 +1,106 @@
+TAP version 13
+# Subtest: C05 each fixed seed retains the specified ten-event mix in every block
+ok 1 - C05 each fixed seed retains the specified ten-event mix in every block
+  ---
+  duration_ms: 27.24164
+  type: 'test'
+  ...
+# Subtest: the observer recognizes the complete ordered receipt history
+ok 2 - the observer recognizes the complete ordered receipt history
+  ---
+  duration_ms: 0.163041
+  type: 'test'
+  ...
+# Subtest: rejects missing effect
+ok 3 - rejects missing effect
+  ---
+  duration_ms: 1.148037
+  type: 'test'
+  ...
+# Subtest: rejects double write
+ok 4 - rejects double write
+  ---
+  duration_ms: 0.233926
+  type: 'test'
+  ...
+# Subtest: rejects swapped recipient
+ok 5 - rejects swapped recipient
+  ---
+  duration_ms: 0.319993
+  type: 'test'
+  ...
+# Subtest: rejects wrong order
+ok 6 - rejects wrong order
+  ---
+  duration_ms: 0.227676
+  type: 'test'
+  ...
+# Subtest: rejects reused effect ID
+ok 7 - rejects reused effect ID
+  ---
+  duration_ms: 0.214958
+  type: 'test'
+  ...
+# Subtest: rejects no evidence
+ok 8 - rejects no evidence
+  ---
+  duration_ms: 0.191753
+  type: 'test'
+  ...
+# Subtest: rejects blank operation ID
+ok 9 - rejects blank operation ID
+  ---
+  duration_ms: 0.209349
+  type: 'test'
+  ...
+# Subtest: rejects silently ignored input
+ok 10 - rejects silently ignored input
+  ---
+  duration_ms: 0.311601
+  type: 'test'
+  ...
+# Subtest: rejects all unknown
+ok 11 - rejects all unknown
+  ---
+  duration_ms: 0.151253
+  type: 'test'
+  ...
+# Subtest: rejects stale input applied
+ok 12 - rejects stale input applied
+  ---
+  duration_ms: 0.126327
+  type: 'test'
+  ...
+# Subtest: rejects extra dispatch
+ok 13 - rejects extra dispatch
+  ---
+  duration_ms: 0.232734
+  type: 'test'
+  ...
+# Subtest: rejects missing planned delivery
+ok 14 - rejects missing planned delivery
+  ---
+  duration_ms: 0.203921
+  type: 'test'
+  ...
+# Subtest: rejects capacity overrun
+ok 15 - rejects capacity overrun
+  ---
+  duration_ms: 0.113187
+  type: 'test'
+  ...
+# Subtest: counterexample reduction keeps the triggering pair and removes unrelated events
+ok 16 - counterexample reduction keeps the triggering pair and removes unrelated events
+  ---
+  duration_ms: 0.229729
+  type: 'test'
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 16
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 81.618553
