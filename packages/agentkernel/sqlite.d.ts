@@ -1,7 +1,9 @@
 import type { Action } from "./coordination.js"
 import type { Domain, DomainDecision, DomainEvent, Facts } from "./domain.js"
 import type { TeamStorage } from "./agents.js"
+import type { StoreWatermark } from "./migration.js"
 export * from "./projection.js"
+export * from "./migration.js"
 
 export interface Connection {
   readonly isTransaction: boolean
@@ -29,6 +31,8 @@ export interface DomainStore {
 }
 export interface SQLiteOptions {
   readonly pool?: { readonly id: string; readonly capacity: number }
+  /** The latest independently verified position of a migrated host scope. */
+  readonly watermark?: StoreWatermark
 }
 export declare function transaction<T>(db: Pick<Connection, "exec" | "isTransaction">,
   write: () => T & (Extract<T, PromiseLike<unknown>> extends never ? unknown : never)): T

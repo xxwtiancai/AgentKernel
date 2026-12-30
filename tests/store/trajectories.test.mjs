@@ -23,6 +23,7 @@ function fixture(t, capacity = 2) {
   const targets = Object.fromEntries(["lead", "A", "B", "C", "worker", "X", "Y"].map(id =>
     [id, { instance: id, state: "idle", caps: { routes: ["queue"], cancel: true, lookup: true, dedup: false } }]));
   let store = openStore(file, scope);
+  let nowMs = 100;
   let seq = 0;
   t.after(() => {
     store.close();
@@ -30,7 +31,7 @@ function fixture(t, capacity = 2) {
   });
   const facts = principal => ({
     mode: "L2", principal, instance: principal, generation: 1, namespace: "test", policy: "v1",
-    authorized: true, targets, capacity, nowMs: 100,
+    authorized: true, targets, capacity, nowMs,
   });
   const send = (actor, fact, id = String(++seq)) =>
     store.apply({ schema: 2, scope, actor, id, fact }, facts(actor));
@@ -67,6 +68,7 @@ function fixture(t, capacity = 2) {
     return accept(actions[0], binding);
   }
   return { targets, send, submit, graph, next, execute, accept,
+    setTime(value) { nowMs = value; },
     tick: () => send(host, { kind: "tick" }),
     release: turn => assert.equal(send(host, { kind: "release", grant: turn.grant }).outcome, "applied"),
     reopen() { store.close(); store = openStore(file, scope); },
@@ -315,4 +317,44 @@ test("R09 the required grandchild failure remains identifiable at both parked an
   assert.deepEqual(h.graph().tasks.map(t => [t.id, t.status, t.result]),
     [["A", "blocked", undefined], ["B", "blocked", undefined], ["C", "failed", "workspace unavailable"]]);
   assert.deepEqual(h.received().map(a => [a.kind, a.target]), [["start", "A"], ["start", "B"], ["start", "C"]]);
+});
+
+test("R07 a previous cancellation cannot wake a parked parent while its child awaits retry", t => {
+  const h = fixture(t, 1);
+  h.setTime(10);
+  h.submit("parent", "B", [], "A");
+  const parent = h.next("start", "parent");
+  h.send("B", wait(parent, child("C")));
+  const first = h.next("start", "C");
+  h.send("C", result(first, "quota", "failed"));
+  h.release(first);
+  h.submit("previous", "C", [], "B");
+  const cancelled = h.next("start", "previous");
+  const [cancel] = h.send("B", { kind: "stop", task: "previous", epoch: 0 }).actions;
+  assert.equal(h.execute(cancel).kind, "cancel");
+  const stopped = { kind: "stopped", attempt: cancelled.attempt, grant: cancelled.grant };
+  assert.equal(h.send(host, stopped, "old-exit").outcome, "applied");
+  assert.equal(h.send("B", { kind: "retry", task: "C", epoch: 0, notBeforeMs: 100 }).outcome, "applied");
+  for (const time of [60, 70]) {
+    h.setTime(time);
+    h.reopen();
+    assert.equal(h.send(host, stopped, "old-exit").outcome, "duplicate");
+    assert.deepEqual(h.tick().actions, []);
+    assert.equal(h.graph().tasks.find(task => task.id === "parent").status, "waiting");
+    assert.equal(h.graph().tasks.find(task => task.id === "previous").status, "cancelled");
+    assert.equal(h.graph().attempts.filter(a => a.task === "C").length, 1);
+    assert.equal(h.received().filter(a => a.kind === "resume").length, 0);
+  }
+  h.setTime(100);
+  const second = h.next("start", "C");
+  assert.notEqual(second.attempt, first.attempt);
+  assert.deepEqual(h.tick().actions, []);
+  assert.equal(h.graph().attempts.filter(a => a.task === "C").length, 2);
+  assert.equal(h.send("C", result(second, "done")).outcome, "applied");
+  h.release(second);
+  const resumed = h.next("resume", "parent");
+  assert.equal(resumed.attempt, parent.attempt);
+  assert.deepEqual(h.received().at(-1).received.map(([, body]) => body), ["done"]);
+  assert.equal(h.received().filter(a => a.kind === "resume").length, 1);
+  assert.deepEqual(h.tick().actions, []);
 });

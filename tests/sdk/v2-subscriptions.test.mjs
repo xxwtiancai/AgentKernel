@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -112,6 +114,10 @@ test("M05.3 approval and real questions separate result batches without answerin
     h.read().graph.mail.find(m => m.id === a.intent.message));
   assert.deepEqual(notices.map(m => JSON.parse(m.body).map(item => [item.task, item.outcome])),
     [[["one", "succeeded"]], [["two", "succeeded"]], [["three", "failed"]]]);
+  const originals = h.read().graph.mail.filter(m => m.kind === "result");
+  assert.equal(originals.length, 3);
+  assert.deepEqual(notices.flatMap(m => JSON.parse(m.body).map(item => [item.task, item.attempt, item.message])),
+    originals.map(m => [m.task, m.attempt, m.id]));
   assert.equal(h.read().gates[0].answer, undefined);
   assert.equal(h.read().graph.mail.some(m => m.kind === "answer"), false);
   assert.equal(h.read().graph.tasks.find(t => t.id === "publish").status, "blocked");
@@ -187,6 +193,49 @@ test("M05.3 cancellation is an explicit filter and revoking an unclaimed wake re
 });
 
 if (Number(process.versions.node.split(".")[0]) >= 24) {
+  test("R12 a durable receiver observes one wake and no reply to a notification across two restarts", async t => {
+    const { openStore } = await import("agentkernel-scheduler/sqlite");
+    const dir = mkdtempSync(join(tmpdir(), "notification-"));
+    const main = join(dir, "host.sqlite");
+    const path = fileURLToPath(new URL("../store/durability-receiver.mjs", import.meta.url));
+    const observe = request => JSON.parse(execFileSync(process.execPath, [path, join(dir, "device.sqlite")],
+      { input: JSON.stringify(request), timeout: 5000, encoding: "utf8" }));
+    let store = openStore(main, scope);
+    t.after(() => { store.close(); rmSync(dir, { recursive: true, force: true }); });
+    const h = harness(store, "wake");
+    const restart = () => {
+      store.close();
+      store = openStore(main, scope);
+      h.reopen(store);
+    };
+    h.send("A", subscribe("from-b", "B"));
+    h.send("B", subscribe("from-a", "A"));
+    const [first, second] = h.run("first", "second");
+    h.finish(second);
+    h.finish(first);
+    restart();
+    const actions = h.send(host, tick).actions;
+    assert.equal(actions.length, 1);
+    const { id } = actions[0];
+    const { intent } = store.claim(id, h.facts());
+    assert.equal(intent.kind, "start");
+    assert.equal(intent.target, "A");
+    assert.equal(intent.messageIds.length, 1);
+    const mail = h.read().graph.mail;
+    const notice = mail.find(m => m.id === intent.messageIds[0]);
+    const resultIds = mail.filter(m => m.kind === "result").map(m => m.id);
+    assert.equal(resultIds.length, 2);
+    const effect = { id, target: intent.target, items: JSON.parse(notice.body).map(item => item.message) };
+    assert.deepEqual(observe({ effect, expiry: 100 }).audit, [{ id, target: "A", items: resultIds }]);
+    assert.equal(h.send(host, { kind: "receipt", action: id, evidence: "accepted" }).outcome, "applied");
+    h.finish(intent);
+    restart();
+    assert.deepEqual(h.send(host, tick).actions, []);
+    assert.equal(store.claim(id, h.facts()), undefined);
+    assert.deepEqual(observe({ query: id }), { audit: [effect], receipt: id });
+    assert.equal(h.read().graph.mail.some(message => message.to === "B"), false);
+  });
+
   test("M05.3 SQLite reopens a pending batch, then rechecks revocation before a delivery claim", async t => {
     const { openStore } = await import("agentkernel-scheduler/sqlite");
     const directory = mkdtempSync(join(tmpdir(), "subscriptions-"));

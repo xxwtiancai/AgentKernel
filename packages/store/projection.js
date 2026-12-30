@@ -75,7 +75,7 @@ export function openProjection(db, scope) {
     const state = saved?.domain;
     const graph = state?.graph;
     const revision = source.revision;
-    if (![1, 2].includes(saved?.format) || saved.mode !== "host" || state?.schema !== 2 ||
+    if (![1, 2, 3].includes(saved?.format) || saved.mode !== "host" || state?.schema !== 2 ||
         graph?.schema !== 1 || graph.scope !== scope || graph.revision !== revision ||
         typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0 ||
         ![graph.tasks, graph.attempts, graph.pending, graph.mail, state.receipts, state.gates].every(Array.isArray)) {

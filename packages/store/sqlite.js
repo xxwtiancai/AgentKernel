@@ -6,15 +6,19 @@ import { canClaim, createDomain } from "../core/domain.js";
 import { id } from "../core/graph.js";
 import { canonical } from "../core/wire.js";
 import { decideWithLate, readLate } from "./late.js";
+import { checkJournal, checkWatermark, compatible, installHistory, installSnapshots } from "./migration.js";
 import { transaction } from "./transaction.js";
 export { transaction };
 export { openProjection } from "./projection.js";
+export { backupStore, migrateStore } from "./migration.js";
 
 /** @param {string | Connection} source @param {string} scope @param {"host" | "team"} mode
- * @param {SQLiteOptions["pool"]} [pool] */
-function database(source, scope, mode, pool) {
+ * @param {SQLiteOptions["pool"]} [pool] @param {SQLiteOptions["watermark"]} [watermark] */
+function database(source, scope, mode, pool, watermark) {
   const initial = createDomain(scope);
-  const header = pool ? { format: 2, mode, pool: pool.id } : { format: 1, mode };
+  const header = { format: watermark ? 3 : pool ? 2 : 1, mode, ...(pool && { pool: pool.id }) };
+  /** @type {number | undefined} */
+  let generation;
   const owned = typeof source === "string";
   const db = owned ? new DatabaseSync(source) : source;
   let closed = false;
@@ -25,13 +29,8 @@ function database(source, scope, mode, pool) {
   try {
     if (owned) db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL");
     if (mode === "team") db.exec("PRAGMA locking_mode=EXCLUSIVE; BEGIN EXCLUSIVE; COMMIT");
-    const journal = db.prepare("PRAGMA journal_mode").get()?.journal_mode;
-    if (typeof journal !== "string" || !["delete", "memory", "truncate", "persist"].includes(journal)) {
-      throw new Error("Expected a verified rollback journal");
-    }
-    db.exec(`CREATE TABLE IF NOT EXISTS agentkernel_v2 (
-      scope TEXT PRIMARY KEY, revision INTEGER NOT NULL, data TEXT NOT NULL
-    ) STRICT`);
+    checkJournal(db);
+    installSnapshots(db);
     const read = db.prepare("SELECT revision, data FROM agentkernel_v2 WHERE scope = ?");
     const replace = db.prepare("UPDATE agentkernel_v2 SET revision = ?, data = ? WHERE scope = ? AND revision = ?");
     const create = db.prepare("INSERT OR IGNORE INTO agentkernel_v2 VALUES (?, 0, ?)");
@@ -52,12 +51,18 @@ function database(source, scope, mode, pool) {
           state.domain.graph.revision !== row.revision || state.domain.graph.revision < 0) {
         throw new Error("Incompatible storage or domain");
       }
+      if (generation !== undefined && state.domain.generation !== generation) {
+        throw new Error("SQLite writer generation changed");
+      }
+      generation = state.domain.generation;
+      if (watermark) compatible(state.domain);
       return state;
     }
 
     /** @param {Domain} domain @param {Checkpoint | undefined} local @param {number} expected */
     function save(domain, local, expected) {
       if (closed) throw new Error("Closed store");
+      if (watermark) compatible(domain);
       const data = JSON.stringify({ ...header, domain, local });
       if (domain.graph.scope !== scope || domain.graph.revision <= expected ||
           Number(replace.run(domain.graph.revision, data, scope, expected).changes) !== 1) {
@@ -65,7 +70,16 @@ function database(source, scope, mode, pool) {
       }
     }
     const initialData = JSON.stringify({ ...header, domain: initial });
-    if (pool) {
+    if (watermark) {
+      if (db.isTransaction) throw new Error("Open migrated scopes after commit");
+      transaction(db, () => {
+        checkWatermark(db, scope, watermark);
+        load();
+        if (pool && db.prepare("SELECT capacity FROM agentkernel_pools WHERE id=?").get(pool.id)?.capacity !== pool.capacity) {
+          throw new Error("Pool capacity mismatch");
+        }
+      });
+    } else if (pool) {
       transaction(db, () => {
         db.exec(`CREATE TABLE IF NOT EXISTS agentkernel_pools (
           id TEXT PRIMARY KEY, capacity INTEGER NOT NULL CHECK (capacity >= 0),
@@ -104,11 +118,9 @@ export function openStore(source, scope, options) {
     if (pool.id.includes("\0") || /[\ud800-\udfff]/u.test(pool.id)) throw new TypeError("Invalid pool id");
     if (!Number.isSafeInteger(pool.capacity) || pool.capacity < 0) throw new TypeError("Invalid pool capacity");
   }
-  const { db, load, save, close } = database(source, scope, "host", pool);
+  const { db, load, save, close } = database(source, scope, "host", pool, options?.watermark);
   const read = () => load().domain;
-  db.exec(`CREATE TABLE IF NOT EXISTS agentkernel_late (
-    scope TEXT NOT NULL, entry TEXT NOT NULL, PRIMARY KEY(scope, entry)
-  ) STRICT`);
+  installHistory(db);
   db.exec("CREATE INDEX IF NOT EXISTS agentkernel_late_event ON agentkernel_late(scope, entry->'$.event.id')");
   const prior = db.prepare("SELECT entry FROM agentkernel_late WHERE scope=? AND entry->'$.event.id'=? ORDER BY rowid");
   const late = db.prepare("INSERT OR IGNORE INTO agentkernel_late VALUES (?, ?)");

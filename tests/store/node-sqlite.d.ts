@@ -1,4 +1,12 @@
 // CI uses only the built-in module. This declaration stays outside the package.
+declare module "node:crypto" {
+  interface Hash {
+    update(data: string): Hash
+    digest(encoding: "hex"): string
+  }
+  export function createHash(algorithm: "sha256"): Hash
+}
+
 declare module "node:sqlite" {
   export class DatabaseSync {
     constructor(path: string)
