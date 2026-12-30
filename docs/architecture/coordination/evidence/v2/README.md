@@ -1,6 +1,6 @@
 # AgentKernel v2 开发与验证记录
 
-**G1、G1R、三家 G6a、Paseo G2a 首路径和 G3 当期要求通过。当前并行推进 G2 和 G4。** [阶段清单](stages.tsv)按主案依赖关系排序。参见 [Paseo 九项核对](paseo.tsv)和 [G3 的同包复验](#g3-exit)。
+**G1、G1R、三家 G6a、Paseo G2a 首路径和 G3 当期要求通过。当前并行推进 G2、G4 和 G6b 的非资源职责。** [阶段清单](stages.tsv)按主案依赖关系排序。参见 [Paseo 九项核对](paseo.tsv)和 [G3 的同包复验](#g3-exit)。
 
 [G1 候选 d5667ee](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153) 在 [Node 18](d5667ee/18.20.8/) 和 [Node 24](d5667ee/24.14.0/) 各通过 135 项 SDK 测试、11 项判分器检查和 7 项来源检查，零跳过。包含断联后确认停止、同名新成员不能继承原结果的[失败后复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771)。[嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790443925)通过。两端包 `agentkernel-scheduler-0.2.0-g1.5.tgz` 的 SHA-256 均为 `1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446`。G1 仅签收主案第 5 节的当期要求。
 
@@ -257,3 +257,26 @@ HP15 的单线程试验依次遇到[零请求超时](844af10/paseo/)、[启动�
 | 0.23.1 | 72.41、72.70 | 2,502 和 160 | [两份结果](44554f9/paseo/export-0.23.1/verdict.json) |
 
 四组各有四次独立计量的模型请求。修改后文件 SHA-256 均为 `8e9f3106d2a2d18e1449d99c266aaaf9d4807b3acee6105c4cfc9a914565b118`，输出摘要均为 `3ca3127373d190c7fcc9c6f2d2e8f3f0595d342afa810fce065ff7d5d5750699`。此轮用 G1R.5 和 G2a.1 插件。转入同一组新版产物重验时必须重新计量，不跨版本计算收益。
+
+### G2 并发交接与恢复
+
+[首次无故障配对](5a903a6/paseo/handoff-control-0.23.1/)后，独立核查发现只终止 daemon 不能证明写入者已死。现由独立进程提交原生组的最后一份结果。接入组使用真实插件进程。宿主的临时观测点只在授权的隔离作业中启用。两个进程的退出证据均先于重开。
+
+[7a33c22 的四个配对作业](https://github.com/xxwtiancai/AgentKernel/actions/runs/52837665612)在主版本 0.23.1 使用 0.2.0-g3.14 安装包及其插件。使用同一指定的 Qwen3 4B Instruct 2507，真实 Codex 提交改动后交给 Claude Code。代理收到第一份模型请求，与审查无关的用户通道消息和 T2 均在第一次模型回复前进入队列。普通消息由自动化设备经真实用户连接发送。T1、用户插话、T2 为同一会话三个独立轮次。T2 先结算，随后 T1 转交另一个获准账号，原持有人被拒绝。每项结果核对原提交、许可、真实调用和收件者。故障组在两项结果均提交后、读取通知前中断。重开后各收一份并核对重复确认。
+
+| 试验 | 原生补齐组秒数 | 接入组秒数 | 证据 |
+| --- | ---: | ---: | --- |
+| 不注入故障 | 55.58 | 50.43 | [配对判分](7a33c22/paseo/handoff-control-0.23.1/verdict.json) |
+| 第一次 | 64.28 | 64.24 | [原生](7a33c22/paseo/handoff-crash-1-0.23.1/native/timeline.jsonl)、[接入](7a33c22/paseo/handoff-crash-1-0.23.1/managed/timeline.jsonl) |
+| 第二次 | 49.45 | 46.45 | [配对判分](7a33c22/paseo/handoff-crash-2-0.23.1/verdict.json) |
+| 第三次 | 59.68 | 52.99 | [配对判分](7a33c22/paseo/handoff-crash-3-0.23.1/verdict.json) |
+
+总共 8 个隔离样本，32 次真实请求，16 条收件记录。重开只续办已提交结果。该数量不作端到端性能收益或完整 B2 的依据。旧版 owner IPC 没有双账号语义。
+
+### 调度周期恢复和队列压力
+
+[2000189 的安装验收](https://github.com/xxwtiancai/AgentKernel/actions/runs/52838188360)与[PostgreSQL 存储](https://github.com/xxwtiancai/AgentKernel/actions/runs/52838188205)、[小项目复测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52838334446)使用的 tgz 逐字节一致。版本 0.2.0-g4.9，摘要 `0170469e2b63fbd5162264d3ba515fd2f11b3e414b9ff5414b43a96579d4dd86`。已通过 [203](2000189/18.20.8/sdk.tap)、[221](2000189/24.14.0/sdk.tap)、[148](2000189/24.14.0/storage.tap) 和 [8](2000189/postgres/postgres.tap) 项检查。原生、安装包适配维护行数分别为 163、28。[B1 同能复测](d051e45/b1/verdict.json)与独立审查确认应用侧通过 25% 门槛，限本工作负载和冻结对照。候选安装包 144,177 字节，首遍均值 1,344 ms，原生首遍 620 ms。
+
+旧周期和新周期交错重开时，四个子进程依次执行 A1、A2、A3、B1。手动插队、新租户、新父任务与 3→1→3 缩放均保留真实接收观察。[队列上限](2000189/24.14.0/queue.json)使用两个同库写入者。第 10,001 项收到 queue_full，已有请求的幂等重放不额外占位。取消和成功预留各释放一个排队位置，进程峰值 RSS 136,112 KiB。这只验证边界与可恢复性，不外推到 C05 全部压力组合。独立审查随后发现等待工作区的写入者可能反过来预约子任务所需的唯一轮次。该问题单独复验。
+
+[嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52838413766)另验两个 Node 与 Python 组合。G6b 只推进各家各自预检过的非资源职责。三家切换、停用、回退及在途工作均须逐个实测。

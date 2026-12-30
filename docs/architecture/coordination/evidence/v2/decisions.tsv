@@ -119,3 +119,9 @@ ts	phase	decision	why	evidence	result
 2026-12-30T20:48:09Z	G4	实测补足相互订阅和撤权的原生程序	不可用缺能力旧程序做分母	https://github.com/xxwtiancai/AgentKernel/actions/runs/52836490534	af9151e 六对实测应用侧 163 与 28，候选较慢且内存较大
 2026-12-30T20:48:41Z	G2	审查时要求对修改前后分别输出布尔裁决	字符串布尔值的旧轮保留失败，另行完整配对	https://github.com/xxwtiancai/AgentKernel/actions/runs/52836056777	44554f9 旧版和新版各对照两组，真实初稿均失败，四次返工后全部九项通过
 2026-12-30T20:48:41Z	G2	先跑真实并发控制组	收取和实际执行的时间需独立观测	https://github.com/xxwtiancai/AgentKernel/actions/runs/52836384207	5a903a6 首次接入三轮历史和原生、接入两套结算
+2026-12-30T21:00:27Z	G2	独立中断原生结算者和接入组插件	仅停止 daemon 无法证明实际写入者退出	https://github.com/xxwtiancai/AgentKernel/actions/runs/52837665612	7a33c22 两组各一对照三中断，32 次模型请求和 16 次设备收件，原生 A1 与接入 B 分列
+2026-12-30T21:00:27Z	G4	跨周期保留后到租户和父任务轮转位置	旧周期不应消除已提交的调度顺序	https://github.com/xxwtiancai/AgentKernel/actions/runs/52838188360	2000189 同包 SDK 203、221，SQLite 148，队列满载后拒绝第 10001 项且可恢复
+2026-12-30T21:00:27Z	G4	独立复核补足后的 B1 分母	复测同一包能否通过补充合同	https://github.com/xxwtiancai/AgentKernel/actions/runs/52838334446	d051e45 163 到 28 再现，应用层通过 25% 门槛，未据此认定端到端开销改善
+2026-12-30T21:00:27Z	G4	把容量拒绝与实际接收日志分开	记录有效调度机会和外部进程峰值	https://github.com/xxwtiancai/AgentKernel/actions/runs/52838541680	1493958 持续插队与缩容的真实接收记录再次通过
+2026-12-30T21:00:27Z	G4	补测等待中写入者阻挡让位子任务	父项持有的资源会引入间接等待环	https://github.com/xxwtiancai/AgentKernel/commit/6159128	先验父子直接冲突，另加间接保留和双父项互等，等待复验
+2026-12-30T21:00:27Z	G6b	并行试用三家非资源类 L1 入口	各家 G6a 与 G3 已达标，资源和远端职责保留先决条件	https://github.com/xxwtiancai/AgentKernel/tree/53a482e	实际宿主初次切换仍待验

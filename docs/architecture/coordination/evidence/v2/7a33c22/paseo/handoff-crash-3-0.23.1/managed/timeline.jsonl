@@ -1,0 +1,13 @@
+{"input":"979ec95d4dcdf8b715c7e9b7d3b4f013b799f7d60b9d572195cf99f441062dc9","seq":1,"id":"2d91c217-0cb8-4d75-84c2-bf45dcb3d412","event":"t1-request","timestamp":1798664135279}
+{"message":"a1790212585d2ab2ac50bb1113eca9b46f90bee02468769fe3131aab07444776","seq":2,"id":"b3d8b5c4-ae4a-46f6-999f-7305c22b5f7b","event":"chat-queued","timestamp":1798664135282}
+{"message":"963fb745ba16192a91a1ffe117cba726249231ab77dedca76a0685cb02f497c0","seq":3,"id":"b3fc44be-eec5-46d0-8c36-e418f7c22551","event":"t2-queued","timestamp":1798664135293}
+{"output":"e96a85975513ea34ebcfd3ad972b67bfe549e7961afe1696878f545612071917","seq":4,"id":"4d586a71-db6c-428a-a61e-c2f55b747d81","event":"t1-result","timestamp":1798664144223}
+{"task":"T1","output":"e96a85975513ea34ebcfd3ad972b67bfe549e7961afe1696878f545612071917","seq":5,"id":"4f1346c4-231a-4e76-94a7-5b1e8d836ea3","event":"captured","timestamp":1798664166113}
+{"task":"T2","output":"f8ad8230051b95894decc74303b52d53e963a0f0979af39d2d52b825d083a83e","seq":6,"id":"9d1c1a8b-9658-446e-91e6-9a8817d5831f","event":"captured","timestamp":1798664166115}
+{"task":"T2","notification":"3913abe91d7cad903158afd37ce29a660f84daa0639586e03e6b9d15a78ce89a","seq":7,"id":"212462c0-d7f4-4576-a7b2-395374023ffb","event":"settled","timestamp":1798664166132}
+{"task":"T1","notification":"47d492b998ba1b7a35ab5b41ec56eab0a32dae77400fa932cb8e5fd0e9f4ebca","seq":8,"id":"8b47081a-de51-469d-a2b3-e0fac5f3251b","event":"settled","timestamp":1798664166168}
+{"daemon":6325,"writer":6410,"seq":9,"id":"88253934-229c-4d12-82a1-14fa9635a023","event":"kill","timestamp":1798664166168}
+{"daemon":6325,"writer":6410,"signal":"SIGKILL","seq":10,"id":"d8a6e7bf-736c-4390-9129-c6c0d798ce96","event":"exit","timestamp":1798664166203}
+{"daemon":7866,"seq":11,"id":"462e9272-c716-42e2-9346-de38b3a9cdb0","event":"reopen","timestamp":1798664169691}
+{"task":"T2","notification":"3913abe91d7cad903158afd37ce29a660f84daa0639586e03e6b9d15a78ce89a","seq":12,"id":"468288c9-1050-4c3f-a8f4-3f169f021d3e","event":"inbox","timestamp":1798664169707}
+{"task":"T1","notification":"47d492b998ba1b7a35ab5b41ec56eab0a32dae77400fa932cb8e5fd0e9f4ebca","seq":13,"id":"330477de-08b0-4b38-ae59-bd25dd2db05c","event":"inbox","timestamp":1798664169734}

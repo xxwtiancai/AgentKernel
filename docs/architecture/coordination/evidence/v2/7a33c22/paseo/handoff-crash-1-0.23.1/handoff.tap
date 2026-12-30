@@ -1,0 +1,25 @@
+✔ Synthetic controls count every real interface required for a clean or interrupted pair (20.639984ms)
+✔ Codex input and reply may arrive in either order within a single turn (2.463933ms)
+✔ Swapping observations or dropping the crash cannot satisfy a declared overlap and restart (23.155984ms)
+✔ A managed daemon may host its own writer but an uninterrupted run cannot stand in for a crash (1.667315ms)
+✔ Contiguous sequence numbers cannot hide a late submission or a misplaced interruption (4.491867ms)
+✔ A completed row cannot replace distinct actors, genuine route denial or per-device receipts (32.734459ms)
+✔ Reject corrupted journals, usage, histories, timing and excess work even with successful business results (25.808311ms)
+✔ Both versions enter one domain before any dispatch and an uncertain send cannot be repeated (76.798946ms)
+✔ A Claude report requires the actual reviewer, artifact, sender and independent client observation (41.723977ms)
+✔ The installed channel settles in reverse, transfers control, and recovers both notifications once (131.41892ms)
+✔ A delayed report retains its original sender even when a new account owns the task (30.999159ms)
+✔ A1 registers both distinct revisions together and claims each native send once (35.551903ms)
+✔ A1 binds physical invocation, submitted identity, prompt and observed bytes before settlement (29.780079ms)
+✔ A1 settles in reverse and delivers only to the current account across reopen and repeated ACK (21.604896ms)
+✔ A1 keeps the first valid settlement order and never treats an unclaimed notice as received (16.495344ms)
+✔ A1 accepts a late original reviewer after transfer without reviving the old owner (17.985476ms)
+✔ An arm owns one fresh durable journal with independent event identifiers (4.513491ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 382.084255
