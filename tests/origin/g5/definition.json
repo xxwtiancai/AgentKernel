@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "delivery",
+  "enabled": true,
+  "on": {},
+  "initial": "review",
+  "states": {
+    "review": {
+      "id": "review",
+      "kind": "integration",
+      "integration": "quality",
+      "step": "inspect",
+      "input": {},
+      "timeoutMs": 1000,
+      "on": {
+        "reject": { "next": "repair" },
+        "error": { "terminal": "done", "reason": "reported as data" },
+        "*": { "terminal": "done" }
+      },
+      "onError": { "terminal": "failed", "reason": "provider" },
+      "onTimeout": { "terminal": "cancelled", "reason": "expired" },
+      "onSkipped": { "terminal": "cancelled", "reason": "skipped" }
+    },
+    "repair": {
+      "id": "repair",
+      "kind": "sleep",
+      "durationMs": 1,
+      "on": { "done": { "next": "review" } },
+      "maxLoops": 2,
+      "onMaxLoopsExceeded": { "next": "summary" }
+    },
+    "summary": {
+      "id": "summary",
+      "kind": "sleep",
+      "durationMs": 1,
+      "on": { "*": { "terminal": "failed", "reason": "manual review" } },
+      "maxLoops": 1,
+      "onMaxLoopsExceeded": { "terminal": "failed", "reason": "limit" }
+    }
+  }
+}

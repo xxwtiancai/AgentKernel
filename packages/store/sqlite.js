@@ -15,6 +15,7 @@ export { openStream } from "./stream.js";
 export { backupStore, migrateStore } from "./migration.js";
 export { openAllocator } from "./allocation.js";
 export { openBudget } from "./budget.js";
+export { openFlows } from "./flows.js";
 
 /** @param {string | Connection} source @param {string} scope @param {"host" | "team"} mode
  * @param {SQLiteOptions["pool"]} [pool] @param {SQLiteOptions["watermark"]} [watermark]

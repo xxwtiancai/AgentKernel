@@ -53,6 +53,7 @@ jobs:
           cp tests/origin/managed.mjs "$RUNNER_TEMP/app/origin/"
           cp tests/origin/t3-pressure*.mjs "$RUNNER_TEMP/app/origin/"
           cp -R tests/origin/g4 "$RUNNER_TEMP/app/origin/"
+          cp -R tests/origin/g5 "$RUNNER_TEMP/app/origin/"
           cp tests/cost/candidate.mjs "$RUNNER_TEMP/app/cost/"
           cp examples/coordination.mjs "$RUNNER_TEMP/app/"
           cd "$RUNNER_TEMP/app"
@@ -81,6 +82,15 @@ jobs:
           node --test origin/g4/comparison.test.mjs | tee "$out/g4-origins.tap"
           for route in A B C; do
             node origin/g4/observe.mjs "$route" > "$out/g4-$route.json"
+          done
+      - name: Check the same workflow endings through both gate implementations
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/app"
+          out="$RUNNER_TEMP/evidence"
+          node --test origin/g5/controls.test.mjs | tee "$out/g5-controls.tap"
+          for route in A B C; do
+            node origin/g5/observe.mjs "$route" origin/g5/definition.json > "$out/g5-$route.json"
           done
       - name: Check the same traces before the first managed dispatch
         shell: bash

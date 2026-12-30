@@ -74,3 +74,12 @@ authorized snapshot and owns database reads, leases and actual delivery.
 - [message-priority-order.ts](https://github.com/stablyai/orca/blob/8a238481be32889e88b0c8c1abe4bb4049069fea/src/main/runtime/orchestration/db/messages/message-priority-order.ts#L1-L17)
   and [role-mailbox-filtered-selection.ts](https://github.com/stablyai/orca/blob/8a238481be32889e88b0c8c1abe4bb4049069fea/src/main/runtime/orchestration/db/messages/role-mailbox-filtered-selection.ts#L83-L118)
   supply the priority order and audience merge in `packages/core/mailbox.js`.
+
+## Paseo workflow routing
+
+The portable route selector adapts the transition and loop handling in
+[Paseo 45e16b0b](https://github.com/getpaseo/paseo/tree/45e16b0b7e6ab5f51d3eb2784b25d0cab395990c/packages/workflows/src/internal).
+Copyright (c) 2025-present Mohamed Boudra.
+The [Apache 2.0 license](tests/origin/g5/PASEO-LICENSE.txt) accompanies the
+Node package. Changes include input validation, own-key checks, iterative
+loop guards and copied results.
