@@ -47,9 +47,9 @@ function fixture(open, file, business, capacity = 0) {
   const note = (id, to = "W") => send("H", {
     kind: "post", mail: { kind: "note", id, from: "H", to, body: "unrelated" },
   });
-  const answer = (from, id, taskId, replyTo, artifact = taskId, text = "confirmed") => send(from, {
+  const answer = (from, id, taskId, replyTo, artifact = taskId, text = "confirmed", to = "W") => send(from, {
     kind: "post", mail: { kind: "answer", id, task: taskId, attempt: task(taskId).current,
-      replyTo, from, to: "W", body: payload(artifact, text) },
+      replyTo, from, to, body: payload(artifact, text) },
   }, id);
   const tick = (capacity = host.capacity, id) => {
     host.capacity = capacity;
@@ -76,6 +76,8 @@ function fixture(open, file, business, capacity = 0) {
 }
 
 export function checkHandoff(trace) {
+  assert.deepEqual(trace.map(a => a.kind),
+    ["start", "deliver", "start", "deliver", "deliver", "deliver", "resume", "deliver"]);
   const tasks = trace.filter(a => a.kind === "start" || a.kind === "resume");
   assert.deepEqual(tasks.map(a => [a.kind, a.task, a.target, a.input]), [
     ["start", "T1", "W", payload("T1")],
@@ -94,7 +96,7 @@ export function checkHandoff(trace) {
     ["A", "question", "OK?"], ["A", "result", "R2"], ["W", "note", "unrelated"],
     ["B", "question", "OK?"], ["B", "result", "R1"],
   ]);
-  assert.equal(trace.length, 8);
+  assert.ok(trace.every(a => a.id));
   assert.equal(new Set(trace.map(a => a.id)).size, trace.length);
 }
 
@@ -192,7 +194,8 @@ async function crossed(open, file) {
     await c.run("deliver", "Q2");
     c.targets.W.state = "busy";
     assert.throws(() => c.answer("A", "missing", "T1", undefined));
-    assert.throws(() => c.answer("A", "wrong-id", "T2", "Q1", "T1"));
+    assert.throws(() => c.answer("A", "wrong-id", "T2", "Q1"));
+    assert.throws(() => c.answer("A", "crossed", "T2", "Q1", "T1"));
     assert.throws(() => c.answer("A", "wrong-v1", "T1", "Q1", "T2"));
     assert.throws(() => c.answer("A", "wrong-v2", "T2", "Q2", "T1"));
     c.answer("A", "second", "T2", "Q2");
@@ -207,6 +210,34 @@ async function crossed(open, file) {
     assert.equal(c.task("T2").result, payload("T2", "confirmed"));
     assert.equal(calls(file).filter(a => a.kind === "resume").length, 2);
     assert.equal(active(c.read()).length, 0);
+  } finally {
+    c.close();
+  }
+}
+
+async function mutualQuestions(open, file) {
+  const c = fixture(open, file, (i, state) => {
+    if (i.kind === "deliver") return receipt("accepted");
+    if (i.kind === "start") return i.target === "A" ? ask("qa", "B") : ask("qb", "A");
+    return report(byId(state.mail, i.messageIds[0]).body);
+  });
+  try {
+    c.start("left", "A", [], "B");
+    c.start("right", "B", [], "A");
+    c.tick(1);
+    await c.run("start", "left");
+    await c.run("start", "right");
+    assert.equal(active(c.read()).length, 0);
+    await c.run("deliver", "qb");
+    await c.run("deliver", "qa");
+    c.answer("B", "blue", "right", "qa", "right", "blue", "A");
+    c.answer("A", "green", "left", "qb", "left", "green", "B");
+    assert.deepEqual(active(c.read()).map(a => a.task), ["right"]);
+    await c.run("resume", "right");
+    await c.run("resume", "left");
+    assert.equal(c.task("left").result, payload("left", "green"));
+    assert.equal(c.task("right").result, payload("right", "blue"));
+    assert.deepEqual(calls(file).map(a => a.target), ["B", "A", "A", "B", "A", "B"]);
   } finally {
     c.close();
   }
@@ -398,6 +429,30 @@ async function transport(open, file) {
   }
 }
 
+async function interruptedCallback(open, file) {
+  const failure = new Error("delivery interrupted");
+  const c = fixture(open, file, () => { throw failure; });
+  try {
+    assert.throws(() => c.start("denied", "H"));
+    assert.throws(() => c.start("alien", "A", [], "outsider"));
+    assert.throws(() => c.send("W", { kind: "post",
+      mail: { kind: "note", id: "forged", from: "H", to: "A", body: "forged" } }));
+    assert.equal(c.read().mail.length, 0);
+    assert.equal(c.read().tasks.length, 0);
+    c.start("job");
+    c.tick(1);
+    const original = c.action("start");
+    await assert.rejects(c.claim(original.id), error => error === failure);
+    c.reopen();
+    c.tick();
+    assert.equal(c.task("job").status, "uncertain");
+    assert.equal(await c.claim(original.id), false);
+    assert.equal(calls(file).length, 1);
+  } finally {
+    c.close();
+  }
+}
+
 async function stopping(open, file) {
   const c = fixture(open, file, i => receipt(i.kind === "cancel" ? "unknown" : "accepted"));
   try {
@@ -512,7 +567,8 @@ async function approval(open, file) {
 }
 
 export async function verify(open, dir) {
-  const workloads = { fair, crossed, steering, retry, transport, stopping, reciprocal, approval };
+  const workloads = { fair, crossed, mutualQuestions, steering, retry, transport, interruptedCallback,
+    stopping, reciprocal, approval };
   for (const [name, workload] of Object.entries(workloads)) await workload(open, join(dir, name));
   for (const mode of ["succeeded", "failed", "cancelled"]) {
     await dependencies(open, join(dir, "dependencies-" + mode), mode);

@@ -33,6 +33,7 @@ test("The observer rejects missing, duplicated, swapped, stale, denied and unkno
   checkHandoff(trace);
   for (const wrong of [
     [], trace.slice(1), trace.concat(trace[0]), trace.map(t => ({ ...t, kind: "unknown" })),
+    trace.with(2, trace[1]).with(1, trace[2]),
     trace.with(3, trace[7]).with(7, trace[3]), trace.with(6, { ...trace[6], grant: "G1" }),
     trace.with(6, { ...trace[6], messages: [{ ...answer, replyTo: "Q2" }] }),
     trace.with(7, { ...trace[7], target: "A" }),

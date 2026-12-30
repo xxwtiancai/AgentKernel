@@ -24,7 +24,7 @@ The application owns the database file, the authenticated actor, the current tar
 | Cases | Required observations |
 | --- | --- |
 | C01, 08, 15, R03, R08 | Two same-text assignments to W have distinct versions. T1 parks and T2 finishes first. A transfers T1 to B after a human note. The stale owner and old grant have no effect. One repeated answer produces one resume. Interrupt the writer after R1 commits. Check continued and held B separately. |
-| C01b, 04, R04 | Two callbacks overlap in one session. Both questions have identical text. Reject a missing ID, crossed question IDs and crossed versions. Accept Q2, a human note, then Q1. Match each answer to its own attempt. |
+| C01b, 04, R04 | Two callbacks overlap in one session. Both questions have identical text. Reject a missing ID, crossed question IDs and crossed versions. Accept Q2, a human note, then Q1. Separately give A and B one shared slot and have both ask the other a question. Match each answer to its own attempt. |
 | 01 to 03, 09, R01 to R03, R09 | Fair admission, two prerequisites, failed and cancelled prerequisites, a waiting parent with a required grandchild, one slot, atomic cycle rejection and cancellation while parked. |
 | 05 to 07, 10, 11, 13, R05 to R07, R10, R11 | A refused steer retains the queue. An authorized retry survives two restarts. Unknown delivery and expired evidence cannot create new work. A late success after a stop stays visible without starting a dependent. |
 | 12, 14, R12 | Reciprocal notification routes terminate after one notice. Results keep separate IDs around a pending named question. |
