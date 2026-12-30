@@ -59,7 +59,7 @@ jobs:
           npx --yes --package=typescript@5.9.3 tsc --strict --noUncheckedIndexedAccess \
             --exactOptionalPropertyTypes --noEmit --target es2022 --module nodenext types.mts
           npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext \
-            --allowJs --checkJs "$GITHUB_WORKSPACE"/tests/sdk/fixtures/service-node.d.ts \
+            --allowJs --checkJs "$GITHUB_WORKSPACE"/tests/{store/node-sqlite.d.ts,sdk/fixtures/service-node.d.ts} \
             "$GITHUB_WORKSPACE"/packages/{core,runtime}/*.js "$GITHUB_WORKSPACE"/packages/agentkernel/coordination.js
           mkdir home
           HOME="$PWD/home" env/bin/python -I "$GITHUB_WORKSPACE/tests/sdk/readmes.py"

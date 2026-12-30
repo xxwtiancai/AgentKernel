@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/small-project.yml'
       - 'tests/cost/b1/**'
+      - 'packages/runtime/project.js'
   workflow_dispatch:
 
 permissions:
@@ -45,7 +46,8 @@ jobs:
           cp examples/sqlite/host.mjs "$RUNNER_TEMP/app"
           npm pack --ignore-scripts --json --pack-destination "$out" > "$out/package.json.log"
           cd "$out"
-          sha256sum *.tgz > SHA256SUMS
+          echo 'e8e919c32e25f8e040fc3e0f597b8e15a1b3f197ab77562c55cb9389382bc6f6  agentkernel-scheduler-0.1.0-dev.1.tgz' > SHA256SUMS
+          sha256sum -c SHA256SUMS
           cd "$RUNNER_TEMP/app"
           printf '%s\n' '{"private":true,"type":"module"}' >package.json
           /usr/bin/time -o "$out/install.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
@@ -60,6 +62,8 @@ jobs:
           export B1_OUT="$out/traces"
           /usr/bin/time -o "$out/baseline.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
             node --test --test-timeout=45000 baseline.test.mjs | tee "$out/baseline.tap"
+      - name: Install the candidate and alternate six pairs after checking the observer
+        run: bash tests/cost/b1/paired.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

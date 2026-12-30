@@ -102,7 +102,7 @@ jobs:
         run: |
           cd "$GITHUB_WORKSPACE"
           npx --yes --package=typescript@5.9.3 tsc --strict --noEmit --target es2022 --module nodenext \
-            --allowJs --checkJs tests/sdk/fixtures/service-node.d.ts packages/{core,runtime}/*.js packages/agentkernel/{coordination,v2}.js
+            --allowJs --checkJs tests/store/node-sqlite.d.ts tests/sdk/fixtures/service-node.d.ts packages/{core,runtime}/*.js packages/agentkernel/{coordination,v2}.js
       - name: Exercise the optional SQLite entry in the installed consumer
         if: always() && matrix.node == '24.14.0'
         shell: bash
