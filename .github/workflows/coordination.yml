@@ -121,7 +121,8 @@ jobs:
         if: matrix.node == '24.14.0'
         shell: bash
         run: |
-          mkdir "$RUNNER_TEMP/app/managed"
+          mkdir -p "$RUNNER_TEMP/app/managed/receipts"
+          cp integrations/paseo/managed/receipts/bridge.mjs "$RUNNER_TEMP/app/managed/receipts/"
           cp integrations/paseo/managed/reports*.mjs "$RUNNER_TEMP/app/managed/"
           cd "$RUNNER_TEMP/app"
           node --test managed/reports.test.mjs | tee "$RUNNER_TEMP/evidence/paseo-reports.tap"

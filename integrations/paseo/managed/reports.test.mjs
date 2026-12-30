@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { openStore } from "agentkernel-scheduler/sqlite";
 import { openReports } from "./reports.mjs";
+import { bindReceipts } from "./receipts/bridge.mjs";
 
 const scope = "review";
 const host = "@host";
@@ -79,11 +80,32 @@ function fixture(t) {
   }
   return {
     apply, pair, reserve, reopen, denied, read: () => store.read(),
+    queue: index => {
+      const bridge = bindReceipts(store, () => facts(host));
+      const submission = bridge.submission(starts[index].id);
+      const { recipientId, messageId, text, owner } = submission;
+      assert.equal(bridge.admit({ recipientId, prompt: text, messageIds: [messageId],
+        caller: { account: { id: owner } }, admit: () => true }), true);
+      return { messageId, delivered: () => bridge.delivered({ recipientId, id: messageId }, async () => {}) };
+    },
     claim: i => store.claim(starts[i].id, facts(host)),
     accept: (proof, auth = facts(host)) => reports.accept(proof, auth),
     report: (caller, payload, auth = facts(agent)) => reports.report(caller, payload, auth),
   };
 }
+
+test("HP15 the native receipt and report share one message identity and settle independently", async t => {
+  const f = fixture(t);
+  const queue = f.queue(0);
+  const item = f.reserve(0);
+  assert.equal(item.proof.messageId, queue.messageId);
+  await queue.delivered();
+  f.reopen();
+  f.accept(item.proof);
+  assert.equal(f.read().graph.tasks[0].status, "active");
+  assert.equal(f.report(item.caller, item.report).outcome, "applied");
+  assert.equal(f.read().graph.tasks[0].result, "review-A");
+});
 
 test("HP15 E2 identical text and operation from two accounts settle in reverse across reopen", t => {
   const f = fixture(t);
