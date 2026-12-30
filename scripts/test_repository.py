@@ -22,13 +22,22 @@ class InlineLinks(HTMLParser):
     def handle_starttag(self, tag, attrs):
         key = {"a": "href", "img": "src", "source": "srcset"}.get(tag)
         if key:
-            target = dict(attrs).get(key)
+            attributes = dict(attrs)
+            if tag == "a" and "href" not in attributes and attributes.get("id"):
+                # A named destination in a long document has no outgoing URL.
+                return
+            target = attributes.get(key)
             self.targets.append(target)
             if tag in ("img", "source"):
                 self.images.append(target)
 
 
 class RepositoryTests(unittest.TestCase):
+    def test_anchor_destinations_and_links(self):
+        html = InlineLinks()
+        html.feed('<a id="p01"></a><a id="next" href="#p01">First</a><a href=""></a><a></a>')
+        self.assertEqual(html.targets, ["#p01", "", None])
+
     def test_public_package_entrypoints(self):
         manifest = json.loads((ROOT / "package.json").read_text())
         self.assertEqual(manifest["name"], "agentkernel-scheduler")
