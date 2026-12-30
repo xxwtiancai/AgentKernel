@@ -79,7 +79,8 @@ test("M10.1 refusals before model launch release the only team slot", { timeout:
   const team = createTeam({ agents: { review: session(cli), double: x => x * 2 }, concurrency: 1 });
   for (const input of ["--version", "Compute the total.", "Another turn."]) {
     const refused = await team.delegate({ to: "review", input });
-    await assert.rejects(refused.result(), { code: "failed", reason: "unsupported" });
+    await assert.rejects(refused.result(), error => error.code === "failed" &&
+      error.taskId === refused.id && error.cause?.code === "failed" && error.cause.reason === "unsupported");
     assert.equal(team.inspect(refused.id).status, "failed");
     assert.equal(await (await team.delegate({ to: "double", input: 23 })).result(), 46);
   }
