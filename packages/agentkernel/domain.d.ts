@@ -36,6 +36,26 @@ interface Gate {
   answer?: string
   recipientGeneration?: number
 }
+export interface Invocation {
+  scope: string
+  build: string
+  deployment: string
+  entry: string
+  principal: string
+  generation: number
+  target: string
+  policy: string
+  operation: "view" | "request" | "approve"
+  params: unknown
+}
+interface GrantEvidence {
+  request: Invocation
+  allowed: boolean
+}
+interface Capability {
+  request: Invocation
+  evidence?: GrantEvidence
+}
 interface Receipt {
   key: string
   payload: string
@@ -53,7 +73,8 @@ export interface Domain {
   recipients: readonly { message: string; to: string; generation: number }[]
   gates: readonly Gate[]
   holds: readonly { id: string; task: string }[]
-  plans: readonly { task: string; version: string; requires: readonly Requirement[]; displayParent?: string }[]
+  plans: readonly { task: string; version: string; requires: readonly Requirement[]; displayParent?: string;
+    invocation?: Invocation }[]
   reviews: readonly Review[]
   instances: readonly { attempt: string; grant: string; instance: string; generation?: number }[]
   receipts: readonly Receipt[]
@@ -69,6 +90,8 @@ export interface Facts {
   authorized: true
   targets: Readonly<Record<string, Target & { instance: string }>>
   capacity: number
+  capability?: Capability
+  grants?: readonly GrantEvidence[]
   roster?: Roster
   memberGeneration?: number
 }
@@ -81,6 +104,7 @@ export interface DomainDecision {
   reasons: Decision["reasons"]
 }
 export type Part =
+  | ({ kind: "capability" } & Capability)
   | { kind: "delivery"; message: Mail; target: Target }
   | (Pick<Snapshot, "tasks" | "attempts" | "lastLane" | "laneOrder"> & {
       kind: "selection"; targets: Facts["targets"]; capacity: number
@@ -88,6 +112,7 @@ export type Part =
   | { kind: "readiness"; task: string; dependencies: readonly Pick<Task, "id" | "status">[];
       gates: readonly Gate[]; holds: Domain["holds"] }
 export type Advice =
+  | { kind: "allowed" | "denied" | "unknown" }
   | { kind: "deliver"; route: "steer" | "queue" | "wake"; target: string; message: string }
   | { kind: "select"; task: string }
   | { kind: "wait" | "ready" }

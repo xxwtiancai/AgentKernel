@@ -20,6 +20,17 @@ function held(task, state) {
 
 /** @param {Part} input @returns {Advice} */
 export function decidePart(input) {
+  if (input.kind === "capability") {
+    const { request, evidence } = input;
+    if (!evidence || canonical(request) !== canonical(evidence.request)) return { kind: "unknown" };
+    for (const field of [request.scope, request.build, request.deployment, request.entry,
+      request.principal, request.target, request.policy]) id(field);
+    if (!Number.isSafeInteger(request.generation) || request.generation < 0 ||
+        !["view", "request", "approve"].includes(request.operation) || !Object.hasOwn(request, "params")) {
+      throw new TypeError("Invalid invocation");
+    }
+    return evidence.allowed === true ? { kind: "allowed" } : { kind: "denied" };
+  }
   if (input.kind === "selection") {
     if (!Number.isSafeInteger(input.capacity) || input.capacity < 0) throw new RangeError("Invalid capacity");
     const { selected } = choose(input.tasks, input.attempts, {
@@ -51,6 +62,15 @@ function authorize(state, event, ctx) {
   if (!Number.isSafeInteger(ctx.nowMs) || ctx.nowMs < 0 ||
       !Number.isSafeInteger(ctx.capacity) || ctx.capacity < 0) throw new RangeError("Invalid clock or capacity");
   const { actor, fact } = event;
+  if (ctx.capability) {
+    const { request, evidence } = ctx.capability;
+    if (fact.kind !== "submit" || request.scope !== event.scope || request.principal !== actor ||
+        request.operation !== "request" || request.target !== fact.to || request.policy !== ctx.policy ||
+        request.generation !== (ctx.memberGeneration ?? ctx.generation) ||
+        decidePart({ kind: "capability", request, evidence }).kind !== "allowed") {
+      throw new Error("Invocation denied");
+    }
+  }
   if (!ctx.roster) {
     if (state.rosterRevision !== undefined) throw new Error("Missing roster");
     return;
@@ -81,7 +101,7 @@ export function decide(state, input, ctx) {
   const { scope, actor, fact } = event;
   const expectedRevision = state.graph.revision;
   const key = canonical([scope, ctx.namespace, actor, event.id]);
-  const payload = canonical(fact);
+  const payload = canonical([fact, ctx.capability?.request ?? null]);
   const decisionId = canonical([key, ctx.generation, ctx.policy, expectedRevision]);
   /** @param {"conflict" | "stale" | "duplicate"} outcome @param {string} [original] @returns {DomainDecision} */
   function unchanged(outcome, original = decisionId) {
@@ -120,6 +140,7 @@ export function decide(state, input, ctx) {
   switch (fact.kind) {
     case "submit":
       next.plans = [...state.plans, { task: fact.task, version: fact.version ?? "1",
+        ...(ctx.capability && { invocation: structuredClone(ctx.capability.request) }),
         requires: fact.requires ?? [], ...(fact.displayParent && { displayParent: fact.displayParent }) }];
       change = fact;
       break;
@@ -244,6 +265,12 @@ function bindRecipients(next, roster) {
 /** @param {Task} task @param {Domain} state @param {Facts} ctx */
 function canStart(task, state, ctx) {
   if (!Object.hasOwn(ctx.targets, task.target)) return false;
+  const request = state.plans.find(p => p.task === task.id)?.invocation;
+  if (request) {
+    if (request.policy !== ctx.policy || request.principal !== task.owner) return false;
+    const grants = ctx.grants?.filter(e => canonical(e.request) === canonical(request));
+    if (grants?.length !== 1 || grants[0].allowed !== true) return false;
+  }
   const roster = ctx.roster;
   if (!roster) return true;
   const owner = active(roster, task.owner);

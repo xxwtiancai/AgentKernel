@@ -193,3 +193,15 @@ test("K01 an idle target and a visible tool cannot replace an actual invocation 
   evidence.request.operation = "request";
   assert.equal(h.apply("A", submit("review"), { capability: { request, evidence } }).outcome, "applied");
 });
+
+test("K01 queue admission rechecks the current proof before allocation", () => {
+  const h = host();
+  const request = { scope: "S", build: "1", deployment: "local", entry: "edit", principal: "A",
+    generation: 1, target: "W", policy: "default", operation: "request", params: { path: "patch" } };
+  const evidence = { request: structuredClone(request), allowed: true };
+  h.apply("A", submit("T"), { capability: { request, evidence } });
+  assert.deepEqual(h.apply("@host", tick).actions, []);
+  assert.deepEqual(h.apply("@host", tick, { grants: [{ ...evidence, allowed: false }] }).actions, []);
+  assert.deepEqual(h.apply("@host", tick, { policy: "changed", grants: [evidence] }).actions, []);
+  assert.deepEqual(h.apply("@host", tick, { grants: [evidence] }).actions.map(a => a.intent.task), ["T"]);
+});
