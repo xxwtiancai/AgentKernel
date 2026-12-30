@@ -8,6 +8,7 @@ export * from "./migration.js"
 export * from "./allocation.js"
 export * from "./budget.js"
 export * from "./flows.js"
+export * from "./triggers.js"
 
 export interface Connection {
   readonly isTransaction: boolean

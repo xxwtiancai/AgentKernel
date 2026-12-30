@@ -54,6 +54,7 @@ jobs:
           cp tests/origin/t3-pressure*.mjs "$RUNNER_TEMP/app/origin/"
           cp -R tests/origin/g4 "$RUNNER_TEMP/app/origin/"
           cp -R tests/origin/g5 "$RUNNER_TEMP/app/origin/"
+          cp -R tests/origin/placement "$RUNNER_TEMP/app/origin/"
           cp tests/cost/candidate.mjs "$RUNNER_TEMP/app/cost/"
           cp examples/coordination.mjs "$RUNNER_TEMP/app/"
           cd "$RUNNER_TEMP/app"
@@ -80,6 +81,7 @@ jobs:
           out="$RUNNER_TEMP/evidence"
           node --test origin/g4/{sources,controls}.test.mjs | tee "$out/g4-controls.tap"
           node --test origin/g4/comparison.test.mjs | tee "$out/g4-origins.tap"
+          node --test origin/placement/*.test.mjs | tee "$out/placement.tap"
           for route in A B C; do
             node origin/g4/observe.mjs "$route" > "$out/g4-$route.json"
           done
