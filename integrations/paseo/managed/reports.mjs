@@ -126,10 +126,17 @@ export function openReports(db, scope) {
       if (!Number.isSafeInteger(requestId)) required(requestId);
       const messageId = raw.item.clientId;
       const row = byMessage.get(scope, messageId);
-      if (!row) return unknown;
+      const content = raw.item.content;
+      if (!row || !Array.isArray(content) || content.length !== 1 || content[0]?.type !== "text" ||
+          typeof content[0].text !== "string" ||
+          digest(Buffer.from(content[0].text)) !== row.instruction) return unknown;
       const { attempt, grant } = JSON.parse(row.binding);
-      const body = tool.arguments;
-      if (body?.attempt !== attempt || body.grant !== grant || typeof body.result !== "string" ||
+      const args = tool.arguments;
+      if (typeof args?.result !== "string") return unknown;
+      const body = Object.keys(args).length === 1
+        ? { attempt, grant, result: args.result, outcome: "succeeded" }
+        : args;
+      if (body.attempt !== attempt || body.grant !== grant ||
           !["succeeded", "failed"].includes(body.outcome) ||
           Object.keys(body).some(k => !["attempt", "grant", "result", "outcome"].includes(k))) return unknown;
       const callId = canonical([agent, instance, threadId, turnId, requestId, tool.callId]);
@@ -142,7 +149,7 @@ export function openReports(db, scope) {
       }
       accept({ ...caller, messageId }, facts);
       if (!prior) record.run(scope, callId, item, messageId, payload);
-      return { outcome: "bound", caller };
+      return { outcome: "bound", caller, report: body };
     });
   }
 

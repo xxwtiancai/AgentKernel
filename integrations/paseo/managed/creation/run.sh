@@ -41,7 +41,7 @@ cp "$here/control.mjs" ./ak-creation.mjs
 
 trial() {
   local phase=$1 side=$2
-  local name="$phase-$side"
+  local name="$phase-$side-$sample"
   mkdir -p "$work/$name/.codex"
   sudo -n /usr/bin/unshare --net /bin/bash -ec '
     /usr/sbin/ip link set lo up
@@ -51,12 +51,15 @@ trial() {
     timeout --kill-after=10s 280s node ak-creation.mjs "$phase" "$side" "$OUT/$name.json" "$work/consumer/workspace.mjs"
 }
 pair() {
-  local phase=$1
-  trial "$phase" native
-  node "$here/judge.mjs" "$phase" "$OUT/$phase-native.json"
-  sha256sum "$OUT/$phase-native.json" >> "$OUT/inputs.txt"
-  trial "$phase" managed
-  node "$here/judge.mjs" "$phase" "$OUT/$phase-native.json" "$OUT/$phase-managed.json" | tee "$OUT/$phase-verdict.json"
+  local phase=$1 sample
+  for sample in 1 2 3; do
+    trial "$phase" native
+    node "$here/judge.mjs" "$phase" "$OUT/$phase-native-$sample.json"
+    sha256sum "$OUT/$phase-native-$sample.json" >> "$OUT/inputs.txt"
+    trial "$phase" managed
+    node "$here/judge.mjs" "$phase" "$OUT/$phase-native-$sample.json" "$OUT/$phase-managed-$sample.json" \
+      | tee "$OUT/$phase-verdict-$sample.json"
+  done
 }
 
 pair stock

@@ -50,3 +50,4 @@ ts	phase	decision	why	evidence	result
 2026-12-30T17:40:04Z	G2a	重开后校验取消凭据和目标代次	已领取动作不能当作未开始撤回	https://github.com/xxwtiancai/AgentKernel/actions/runs/52804063585	e5b1388 原生、补强和接入组均按序，未改写未提交草稿
 2026-12-30T17:41:23Z	G2a	从已校验的本地开放模型端点取工具证据	实际请求和工具调用必须能在同一条记录中复核	https://github.com/xxwtiancai/AgentKernel/actions/runs/52802748289	844af10 Codex 隔离线程已建，计量端未收到请求，首项超时。无模型或工具结果
 2026-12-30T17:48:54Z	G2a	用回环拒绝测试在推理前核查请求	宿主默认 cwd 会请求隔离线程没有的环境，改用原生最小 turn/start 加入队身份证明	https://github.com/xxwtiancai/AgentKernel/actions/runs/52805351502	a143e5b 线程与提供方成立，RPC -32600，未到达 HTTP，未运行推理
+2026-12-30T17:52:20Z	G2a	保留合法消息号，删除原始输入或替换指令	原回报绑定只验证消息号与产物，未核对实际输入字节	https://github.com/xxwtiancai/AgentKernel/actions/runs/52806550807	7c68dec 缺失原始内容仍被绑定。新增逐字节核对，授权从已持久化的对应操作读取

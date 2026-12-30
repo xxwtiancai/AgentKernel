@@ -32,8 +32,9 @@ initial prompt or model turn are supplied.
    cannot satisfy this case. The client receives no task or prompt.
    This tests session creation only and provides no E4 evidence.
 
-Each case runs first with a direct native key, then with the scoped
-adapter key. A0 meets the per-key native contract if the native pass
+Each case runs three independent pairs, each with a new home per side.
+A direct native key runs first, then the scoped adapter key. A0 meets
+the per-key native contract if the native pass
 succeeds. The scoped mapping is additional integration cost. The
 [controller](control.mjs) checks receipt phase, resource claims, registry,
 creation time, directory ID, device and inode before and after restarting.
