@@ -25,14 +25,14 @@ jobs:
         with:
           node-version: '24.14.0'
           package-manager-cache: false
-      - name: Recreate the verified G3.13 SQLite package
+      - name: Recreate the verified G3.14 SQLite package
         shell: bash
         run: |
           mkdir "$RUNNER_TEMP/g1" "$RUNNER_TEMP/out" "$RUNNER_TEMP/isolated"
-          git archive b13877ae434bc969b83a55c303041f507fcacceb | tar x -C "$RUNNER_TEMP/g1"
+          git archive 49fdab3331d51c89bc33627dd9fe17b882e99c15 | tar x -C "$RUNNER_TEMP/g1"
           cd "$RUNNER_TEMP/g1"
           file=$(npm pack --ignore-scripts --silent)
-          echo "e9fa8bbb22888dcbbcb111ac31a3970d74357f988e53db38b6292e8dfeefbc0b  $file" | sha256sum -c
+          echo "2d4f86fece05a6773099de87d2dbf9a05c5ae2f1a598bd6248984e0a87b4bf3b  $file" | sha256sum -c
           echo "KERNEL_TGZ=$PWD/$file" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

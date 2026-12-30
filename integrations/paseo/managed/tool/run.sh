@@ -53,7 +53,7 @@ ln -s "$work/consumer/node_modules/agentkernel-scheduler" node_modules/agentkern
 cp "$here/../reports.mjs" managed/
 cp "$here/../receipts/bridge.mjs" managed/receipts/
 bash "$here/../review/package.sh" "$work/consumer/node_modules" "$OUT"
-tar xzf "$OUT/ak-review-0.2.0-g3.13.tar.gz" -C managed
+tar xzf "$OUT/ak-review-0.2.0-g3.14.tar.gz" -C managed
 mkdir -p managed/tests/server/review
 cp "$here/../review/recover.mjs" managed/tests/server/review/
 ln -s ../../../review/server/review/channel.mjs managed/tests/server/review/channel.mjs
