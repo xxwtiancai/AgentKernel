@@ -1,0 +1,19 @@
+(node:2265) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ A0 uses the original host and planner (1.19394ms)
+✔ The observer rejects missing, duplicated, swapped, stale, denied and unknown traces (3.386721ms)
+✔ A0 runs the callback, checks the question, and still accepts a crossed artifact (50.235ms)
+✔ A1 enforces the small-project business contract (383.483114ms)
+(node:2286) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2287) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ A1 recovers both endings after SIGKILL and admits one competing process (321.224821ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 815.851847

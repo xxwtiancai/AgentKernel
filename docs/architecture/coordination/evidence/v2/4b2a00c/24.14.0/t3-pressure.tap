@@ -1,0 +1,10 @@
+✔ TC02 the reference body matches the frozen T3 transition at lines 99 to 139 (1.202265ms)
+✔ TC02 compare account feedback with the source under the same timestamped input (5.629622ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 75.590749

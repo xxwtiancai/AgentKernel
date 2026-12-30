@@ -1,0 +1,1 @@
+{"model":"qwen3:4b-instruct-2507-q4_K_M","task":"historical grouping","results":[{"arm":"native","correct":36,"review":true,"inputTokens":635,"outputTokens":35,"managedReceipts":0},{"arm":"managed","correct":36,"review":true,"inputTokens":634,"outputTokens":49,"managedReceipts":2}]}

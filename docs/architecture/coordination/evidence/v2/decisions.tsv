@@ -103,3 +103,19 @@ ts	phase	decision	why	evidence	result
 2026-12-30T20:16:36Z	G3	增加 R10 三种恢复分支	避免把未知执行当失败或成功	https://github.com/xxwtiancai/AgentKernel/actions/runs/52829760636	9b5a0f1 三分支均通过，独立重跑同一批 100 个种子
 2026-12-30T20:16:36Z	G3	同包复测后按当期范围退出	旧宿主复测不能证明新包行为	https://github.com/xxwtiancai/AgentKernel/actions/runs/52830024574	d332a41 六路宿主均通过，逐项链接和摘要见 README
 2026-12-30T20:16:36Z	G4	开始 M08 M09 和 B1 原生基线	共享单池初验后再做多维限制和成本核对	https://github.com/xxwtiancai/AgentKernel/tree/49fdab3	冻结 G3.14 作为升级前对照，未判成本收益
+2026-12-30T20:48:09Z	G2	保留两种会话第二次审查	通过身份核验后还要收到明确审查结果	https://github.com/xxwtiancai/AgentKernel/actions/runs/52830838577	4070bdf 双组第四轮拒绝
+2026-12-30T20:48:09Z	G2	旧版限定 owner IPC，主版使用账号权限	旧版插件无法区分请求主体	https://github.com/xxwtiancai/AgentKernel/actions/runs/52832248671	df8171e 两版本四组命令回归各 36/36，四组导出均被拒绝
+2026-12-30T20:48:09Z	G2	逐一核对修改前后观察	不接受两项全部否决	https://github.com/xxwtiancai/AgentKernel/actions/runs/52833427420	538e38a 四组均否决返工
+2026-12-30T20:48:09Z	G2	展示审查者提出的测试行的可见期望和实际输出	区分输出中实际控制字符	https://github.com/xxwtiancai/AgentKernel/actions/runs/52834518702	348bf8b 区分结果但未按规定输出，仍失败
+2026-12-30T20:48:09Z	G4	原生旧版先跑全套首批反例	原生任务需阻止跨产物版本答复	https://github.com/xxwtiancai/AgentKernel/actions/runs/52832440956	baaed50 记录 A0 缺失，A1 同组通过
+2026-12-30T20:48:09Z	G4	安装 T3 压力转换与 Node 服务	分开控制限额和后台资源	https://github.com/xxwtiancai/AgentKernel/actions/runs/52832704431	4b2a00c 通过首版，另发现同毫秒与跨端口反例
+2026-12-30T20:48:09Z	G4	时限相同的成功按启动序号复核	禁止用先前成功扩大新限额	https://github.com/xxwtiancai/AgentKernel/actions/runs/52833107180	a6c97b0 增补进程树失联、回执一致性，194 与 212 项通过
+2026-12-30T20:48:09Z	G4	对比原生补逻辑与持久入口	原生职责必须计入	https://github.com/xxwtiancai/AgentKernel/actions/runs/52834052318	3afe495 首测 124 对 28，后续补缺
+2026-12-30T20:48:09Z	G4	独立资源各自累积预留	避免一只长期占用的资源饿死其他请求	https://github.com/xxwtiancai/AgentKernel/actions/runs/52834384420	94be398 双进程争位、200 次机会和 122 个存储用例通过
+2026-12-30T20:48:09Z	G4	以同一输入比较三种选择和跨池来源	避免按抽取面不同的速度直接选型	https://github.com/xxwtiancai/AgentKernel/actions/runs/52834908624	fe32bb0 三组各九例，路线 C 最慢
+2026-12-30T20:48:09Z	G4	逐项比较外部作用而不只计数	等量错配须被识别	https://github.com/xxwtiancai/AgentKernel/actions/runs/52835297064	4e34f62 首批同能场景逐项一致，待补订阅与撤权
+2026-12-30T20:48:09Z	G4	硬额度与预留共用数据库事务	实测未知时不得扣减多次或自动释放	https://github.com/xxwtiancai/AgentKernel/actions/runs/52836237489	53a482e 预算 IPC 准备信号判分器失败，138/139
+2026-12-30T20:48:09Z	G4	准确识别真实 IPC 数据与句柄	两个进程都要先观察剩余额度	https://github.com/xxwtiancai/AgentKernel/actions/runs/52836490545	af9151e 同包修正后 139/139 存储检查通过
+2026-12-30T20:48:09Z	G4	实测补足相互订阅和撤权的原生程序	不可用缺能力旧程序做分母	https://github.com/xxwtiancai/AgentKernel/actions/runs/52836490534	af9151e 六对实测应用侧 163 与 28，候选较慢且内存较大
+2026-12-30T20:48:41Z	G2	审查时要求对修改前后分别输出布尔裁决	字符串布尔值的旧轮保留失败，另行完整配对	https://github.com/xxwtiancai/AgentKernel/actions/runs/52836056777	44554f9 旧版和新版各对照两组，真实初稿均失败，四次返工后全部九项通过
+2026-12-30T20:48:41Z	G2	先跑真实并发控制组	收取和实际执行的时间需独立观测	https://github.com/xxwtiancai/AgentKernel/actions/runs/52836384207	5a903a6 首次接入三轮历史和原生、接入两套结算

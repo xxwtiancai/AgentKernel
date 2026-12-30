@@ -1,0 +1,22 @@
+✔ C02 detects the original bug and preserves simple output (29.228859ms)
+✔ A candidate that ignores the last column fails literal byte checks (29.299942ms)
+✔ Reject raw calls, arbitrary regular expressions, extra statements and changed fixtures (2.149306ms)
+✔ A newline case must supply two lines of data and identify the missing quoting (3.089411ms)
+✔ A regex matching literal backslashes instead of line breaks cannot be installed (50.357948ms)
+✔ Decimal character tests can express line endings without evaluating a supplied expression (183.115905ms)
+✔ A pair of decimal quote constants is valid but computed replacements stay outside the grammar (25.023612ms)
+✔ The reviewer must choose an actual CSV line separator and two nonempty lines (186.987317ms)
+✔ Counterexample fails on old and reviewed versions, then passes with the actual repair (521.002196ms)
+✔ A correct initial change uses the predeclared negative candidate for the return cycle (343.403331ms)
+✔ A passed review cannot cover a missing CR or an edited test (271.9753ms)
+✔ Replay four independently recorded turns per arm and check the actual worktree bytes (1230.066648ms)
+✔ Reject quota, provenance, envelope, phase, task and binding corruptions before scoring (644.240271ms)
+✔ A passing grade cannot replace a missing change or a different stored proposal (624.000237ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2553.416061

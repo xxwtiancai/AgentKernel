@@ -1,0 +1,27 @@
+✔ only the authenticated owner on its local credential socket is eligible (1.247896ms)
+✔ a queued message must still have its original live owner at admission (0.448863ms)
+✔ ambiguous or changed deliveries cannot inherit the sender of the first message (0.382248ms)
+✔ Paseo 0.22.4 rejects unsafe Claude arguments before forwarding input (1.639894ms)
+✔ Paseo 0.22.4 binds two distinct review turns on one foreground process to the shared receipt judge (1.183124ms)
+✔ Paseo 0.22.4 rejects second launch before recording success (0.348442ms)
+✔ Paseo 0.22.4 rejects overlapping question before recording success (1.606085ms)
+✔ Paseo 0.22.4 rejects different child before recording success (0.239916ms)
+✔ Paseo 0.22.4 rejects different foreground turn before recording success (0.277822ms)
+✔ Paseo 0.22.4 rejects different session before recording success (0.209425ms)
+✔ Paseo 0.22.4 rejects foreign prompt before recording success (0.204541ms)
+✔ Paseo 0.22.4 rejects substituted text before recording success (0.260578ms)
+✔ Paseo 0.22.4 rejects ordinary user message before recording success (0.260043ms)
+✔ Paseo 0.22.4 rejects no replay before recording success (0.154853ms)
+✔ Paseo 0.22.4 rejects unexpected extra init before recording success (0.104193ms)
+✔ Paseo 0.22.4 rejects tool activity before recording success (0.117506ms)
+✔ Paseo 0.22.4 rejects duplicate replay before recording success (0.127457ms)
+✔ Paseo 0.22.4 rejects unrelated assistant before recording success (0.136076ms)
+✔ Paseo 0.22.4 rejects result mismatch before recording success (0.177131ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 57.0331

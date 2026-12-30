@@ -1,0 +1,20 @@
+TAP version 13
+# Subtest: TC02 the reference body matches the frozen T3 transition at lines 99 to 139
+ok 1 - TC02 the reference body matches the frozen T3 transition at lines 99 to 139
+  ---
+  duration_ms: 1.566548
+  ...
+# Subtest: TC02 compare account feedback with the source under the same timestamped input
+ok 2 - TC02 compare account feedback with the source under the same timestamped input
+  ---
+  duration_ms: 5.438406
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 76.530325
