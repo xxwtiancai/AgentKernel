@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin/server";
 import { z } from "zod";
-import { openStore } from "agentkernel-scheduler/sqlite";
+import { openStore, transaction } from "agentkernel-scheduler/sqlite";
 import type { DomainEvent, Facts } from "agentkernel-scheduler/v2";
 import { installation } from "./server/installation";
 
@@ -40,6 +41,8 @@ function verify(ctx: PluginHandlerContext) {
 
 export default function contribute(server: PluginServerContext) {
   const path = join(server.dataDir, "delegations.sqlite");
+  const db = new DatabaseSync(path);
+  db.exec("PRAGMA busy_timeout=5000; PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL");
   const inFlight = new Set<string>();
 
   async function operate(input: z.infer<typeof control.input>, ctx: PluginHandlerContext) {
@@ -56,7 +59,7 @@ export default function contribute(server: PluginServerContext) {
       targets: { [target]: { state: "idle", instance: installation,
         caps: { routes: [], cancel: false, lookup: false, dedup: false } } },
     });
-    const store = openStore(path, task);
+    const store = openStore(db, task);
     const read = () => store.read().graph.tasks[0];
     const apply = (id: string, actor: string, fact: DomainEvent["fact"]) =>
       store.apply({ schema: 2, scope: task, id, actor, fact }, facts(actor));
@@ -101,8 +104,12 @@ export default function contribute(server: PluginServerContext) {
       } finally {
         inFlight.delete(task);
       }
-      apply("settle", target, { kind: "report", attempt, grant, outcome: "succeeded", result: "paused" });
-      apply("release", host, { kind: "release", grant });
+      transaction(db, () => {
+        const done = apply("settle", target, { kind: "report", attempt, grant, outcome: "succeeded", result: "paused" });
+        if (done.outcome !== "applied" || apply("release", host, { kind: "release", grant }).outcome !== "applied") {
+          throw new Error("Stale pause confirmation");
+        }
+      });
       return snapshot("executed");
     } finally {
       store.close();
@@ -116,5 +123,5 @@ export default function contribute(server: PluginServerContext) {
       await new Promise<void>(resolve => ctx.signal.addEventListener("abort", () => resolve(), { once: true }));
     }
   });
-  return () => {};
+  return () => db.close();
 }
