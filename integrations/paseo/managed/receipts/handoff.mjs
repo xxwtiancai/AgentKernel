@@ -5,7 +5,6 @@ import { nativeId } from "./bridge.mjs";
 
 export async function handoff({ name, open, facts, mode, prior, dir }) {
   const managed = mode === "managed";
-  const kernel = managed && await import("agentkernel-scheduler/v2");
   const reports = managed && await import("./reports.mjs");
   const tickets = prior ?? ["red", "blue"].map(task => ({
     task, messageId: task, body: "review " + task, owner: "editor", epoch: 0,
@@ -101,14 +100,13 @@ export async function handoff({ name, open, facts, mode, prior, dir }) {
       const payload = { attempt, grant, outcome: "succeeded", result: item.digest };
       const worker = auth(item.recipientId);
       const snapshot = f.work.read();
-      const preview = kernel.decide(snapshot, {
-        schema: 2, scope: name, actor: worker.principal,
-        id: kernel.canonical(["report", messageId, item.callId]), fact: { kind: "report", ...payload },
-      }, worker);
+      db.exec("PRAGMA query_only=ON");
+      const preview = callbacks.preview(caller(item), payload, worker);
+      db.exec("PRAGMA query_only=OFF");
       assert.deepEqual(f.work.read(), snapshot);
       const settle = () => callbacks.report(caller(item), payload, worker);
       const decision = settle();
-      assert.deepEqual(decision, preview);
+      assert.deepEqual(preview, { outcome: decision.outcome, expectedRevision: decision.expectedRevision });
       state.reports.push(decision.outcome);
       assert.equal(settle().outcome, decision.outcome === "applied" ? "duplicate" : "stale");
       if (decision.outcome === "stale") continue;
