@@ -154,3 +154,46 @@ test("P59 a dropped observer receipt preserves the input for reconciliation", t 
   assert.equal(text(join(inbox, "order.json")), JSON.stringify(item) + "\n");
   assert.deepEqual(scan(assert.fail), counts(0, 1));
 });
+
+test("P59 a fractional version cannot round to an accepted retry or a new delivery", t => {
+  const { send, scan, online, inbox, quarantine } = setup(t);
+  online();
+  send(wire());
+  assert.deepEqual(scan(), counts(1));
+  const existing = lstatSync(join(inbox, "order.json")).ino;
+  const malformed = wire().replace('"version":1', '"version":1.0000000000000001');
+  const fresh = malformed.replace('"order"', '"new"');
+  send(malformed, "01.json");
+  send(fresh, "02.json");
+  send(wire({ ...item, id: "next", body: 'literal "version":1.0000000000000001' }), "03.json");
+  const arrived = [];
+  assert.deepEqual(scan(message => arrived.push(message.id)), counts(1, 0, 2));
+  assert.deepEqual(arrived, ["next"]);
+  assert.equal(lstatSync(join(inbox, "order.json")).ino, existing);
+  assert.equal(text(join(quarantine, "01.json")), malformed);
+  assert.equal(text(join(quarantine, "02.json")), fresh);
+  assert.deepEqual(readdirSync(inbox).sort(), ["next.json", "order.json"]);
+});
+
+test("P59 malformed Linux filenames cannot consume a valid lookalike or block later mail", t => {
+  const { send, scan, online, inbox, queue, quarantine } = setup(t);
+  online();
+  const name = Buffer.concat([Buffer.from("00-"), Buffer.from([0xff]), Buffer.from(".json")]);
+  const path = dir => Buffer.concat([Buffer.from(dir + "/"), name]);
+  const bytes = Buffer.from(wire({ ...item, id: "unsafe" }));
+  writeFileSync(path(queue), bytes, { mode: 0o600 });
+  send(wire({ ...item, id: "valid" }), "00-\ufffd.json");
+  send(wire({ ...item, id: "later" }), "01.json");
+  send("untouched", "other.txt");
+  mkdirSync(join(queue, "00-folder.json"), { mode: 0o700 });
+  const arrived = [];
+  assert.deepEqual(scan(message => arrived.push(message.id)), counts(2, 0, 1));
+  assert.deepEqual(arrived, ["valid", "later"]);
+  assert.deepEqual(readFileSync(path(quarantine)), bytes);
+  assert.deepEqual(readdirSync(quarantine, { encoding: "buffer" }), [name]);
+  assert.deepEqual(readdirSync(inbox).sort(), ["later.json", "valid.json"]);
+  assert.deepEqual(readdirSync(queue).sort(), ["00-folder.json", "other.txt"]);
+  assert.equal(text(join(queue, "other.txt")), "untouched");
+  assert.deepEqual(readdirSync(join(queue, "00-folder.json")), []);
+  assert.deepEqual(scan(assert.fail), counts());
+});

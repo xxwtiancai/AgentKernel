@@ -1,4 +1,5 @@
 /** @import { MaildirMessage, MaildirScan } from "../agentkernel/maildir.js" */
+import { Buffer, isUtf8 } from "node:buffer";
 import { constants, linkSync, lstatSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { getuid } from "node:process";
@@ -6,6 +7,7 @@ import { id } from "../core/graph.js";
 import { canonical } from "../core/wire.js";
 
 const limit = 1024 * 1024;
+const suffix = Buffer.from(".json");
 const staging = constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | constants.O_NOFOLLOW | constants.O_SYNC;
 const reading = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 
@@ -36,28 +38,30 @@ function parse(bytes, from, to) {
     const fields = (legacy ? 4 : 5) + Number(replyTo !== undefined);
     const shape = text.replace(/"(?:[^"\\]|\\.)*"/gu, "");
     if (Object.keys(row).length !== fields || shape.split(":").length !== fields + 1) return;
+    // The sole non-string field is the version. JSON.parse can round a different token to 1.
+    if (!legacy && shape.replace(/[{}:,\s]/gu, "") !== "1") return;
     return Object.freeze({ id: row.id, from, to, body, ...(replyTo !== undefined && { replyTo }) });
   } catch {
     return;
   }
 }
 
-/** @param {string} path @param {"file" | "directory" | "root"} kind */
+/** @param {string | Uint8Array} path @param {"file" | "directory" | "root"} kind */
 function inspect(path, kind = "file") {
   const stat = lstatSync(path, { bigint: true, throwIfNoEntry: false });
   if (!stat) return;
   if ((kind === "file" ? !stat.isFile() : !stat.isDirectory()) ||
       Number(stat.uid) !== getuid() || (Number(stat.mode) & (kind === "root" ? 0o077 : 0o022)) ||
-      realpathSync(path) !== path) fail("unsafe");
+      (typeof path === "string" && realpathSync(path) !== path)) fail("unsafe");
   return { key: [stat.dev, stat.ino, stat.birthtimeNs].join("-"), size: Number(stat.size), links: stat.nlink };
 }
 
-/** @param {string} path */
+/** @param {string | Uint8Array} path */
 function read(path) {
   return readFileSync(path, { flag: reading });
 }
 
-/** @param {string} source @param {string} destination */
+/** @param {string | Uint8Array} source @param {string | Uint8Array} destination */
 function link(source, destination) {
   try {
     linkSync(source, destination);
@@ -125,13 +129,18 @@ export function scanMaildir(root, from, to, onAppend) {
   }
 
   const counts = { appended: 0, duplicate: 0, quarantined: 0, pending: 0 };
-  for (const name of readdirSync(queue).sort()) {
-    if (!name.endsWith(".json")) continue;
+  // Each raw leaf comes from this verified directory. Decoding it could alias another file.
+  const queuePrefix = Buffer.from(queue + "/");
+  const damagedPrefix = Buffer.from(damaged + "/");
+  const entries = readdirSync(queue, { encoding: "buffer", withFileTypes: true });
+  for (const entry of entries.sort((a, b) => Buffer.compare(a.name, b.name))) {
+    const { name } = entry;
+    if (entry.isDirectory() || Buffer.compare(name.subarray(-suffix.length), suffix) !== 0) continue;
     verify();
-    const file = join(queue, name);
+    const file = Buffer.concat([queuePrefix, name]);
     const source = inspect(file);
     if (!source) fail("stale");
-    const destinations = [join(damaged, name), join(damaged, source.key + ".rejected")];
+    const destinations = [Buffer.concat([damagedPrefix, name]), join(damaged, source.key + ".rejected")];
     if (source.links === 2n && destinations.some(dest => inspect(dest)?.key === source.key)) {
       // A previous quarantine committed its link before losing the queue acknowledgement.
       unlinkSync(file);
@@ -139,7 +148,7 @@ export function scanMaildir(root, from, to, onAppend) {
       continue;
     }
     if (source.links !== 1n) fail("unsafe");
-    const bytes = source.size <= limit ? read(file) : undefined;
+    const bytes = isUtf8(name) && source.size <= limit ? read(file) : undefined;
     const message = bytes && parse(bytes, from, to);
     const result = !message ? "quarantined" : bindings[3] ? deliver(queue, inbox, message) : "pending";
     counts[result]++;
