@@ -1,23 +1,6 @@
-import { planCompletion } from "agentkernel-scheduler/v2";
-
-const contexts = new WeakMap();
-const off = Object.freeze({ mode: "native", generation: 0 });
-const authority = (runtime, thread) => contexts.get(runtime)?.get(thread) ?? off;
-
-export function switchCohort(runtime, thread, expected, mode, observe) {
-  if (!runtime || typeof runtime !== "object" || typeof thread !== "string" || !thread.trim() ||
-      !["native", "shadow", "kernel"].includes(mode) ||
-      (observe !== undefined && typeof observe !== "function")) throw new TypeError("Invalid cohort control");
-  const prior = authority(runtime, thread);
-  if (expected !== prior.generation || !Number.isSafeInteger(expected + 1)) {
-    throw Object.assign(new Error("Stale cohort control"), { code: "stale" });
-  }
-  const state = contexts.get(runtime) ?? new Map();
-  const generation = expected + 1;
-  state.set(thread, Object.freeze({ mode, generation, observe }));
-  contexts.set(runtime, state);
-  return generation;
-}
+import { planCompletion, decidePart } from "agentkernel-scheduler/v2";
+import { authority, checkClaim } from "./owner.mjs";
+export { switchCohort, currentClaim, checkClaim, schema } from "./owner.mjs";
 
 export function capture(input, isLive) {
   const { parentProjection: projection, task, updatedTask, parentRun: parent, pending, applied } = input;
@@ -69,8 +52,8 @@ function matches(input, choice, result) {
 
 export function selectCohort(runtime, input, isLive) {
   const thread = input.parentProjection.thread.id;
-  const owner = authority(runtime, thread);
-  const { mode, generation, observe } = owner;
+  const { proof, observe } = authority(runtime, thread, "delivery");
+  const { mode, generation } = proof;
   if (mode === "native") return;
   let facts, choice;
   try {
@@ -79,12 +62,13 @@ export function selectCohort(runtime, input, isLive) {
   } catch (error) {
     if (mode === "kernel") throw error;
   }
-  if (authority(runtime, thread) !== owner || (mode === "kernel" && choice.kind === "unknown")) {
+  if (mode === "kernel" && choice.kind === "unknown") {
     throw Object.assign(new Error("Incomplete or superseded completion batch"), { code: "incomplete" });
   }
   return {
     decision: mode === "kernel" ? choice : undefined,
     observe(result) {
+      if (mode === "kernel") checkClaim(runtime, proof);
       if (observe) {
         try {
           observe(Object.freeze({ mode, generation, facts, choice, agrees: matches(input, choice, result) }));
@@ -94,4 +78,45 @@ export function selectCohort(runtime, input, isLive) {
       }
     },
   };
+}
+
+function decideRole(runtime, thread, role, original, selected) {
+  const { proof, observe } = authority(runtime, thread, role);
+  const { mode, generation } = proof;
+  const actual = mode === "kernel" ? selected() : original();
+  if (mode === "shadow" || (observe && mode === "kernel")) {
+    try {
+      const advice = mode === "shadow" ? selected() : actual;
+      observe?.(Object.freeze({ mode, generation, role, allowed: advice, agrees: advice === actual }));
+    } catch {
+      // A failure to collect the optional comparison cannot alter the native choice.
+    }
+  }
+  return { proof, allowed: actual };
+}
+
+export function admission(runtime, command, parent, node) {
+  const { generation } = authority(runtime, command.parentThreadId, "dispatch").proof;
+  const request = (thread, run) => ({
+    scope: thread, generation, entry: "delegate", principal: run, target: command.parentNodeId,
+    operation: "request", policy: "parent-node", build: "d162d2b4", deployment: "local",
+    params: { provider: command.modelSelection.instanceId },
+  });
+  return decideRole(runtime, command.parentThreadId, "dispatch",
+    () => !!node && node.runId === parent.id && parent.rootNodeId !== null,
+    () => decidePart({ kind: "capability", request: request(command.parentThreadId, command.parentRunId),
+      evidence: node?.runId ? { request: request(parent.threadId, node.runId),
+        allowed: parent.rootNodeId !== null && node.id === command.parentNodeId } : undefined,
+    }).kind === "allowed");
+}
+
+export function question(runtime, task, request, live, response) {
+  const waiting = task.completionWake === "settled_only" && response === "live";
+  return decideRole(runtime, task.threadId, "delivery", () => !(waiting && live),
+    () => decidePart({ kind: "delivery",
+      message: { kind: "question", id: request.id, task: task.id, attempt: task.runId, to: task.threadId,
+        from: task.childThreadId, body: request.id, delivery: request.status },
+      target: { state: waiting && live ? "held" : "busy",
+        caps: { routes: ["queue"], lookup: true, dedup: true, cancel: false } },
+    }).kind === "deliver");
 }

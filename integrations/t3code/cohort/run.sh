@@ -7,6 +7,9 @@ base="$cohort_dir/../preflight"
 (
   cd "$HOST_SRC"
   sha256sum -c <<'DIGESTS'
+0ba3115544d41fffc4d61cbc07d2445d6b54a3dea6ba51fbbccb8c0e63db6cc1  apps/server/src/orchestration-v2/EventSink.ts
+ce2aa1abe39d39017f595b2dc475271636a2bd5fb647b10db5a6bde89d50963a  apps/server/src/orchestration-v2/DelegatedTaskQuestionReactor.ts
+f083bce22f1e371ace671dba78f5150dd956d640fe789beb589bedd98b16ed54  apps/server/src/persistence/Sqlite.ts
 935d8f2af0c703f9c39517ee57cc4930b19d02d533be930b63f0e82f93614b43  LICENSE
 9192dcd4e6d78c07cc35d80806cabea9789237dd385d1b58015c4637f2c43dd3  apps/server/src/orchestration-v2/runtimeLayer.ts
 85cf85f064d8613dbff5d8f742ebdc44e096af7c50c9aa540b0680d57657797b  apps/server/testkit/ProviderReplayHarness.ts
@@ -15,7 +18,7 @@ c02dfd20241ca2352e5ad0eaef1d43d81bb999de1974d45dbf4237276341cd5f  apps/server/sr
 3155b232af1fec2e232e24f268d8a4970483da31833a716c16336ed3ff50f78d  apps/server/src/orchestration-v2/NotificationMailbox.ts
 998dca9a68f27b22dddcfd2c9e66302047abbd6664bb63615af42d2832dfe9e8  packages/provider-core/src/server/ProviderContinuationRequests.ts
 DIGESTS
-  sha256sum "$cohort_dir"/*.{mjs,mts,inc,sh} "$base"/{run.sh,instrument.mjs,observer.mjs} \
+  sha256sum "$cohort_dir"/*.{mjs,mts,ts,inc,sh} "$base"/{run.sh,instrument.mjs,observer.mjs} \
     "$base"/continuation/{instrument.mjs,judge.mjs} "$KERNEL_TGZ"
 ) | tee "$OUT/cohort-inputs.txt"
 node "$cohort_dir/judge.mjs" | tee "$OUT/cohort-controls.json"

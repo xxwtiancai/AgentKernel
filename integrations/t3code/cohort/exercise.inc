@@ -1,6 +1,12 @@
 const requests = yield* ProviderContinuationRequests;
-    const mode = process.env.AK_TRACE.split("/").at(-1).slice("t3-cohort-".length, -5);
+    const mode = process.env.AK_TRACE.split("/").at(-1).slice("t3-cohort-".length, -5).replace(/^paused-[123]$/, "paused");
     const observed = [];
+    const file = process.env.HOME + "/cohort.db";
+    const db = new NodeSqlite.DatabaseSync(file);
+    db.exec("PRAGMA busy_timeout=2000");
+    install(db);
+    attachController(requests, db, parentThreadId);
+    yield* Effect.addFinalizer(() => Effect.sync(() => db.close()));
     const trace = { mode, observed, planner: [], effects: [], staged: [], allocations: 0, offers: 0, receives: 0 };
     const snapshot = sql`SELECT total_changes() AS changes,
       (SELECT count(*) FROM orchestration_v2_projection_messages) AS messages,
@@ -55,6 +61,74 @@ const requests = yield* ProviderContinuationRequests;
     }
     globalThis.__akCohort = trace;
     trace.sibling = tasks[1];
+    if (["race", "paused", "drain"].includes(mode)) {
+      const claim = currentClaim(requests, parentThreadId, "delivery");
+      assert.equal(claim.generation, 1);
+      const ticket = process.env.HOME + "/writer.json";
+      trace.cut = point => {
+        if (trace.hit || point !== mode) return;
+        assert.equal(trace.allocations, 1);
+        trace.hit = point;
+        if (point === "paused") {
+          saveObservation(ticket, JSON.stringify(claim), { flag: "wx", flush: true, mode: 0o600 });
+          const control = fileURLToPath(new URL("./ak-consumer/revoke.mjs", import.meta.url));
+          assert.ok(existsSync(control));
+          const monitor = spawn(process.execPath, [control, file, String(process.pid), ticket], { stdio: "inherit" });
+          assert.ok(monitor.pid && monitor.pid !== process.pid);
+          process.kill(process.pid, "SIGSTOP");
+          const receipt = JSON.parse(readFileSync(ticket + ".receipt", "utf8"));
+          assert.equal(receipt.writer, process.pid);
+          assert.equal(receipt.controller, monitor.pid);
+          assert.equal(receipt.current.generation, 2);
+          assert.equal(receipt.state, "T");
+          trace.stop = { writer: receipt.writer, controller: receipt.controller, state: receipt.state,
+            before: claim.generation, after: receipt.current.generation };
+        } else {
+          const version = switchCohort(requests, parentThreadId, claim.generation, "native");
+          assert.equal(version, 2);
+        }
+      };
+      if (mode !== "drain") {
+        const outcome = yield* Effect.exit(finish(0));
+        assert.equal(outcome._tag, "Failure");
+        assert.equal(trace.hit, mode);
+        const abandoned = yield* read;
+        trace.rolledBack = !owner(abandoned).delegatedCompletion?.delivery && deliveries(abandoned).length === 0 &&
+          tasks.every((_, i) => state(abandoned, i).result === null) && !trace.offers && !trace.receives;
+        assert.ok(trace.rolledBack);
+        if (mode === "paused") {
+          const receipt = JSON.parse(readFileSync(ticket + ".receipt", "utf8"));
+          attachController(requests, db, parentThreadId, "delivery", receipt.current);
+        }
+        trace.sibling = tasks[1];
+      }
+      yield* finish(0);
+      yield* settle;
+      assert.equal(trace.hit, mode);
+      const current = yield* read;
+      const currentMessage = owner(current).delegatedCompletion.delivery;
+      assert.deepEqual(currentMessage.taskIds, tasks.slice(0, 2));
+      assert.equal(deliveries(current)[0].id, currentMessage.messageId);
+      const negative = yield* Effect.exit(eventSink.commitRejectedCommand({
+        commandId: CommandId.make("finish-0"), threadId: parentThreadId,
+        commandType: "delegated_task.remote.complete", rejectedAt: yield* DateTime.now,
+        error: "Late old-owner rejection", claims: [claim],
+      }));
+      assert.equal(negative._tag, "Failure");
+      yield* finish(0);
+      yield* settle;
+      const final = yield* read;
+      assert.deepEqual(owner(final).delegatedCompletion.delivery, currentMessage);
+      assert.equal(deliveries(final).length, 1);
+      assert.equal(deliveries(final)[0].id, currentMessage.messageId);
+      assert.throws(() => switchCohort(requests, parentThreadId, claim.generation, "kernel"), { code: "stale" });
+      trace.lateRejected = true;
+      trace.active = currentClaim(requests, parentThreadId, "delivery").generation;
+      trace.after = (yield* snapshot)[0];
+      delete globalThis.__akCohort;
+      report();
+      return;
+    }
     if (mode === "incomplete") {
       const outcome = yield* Effect.exit(finish(0));
       assert.equal(outcome._tag, "Failure");

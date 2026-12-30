@@ -47,6 +47,63 @@ function refusal(row) {
   for (const key of ["messages", "runs", "outbox", "attempts"]) assert.equal(row.after[key], row.before[key]);
 }
 
+function changed(row, phase) {
+  assert.equal(row.hit, phase);
+  assert.equal(row.mode, phase);
+  assert.equal(row.active, 2);
+  assert.equal(row.lateRejected, true);
+  assert.equal(row.offers, 1);
+  assert.equal(row.receives, 1);
+  assert.equal(row.allocations, phase === "drain" ? 1 : 2);
+  assert.equal(row.denials, phase === "paused" ? 2 : 1);
+  assert.deepEqual(row.effects, ["queue_after_active"]);
+  assert.equal(row.after.runs, row.before.runs + 1);
+  assert.equal(row.after.messages, row.before.messages + 1);
+  assert.equal(row.after.attempts, row.before.attempts);
+  if (phase !== "drain") {
+    assert.equal(row.rolledBack, true);
+    assert.deepEqual(row.planner.slice(-2), ["native", "native"]);
+    assert.deepEqual(row.planner.slice(0, -2), phase === "paused" ? ["kernel", "kernel"] : ["kernel"]);
+  } else assert.deepEqual(row.planner, ["kernel", "kernel"]);
+  if (phase === "paused") {
+    assert.ok(row.stop.writer > 1 && row.stop.controller > 1);
+    assert.notEqual(row.stop.writer, row.stop.controller);
+    assert.deepEqual([row.stop.state, row.stop.before, row.stop.after], ["T", 1, 2]);
+  }
+}
+
+function dual(row, mode) {
+  assert.equal(row.mode, mode);
+  assert.equal(row.pending, true);
+  const roles = ["delivery", "dispatch"];
+  const selected = roles.filter(role => mode === "both" || mode === "withdraw" || mode === "shadow" || mode === role);
+  assert.deepEqual(row.decisions, selected.map(role => ({
+    role, generation: 1, mode: mode === "shadow" ? "shadow" : "kernel", allowed: true, agrees: true,
+  })));
+  assert.equal(row.after.attempts, row.before.attempts);
+  if (mode === "withdraw") {
+    assert.deepEqual(row.entry, []);
+    assert.equal(row.questions, 0);
+    assert.equal(row.children, 0);
+    for (const key of ["runs", "messages", "outbox"]) assert.equal(row.after[key], row.before[key]);
+    return;
+  }
+  assert.equal(row.entry.length, 1);
+  const [{ roles: guarded, events, effects }] = row.entry;
+  assert.deepEqual(guarded, mode === "native" ? [] : roles);
+  assert.ok(events.includes("thread.created") && events.includes("subagent.updated"));
+  assert.equal(events.filter(type => type === "run.created").length, 2);
+  assert.equal(row.after.runs, row.before.runs + 2);
+  assert.equal(row.after.messages, row.before.messages + 2);
+  assert.equal(row.children, 1);
+  assert.equal(row.questions, 1);
+  assert.equal(row.bound, true);
+  assert.equal(row.queued, "queued");
+  assert.ok(typeof row.childStatus === "string" && row.childStatus !== "queued");
+  assert.ok(effects > 0);
+  return { events, effects, before: row.before, after: row.after, child: row.childStatus };
+}
+
 const folder = process.argv[2];
 if (!folder) {
   const staged = [[], ["run.updated", "subagent.updated"], [], [], []];
@@ -83,12 +140,40 @@ if (!folder) {
     offers: 0, receives: 0, before: good.before, after: good.before };
   refusal(reject);
   assert.throws(() => refusal({ ...reject, after: good.after }), assert.AssertionError);
-  console.log(JSON.stringify({ accepted: 2, rejected: faults.length + 1 }));
+  const paused = { hit: "paused", mode: "paused", active: 2, lateRejected: true, offers: 1, receives: 1,
+    allocations: 2, denials: 2, effects: good.effects, after: good.after, before: good.before,
+    rolledBack: true, planner: ["kernel", "kernel", "native", "native"],
+    stop: { writer: 3, controller: 4, state: "T", before: 1, after: 2 } };
+  changed(paused, "paused");
+  for (const patch of [{ denials: 1 }, { rolledBack: false }, { lateRejected: false }, { active: 1 },
+    { stop: { ...paused.stop, state: "S" } }, { stop: { ...paused.stop, controller: 3 } }]) {
+    assert.throws(() => changed({ ...paused, ...patch }, "paused"), assert.AssertionError);
+  }
+  const dualSample = { mode: "delivery", pending: true, decisions: [
+    { role: "delivery", generation: 1, mode: "kernel", allowed: true, agrees: true },
+  ], entry: [{ roles: ["delivery", "dispatch"], effects: 1,
+    events: ["thread.created", "subagent.updated", "run.created", "run.created"] }],
+  children: 1, questions: 1, bound: true, queued: "queued", childStatus: "starting",
+  before: good.before, after: { ...good.after, messages: 3, runs: 3 } };
+  dual(dualSample, "delivery");
+  for (const patch of [{ decisions: [] }, { entry: [...dualSample.entry, ...dualSample.entry] },
+    { entry: [{ ...dualSample.entry[0], roles: ["delivery"] }] }, { children: 2 }, { questions: 0 }]) {
+    assert.throws(() => dual({ ...dualSample, ...patch }, "delivery"), assert.AssertionError);
+  }
+  console.log(JSON.stringify({ accepted: 4, rejected: faults.length + 12 }));
 } else {
   const read = mode => JSON.parse(readFileSync(join(folder, "t3-cohort-" + mode + ".json"), "utf8"));
   const original = check(read("native"), "native");
   for (const mode of modes.slice(1)) assert.deepEqual(check(read(mode), mode), original);
   refusal(read("incomplete"));
+  for (const phase of ["race", "drain"]) changed(read(phase), phase);
+  const pauses = [1, 2, 3].map(i => read("paused-" + i));
+  for (const trial of pauses) changed(trial, "paused");
+  const pair = mode => dual(JSON.parse(readFileSync(join(folder, "t3-dual-" + mode + ".json"), "utf8")), mode);
+  const host = pair("native");
+  for (const lane of ["shadow", "delivery", "dispatch", "both"]) assert.deepEqual(pair(lane), host);
+  pair("withdraw");
   console.log(JSON.stringify({ path: "TC07", modes, kinds, uncommitted: original.staged[1],
+    interrupted: pauses.map(row => row.stop), simultaneous: host,
     incomplete: "refused", receiver: original.effects }));
 }

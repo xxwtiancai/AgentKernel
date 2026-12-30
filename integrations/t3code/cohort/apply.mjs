@@ -16,7 +16,21 @@ const replace = (start, end, value) => {
   for (let i = start; i < end; i++) patched[i] = null;
 };
 
-prefix(1, 'import { selectCohort, type Choice } from "./ak-consumer/adapter.mjs";');
+prefix(1, `import { selectCohort, admission, checkClaim, currentClaim, type Choice, type Stamp } from "./ak-consumer/adapter.mjs";
+import { CurrentQuestion } from "./CohortContext.ts";`);
+prefix(2200, `  const claimed = Context.Reference<Stamp[] | undefined>("ak/t3/cohort-claim", { defaultValue: () => undefined });`);
+replace(2651, 2651, '      options: { readonly updateDelegatedCompletionOnly?: boolean; readonly claims?: readonly Stamp[] } = {},');
+replace(19339, 19339, '      yield* writeSystemEvents(completionEvents, [], { updateDelegatedCompletionOnly: true, claims: [completionPlan.stamp] });');
+prefix(20773, `    const activeQuestion = yield* CurrentQuestion;
+    const claims: Stamp[] = activeQuestion && activeQuestion.command === command.commandId
+      ? [activeQuestion.stamp] : [];`);
+prefix(20774, "      Effect.provideService(claimed, claims),");
+prefix(20842, "              claims,");
+prefix(20931, "        claims,");
+replace(12440, 12444, `      const admissionPlan = admission(continuationRequests, command, parentRun, parentNode);
+      (yield* claimed)?.push(admissionPlan.proof);
+      if (!admissionPlan.allowed || !parentNode || parentRun.rootNodeId === null) {`);
+
 for (const line of [4931, 13667]) {
   prefix(line, '        pending: (yield* Ref.get(events)).map(event => event.id), applied: [],');
 }
@@ -56,12 +70,55 @@ replace(18819, 18819, '    const generation = decision?.kind === "reserve" ? dec
 prefix(18855, `
 ${original(18675, 18676)}
   )(function* (input: CompletionInput) {
+    const stamp = currentClaim(continuationRequests, input.parentProjection.thread.id, "delivery");
+    (yield* claimed)?.push(stamp);
     const gate = selectCohort(continuationRequests, input, isLiveRun);
     const result = yield* projectCompletion(input, gate?.decision);
     gate?.observe(result);
-    return result;
+    if (stamp.mode !== "shadow") checkClaim(continuationRequests, stamp);
+    return { ...result, stamp };
   });`);
-for (const name of ["adapter.mjs", "adapter.d.mts"]) {
+for (const name of ["adapter.mjs", "adapter.d.mts", "owner.mjs", "owner.d.mts"]) {
   copyFileSync(new URL(name, import.meta.url), "ak-consumer/" + name, constants.COPYFILE_EXCL);
 }
 writeFileSync(file, patched.filter(line => line !== null).join("\n"));
+
+const sink = "EventSink.ts";
+const events = readFileSync(sink, "utf8");
+assert.equal(createHash("sha256").update(events).digest("hex"),
+  "0ba3115544d41fffc4d61cbc07d2445d6b54a3dea6ba51fbbccb8c0e63db6cc1");
+const stages = events.split("\n");
+function prepend(n, text) {
+  stages[n - 1] = text + "\n" + stages[n - 1];
+}
+prepend(1, 'import { schema as cohortSchema, type Stamp } from "./ak-consumer/adapter.mjs";');
+for (const n of [148, 252, 271]) prepend(n, "    readonly claims?: readonly Stamp[];");
+prepend(381, `    yield* sql.unsafe(cohortSchema).pipe(Effect.orDie);
+    const verifyCohortOwners = Effect.fnUntraced(function* (claims?: readonly Stamp[]) {
+      for (const proof of claims ?? []) {
+        const [current] = yield* sql\`SELECT generation, holder, mode FROM agentkernel_t3_owners
+          WHERE thread=\${proof.thread} AND role=\${proof.role}\`;
+        if (current ? current.generation !== proof.generation ||
+            current.holder !== proof.holder || current.mode !== proof.mode : proof.generation !== 0) {
+          return yield* Effect.die(new Error("Superseded cohort write"));
+        }
+      }
+    });`);
+for (const n of [971, 1407, 1541]) prepend(n, "          yield* verifyCohortOwners(input.claims);");
+writeFileSync(sink, stages.join("\n"));
+copyFileSync(new URL("CohortContext.ts", import.meta.url), "CohortContext.ts", constants.COPYFILE_EXCL);
+const path = "DelegatedTaskQuestionReactor.ts";
+const reactor = readFileSync(path, "utf8");
+assert.equal(createHash("sha256").update(reactor).digest("hex"),
+  "ce2aa1abe39d39017f595b2dc475271636a2bd5fb647b10db5a6bde89d50963a");
+const revised = reactor.split("\n");
+revised.splice(238, 9, `      const decision = question(continuations, task, request, parent.runs.some((run) => run.id === task.runId), event.payload.responseCapability.type);
+      if (!decision.allowed) return;
+      yield* wakeParent(task, request).pipe(Effect.provideService(CurrentQuestion, {
+        command: "server:delegated-task-question:" + parentThreadId + ":" + request.id, stamp: decision.proof,
+      }));`);
+revised.splice(40, 0, "  const continuations = yield* ProviderContinuationRequests;");
+revised.unshift('import { ProviderContinuationRequests } from "@t3tools/provider-core/server/ProviderContinuationRequests";',
+  'import { CurrentQuestion } from "./CohortContext.ts";',
+  'import { question } from "./ak-consumer/adapter.mjs";');
+writeFileSync(path, revised.join("\n"));

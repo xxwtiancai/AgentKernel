@@ -9,16 +9,20 @@ Install the pinned scheduler tarball in a private `ak-consumer` directory beside
 The host still owns authorization, the parent lock, projection overlays, text, message allocation, event writes, offers, provider execution and checkpoints. It materializes one result per invocation. Only the selected planner may choose reserve, merge and reoffer, merge into a queued message, delay or suppress. A trusted T3 controller holding its own continuation queue and an authenticated thread ID can select a mode before the next command.
 
 ```ts
-import { switchCohort } from "./ak-consumer/adapter.mjs";
+import { attachController, switchCohort } from "./ak-consumer/owner.mjs";
+
+attachController(requests, db, parentThreadId, "delivery");
+attachController(requests, db, parentThreadId, "dispatch");
 
 const shadow = switchCohort(requests, parentThreadId, 0, "shadow", observe);
 const active = switchCohort(requests, parentThreadId, shadow, "kernel", observe);
 const back = switchCohort(requests, parentThreadId, active, "native");
+const delegate = switchCohort(requests, parentThreadId, 0, "kernel", observe, "dispatch");
 ```
 
-These are separate host actions. Keep the returned generation for the next switch. Scope the queue to its runtime. The default is native. The independent dispatch and receiver paths stay with T3. The optional observer receives a frozen fact set, the kernel choice and the comparison after the single host materialization. It must not write business state.
+These are separate host actions. Keep the returned generation for the next switch. Scope the queue to its runtime. The default is native. The delivery setting also covers TC05 question wake eligibility. The dispatch setting changes only the delegated task's parent node and run binding. Receivers, execution and queue lifetime stay with T3. The optional observer receives a frozen fact set, the kernel choice and the comparison after the single host materialization. It must not write business state.
 
-Under the parent lock, the [same-command overlay](https://github.com/pingdotgg/t3code/blob/d162d2b47b5fcc405cb5aea78ade8af5dca27faf/apps/server/src/orchestration-v2/Orchestrator.ts#L5137-L5154) records each event ID after applying that event. The snapshot includes the original pending order and the applied order. A direct command without overlay support exposes any pending events as unapplied. The independent finalizer has no command buffer. Incomplete evidence or a stale binding rejects kernel planning before it can allocate a new message. In shadow mode T3 retains the original outcome and the comparison reports disagreement. An operation already admitted can finish through T3. A new runtime must restore its own authorized configuration. The switch alone cannot fence a second independent server.
+Under the parent lock, the [same-command overlay](https://github.com/pingdotgg/t3code/blob/d162d2b47b5fcc405cb5aea78ade8af5dca27faf/apps/server/src/orchestration-v2/Orchestrator.ts#L5137-L5154) records each event ID after applying that event. The snapshot includes the original pending order and the applied order. A direct command without overlay support exposes any pending events as unapplied. The independent finalizer has no command buffer. Incomplete evidence or a stale binding rejects kernel planning before it can allocate a new message. In shadow mode T3 retains the original outcome and the comparison reports disagreement. An operation already committed can finish through T3. The authority is stored in the host's SQLite database in `agentkernel_t3_owners`. Use a separate trusted `DatabaseSync` connection to the same file for switches. The table is created when the patched EventSink starts. Never give a client the database handle or accept its claimed generation as host evidence. Reattaching an existing scope requires its current, independently authorized stamp as the fifth argument to `attachController`. A failed compare-and-swap leaves the old control unchanged. Record the stamp from `currentClaim(requests, parentThreadId, role)` before a handback, switch both roles to native, and drain the original writer before reverting the patch. An unpatched second server cannot be fenced by this integration.
 
 ## Evidence boundary
 
@@ -29,4 +33,12 @@ The workflow reuses the [G6a host and consumer setup](../preflight/continuation/
 3. Transition the queued wake to starting using T3's projection service. A fifth completion must remain pending. Read back the original message and all five task records. Compare dispatches, offers, received continuations, changes, outbox state, attempts and allocation counts.
 4. In a separate kernel trial remove one applied event ID from the observation. Require command failure and no committed child results, parent delivery or new mailbox entry. The [judge](judge.mjs) has its own damaged traces.
 
-The harness supplies linked-worker results and the started-run transition. The host performs the actual planning, overlay, event commit and mailbox dispatch. These observations cannot establish a remote worker run, model delivery, a physical device, cross-process handback, all HT13 cancellation paths or L2 replacement.
+## Ownership tests
+
+The original stock and measured G6a tests use the upstream in-memory layer. The additional planner and role cases use the same pinned T3 client and migrations with a separate file per trial. The [control](owner.mjs) persists a holder, generation and mode per thread and role. The command-local stamp follows the T3 Effect context to EventSink. Both command outcomes and the local finalizer check the recorded owner inside the same SQLite transaction as the business write.
+
+- F12 changes mode after the real message ID allocation and before the result returns, then retries the same command under native ownership. Another run changes mode after commit and allows the existing continuation to drain.
+- F13 pauses the actual planning process with SIGSTOP before the host commit. The [independent controller](revoke.mjs) checks the stopped process in Linux, transfers the persisted owner, verifies it is still stopped, then resumes it. Each of three trials requires an EventSink refusal, no leftover wake, one successful replacement and refusal of a late negative receipt.
+- F14 uses T3's real delegated question reactor. An [explicit test stimulus](dual.inc) asks the production handler to start an independent child in the same command as the question. The two decisions share one EventSink transaction. Compare native, shadow, each single role, both roles and a late dispatch withdrawal that must roll the pair back. Read the pending question, queued parent message, child run, execution outbox and attempt counts. The new child reaches the host queue only. The EffectWorker and provider remain disabled.
+
+The harness supplies linked-worker results and the started-run transition. The host performs the actual planning, overlay, event commit and mailbox dispatch. These observations cannot establish a remote worker run, model delivery, a physical device, two independent server instances, all HT13 cancellation paths or L2 replacement.
