@@ -105,3 +105,16 @@ test("M01.5 detaching a pending progress reader leaves the other reader and resu
   assert.equal(await handle.result(), "record");
   assert.equal((await second.next()).done, true);
 });
+
+test("M01.5 losing session evidence remains uncertain to every observer", options, async () => {
+  const team = createTeam({ agents: {
+    send: session({ id: "S", run() { throw new Error("disconnected after delivery"); } }),
+  } });
+  const task = await team.delegate({ to: "send", input: "review", key: "same" });
+  await assert.rejects(task.result(), { code: "uncertain" });
+  const view = team.inspect(task.id);
+  assert.equal(view.status, "uncertain");
+  assert.equal(view.next, "reconcile");
+  assert.ok(view.attempts[0].grant);
+  await assert.rejects(team.handle(task.id).result(), { code: "uncertain" });
+});

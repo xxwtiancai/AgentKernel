@@ -116,3 +116,33 @@ test("F14 one responsibility cannot write state or read an unrelated input", () 
     { kind: "wait" });
   assert.throws(() => decidePart({ kind: "tick" }));
 });
+
+test("R03 replayed answer cannot activate an unrelated candidate or create a new decision", () => {
+  const h = host();
+  const { attempt, grant } = h.start("parent");
+  h.apply("W", { kind: "park", attempt, grant, open: [
+    { kind: "question", id: "Q", body: "Go?", to: "A" },
+  ], waitFor: [{ kind: "question", id: "Q" }] });
+  h.apply("A", submit("other", "B"));
+  const answer = id => ({ kind: "post", mail: {
+    kind: "answer", id, replyTo: "Q", from: "A", to: "W", task: "parent", attempt, body: "yes",
+  } });
+  const first = h.apply("A", answer("first"), { capacity: 0 });
+  const second = h.apply("A", answer("second"));
+  assert.equal(second.outcome, "duplicate");
+  assert.deepEqual(second.next, first.next);
+  assert.deepEqual(second.actions, []);
+  const actions = h.apply("@host", tick).actions;
+  assert.deepEqual(actions.map(a => a.intent.kind), ["start", "resume"]);
+});
+
+test("F14 readiness does not touch the mailbox or allocate a grant", () => {
+  const selected = { kind: "readiness", task: "T", dependencies: [{ id: "A", status: "succeeded" }],
+    gates: [{ id: "Q", task: "T", to: "P" }], holds: [],
+    get message() { throw new Error("read the mailbox"); } };
+  assert.deepEqual(decidePart(selected), { kind: "wait" });
+  selected.gates[0].answer = "";
+  assert.deepEqual(decidePart(selected), { kind: "ready" });
+  selected.holds.push({ id: "user", task: "T" });
+  assert.deepEqual(decidePart(selected), { kind: "wait" });
+});
