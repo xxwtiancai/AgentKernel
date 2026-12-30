@@ -1,6 +1,6 @@
 {
   "name": "agentkernel-scheduler",
-  "version": "0.2.0-g5.34",
+  "version": "0.2.0-g5.35",
   "private": true,
   "description": "Delegate agent tasks, route questions and schedule async tools in your application",
   "license": "MIT",
@@ -113,6 +113,7 @@
     "docs/api/stream.md",
     "docs/api/pressure.md",
     "docs/api/selection.md",
+    "docs/api/queue-limits.md",
     "docs/api/flows.md",
     "docs/api/flow-runner.md",
     "docs/api/board.md",

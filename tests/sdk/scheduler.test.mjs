@@ -81,3 +81,74 @@ test("a running callback retains its permits until it settles", async () => {
   await assert.rejects(q.run(" ", () => 42));
   await assert.rejects(q.run("a", () => 42, { weight: 2 }));
 });
+
+test("P48.E03 a full waiting list never denies an immediate slot to a different tenant", async () => {
+  for (const maxWaiting of [0, 1]) {
+    const q = new Scheduler(2, { perSession: 1, maxWaiting });
+    const block = gate(), started = [];
+    const submit = name => q.run(name[0], async () => {
+      started.push(name);
+      await block.promise;
+    });
+    const a = submit("A1"), waiting = maxWaiting ? submit("A2") : undefined;
+    await assert.rejects(submit("A3"), { code: "queue_full" });
+    const b = submit("B1");
+    await assert.rejects(submit("C1"), { code: "queue_full" });
+    assert.deepEqual(started, ["A1", "B1"]);
+    assert.deepEqual(q.status(), { limit: 2, used: 2, running: 2, waiting: maxWaiting });
+    block.release();
+    await Promise.all([a, b, waiting]);
+    assert.deepEqual(started, maxWaiting ? ["A1", "B1", "A2"] : ["A1", "B1"]);
+  }
+});
+
+test("P48.X per-session waiting limits leave room for the other session", async () => {
+  const q = new Scheduler(1, { maxWaiting: 2, maxWaitingPerSession: 1 });
+  const active = gate(), starts = [];
+  const first = q.run("A", () => active.promise);
+  const next = q.run("A", () => starts.push("A2"));
+  await assert.rejects(q.run("A", () => starts.push("A3")), { code: "queue_full" });
+  const other = q.run("B", () => starts.push("B1"));
+  active.release();
+  await Promise.all([first, next, other]);
+  assert.deepEqual(starts, ["B1", "A2"]);
+});
+
+test("P48.S an expired wait never starts or cancels a running callback", async () => {
+  const q = new Scheduler(1, { maxWaiting: 1, waitTimeoutMs: 35 });
+  const hold = gate(), controller = new AbortController();
+  let calls = 0;
+  const first = q.run("A", () => hold.promise, { signal: controller.signal });
+  await assert.rejects(q.run("B", () => ++calls), { code: "queue_timeout" });
+  assert.equal(q.status().running, 1);
+  assert.equal(q.status().waiting, 0);
+  assert.equal(controller.signal.aborted, false);
+  const last = q.run("C", () => ++calls);
+  hold.release();
+  await first;
+  assert.equal(await last, 1);
+});
+
+test("P48.E03 grant rechecks elapsed waiting time before a delayed timer can fire", async () => {
+  const q = new Scheduler(1, { maxWaiting: 1, waitTimeoutMs: 25 });
+  const held = gate();
+  const first = q.run("A", () => held.promise);
+  let called = false;
+  const expired = assert.rejects(q.run("B", () => { called = true; }), { code: "queue_timeout" });
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+  held.release();
+  await Promise.all([first, expired]);
+  assert.equal(called, false);
+});
+
+test("P48 limits are validated and callback errors return both capacity and the session slot", async () => {
+  for (const options of [{ perSession: 0 }, { maxWaiting: -1 }, { maxWaitingPerSession: 1.5 },
+    { waitTimeoutMs: 0 }, { waitTimeoutMs: 2 ** 31 }]) assert.throws(() => new Scheduler(1, options), RangeError);
+  const q = new Scheduler(2, { perSession: 1, maxWaiting: 1 });
+  const fault = new Error("failed operation");
+  const fail = q.run("same", () => { throw fault; });
+  const next = q.run("same", () => 2);
+  await assert.rejects(fail, err => err === fault);
+  assert.equal(await next, 2);
+  assert.deepEqual(q.status(), { limit: 2, used: 0, running: 0, waiting: 0 });
+});

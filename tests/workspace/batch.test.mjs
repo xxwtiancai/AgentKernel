@@ -177,16 +177,86 @@ test("P12.E02 only the confirmed repository with a stopped, matching and clean c
   assert.deepEqual(f.open().release("api", stopped), archive);
 });
 
+function interrupt(f, repository, before = false) {
+  const fault = spawnSync(process.execPath, [fileURLToPath(new URL("./batch-crash.mjs", import.meta.url))], {
+    input: JSON.stringify({ file: f.file, plan: f.plan, options: f.options[repository],
+      grant: f.approvals[repository], before, repository }),
+    encoding: "utf8", timeout: 10000,
+  });
+  assert.equal(fault.signal, "SIGKILL", fault.stderr);
+  return fault;
+}
+
+test("P12.E01 continue recovers a later commit while the first repository is unavailable", t => {
+  const f = fixture(t, "continue", ["api", "docs"]);
+  f.plan.repositories.pop();
+  interrupt(f, "api");
+  interrupt(f, "docs");
+  const api = f.rev("api"), docs = f.rev("docs");
+  const batch = f.open();
+  assert.deepEqual(states(batch.read()), ["unknown", "unknown"]);
+  f.managers.api.close();
+  const partial = batch.recover();
+  assert.deepEqual(states(partial), ["unknown", "published"]);
+  assert.equal(partial.repositories[1].receipt.revision, docs);
+  assert.deepEqual(f.open().publish(["api", "docs"]), partial);
+  const reopened = openWorkspaces(f.options.api);
+  t.after(() => reopened.close());
+  f.host.workspace = id => {
+    if (id === "docs") throw Object.assign(new Error("Published records need no lookup"), { code: "denied" });
+    return reopened;
+  };
+  const complete = f.open().recover();
+  assert.equal(complete.complete, true);
+  assert.deepEqual(complete.repositories.map(row => row.receipt.revision), [api, docs]);
+  assert.deepEqual([f.rev("api"), f.rev("docs")], [api, docs]);
+  assert.deepEqual(f.requested, []);
+});
+
+test("F17 revocation during a failed receipt lookup prevents any further recovery", t => {
+  const f = fixture(t, "continue", ["api", "docs"]);
+  f.plan.repositories.pop();
+  interrupt(f, "api");
+  interrupt(f, "docs");
+  const batch = f.open();
+  const visited = [];
+  f.host.workspace = name => {
+    visited.push(name);
+    if (name === "api") {
+      f.authority.permissions = ["read"];
+      throw new Error("offline");
+    }
+    return f.managers[name];
+  };
+  assert.throws(() => batch.recover(), { code: "denied" });
+  assert.deepEqual(visited, ["api"]);
+  assert.deepEqual(states(batch.read()), ["unknown", "unknown"]);
+  f.authority.permissions.push("publish");
+  f.host.workspace = () => { throw Object.assign(new Error("revoked"), { code: "denied" }); };
+  assert.throws(() => batch.recover(), { code: "denied" });
+});
+
+test("P12.E01 stop leaves the later target untouched until the first receipt becomes readable", t => {
+  const f = fixture(t, "stop", ["api", "docs"]);
+  f.plan.repositories.pop();
+  interrupt(f, "api");
+  const docs = f.rev("docs");
+  f.host.workspace = () => { throw new Error("offline"); };
+  assert.deepEqual(states(f.open().recover()), ["unknown", "pending"]);
+  assert.deepEqual(states(f.open().publish(["docs"])), ["unknown", "pending"]);
+  assert.equal(f.rev("docs"), docs);
+  f.host.workspace = name => f.managers[name];
+  assert.deepEqual(states(f.open().recover()), ["published", "pending"]);
+  assert.equal(f.rev("docs"), docs);
+  assert.equal(f.open().publish(["docs"]).complete, true);
+});
+
 for (let round = 1; round <= 3; round++) {
   test("F17 M11.4 recover a Git receipt after the publisher died before the batch commit " + round, t => {
     const f = fixture(t, "continue", ["api"]);
     f.plan.repositories.pop();
     const before = f.rev("api");
-    const fault = spawnSync(process.execPath, [fileURLToPath(new URL("./batch-crash.mjs", import.meta.url))], {
-      input: JSON.stringify({ file: f.file, plan: f.plan, options: f.options.api, grant: f.approvals.api }),
-      encoding: "utf8", timeout: 10000,
-    });
-    assert.equal(fault.signal, "SIGKILL", fault.stderr);
+    interrupt(f, "api");
     const after = f.rev("api");
     assert.notEqual(after, before);
     assert.equal(git(f.options.api.repository, "rev-parse", target + "^"), before);
@@ -206,11 +276,7 @@ for (let round = 1; round <= 3; round++) {
 test("F17 a missing receipt cannot authorize a retry before independent writer fencing", t => {
   const f = fixture(t, "continue", ["api"]);
   const before = f.rev("api");
-  const fault = spawnSync(process.execPath, [fileURLToPath(new URL("./batch-crash.mjs", import.meta.url))], {
-    input: JSON.stringify({ file: f.file, plan: f.plan, options: f.options.api, grant: f.approvals.api, before: true }),
-    encoding: "utf8", timeout: 10000,
-  });
-  assert.equal(fault.signal, "SIGKILL", fault.stderr);
+  const fault = interrupt(f, "api", true);
   assert.equal(f.open().recover().repositories[0].status, "unknown");
   assert.equal(f.open().publish(["api"]).repositories[0].status, "unknown");
   assert.equal(f.rev("api"), before);

@@ -46,7 +46,9 @@ Git commits each target and its receipt together. The repositories commit separa
 
 ## Recover an unknown publication
 
-Call `batch.recover()` after a crash. An `unknown` entry retains the exact attempted grant and preview privately. Recovery checks the original Git receipt, even after the grant expires. It does not issue a merge. A missing receipt alone leaves the entry unknown.
+Call `batch.recover()` after a crash. An `unknown` entry retains the exact attempted grant and preview privately. Recovery checks the original Git receipt, even after the grant expires. It does not issue a merge. A missing or unreadable receipt alone leaves the entry unknown.
+
+With `continue`, an unavailable repository leaves its own entry unknown while recovery checks later repositories. With `stop`, recovery stops at the first unresolved target. A revoked authorization stops both policies immediately.
 
 Only return true from `fenced` after independently verifying that the original publisher and its Git children can no longer update the branch. The driver checks the receipt again. An absent receipt then yields `failed` with code `not-published`. A separate publish call still needs a valid decision.
 

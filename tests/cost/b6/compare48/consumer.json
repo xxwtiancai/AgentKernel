@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "dependencies": {
+    "agentkernel-scheduler": "file:../candidate.tgz"
+  }
+}

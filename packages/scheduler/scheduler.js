@@ -5,6 +5,15 @@ function positive(n) {
   return n;
 }
 
+function waitingLimit(value) {
+  if (!Number.isSafeInteger(value) || value < 0) throw new RangeError("Invalid waiting limit");
+  return value;
+}
+
+function refusal(code) {
+  return Object.assign(new Error(code === "queue_full" ? "Waiting queue is full" : "Queue wait expired"), { code });
+}
+
 /** One shared scheduler per host. A task starts only after it owns capacity. */
 export class Scheduler {
   #limit;
@@ -14,8 +23,22 @@ export class Scheduler {
   #queues = new Map();
   #last;
 
-  constructor(limit = 2) {
+  #active = new Map();
+  #perSession;
+  #maxWaiting;
+  #maxWaitingPerSession;
+  #waitTimeoutMs;
+
+  constructor(limit = 2, { perSession = Number.MAX_SAFE_INTEGER, maxWaiting = Number.MAX_SAFE_INTEGER,
+    maxWaitingPerSession = Number.MAX_SAFE_INTEGER, waitTimeoutMs } = {}) {
     this.#limit = positive(limit);
+    this.#perSession = positive(perSession);
+    this.#maxWaiting = waitingLimit(maxWaiting);
+    this.#maxWaitingPerSession = waitingLimit(maxWaitingPerSession);
+    if (waitTimeoutMs !== undefined && positive(waitTimeoutMs) > 2147483647) {
+      throw new RangeError("Invalid wait timeout");
+    }
+    this.#waitTimeoutMs = waitTimeoutMs;
   }
 
   status() {
@@ -46,8 +69,22 @@ export class Scheduler {
         this.#rotate(session);
         session = this.#queues.keys().next().value;
       }
+      if ((this.#active.get(session) ?? 0) >= this.#perSession) {
+        session = undefined;
+        for (const key of this.#queues.keys()) {
+          if ((this.#active.get(key) ?? 0) < this.#perSession) {
+            session = key;
+            break;
+          }
+        }
+        if (session === undefined) return;
+      }
       const queue = this.#queues.get(session);
       const ticket = queue.values().next().value;
+      if (ticket.deadline !== undefined && performance.now() >= ticket.deadline) {
+        ticket.remove(refusal("queue_timeout"));
+        continue;
+      }
       // Reserve the next turn for heavy work instead of starving it.
       if (this.#used + ticket.weight > this.#limit) return;
       queue.delete(ticket);
@@ -55,6 +92,7 @@ export class Scheduler {
       this.#last = session;
       this.#waiting--;
       this.#running++;
+      this.#active.set(session, (this.#active.get(session) ?? 0) + 1);
       this.#used += ticket.weight;
       ticket.grant();
     }
@@ -67,25 +105,51 @@ export class Scheduler {
     signal?.throwIfAborted();
     await new Promise((resolve, reject) => {
       const queue = this.#queues.get(session) ?? new Set();
+      let timer;
+      const detach = () => {
+        if (timer !== undefined) clearTimeout(timer);
+        signal?.removeEventListener("abort", cancel);
+      };
       const ticket = {
         weight,
-        grant() {
-          signal?.removeEventListener("abort", cancel);
-          resolve();
+        deadline: undefined,
+        grant() { detach(); resolve(); },
+        remove: reason => {
+          if (!queue.delete(ticket)) return;
+          detach();
+          if (!queue.size) this.#queues.delete(session);
+          this.#waiting--;
+          reject(reason);
         },
       };
       const cancel = () => {
-        if (!queue.delete(ticket)) return;
-        if (!queue.size) this.#queues.delete(session);
-        this.#waiting--;
-        reject(signal.reason);
+        ticket.remove(signal.reason);
         this.#drain();
       };
       signal?.addEventListener("abort", cancel, { once: true });
       this.#queues.set(session, queue);
       queue.add(ticket);
       this.#waiting++;
+      // Count only tickets left waiting after a synchronous admission attempt.
       this.#drain();
+      if (!queue.has(ticket)) return;
+      if (this.#waiting > this.#maxWaiting || queue.size > this.#maxWaitingPerSession) {
+        ticket.remove(refusal("queue_full"));
+        return;
+      }
+      if (this.#waitTimeoutMs !== undefined) {
+        ticket.deadline = performance.now() + this.#waitTimeoutMs;
+        const expire = () => {
+          const remaining = ticket.deadline - performance.now();
+          if (remaining > 0) {
+            timer = setTimeout(expire, Math.ceil(remaining));
+            return;
+          }
+          ticket.remove(refusal("queue_timeout"));
+          this.#drain();
+        };
+        timer = setTimeout(expire, this.#waitTimeoutMs);
+      }
     });
     try {
       // Also handle cancellation between granting and resuming.
@@ -94,6 +158,9 @@ export class Scheduler {
     } finally {
       this.#used -= weight;
       this.#running--;
+      const remaining = this.#active.get(session) - 1;
+      if (remaining) this.#active.set(session, remaining);
+      else this.#active.delete(session);
       if (!this.#running && !this.#waiting) this.#last = undefined;
       this.#drain();
     }

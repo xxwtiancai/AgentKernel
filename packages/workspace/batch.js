@@ -166,24 +166,34 @@ export function openPublicationBatch(db, plan, host) {
     },
     recover() {
       if (db.isTransaction) refuse("uncommitted");
-      for (const repo of targets.values()) transaction(db, () => {
-        requireAccess("publish");
-        const row = load(repo.id);
-        if (!("grant" in row)) return;
-        const spaces = host.workspace(repo.id);
-        const lookup = () => spaces.published(repo.workspace, row.review, row.grant);
-        let receipt;
-        try {
-          receipt = lookup();
-          if (!receipt && host.fenced?.(repo.id, row.grant.id) === true) {
-            receipt = lookup();
-            if (!receipt) record({ id: repo.id, status: "failed", code: "not-published" });
-          }
-        } finally {
+      requireAccess("publish");
+      for (const repo of targets.values()) {
+        const published = transaction(db, () => {
           requireAccess("publish");
-        }
-        if (receipt) record({ id: repo.id, status: "published", receipt });
-      });
+          const row = load(repo.id);
+          if (!("grant" in row)) return row.status === "published";
+          let receipt, fenced = false;
+          try {
+            const spaces = host.workspace(repo.id);
+            const lookup = () => spaces.published(repo.workspace, row.review, row.grant);
+            receipt = lookup();
+            if (!receipt && host.fenced?.(repo.id, row.grant.id) === true) {
+              fenced = true;
+              receipt = lookup();
+            }
+          } catch (error) {
+            if (reason(error) === "denied") throw error;
+            // A failed read proves neither publication nor nonexecution.
+            return false;
+          } finally {
+            requireAccess("publish");
+          }
+          if (receipt) record({ id: repo.id, status: "published", receipt });
+          else if (fenced) record({ id: repo.id, status: "failed", code: "not-published" });
+          return Boolean(receipt);
+        });
+        if (policy === "stop" && !published) break;
+      }
       return read();
     },
     release(name, evidence) {

@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { openPublicationBatch, openWorkspaces } from "agentkernel-scheduler/workspace";
 
 assert.equal(process.env.GITHUB_ACTIONS, "true");
-const { plan, file, options, grant, before } = JSON.parse(readFileSync(0, "utf8"));
+const { plan, file, options, grant, before, repository } = JSON.parse(readFileSync(0, "utf8"));
 const db = new DatabaseSync(file);
 db.exec("PRAGMA synchronous=FULL");
 const spaces = openWorkspaces(options);
@@ -22,5 +22,5 @@ const batch = openPublicationBatch(db, plan, {
     },
   }),
 });
-batch.publish(["api"]);
+batch.publish([repository]);
 throw new Error("No publication");

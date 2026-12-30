@@ -1,0 +1,47 @@
+name: P48 installed and native callback queues
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/p48-compare.yml'
+      - 'tests/cost/b6/compare48/**'
+      - 'tests/cost/b6/p48/**'
+      - 'packages/scheduler/scheduler.js'
+      - 'packages/agentkernel/node.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: rlaope/agentbox
+          ref: dcb4fef325768262b8dce60ebab966f2d3714c7a
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Check the frozen controls and observe six alternating pairs
+        env:
+          HOST_SRC: ${{ github.workspace }}/upstream
+          OUT: ${{ runner.temp }}/p48-comparison
+        run: bash tests/cost/b6/compare48/run.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: p48-comparison-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/p48-comparison/
+          if-no-files-found: warn
+          retention-days: 14
