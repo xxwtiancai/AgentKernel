@@ -16,8 +16,13 @@ after('    const { params, approvalPolicy, sandbox } = this.buildThreadStartRequ
       params.ephemeral = true;
       params.environments = [];
       params.dynamicTools = [];
-      params.baseInstructions = "You are a TypeScript developer. Solve the code problem solely from the supplied text.";
-      params.developerInstructions = "Give only the requested one-line return statement. Do not invoke tools.";
+      const csv = process.env.AK_REVIEW_TASK === "export";
+      params.baseInstructions = csv
+        ? "You are a JavaScript developer. Repair the CSV exporter based on the actual files in the user's request."
+        : "You are a TypeScript developer. Solve the code problem solely from the supplied text.";
+      params.developerInstructions = csv
+        ? "Return only the requested three const declarations. The editor applies them to the working tree. No tools or explanations."
+        : "Give only the requested one-line return statement. Do not invoke tools.";
     }`);
 after('    const rawResponse = await this.client.request("thread/start", params);', `
     if (this.agentId && this.agentId === process.env.AK_CODEX_AGENT) {

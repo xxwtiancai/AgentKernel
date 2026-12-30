@@ -2,6 +2,7 @@
 set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_OS:-} == Linux && $(node --version) == v24.16.0 ]]
 : "${HOST_SRC:?}" "${OUT:?}" "${KERNEL_TGZ:?}" "${RUNNER_TEMP:?}"
+[[ $OPERATION == grouping || $OPERATION == export ]]
 here=$(cd "$(dirname "$0")" && pwd)
 host=45e16b0b7e6ab5f51d3eb2784b25d0cab395990c
 [[ $(git -C "$HOST_SRC" rev-parse HEAD) == "$host" ]]
@@ -64,7 +65,8 @@ node "$here/claude/attach.mjs"
 sha256sum src/server/agent/providers/claude/agent.ts >> "$OUT/tools.txt"
 node "$here/codex.mjs"
 mkdir -p grouping claude
-cp "$shared/live/prepare.mjs" "$shared/tool/meter.mjs" "$here"/{pair,dispatch,messages}.mjs .
+cp "$shared/live/prepare.mjs" "$shared/tool/meter.mjs" "$here"/{pair,dispatch,messages,worktree}.mjs .
+cp -R "$here/export" .
 cp "$here/grouping/"{index,predicate}.mjs grouping/
 cp "$here/claude/receipt.mjs" claude/
 sha256sum src/server/agent/providers/{codex-app-server-agent,codex/app-server-transport}.ts \
@@ -92,8 +94,8 @@ isolated() {
 }
 
 mkdir "$work/check"
-isolated "$work/check" timeout -k 5s 45s node --test "$here/export/index.test.mjs" | tee "$OUT/export.tap"
-isolated "$work/check" timeout -k 8s 135s node pair.mjs "$OUT" "$frozen" routes
+isolated "$work/check" timeout -k 5s 90s node --test "$here"/export/*.test.mjs | tee "$OUT/export.tap"
+isolated "$work/check" timeout -k 8s 135s node pair.mjs "$OUT" "$frozen" routes "$OPERATION"
 remaining=$((810 - SECONDS))
 (( remaining > 0 ))
 timeout -k 5s "${remaining}s" bash "$shared/tool/prepare-model.sh" "$work/models" "$OUT"
@@ -105,8 +107,12 @@ for side in native managed; do
   cp "$OUT/routes.json" "$result/"
   isolated "$work/$side" /usr/bin/time -o "$result/pair.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
     timeout --kill-after=10s 1220s bash "$shared/tool/serve-model.sh" "$work/models" "$result" \
-      node pair.mjs "$result" "$frozen" "$side" || exitCode=$?
+      node pair.mjs "$result" "$frozen" "$side" "$OPERATION" || exitCode=$?
   if [[ -s "$result/pair.json" ]]; then sha256sum "$result/pair.json" >> "$OUT/tools.txt"; fi
 done
-node "$here/compare.mjs" "$OUT" "$frozen" | tee "$OUT/verdict.json"
+if [[ $OPERATION == export ]]; then
+  isolated "$work/check" timeout -k 5s 45s node "$here/export/verify.mjs" "$OUT" | tee "$OUT/verdict.json"
+else
+  node "$here/compare.mjs" "$OUT" "$frozen" | tee "$OUT/verdict.json"
+fi
 exit "$exitCode"

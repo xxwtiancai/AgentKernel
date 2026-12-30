@@ -42,6 +42,45 @@ test("A review may change only the final user block from the independent denial 
   }
 });
 
+test("C02 a second review must include exactly the first exchange and the new question", () => {
+  const first = { ...request, system: "unchanged system",
+    messages: [{ role: "user", content: [text("SDK context"), text("denied")] }] };
+  const envelope = reviewEnvelope(encode(first), hash("denied"));
+  const previous = { input: hash("review before"), output: hash("needs changes\n") };
+  const expected = { envelope, input: hash("review after"), previous };
+  const second = { ...first, messages: [
+    { role: "user", content: [text("SDK context"), text("review before")] },
+    { role: "assistant", content: [text("needs changes\n")] },
+    { role: "user", content: [text("review after")] },
+  ] };
+  const read = row => inspectRequest(path, encode(row), 2048, expected);
+  const observed = read(second);
+  assert.deepEqual(observed.envelope, envelope);
+  assert.deepEqual(observed.previous, previous);
+  assert.deepEqual(observed.userHashes, [[...envelope.prefix, previous.input], [expected.input]]);
+  assert.deepEqual(observed.inputHashes, [expected.input]);
+  assert.doesNotMatch(JSON.stringify(observed), /SDK context|review before|needs changes|review after/);
+  assert.throws(() => reviewEnvelope(encode(second), expected.input));
+  assert.throws(() => inspectRequest(path, encode(second), 2048, { input: expected.input, envelope }));
+  for (const corrupt of [
+    row => { row.messages = row.messages.slice(-1); },
+    row => { row.messages.unshift(...row.messages.slice(0, 2)); },
+    row => { row.messages[0].content.shift(); },
+    row => { row.messages[0].content[0] = text("spoofed context"); },
+    row => { row.messages[0].content[1] = text("review after"); },
+    row => { row.messages[1].role = "user"; },
+    row => { row.messages[1].content = "needs changes"; },
+    row => { row.messages[1].content.unshift(text("extra")); },
+    row => { row.messages[2].content.unshift(text("SDK context")); },
+    row => { row.messages[2].content[0] = text("review before"); },
+    row => { row.system = "other"; },
+  ]) {
+    const row = structuredClone(second);
+    corrupt(row);
+    assert.throws(() => read(row));
+  }
+});
+
 test("G2 Claude hashes each user block without exposing text and reserves the actual output limit", () => {
   const bytes = encode(request);
   for (const route of [path, path + "?beta=true"]) {

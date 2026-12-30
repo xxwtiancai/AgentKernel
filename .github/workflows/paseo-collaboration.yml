@@ -18,6 +18,11 @@ concurrency:
 
 jobs:
   clients:
+    name: "Paseo ${{ matrix.operation }} with Qwen3 4B Instruct 2507"
+    strategy:
+      fail-fast: false
+      matrix:
+        operation: [grouping, export]
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -61,11 +66,12 @@ jobs:
         run: |
           env -i "PATH=$PATH" "HOME=$RUNNER_TEMP/home" GITHUB_ACTIONS=true RUNNER_OS=Linux CI=true \
             "RUNNER_TEMP=$RUNNER_TEMP" "HOST_SRC=$GITHUB_WORKSPACE/upstream" "HISTORICAL=$GITHUB_WORKSPACE/historical" \
-            "KERNEL_TGZ=$KERNEL_TGZ" "OUT=$RUNNER_TEMP/out" bash integrations/paseo/collaboration/run.sh
+            "KERNEL_TGZ=$KERNEL_TGZ" "OUT=$RUNNER_TEMP/out" "OPERATION=${{ matrix.operation }}" \
+            bash integrations/paseo/collaboration/run.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: paseo-qwen-${{ github.sha }}-${{ github.run_attempt }}
+          name: paseo-qwen-${{ matrix.operation }}-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/out/
           if-no-files-found: warn
           retention-days: 14

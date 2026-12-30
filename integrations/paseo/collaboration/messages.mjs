@@ -38,19 +38,37 @@ function textHashes(content) {
   });
 }
 
-export function reviewEnvelope(bytes, inputHash) {
-  const body = parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  if (!Array.isArray(body.messages) || body.messages.length !== 1 ||
-      body.messages[0]?.role !== "user") throw new EvidenceError("unexpected_history");
-  const parts = textHashes(body.messages[0].content);
-  if (parts.pop() !== inputHash) throw new EvidenceError("unexpected_input");
+function verifyReview(body, inputHash, previous) {
+  const { messages } = body;
+  const continued = previous !== undefined;
+  if (!Array.isArray(messages) || messages.length !== (continued ? 3 : 1) ||
+      messages[0]?.role !== "user") throw new EvidenceError("unexpected_history");
+  const prefix = textHashes(messages[0].content);
+  const firstInput = prefix.pop();
+  let prior;
+  if (continued) {
+    if (messages[1]?.role !== "assistant" || messages[2]?.role !== "user") {
+      throw new EvidenceError("unexpected_history");
+    }
+    const answer = textHashes(messages[1].content);
+    if (answer.length !== 1 || firstInput !== previous?.input || answer[0] !== previous.output ||
+        firstInput === hash("") || answer[0] === hash("")) throw new EvidenceError("changed_history");
+    prior = { input: firstInput, output: answer[0] };
+    const current = textHashes(messages[2].content);
+    if (current.length !== 1 || current[0] !== inputHash) throw new EvidenceError("unexpected_input");
+  } else if (firstInput !== inputHash) throw new EvidenceError("unexpected_input");
   const system = typeof body.system === "string" ? [{ type: "text", text: body.system }] : body.system;
   textHashes(system);
   const systemHashes = system.map(({ text }) => hash(text.startsWith("x-anthropic-billing-header:")
     ? text.replace(/(cc_version=2\.1\.150\.)[0-9a-f]{3}(?=;)/g, "$1*")
       .replace(/(cch=)[0-9a-f]{5}(?=;|$)/g, "$1*")
     : text));
-  return { prefix: parts, systemHashes };
+  return { envelope: { prefix, systemHashes }, ...(prior && { previous: prior }) };
+}
+
+export function reviewEnvelope(bytes, inputHash) {
+  const body = parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  return verifyReview(body, inputHash).envelope;
 }
 
 export function inspectRequest(path, bytes, available, expected) {
@@ -73,12 +91,12 @@ export function inspectRequest(path, bytes, available, expected) {
     const blocks = textHashes(message.content);
     if (message.role === "user") userHashes.push(blocks);
   }
-  const envelope = expected && reviewEnvelope(bytes, expected.input);
-  if (expected && JSON.stringify(envelope) !== JSON.stringify(expected.envelope)) {
+  const review = expected && verifyReview(body, expected.input, expected.previous);
+  if (expected && JSON.stringify(review.envelope) !== JSON.stringify(expected.envelope)) {
     throw new EvidenceError("changed_context");
   }
   return { requestHash: hash(bytes), outputLimit: body.max_tokens, inputHashes: userHashes.at(-1),
-    userHashes, ...(envelope && { envelope }) };
+    userHashes, ...review };
 }
 
 // Ollama v0.40.26 can estimate message_start. message_delta carries final counts
@@ -177,6 +195,7 @@ export async function startMessages(out, remaining, expected) {
   }
   checkRemaining(remaining);
   const budget = { ...remaining };
+  const review = structuredClone(expected);
   const start = performance.now();
   const journal = join(out, "messages.jsonl");
   const calls = [];
@@ -227,7 +246,7 @@ export async function startMessages(out, remaining, expected) {
         parts.push(chunk);
       }
       const bytes = Buffer.concat(parts);
-      Object.assign(call, inspectRequest(req.url, bytes, budget.outputTokens - outputTokens, expected));
+      Object.assign(call, inspectRequest(req.url, bytes, budget.outputTokens - outputTokens, review));
       record("request");
       if (violations.size) return reject(503, "budget_closed");
       const signal = AbortSignal.any([stop.signal, cancelled.signal]);

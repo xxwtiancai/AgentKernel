@@ -141,8 +141,14 @@ export function responseUsage(onCompletion, measureText = false) {
   };
 }
 
-export async function startMeter(out = process.argv[2], measureText = false) {
+export async function startMeter(out = process.argv[2], measureText = false,
+  budget = { requests: 24, inputTokens: inputLimit, outputTokens: outputLimit }) {
   if (process.env.CI !== "true") throw new Error("Isolated Actions job required");
+  if (!Number.isSafeInteger(budget.requests) || budget.requests < 1 || budget.requests > 24 ||
+      !Number.isSafeInteger(budget.inputTokens) || budget.inputTokens < context || budget.inputTokens > inputLimit ||
+      !Number.isSafeInteger(budget.outputTokens) || budget.outputTokens < 1 || budget.outputTokens > outputLimit) {
+    throw new Error("Invalid remaining budget");
+  }
   const journal = join(out, "meter.jsonl");
   const start = performance.now();
   const calls = [];
@@ -159,8 +165,8 @@ export async function startMeter(out = process.argv[2], measureText = false) {
       else res.writeHead(code).end();
     };
     if (req.method !== "POST" || req.url !== "/v1/responses") return reject(404, "unexpected_route");
-    if (active || violations.size || calls.length >= 24 || inputTokens + context > inputLimit ||
-        outputTokens >= outputLimit) return reject(429, "budget_closed");
+    if (active || violations.size || calls.length >= budget.requests || inputTokens + context > budget.inputTokens ||
+        outputTokens >= budget.outputTokens) return reject(429, "budget_closed");
     active = true;
     const call = { index: calls.length, startedMs: Math.round(performance.now() - start), tools: [] };
     calls.push(call);
@@ -193,7 +199,7 @@ export async function startMeter(out = process.argv[2], measureText = false) {
       if (measureText && body.tools?.length) return reject(400, "tools_disabled");
       // In v0.40.26 Ollama maps max_output_tokens to num_predict. Reserve one whole
       // context for input and serialize calls until this response reports actual usage.
-      const remaining = Math.min(4096, outputLimit - outputTokens);
+      const remaining = Math.min(4096, budget.outputTokens - outputTokens);
       body.max_output_tokens ??= remaining;
       if (!Number.isSafeInteger(body.max_output_tokens) || body.max_output_tokens < 1 ||
           body.max_output_tokens > remaining) return reject(400, "output_reservation");

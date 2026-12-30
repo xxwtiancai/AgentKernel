@@ -3,7 +3,7 @@ import { fork } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createMemoryDeviceKeyStore, generateDeviceKeypair } from "@getpaseo/client";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
@@ -19,6 +19,8 @@ import { openDispatch } from "./dispatch.mjs";
 const [, , out, original] = process.argv;
 const inspect = process.argv[4] === "routes";
 const arm = process.argv[4];
+const operation = process.argv[5] ?? "grouping";
+assert.ok(["grouping", "export"].includes(operation));
 assert.ok(["native", "managed", "routes"].includes(arm));
 const home = process.env.HOME;
 const model = "qwen3:4b-instruct-2507-q4_K_M";
@@ -27,9 +29,9 @@ const digest = value => createHash("sha256").update(value).digest("hex");
 const codex = randomUUID(), claude = randomUUID();
 let cKey = randomUUID(), aKey = randomUUID();
 const devices = { [codex]: randomUUID(), [claude]: randomUUID() };
-const row = { arm, model, phase: "startup", events: [], codex: {}, claude: {}, denied: [], records: [] };
+const row = { arm, model, operation, phase: "startup", events: [], codex: {}, claude: {}, denied: [], records: [] };
 const connected = Promise.withResolvers();
-const cDone = Promise.withResolvers(), aDone = Promise.withResolvers();
+let cDone = Promise.withResolvers(), aDone = Promise.withResolvers();
 const worker = fork(resolve("src/server/daemon-worker.ts"), [], {
   silent: true, execArgv: ["--import", "tsx"], detached: true,
   env: {
@@ -38,6 +40,7 @@ const worker = fork(resolve("src/server/daemon-worker.ts"), [], {
     PASEO_WEB_UI_ENABLED: "false", PASEO_LOCAL_SPEECH_AUTO_DOWNLOAD: "0",
     AK_CODEX_AGENT: codex, AK_CLAUDE_AGENT: claude, AK_REVIEW_MODEL: model,
     AK_REVIEW_INSTANCES: JSON.stringify(devices),
+    AK_REVIEW_TASK: operation,
   },
 });
 worker.stdout.resume();
@@ -101,7 +104,7 @@ function only(type, agent) {
   return items[0].value;
 }
 
-function verifyCodex(usage) {
+function verifyCodex(usage, prompt = task.implement, key = cKey) {
   assert.ok(usage.ok && usage.requests === 1 && usage.calls[0].hasText && !usage.calls[0].tools.length);
   const isolated = raw.filter(e => e.type === "ak:isolated");
   assert.deepEqual(isolated, [{ type: "ak:isolated", agent: codex, local: true }]);
@@ -112,20 +115,20 @@ function verifyCodex(usage) {
   assert.equal(wire.agent, codex);
   assert.equal(ack.error, false);
   assert.equal(ack.pid, wire.pid);
-  assert.equal(item.client, cKey);
-  assert.equal(wire.client, cKey);
-  assert.deepEqual(only("ak:batch", codex).ids, [cKey]);
+  assert.equal(item.client, key);
+  assert.equal(wire.client, key);
+  assert.deepEqual(only("ak:batch", codex).ids, [key]);
   for (const event of [item, answer, done]) {
     assert.equal(event.thread, wire.thread);
     assert.equal(event.turn, ack.turn);
     assert.equal(event.pid, wire.pid);
   }
   assert.equal(done.status, "completed");
-  assert.deepEqual(item.content.map(p => digest(p.text)), [digest(task.implement)]);
-  assert.deepEqual(usage.calls[0].inputHashes, [digest(task.implement)]);
+  assert.deepEqual(item.content.map(p => digest(p.text)), [digest(prompt)]);
+  assert.deepEqual(usage.calls[0].inputHashes, [digest(prompt)]);
   assert.equal(usage.calls[0].outputHash, digest(answer.text));
   row.codex = { pid: wire.pid, session: digest(wire.thread), turn: digest(ack.turn),
-    item: digest(item.id), message: digest(cKey), input: digest(task.implement), output: digest(answer.text) };
+    item: digest(item.id), message: digest(key), input: digest(prompt), output: digest(answer.text) };
   return answer.text;
 }
 
@@ -211,17 +214,20 @@ try {
   row.operator = digest(caller.id);
   const create = async (provider, agentId, workspaceId) => {
     const workspace = await bounded(admin.createWorkspace({
-      source: { kind: "managed_directory" }, workspaceId, title: "Historical grouping " + provider,
+      source: { kind: "managed_directory" }, workspaceId, title: operation + " " + provider,
       agent: { provider, agentId }, idempotencyKey: "group-" + provider,
     }), "workspace-" + provider, 60000);
     assert.equal(workspace.error, null);
     assert.equal(workspace.creation.agentId, agentId);
   };
+  if (arm === "managed") {
+    dispatch = openDispatch({ home, scope, devices, user, owner: caller.id, records: row.records });
+  }
   if (inspect) await inspectRoutes(user, create);
-  else {
-    if (arm === "managed") {
-      dispatch = openDispatch({ home, scope, devices, user, owner: caller.id, records: row.records });
-    }
+  else if (operation === "export") {
+    const { runExport } = await import("./worktree.mjs");
+    await runExport({ home, out, row, create, codex, claude, exchange: turnsFor(user, caller.id), save });
+  } else {
     meter = await startMeter(out, true);
     await create("codex", codex, "wks_0123456789abcdef");
     const implementation = dispatch && await bounded(dispatch.issue("implement", codex, task.implement,
@@ -308,4 +314,72 @@ try {
   if (meter && !responsesClosed) await meter.close();
   if (messages && !messagesClosed) await messages.close();
   save();
+}
+
+function turnsFor(user, owner) {
+  const { envelope } = JSON.parse(readFileSync(join(out, "routes.json"), "utf8"));
+  const remaining = { requests: 24, inputTokens: 262144, outputTokens: 32768 };
+  let claudeProof;
+  return async function exchange(name, agent, prompt, artifact, after) {
+    const implementation = agent === codex;
+    const provider = implementation ? "codex" : "claude";
+    const earlier = row.turns.find(turn => turn.provider === provider);
+    const previous = earlier && { input: earlier.input, output: earlier.output };
+    const input = digest(prompt);
+    const dir = join(out, name);
+    mkdirSync(dir);
+    raw.splice(0, raw.length, ...raw.filter(msg => msg.type === "ak:isolated"));
+    frames.length = 0;
+    cDone = Promise.withResolvers();
+    aDone = Promise.withResolvers();
+    const tracker = implementation
+      ? await startMeter(dir, true, remaining)
+      : await startMessages(dir, remaining, { input, previous, envelope });
+    let execution, key, frame, usage;
+    try {
+      execution = dispatch && await bounded(dispatch.issue(name, agent, prompt, artifact, after ? [after] : []),
+        "submit-" + name);
+      key = execution?.messageId ?? randomUUID();
+      frame = await send(user, agent, key, prompt, implementation ? cDone : aDone, name);
+    } finally {
+      await tracker.close();
+      usage = tracker.summary();
+      writeFileSync(join(dir, "usage.json"), JSON.stringify(usage) + "\n");
+    }
+    row.phase = "verify-" + name;
+    save();
+    assert.equal(usage.ok, true);
+    assert.equal(usage.requests, 1);
+    assert.equal(sender(agent).owner, owner);
+    assert.deepEqual(sender(agent).ids, [key]);
+    assert.equal(digest(sender(agent).body), input);
+    for (const field of Object.keys(remaining)) {
+      remaining[field] -= usage[field];
+      assert.ok(remaining[field] >= 0);
+    }
+    let answer, proof;
+    if (implementation) {
+      answer = verifyCodex(usage, prompt, key);
+      proof = row.codex;
+    } else {
+      const [call] = usage.calls;
+      assert.deepEqual(call.envelope, envelope);
+      assert.deepEqual(call.previous, previous);
+      claudeProof = verifyClaude(frames, { agent, client: key, input, output: call.outputHash, previous: claudeProof });
+      assert.equal(digest(claudeProof.assistant), call.messageHash);
+      assert.equal(digest(frame.text), call.outputHash);
+      assert.notEqual(claudeProof.pid, row.codex.pid);
+      answer = frame.text;
+      proof = { pid: claudeProof.pid, session: digest(claudeProof.session), turn: digest(claudeProof.turn),
+        item: digest(claudeProof.uuid), assistant: call.messageHash, message: digest(key), input, output: call.outputHash };
+      row.claude = proof;
+    }
+    if (earlier) {
+      assert.equal(proof.session, earlier.session);
+      assert.equal(proof.pid, earlier.pid);
+      for (const id of ["turn", "message", "item"]) assert.notEqual(proof[id], earlier[id]);
+    }
+    if (dispatch) await dispatch.settle(execution, proof, answer, sender(agent));
+    return { task: name, provider, ...proof, reply: answer };
+  };
 }
