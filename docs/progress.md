@@ -9,8 +9,11 @@ The [Paseo client pairs](https://github.com/xxwtiancai/AgentKernel/actions/runs/
 and [three interrupted handoffs](https://github.com/xxwtiancai/AgentKernel/actions/runs/52837665612)
 passed G2 using Qwen3 4B Instruct 2507. The G4 small application used
 28 lines of integration code and configuration, down from 163. Its installed
-runtime was slower and used more memory. G5 workflows and G6b local
-adoption are in progress. Full host takeover and G8 are still open.
+runtime was slower and used more memory. Paseo, Orca and T3 Code verified their
+[G6b responsibilities](architecture/coordination/evidence/v2/510d2f5/) on the same
+SDK. G5 still needs an individual approval for a temporary merge and final
+review. The [Python API](api/python-coordination.md) and [cross-process
+clients](api/line.md) have initial runs. Full host takeover and G8 remain open.
 
 [简体中文](progress.zh-CN.md) · [Home](../README.md) · [Change log](../CHANGELOG.md) · [CI history](https://github.com/xxwtiancai/AgentKernel/actions/workflows/ci.yml)
 

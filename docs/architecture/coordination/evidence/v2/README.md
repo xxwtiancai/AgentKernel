@@ -1,6 +1,6 @@
 # AgentKernel v2 开发与验证记录
 
-**G1、G1R、三家 G6a、Paseo G2a 首路径和 G3 当期要求通过。G2 首条真实协作与 G4 当期要求通过。正在开发 G5 与 G6b。** [阶段清单](stages.tsv)按主案依赖关系排序。参见 [Paseo 九项核对](paseo.tsv)和 [G3 的同包复验](#g3-exit)。
+**G1、G1R、三家 G6a、Paseo G2a 首路径和 G3 当期要求通过。G2 首条真实协作与 G4 当期要求通过。G6b 的三家指定 L1 职责通过。G5 仍待具名决定和出口复核，G7 准备并行，G6c 尚未开始。** [阶段清单](stages.tsv)按主案依赖关系排序。参见 [Paseo 九项核对](paseo.tsv)和 [G3 的同包复验](#g3-exit)。
 
 [G1 候选 d5667ee](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153) 在 [Node 18](d5667ee/18.20.8/) 和 [Node 24](d5667ee/24.14.0/) 各通过 135 项 SDK 测试、11 项判分器检查和 7 项来源检查，零跳过。包含断联后确认停止、同名新成员不能继承原结果的[失败后复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771)。[嵌入检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790443925)通过。两端包 `agentkernel-scheduler-0.2.0-g1.5.tgz` 的 SHA-256 均为 `1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446`。G1 仅签收主案第 5 节的当期要求。
 
@@ -339,3 +339,31 @@ HP15 的单线程试验依次遇到[零请求超时](844af10/paseo/)、[启动�
 ## G6b 切换补测
 
 [Orca](https://github.com/xxwtiancai/AgentKernel/actions/runs/52845250969)在原生认领后真实暂停，换代后恢复，重新核对迟到成功和失败。[Paseo](https://github.com/xxwtiancai/AgentKernel/actions/runs/52846308362)补测已经拒绝的准入、真正未决的写入、两项职责独立启用和旧进程失效。[T3 Code](https://github.com/xxwtiancai/AgentKernel/actions/runs/52846881251)在消息分配后切换并由 EventSink 拒绝旧票据。影子路径仍需要补齐被分配后丢弃的 ID 计数。三家统一报告归属核对和同包复验仍待完成。
+
+## G6b 指定 L1 职责通过
+
+三家在 510d2f5 上各安装 G5.15，摘要均为 `867a99060f34d47ac3a0126ae11564c686e5a2de98a47abfe78531498d557623`。同一 [assessReport](../../../../../packages/core/reports.js) 先核对操作、实例、代次、尝试和授权，宿主仍对提交和真实执行负责。独立复核通过当期 F12、F13、F14 与在途回执。
+
+- [Orca](https://github.com/xxwtiancai/AgentKernel/actions/runs/52849394793) 的[原生事务和信箱](510d2f5/orca/both.json)可独立切换。两种启用认领的模式各三次换代，均只有后继产生效果。迟到的成功和失败不改变新占位。[Dispatch 分类](510d2f5/orca/reports-managed-verdict.json)记录真实执行数及拒绝的对照组。
+- [T3 Code](https://github.com/xxwtiancai/AgentKernel/actions/runs/52849394679) 的[观察](510d2f5/t3/cohort-verdict.json)包含派生事件、水位、分配消息号后暂停的三次真实写者。影子路径多分配一个 ID 又丢弃也被[反例](510d2f5/t3/t3-dual-discard.json)检出。
+- [Paseo](https://github.com/xxwtiancai/AgentKernel/actions/runs/52849394786) 核对委派及通知开关、未决确认和撤权，一次正常和三次中断共 [32 次写入](510d2f5/paseo/verdict.json)。[43b83ac 补验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52849614419)拒绝无法辨认的报告绑定，仍为 [32 次](43b83ac/paseo/verdict.json)。[插件摘要](43b83ac/paseo/review.sha256)与 510d2f5 一致。
+
+该范围只验证局部职责。三家所有入口的替换、原生策略退出、迁移净删除和各自 25% 成本门槛都未签收。
+
+## G5 受管 SSH 交付
+
+[01bca29 的安装包](https://github.com/xxwtiancai/AgentKernel/actions/runs/52851050923)为 0.2.0-g5.19，摘要 `7ecacb87df78f2581782403825dcb5a23bec2a897fac6cc7ccbceacfd1ff5ff0`。[Node 18](01bca29/18.20.8/sdk.tap) 和 [24](01bca29/24.14.0/sdk.tap) 分别通过 221 和 239 项，SQLite 196、工作区 17、协议 53、交付 6 项通过。[全仓 CI](https://github.com/xxwtiancai/AgentKernel/actions/runs/52851820509) 和[嵌入](https://github.com/xxwtiancai/AgentKernel/actions/runs/52851820750)通过。
+
+[相对路径](https://github.com/xxwtiancai/AgentKernel/actions/runs/52850528786)和[绝对路径](https://github.com/xxwtiancai/AgentKernel/actions/runs/52851050725)两次试验均在工作进程落盘时遇到权限拒绝。保留 chroot、独立账号和原 Node 授权，改用路径级 O_SYNC 排他创建及追加。[5178f90 同包复测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52851876492)通过[判分器](5178f90/ssh/controls.tap)和实际 OpenSSH。正常一次及三次写入后中断，共 [4 次写入](5178f90/ssh/effects.jsonl)。[回执](5178f90/ssh/receipts.jsonl)在新连接按原任务查询，重复投递未再次执行。SSH 只在同一台机器的独立回环网络验证。跨机器异步路径见三节点记录。
+
+## G7 先行验证
+
+- [Go、Rust、Swift](https://github.com/xxwtiancai/AgentKernel/actions/runs/52850528828)均通过已安装的 G5.17 启动 Node 24 桥接进程。Rust 还使用 JS 处理 JSON。[Go](b323d13/go/results.jsonl)、[Rust](b323d13/rust/results.jsonl)与 [Swift](b323d13/swift/results.jsonl) 的两组订单返回 703 和 91，各组数据库摘要、快照及版本相同。审查发现输入范围和乘法溢出不一致，另验上界。
+- [原生 Python](https://github.com/xxwtiancai/AgentKernel/actions/runs/52851051010) 在 [3.10](01bca29/python-3.10/python.log) 与 [3.13](01bca29/python-3.13/python.log) 各通过 10 项。两份 0.2.0.dev1 wheel 摘要为 `4229e3b020ede614c2adddfd2026f119f0b2b936e758bf79095b145a970b56f3`，共享轨迹与 G5.19 逐字节一致。依赖失败后的取消、业务数据库异常和小数舍入另验。
+- [工作台](https://github.com/xxwtiancai/AgentKernel/actions/runs/52850659699) 有两种宽度和两个真实 Chrome 标签页，另有[双写者竞争](bceb3ea/workbench/service.tap)。[首轮快照](bceb3ea/workbench/browser.json)显示数字转成文本后第十条活动被排在第二条之前。[修正后复测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52852026326)中[九条审查事件](f85b6ca/workbench/history.png)顺序正确，之后作业超时，未判整体通过。工作台使用演示身份，不能代替 G5 的授权人。
+
+三条路径版本不同，仅计早期准备，完整 G7、G8 待验。
+
+[97b3ac9 复测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52852689976)在截图前激活标签，对单次浏览器请求单列超时。五项服务测试、类型和双标签操作通过。[桌面](97b3ac9/workbench/desktop.png)、[窄屏](97b3ac9/workbench/mobile.png)、[审查记录](97b3ac9/workbench/history.png)及[最终导出](97b3ac9/workbench/completed.png)均复核。[原始快照](97b3ac9/workbench/browser.json)中 17 条记录顺序正确。
+
+G5 最新独立审查还提出接收后认领前崩溃、执行中重连、MCP 未知内容、三种客户端的可分发入口及能力限制等缺口。逐项保留，已有 SSH 证据只覆盖提交后丢回执。

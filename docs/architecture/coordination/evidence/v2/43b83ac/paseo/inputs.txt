@@ -1,0 +1,54 @@
+45e16b0b7e6ab5f51d3eb2784b25d0cab395990c
+{
+  node: '24.16.0',
+  acorn: '8.16.0',
+  ada: '3.4.4',
+  amaro: '1.1.9',
+  ares: '1.34.6',
+  brotli: '1.2.0',
+  cldr: '48.0',
+  icu: '78.3',
+  llhttp: '9.4.1',
+  merve: '1.2.2',
+  modules: '137',
+  napi: '10',
+  nbytes: '0.1.4',
+  ncrypto: '0.0.1',
+  nghttp2: '1.68.0',
+  nghttp3: '',
+  ngtcp2: '',
+  openssl: '3.5.6',
+  simdjson: '4.6.1',
+  simdutf: '6.4.0',
+  sqlite: '3.53.0',
+  tz: '2026b',
+  undici: '7.25.0',
+  unicode: '17.0',
+  uv: '1.52.1',
+  uvwasi: '0.0.23',
+  v8: '13.6.233.17-node.49',
+  zlib: '1.3.1-e00f703',
+  zstd: '1.5.7'
+}
+11.13.0
+1b461f3b554bd9c811b50bc7446d3f3a633e44f827b39661a95e41a5cf6a0d69  package-lock.json
+b4e1f0e8ad3422337f1be1888e9834b1d32bb6619bf0618ee58263f6557aa7bd  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/adoption/run.sh
+f654da5ab09f7651dc1696f8d400c14bfd5c3b3a70f79230b190b0b661a1723e  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/adoption/adopt.mjs
+06ce6a0f6884cd28c246113841b51dce90aed25b1b5e50028eab7d806e7943d2  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/adoption/adopt.test.mjs
+8d2c8849d8be174e03971c0a1df123f6bbe5f3027ae94c8826c8506ac3fa9c43  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/adoption/attach.mjs
+a43382db8eae810eddd4c7e66fd1b162fdfb76d52b2eabbe2005a129dbc2c7aa  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/adoption/gateway.mjs
+228349d2029bcae6793163ff6bb9db8199bfcaf24e298b00e44d29fa00bcb638  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/adoption/judge.mjs
+fdf9adb58541f5ee8e2dce483894eab19397ba180ed3db5c9024ca6b9630d77d  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/adoption/live.mjs
+8c259df90c4d545b1c588581149b8f99dd75bbfad864b9db4780d7dd0333344d  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/adoption/receiver.mjs
+d48c7e91784b51b98903e97245767d86643729466da49c55d711fc0873e4c3ad  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/adoption/stale.mjs
+fbbc7f366158200b5b91258cc19a5e54aba30ee63868e08f6ffa915576981836  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/adoption/../managed/review/package.sh
+c026ae0af6f2b965354af69b78940426773ddce13a4edcc06ea7d3a5165a6083  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/adoption/../managed/review/attach-gateway.mjs
+a9e613a4e24b070577ae2c16cfe1125d6303b549fdb9ce5228bda87f64df2e3a  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/adoption/../managed/receipts/groups.patch
+a9d2fa091c194403cfac4786508c48f85eb6a3a81332124d1621823a124fd273  /home/runner/work/AgentKernel/AgentKernel/integrations/paseo/adoption/../managed/live/prepare.mjs
+867a99060f34d47ac3a0126ae11564c686e5a2de98a47abfe78531498d557623  /home/runner/work/_temp/kernel/agentkernel-scheduler-0.2.0-g5.15.tgz
+LICENSE: OK
+packages/server/src/server/daemon-worker.ts: OK
+packages/server/src/server/websocket-server.ts: OK
+packages/server/src/server/session.ts: OK
+packages/server/src/server/agent/agent-messages/delivery.ts: OK
+packages/server/src/server/agent/agent-messages/internal/sqlite-store.ts: OK

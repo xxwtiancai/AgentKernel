@@ -1,0 +1,29 @@
+8a238481be32889e88b0c8c1abe4bb4049069fea
+v24.16.0
+11.13.0
+867a99060f34d47ac3a0126ae11564c686e5a2de98a47abfe78531498d557623  /home/runner/work/_temp/sdk/agentkernel-scheduler-0.2.0-g5.15.tgz
+22a7b2e689c8c9578c65ed8488c92d293580329ea91bbf1af16cf57e479e90dd  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/claim/grade.mjs
+44faa73c0199c30d0700a5701f7f74bce53c862b4a304a49d68389578b5b235c  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/claim/report-grade.mjs
+8bf42434bd84db27f6ac899c0a974d84419c9bb3ed95031622278ea09ec4fef1  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/claim/report-trace.mjs
+458aada1321a93353ea6b8e30e5e52e0a269d9d29bc3e981cd7dac4fad2a9f0b  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/claim/trace.mjs
+3e2dda8a736a0efb0121e869a00e30fbdb5df7b51ba021b188271394fb32fc6b  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/claim/claim.ts
+81a384c0a3c4aa8b3917eaa28844fdd30e495ea3bb2bcf9035652866d0b54538  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/claim/report.ts
+4779935fe2364f20623f23f3f4a19dc6da51014827a07589d82cd5cc558701f1  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/claim/claim.patch
+d75cf2ce0ec7bd852b5a333241c96393735b19a1643666942b027ab0b209d91b  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/claim/reference.patch
+472335d121e5e95c0cf9b260127756f8ef86eb60054b5fcfd761a07ea1350a1d  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/claim/report.patch
+d4feeda3184b0a6a41688ff591c4305f02ff4d97e450a37ee4803eca1749e7d6  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/claim/run.sh
+5df6a9c45db22727765ad4ed57220b68e7de80c35d926d63afb92d0dfe63bfce  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/claim/../local/mailbox.ts
+b16a93f37554ded5c18cf87550eb47bd4d90692eb76db4cf6a10355fe79751c4  /home/runner/work/AgentKernel/AgentKernel/integrations/orca/claim/../local/mailbox.patch
+LICENSE: OK
+pnpm-lock.yaml: OK
+src/main/runtime/orchestration/db/tasks/task-start-claim.ts: OK
+src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-start.ts: OK
+src/main/runtime/orchestration/db/worker-dispatch/worker-dispatch-authority.ts: OK
+src/main/runtime/orchestration/db/remote-owned/remote-placements.ts: OK
+src/main/runtime/orchestration/db/dispatch-context/worker-report-settlement.ts: OK
+src/main/runtime/orchestration/db/../workers/lifecycle/lifecycle-reconciliation.ts: OK
+src/main/runtime/orchestration/db/messages/role-mailbox-delivery.ts: OK
+3eefbf33a393896797d90c286aad49aef245bd690066b22a8a7d937e98f081b1  native.cjs
+18aade4b2fc6a11461777b6a79fd0061286cba75611edfe475c641c127d855d9  data/seed.db
+c19c578d396207f4f543d778f7231d2ad7c6c47fff3e878d6fe51af9012e62b1  reference.cjs
+4920f3d63300bc525ebad17b4df5de78a513f7e89c0f9fc633f595d1dc668038  candidate.cjs

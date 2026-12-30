@@ -148,3 +148,13 @@ ts	phase	decision	why	evidence	result
 2026-12-30T22:04:16Z	G5	背靠同一份 Apache 许可分发	便携归档及旧文档引用须同时正确	https://github.com/xxwtiancai/AgentKernel/actions/runs/52847409800	0f8d95d 完整 CI 通过，保留 52846368191 与 52846943107 的历史失败
 2026-12-30T22:04:16Z	G5	独立核实 HTTP 接收者与真实 PTY	回调身份与结果必须一起检查	https://github.com/xxwtiancai/AgentKernel/actions/runs/52848525059	810b835 协议 50、工作区 17、旅程 6、SQLite 196 通过，真人审批待答
 2026-12-30T22:04:16Z	G6b	三家已认领后的旧写入者单独复验	仅暂停未认领进程不能证明生效约束	https://github.com/xxwtiancai/AgentKernel/actions/runs/52846881251	Orca e90dfec、Paseo 9ee3633、T3 6660bb5，T3 追加双职责标识分配核对
+2026-12-30T22:29:01Z	G6b	同包验证 Orca 信箱和认领	过期派发回执不改变后继	https://github.com/xxwtiancai/AgentKernel/actions/runs/52849394793	510d2f5 F12-14 L1 通过
+2026-12-30T22:29:01Z	G6b	同包验证 T3 合批与分配	缺事实拒绝，额外分配须可见	https://github.com/xxwtiancai/AgentKernel/actions/runs/52849394679	510d2f5 三次旧写者暂停复验通过
+2026-12-30T22:29:01Z	G6b	同包验证 Paseo 委派和通知	在途与撤权回执分别处理	https://github.com/xxwtiancai/AgentKernel/actions/runs/52849394786	510d2f5 32 次写入
+2026-12-30T22:29:01Z	G6b	重验未知 Paseo 报告绑定	准入以当前绑定为准	https://github.com/xxwtiancai/AgentKernel/actions/runs/52849614419	43b83ac G5.15 32 次写入
+2026-12-30T22:29:01Z	G5	保留 SSH 工作进程隔离	绝对路径下 flush 仍被拒绝	https://github.com/xxwtiancai/AgentKernel/actions/runs/52851050725	01bca29 失败
+2026-12-30T22:29:01Z	G5	按路径同步写，不放宽权限	重连后必须查询原任务	https://github.com/xxwtiancai/AgentKernel/actions/runs/52851876492	5178f90 1+3 共四次写入
+2026-12-30T22:29:01Z	G7	跨语言真实消费	相同输入重开后取回原决定	https://github.com/xxwtiancai/AgentKernel/actions/runs/52850528828	b323d13 两组通过，范围边界待验
+2026-12-30T22:29:01Z	G7	Python 独立 wheel	同轨迹逐字节对照	https://github.com/xxwtiancai/AgentKernel/actions/runs/52851051010	01bca29 3.10 和 3.13 各 10 项
+2026-12-30T22:29:01Z	G7	工作台历史按原整数列排序	第十条排在第二条之前	https://github.com/xxwtiancai/AgentKernel/actions/runs/52852026326	f85b6ca 历史正确，作业超时
+2026-12-30T22:29:01Z	G7	截图前激活标签，单次请求限时	分开报告顺序缺陷和浏览器超时	https://github.com/xxwtiancai/AgentKernel/actions/runs/52852689976	97b3ac9 复验通过

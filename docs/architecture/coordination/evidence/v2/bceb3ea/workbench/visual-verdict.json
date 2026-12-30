@@ -1,0 +1,35 @@
+{
+  "score": 95,
+  "verdict": "pass",
+  "category_match": true,
+  "differences": [
+    "The task pane is narrower than in the queue demo to make room for the patch.",
+    "The mobile view stacks the review and task list."
+  ],
+  "suggestions": [
+    "Maintain the full-page background and visible progress indicator at narrow widths."
+  ],
+  "reasoning": "Both captured widths show the established typographic hierarchy, readable patch and clearly separated actions. No unintended border or overlap is visible.",
+  "pass": true,
+  "reference": "docs/assets/queue-lab.png",
+  "source": 52850659699,
+  "previous": [
+    {
+      "score": 88,
+      "verdict": "revise",
+      "category_match": true,
+      "differences": [
+        "The default document margin leaves an unintentional white border around both viewport sizes.",
+        "The narrow view hides completion progress and the connection indicator.",
+        "The narrow action bar breaks into uneven lines."
+      ],
+      "suggestions": [
+        "Remove the document margin in the example only.",
+        "Show a compact completion count and connection state on a phone.",
+        "Use an even action grid for small screens."
+      ],
+      "reasoning": "The existing green status and dark code panel work at both widths. Correct the page edge and preserve state on narrow screens before accepting the example."
+    }
+  ],
+  "next_actions": []
+}

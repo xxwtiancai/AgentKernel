@@ -1,0 +1,14 @@
+✔ The host captures projected uncommitted records once and the SDK cannot modify host arrays (1.796518ms)
+✔ An incomplete command must remain diagnostic in shadow and fail before reservation under the kernel (1.86741ms)
+✔ A materialized ticket cannot survive reattachment, a failed rollback or an ABA switch (0.91502ms)
+✔ Admission and delivery have different authority even for the same thread (0.480552ms)
+✔ TC07 report replay binds the committed siblings independently from the live batch (1.464511ms)
+✔ A delivery acceptance cannot settle a partial or stale parent cohort (0.476686ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 85.196702

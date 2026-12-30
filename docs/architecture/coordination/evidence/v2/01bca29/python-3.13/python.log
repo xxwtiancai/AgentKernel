@@ -1,0 +1,16 @@
+test_active_writer_excludes_another_handle (test_team.Teams.test_active_writer_excludes_another_handle) ... ok
+test_cancelled_root_cannot_resume_by_answering_its_child (test_team.Teams.test_cancelled_root_cannot_resume_by_answering_its_child) ... ok
+test_dependency_cycle_and_failed_callback_cannot_start_children (test_team.Teams.test_dependency_cycle_and_failed_callback_cannot_start_children) ... ok
+test_interrupted_turn_keeps_the_slot_until_exact_reconciliation (test_team.Teams.test_interrupted_turn_keeps_the_slot_until_exact_reconciliation) ... Executing <Task pending name='Task-21' coro=<Teams.test_interrupted_turn_keeps_the_slot_until_exact_reconciliation() running at /home/runner/work/_temp/app/python-coordination/test_team.py:207> cb=[_run_until_complete_cb() at /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/asyncio/base_events.py:181] created at /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/asyncio/runners.py:101> took 0.116 seconds
+ok
+test_join_uses_one_slot_and_duplicate_attempt_has_no_effect (test_team.Teams.test_join_uses_one_slot_and_duplicate_attempt_has_no_effect) ... ok
+test_observer_cancellation_and_callback_exit_are_separate (test_team.Teams.test_observer_cancellation_and_callback_exit_are_separate) ... ok
+test_reverse_answers_survive_reopen_and_preserve_identity (test_team.Teams.test_reverse_answers_survive_reopen_and_preserve_identity) ... ok
+test_two_functions_and_stable_submission_across_restarts (test_team.Teams.test_two_functions_and_stable_submission_across_restarts) ... ok
+test_ecmascript_spelling_and_boundaries (test_wire.Wire.test_ecmascript_spelling_and_boundaries) ... ok
+test_unknown_or_incomplete_commands_fail_before_dispatch (test_wire.Wire.test_unknown_or_incomplete_commands_fail_before_dispatch) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.194s
+
+OK

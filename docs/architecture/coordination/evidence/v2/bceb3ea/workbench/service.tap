@@ -1,0 +1,19 @@
+(node:2450) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ M16.1 the CSV change stays blocked until both the review and actual checks finish (61.505449ms)
+✔ M16.3 two devices cannot answer one review twice or reuse its key after a restart (22.947414ms)
+✔ M16.5 a handoff invalidates old controls and a rejected review gets a fresh answer (39.960201ms)
+✔ A request cannot override the actor, force an unknown command or use an empty replay key (20.039518ms)
+(node:2457) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:2458) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ M16.3 two actual writers racing on the same revision commit one vote (112.91315ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 345.8995
