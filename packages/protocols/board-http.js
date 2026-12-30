@@ -3,8 +3,7 @@
 /** @import { BoardClient, BoardClientOptions, BoardHttpOperation, BoardHttpOptions } from "../agentkernel/board-http.js" */
 import { canonical } from "../core/wire.js";
 import { id } from "../core/graph.js";
-import { openBoard } from "../store/board.js";
-import { openFlows } from "../store/flows.js";
+import { openBoardDriver } from "../store/board.js";
 import { transaction } from "../store/transaction.js";
 
 const root = "/v1/board/";
@@ -57,8 +56,7 @@ export function createBoardHandler(db, options) {
         (typeof fn !== "function" || Object.prototype.toString.call(fn) !== "[object Function]"))) {
     throw new TypeError("The board requires synchronous host callbacks");
   }
-  const board = openBoard(db, scope, source);
-  const flows = openFlows(db, scope);
+  const { board, flows, bump, guarded } = openBoardDriver(db, scope, source, options);
   db.exec(`CREATE TABLE IF NOT EXISTS agentkernel_board_http (
     key TEXT PRIMARY KEY, actor TEXT NOT NULL, data TEXT NOT NULL, publication TEXT UNIQUE
   ) STRICT`);
@@ -81,9 +79,23 @@ export function createBoardHandler(db, options) {
     return JSON.parse(String(row.data));
   }
 
-  /** @param {BoardWrite} write @param {BoardActor} actor @param {string} binding */
-  function publish(write, actor, binding) {
-    if (!actor.permissions.includes("write")) refuse("denied");
+  /** @param {BoardHttpOperation} operation @param {string} item @param {string} authorization @param {string} [expected] */
+  function resolveActor(operation, item, authorization, expected) {
+    const actor = authorize({ authorization, operation, item });
+    if (!actor || actor.authorized !== true || actor.source !== source || actor.scope !== scope ||
+        !Array.isArray(actor.permissions) || !Number.isSafeInteger(actor.generation) || actor.generation < 1) refuse("denied");
+    id(actor.principal);
+    id(actor.instance);
+    const binding = canonical([actor.principal, actor.instance, actor.generation]);
+    if (expected !== undefined && expected !== binding ||
+        operation === "claim" && !actor.permissions.includes("claim") ||
+        (operation === "publish" || operation === "receipt") && !actor.permissions.includes("write")) refuse("denied");
+    flows.watermark();
+    return { actor, binding };
+  }
+
+  /** @param {BoardWrite} write @param {BoardActor} actor @param {string} binding @param {string} authorization */
+  function publish(write, actor, binding, authorization) {
     const { item } = write;
     const key = identifier(item, "publish", write.id);
     const payload = canonical(write);
@@ -107,7 +119,10 @@ export function createBoardHandler(db, options) {
       board.record(write, "not-sent", actor);
       return null;
     }
-    if (onPublish && onPublish(structuredClone(write), actor) !== true) refuse("refused");
+    if (onPublish) {
+      if (onPublish(structuredClone(write), actor) !== true) refuse("refused");
+      resolveActor("publish", item, authorization, binding);
+    }
     const response = { kind: "accepted", write };
     insertReceipt.run(key, binding, canonical(response), canonical([scope, source, item, write.run]));
     return response;
@@ -116,12 +131,7 @@ export function createBoardHandler(db, options) {
   /** @param {BoardHttpOperation} operation @param {any} input @param {string} authorization */
   function handle(operation, input, authorization) {
     const { item } = input;
-    const actor = authorize({ authorization, operation, item });
-    if (!actor || actor.authorized !== true || actor.source !== source || actor.scope !== scope ||
-        !Array.isArray(actor.permissions) || !Number.isSafeInteger(actor.generation) || actor.generation < 1) refuse("denied");
-    id(actor.principal);
-    id(actor.instance);
-    const binding = canonical([actor.principal, actor.instance, actor.generation]);
+    const { actor, binding } = resolveActor(operation, item, authorization);
     switch (operation) {
       case "apply":
         if (input.event?.item !== item) refuse("invalid");
@@ -135,12 +145,15 @@ export function createBoardHandler(db, options) {
         return { ...card, publication: { run, revision, head, kind, through } };
       }
       case "claim": {
-        if (!actor.permissions.includes("claim")) refuse("denied");
         const key = identifier(item, "claim", input.key);
         const prior = previous(key, binding);
         if (prior !== undefined) return prior;
         const run = board.claim(item, actor) ?? null;
-        if (run && onClaim && onClaim(structuredClone(run), flows.read(run.id), actor) !== true) refuse("refused");
+        if (run && onClaim) {
+          if (onClaim(structuredClone(run), flows.read(run.id), actor) !== true) refuse("refused");
+          resolveActor("claim", item, authorization, binding);
+        }
+        if (!run) bump();
         insertClaim.run(key, binding, canonical(run));
         return run;
       }
@@ -149,9 +162,8 @@ export function createBoardHandler(db, options) {
         return board.finish(item, input.run, actor);
       case "publish":
         if (input.write?.item !== item || input.write.scope !== scope || input.write.source !== source) refuse("invalid");
-        return publish(input.write, actor, binding);
+        return publish(input.write, actor, binding, authorization);
       case "receipt":
-        if (!actor.permissions.includes("write")) refuse("denied");
         return previous(identifier(item, "publish", input.id), binding) ?? null;
     }
   }
@@ -171,7 +183,7 @@ export function createBoardHandler(db, options) {
       if (Object.keys(input).length !== fields[operation].length ||
           fields[operation].some(key => !Object.hasOwn(input, key))) refuse("invalid");
       if (db.isTransaction) refuse("unavailable");
-      const result = transaction(db, () => handle(operation, input, credentials));
+      const result = guarded(() => handle(operation, input, credentials));
       if (operation === "publish" && result === null) refuse("stale");
       return new Response(canonical({ version: 1, operation, result }), { headers });
     } catch (error) {

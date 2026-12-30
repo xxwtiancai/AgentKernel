@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -22,7 +22,7 @@ const issue = (item, more = {}) => ({ item, kind: "create", title: "Edit " + ite
   revision: 1, workflow: "write", version: "v1", ...more });
 const comment = (item, n) => ({ item, kind: "comment", id: "c" + n, body: "ref-" + n });
 
-function fixture(t) {
+function fixture(t, guarded = false) {
   const dir = mkdtempSync(join(tmpdir(), "board-http-"));
   const path = join(dir, "work.sqlite");
   const db = new DatabaseSync(path);
@@ -40,8 +40,12 @@ function fixture(t) {
     tokens.set(actor.principal, credential);
     db.prepare("INSERT INTO accounts VALUES (?,?,1)").run(credential, JSON.stringify(actor));
   }
-  const board = openBoard(db, scope, source);
-  const flows = openFlows(db, scope);
+  const position = join(dir, "position.json");
+  const save = mark => writeFileSync(position, JSON.stringify(mark));
+  if (guarded) save({ generation: 1, revision: 0 });
+  const options = guarded ? { authority: () => JSON.parse(readFileSync(position, "utf8")) } : undefined;
+  const flows = openFlows(db, scope, options);
+  const board = openBoard(db, scope, source, options);
   flows.define({ id: "write", version: "v1", initial: "edit", states: {
     edit: { id: "edit", worker: "editor", on: { submitted: { terminal: "done" } } },
   } });
@@ -56,7 +60,7 @@ function fixture(t) {
   });
 
   async function listen(mode = "normal") {
-    const child = fork(new URL("./board-server.mjs", import.meta.url), [path, mode], {
+    const child = fork(new URL("./board-server.mjs", import.meta.url), [path, mode, guarded ? position : ""], {
       execArgv: [], env: { GITHUB_ACTIONS: process.env.GITHUB_ACTIONS }, timeout: 20000,
     });
     const exit = once(child, "exit");
@@ -84,7 +88,7 @@ function fixture(t) {
     }, worker);
   }
   const writes = () => db.prepare("SELECT * FROM publications ORDER BY rowid").all().map(row => ({ ...row }));
-  return { db, listen, setAccess, runStep, board, flows, writes, tokens };
+  return { db, listen, setAccess, runStep, board, flows, writes, tokens, save };
 }
 
 test("M14.4 authenticate the real HTTP caller on every operation and refuse incorrect contracts", async t => {
@@ -190,22 +194,40 @@ test("M14.3 new PR head, checked revision, revocation and rejected publication c
   assert.equal(card.publication, undefined);
 });
 
-test("M14.4 loss of the HTTP acknowledgement after commit recovers the exact original receipt", async t => {
-  const { listen, runStep, board, setAccess, writes } = fixture(t);
+test("M14.4 loss of the HTTP acknowledgement after commit recovers the exact original receipt",
+  t => recoverReceipt(t, false));
+test("M14.4 a protected service recovers the exact receipt after response loss and writer transfer",
+  t => recoverReceipt(t, true));
+
+async function recoverReceipt(t, guarded) {
+  const { listen, runStep, board, setAccess, writes, flows, save } = fixture(t, guarded);
   const first = await listen("interrupt");
+  const old = guarded && await listen();
   await first.client("source").apply(issue("draft"));
   const editor = first.client("editor");
   const run = await editor.claim("draft", "operation");
   runStep(run)();
   assert.equal(await editor.finish("draft", run.id), "done");
   const write = board.take("draft", writer);
+  const pending = flows.watermark();
+  if (guarded) save(pending);
   const reply = await first.client("sender").publish(write);
   assert.deepEqual(reply, { kind: "unknown", item: "draft", id: write.id });
   assert.deepEqual(await first.exit, [null, "SIGKILL"]);
   assert.equal(writes().length, 1);
   assert.equal(writes()[0].id, write.id);
+  const committed = flows.watermark();
+  assert.ok(committed.revision > pending.revision);
+  if (old) {
+    save({ ...committed, generation: 2 });
+    const stale = { code: "stale" };
+    await assert.rejects(old.client("editor").claim("draft", "operation"), stale);
+    await assert.rejects(old.client("sender").receipt("draft", write.id), stale);
+    await assert.rejects(old.client("sender").publish(write), stale);
+  }
   const restored = await listen();
   assert.notEqual(restored.pid, first.pid);
+  assert.deepEqual(await restored.client("editor").claim("draft", "operation"), run);
   const sender = restored.client("sender");
   const receipt = await sender.receipt("draft", write.id);
   assert.deepEqual(receipt, { kind: "accepted", write });
@@ -218,6 +240,48 @@ test("M14.4 loss of the HTTP acknowledgement after commit recovers the exact ori
   assert.deepEqual(writes(), [{ id: write.id, item: "draft", run: run.id, revision: 1, head: null, kind: "status" }]);
   t.diagnostic(JSON.stringify({ before: first.pid, after: restored.pid, signal: "SIGKILL", writes: writes().length,
     receipt: receipt.write.id, run: run.id }));
+}
+
+test("M14.1 even a no-work claim receipt has a durable position and requires live authority", async t => {
+  const { listen, db, flows, save } = fixture(t, true);
+  const { client } = await listen();
+  const editor = client("editor");
+  await client("source").apply(issue("hold", { approval: true }));
+  const before = flows.watermark();
+  assert.equal(await editor.claim("hold", "check"), null);
+  const recorded = flows.watermark();
+  assert.ok(recorded.revision > before.revision);
+  assert.equal(await editor.claim("hold", "check"), null);
+  assert.deepEqual(flows.watermark(), recorded);
+  save({ ...recorded, revision: recorded.revision + 1 });
+  await assert.rejects(editor.claim("hold", "check"), { code: "stale" });
+  await assert.rejects(client("source").apply(comment("hold", 7)), { code: "stale" });
+  assert.equal(db.prepare("SELECT count(*) AS n FROM jobs").get().n, 0);
+});
+
+test("M14.4 withdrawal during a local callback rolls back the job and publication", async t => {
+  const { db, listen, flows, writes, runStep, board } = fixture(t, true);
+  const { client } = await listen();
+  const revoke = (await listen("revoke")).client;
+  await client("source").apply(issue("withdraw"));
+  const before = flows.watermark();
+  await assert.rejects(revoke("editor").claim("withdraw", "work"), denied);
+  assert.deepEqual(flows.watermark(), before);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM jobs").get().n, 0);
+  const run = await client("editor").claim("withdraw", "work");
+  runStep(run)();
+  assert.equal(await client("editor").finish("withdraw", run.id), "done");
+  const attempt = board.take("withdraw", writer);
+  const pending = flows.watermark();
+  await assert.rejects(revoke("sender").publish(attempt), denied);
+  const rotate = (await listen("rotate")).client;
+  await assert.rejects(rotate("sender").publish(attempt), denied);
+  assert.deepEqual(flows.watermark(), pending);
+  assert.deepEqual(writes(), []);
+  assert.deepEqual(board.outstanding("withdraw", writer), attempt);
+  assert.equal(await client("sender").receipt("withdraw", attempt.id), null);
+  assert.deepEqual(await client("sender").publish(attempt), { kind: "accepted", write: attempt });
+  assert.equal(writes().length, 1);
 });
 
 test("M14.1 a rejected host enqueue rolls back the workflow, claim receipt and job", async t => {

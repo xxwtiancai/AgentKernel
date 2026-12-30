@@ -158,11 +158,16 @@ test("P57.R two processes observe one suspended item, one resume opens the next 
   const competitors = [1, 2].map(() => fork(child, ["race", file, payload]));
   t.after(() => { for (const proc of competitors) if (proc.exitCode === null) proc.kill(); });
   const exits = competitors.map(p => once(p, "exit"));
-  const offered = await Promise.all(competitors.map(p => once(p, "message")));
-  assert.deepEqual(offered, [[stage.read().waiting[0]], [stage.read().waiting[0]]]);
-  const results = competitors.map(p => once(p, "message"));
+  const receive = async proc => {
+    const [message, handle] = await once(proc, "message");
+    assert.equal(handle, undefined);
+    return message;
+  };
+  const offered = await Promise.all(competitors.map(receive));
+  assert.deepEqual(offered, [stage.read().waiting[0], stage.read().waiting[0]]);
+  const results = competitors.map(receive);
   for (const proc of competitors) proc.send("resume");
-  assert.deepEqual((await Promise.all(results)).flat().sort(), ["applied", "duplicate"]);
+  assert.deepEqual((await Promise.all(results)).sort(), ["applied", "duplicate"]);
   assert.deepEqual(await Promise.all(exits), [[0, null], [0, null]]);
   assert.deepEqual(intents(db), ["answered"]);
   assert.equal(stage.finish(), "applied");

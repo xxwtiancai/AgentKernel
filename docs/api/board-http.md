@@ -31,6 +31,10 @@ The host owns the connection and the `issue_status` table. Make `effect` its uni
 
 `authorize` receives the live Authorization header, operation, and item. It must return a verified [board actor](board.md) for that operation or leave the request unauthorized. Check account revocation and item access on every call, including replays. Verify webhook signatures at your own ingress. The event body cannot establish a principal or grant permissions.
 
+Use a read-only `authorize` callback. The server calls it again after a successful `onClaim` or `onPublish`. If the caller loses permission or changes instance or generation, the server rolls back the job or status update and its receipt.
+
+For a [protected project](board.md#protect-a-project-against-stale-restores), pass the same `authority` callback to `createBoardHandler`, `openBoard`, and `openFlows`. Writer checks cover cached results, including a claim that returned null. Persist the committed workflow watermark outside the backup before forwarding an effect or returning a successful response. After a writer transfer, recreate the handler with current authority. The original caller can still retrieve a committed receipt.
+
 ## Send and consume work
 
 ```js

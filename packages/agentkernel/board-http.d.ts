@@ -1,10 +1,10 @@
 import type { Board, BoardActor, BoardCard, BoardEvent, BoardRun, BoardWrite } from "./board.js"
-import type { FlowSnapshot } from "./flows.js"
+import type { FlowOptions, FlowSnapshot } from "./flows.js"
 import type { Connection } from "./sqlite.js"
 
 export type BoardHttpOperation = "apply" | "read" | "claim" | "finish" | "publish" | "receipt"
 
-export interface BoardHttpOptions {
+export interface BoardHttpOptions extends FlowOptions {
   readonly scope: string
   readonly source: string
   /** Resolve a live host identity synchronously. No field in a request grants access. */

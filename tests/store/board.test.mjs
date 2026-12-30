@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { fork } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -23,7 +23,7 @@ const comment = (item, id) => ({ item, id, kind: "comment", body: "message/" + i
 const update = (item, kind, revision, details = {}) => ({ id: kind + "-" + revision, item, kind, revision, ...details });
 const denied = { code: "denied" };
 
-function fixture(t) {
+function fixture(t, options) {
   const dir = mkdtempSync(join(tmpdir(), "board-"));
   const path = join(dir, "project.sqlite");
   const trace = join(dir, "receiver.jsonl");
@@ -36,8 +36,8 @@ function fixture(t) {
     const db = new DatabaseSync(path);
     db.exec("PRAGMA busy_timeout=5000");
     connections.push(db);
-    const board = openBoard(db, scope, source);
-    const flows = openFlows(db, scope);
+    const flows = openFlows(db, scope, options);
+    const board = openBoard(db, scope, source, options);
     flows.define({ id: "develop", version: "v1", initial: "build", states: {
       build: { id: "build", worker: "worker", on: { ready: { terminal: "done" } } },
     } });
@@ -50,6 +50,57 @@ function fixture(t) {
   }
   return { ...connect(), connect, path, trace, dir };
 }
+
+test("M14.4 board-only commits fence restored copies and a former writer cannot acknowledge a send", t => {
+  let floor = { generation: 1, revision: 0 };
+  const options = { authority: () => floor };
+  const { board, db, flows, path, dir, complete, connect } = fixture(t, options);
+  const stale = { code: "stale" };
+  assert.throws(() => openBoard(db, scope, source), stale);
+  const before = flows.watermark();
+  assert.throws(() => transaction(db, () => {
+    board.apply(create("note"), editor);
+    throw new Error("withdrawn");
+  }), /withdrawn/);
+  assert.deepEqual(flows.watermark(), before);
+  assert.equal(board.apply(create("note"), editor), "applied");
+  floor = flows.watermark();
+  assert.ok(floor.revision > before.revision);
+  assert.equal(board.apply(create("note"), editor), "duplicate");
+  assert.deepEqual(flows.watermark(), floor);
+  const run = board.claim("note", worker);
+  complete(run);
+  const settled = flows.watermark();
+  assert.equal(board.finish("note", run.id, worker), "done");
+  assert.ok(flows.watermark().revision > settled.revision);
+  const backup = join(dir, "before-send.sqlite");
+  copyFileSync(path, backup);
+  const write = board.take("note", publisher);
+  assert.equal(write.attempt, 1);
+  floor = flows.watermark();
+  const copy = new DatabaseSync(backup);
+  try {
+    assert.throws(() => openBoard(copy, scope, source, options), stale);
+  } finally {
+    copy.close();
+  }
+  floor = { ...floor, generation: 2 };
+  for (const operation of [
+    () => board.read("note", editor), () => board.list(editor), () => board.claim("note", worker),
+    () => board.finish("note", run.id, worker), () => board.apply(comment("note", "late"), editor),
+    () => board.take("note", publisher), () => board.outstanding("note", publisher),
+    () => board.record(write, "accepted", publisher),
+  ]) assert.throws(operation, stale);
+  const next = connect();
+  assert.deepEqual(next.board.outstanding("note", publisher), write);
+  assert.throws(() => next.board.record(write, "accepted", { ...publisher, generation: 2 }), denied);
+  assert.equal(next.board.record(write, "accepted", publisher), "accepted");
+  const accepted = next.flows.watermark();
+  assert.ok(accepted.revision > floor.revision);
+  assert.equal(next.board.record(write, "accepted", publisher), "duplicate");
+  assert.equal(next.board.take("note", publisher), undefined);
+  assert.deepEqual(next.flows.watermark(), accepted);
+});
 
 test("M14.1 a source, a board scope and each live permission are checked outside the event", t => {
   const { board, db } = fixture(t);

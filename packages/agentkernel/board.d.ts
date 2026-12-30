@@ -1,4 +1,5 @@
 import type { Connection } from "./sqlite.js"
+import type { FlowOptions } from "./flows.js"
 
 export type BoardPermission = "read" | "manage" | "receive" | "approve" | "check" | "claim" | "retire" | "write"
 export interface BoardActor {
@@ -91,4 +92,4 @@ export interface Board {
     "accepted" | "duplicate" | "unknown" | "retry" | "stale"
 }
 
-export declare function openBoard(db: Connection, scope: string, source: string): Board
+export declare function openBoard(db: Connection, scope: string, source: string, options?: FlowOptions): Board

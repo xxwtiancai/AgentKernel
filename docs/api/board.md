@@ -40,6 +40,20 @@ Authenticate every operation in the host. Supply a fresh `BoardActor` with `auth
 | `finish(item, run, actor)` after cancellation with outstanding effects | `retire` and `retiredRun` | Confirm retirement of that exact run after the host verifies cessation. |
 | `take(item, actor)`, `outstanding(item, actor)`, `record(write, evidence, actor)` | `write` | Authorize publication, query a previous send, or record the receiver's evidence. |
 
+## Protect a project against stale restores
+
+For a project with an independent [workflow watermark](flows.md#recovering-an-interrupted-claim), supply the same authority to the board and its workflow store.
+
+```js
+const options = { authority: () => positions.current("docs") };
+const flows = openFlows(db, "docs", options);
+const board = openBoard(db, "docs", "tracker/7", options);
+```
+
+The host's synchronous `positions.current` returns the active writer generation and minimum committed revision. Keep this record outside the restored database. After each outer commit, persist `flows.watermark()` there before sending any external effect. The revision covers board deliveries, workflow transitions, publication attempts and receipts. An exact replay leaves the revision unchanged.
+
+After a transfer, reopen both handles at the independently recorded position. Old handles and restored copies behind that position reject operations with `stale`. A change of database writer preserves the original claimant and publisher identities. Use the original publisher's current authorization to settle pending writes.
+
 ## Translate events
 
 Map a tracker issue, pull request, or chat thread to one stable `item`. For GitHub, use the repository's immutable ID in `source` and the issue number as the item key. Use the same source event ID on every ingress path. Preserve the comment ID and edit version for a comment. A delivery retry keeps its original ID. The board rejects conflicting reuse. Keep private content in host storage and pass a reference as the comment body.

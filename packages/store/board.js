@@ -1,8 +1,9 @@
 /** @import { Connection } from "../agentkernel/sqlite.js" */
+/** @import { FlowOptions } from "../agentkernel/flows.js" */
 /** @import { Board, BoardActor, BoardCard, BoardEvent, BoardPermission, BoardRun, BoardTask, BoardWrite } from "../agentkernel/board.js" */
 import { id, uniqueIds } from "../core/graph.js";
 import { canonical } from "../core/wire.js";
-import { openFlows } from "./flows.js";
+import { openFlowDriver } from "./flows.js";
 import { openTriggers } from "./triggers.js";
 import { transaction } from "./transaction.js";
 
@@ -40,12 +41,17 @@ function initial(event) {
   return { item, config, revision, head: head ?? null, closed: false, through: 0, attempts: 0, changes: [], effects: [] };
 }
 
-/** @param {Connection} db @param {string} scope @param {string} source @returns {Board} */
-export function openBoard(db, scope, source) {
+/** @param {Connection} db @param {string} scope @param {string} source @param {FlowOptions} [options] @returns {Board} */
+export function openBoard(db, scope, source, options) {
+  return openBoardDriver(db, scope, source, options).board;
+}
+
+/** @param {Connection} db @param {string} scope @param {string} source @param {FlowOptions} [options] */
+export function openBoardDriver(db, scope, source, options) {
   id(scope);
   id(source);
   const root = canonical(["board", scope, source]);
-  const flows = openFlows(db, scope);
+  const { flows, bump } = openFlowDriver(db, scope, options);
   const triggers = openTriggers(db, root);
   db.exec(`CREATE TABLE IF NOT EXISTS agentkernel_cards (
     board TEXT NOT NULL, item TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(board,item)
@@ -63,6 +69,14 @@ export function openBoard(db, scope, source) {
   const receive = db.prepare("INSERT INTO agentkernel_board_inputs VALUES (?,?,?)");
   const ended = db.prepare("SELECT actor,item FROM agentkernel_board_endings WHERE board=? AND run=?");
   const end = db.prepare("INSERT INTO agentkernel_board_endings VALUES (?,?,?,?)");
+
+  /** @template T @param {() => T} action @returns {T} */
+  function guarded(action) {
+    return transaction(db, () => {
+      flows.watermark();
+      return action();
+    });
+  }
 
   /** @param {BoardActor} actor @param {BoardPermission} permission */
   function authorize(actor, permission) {
@@ -122,7 +136,8 @@ export function openBoard(db, scope, source) {
     }
   }
 
-  return {
+  /** @type {Board} */
+  const board = {
     apply(event, actor) {
       const { kind, item } = event;
       authorize(actor, kind === "approve" || kind === "check" ? kind : kind === "comment" ? "receive" : "manage");
@@ -134,13 +149,14 @@ export function openBoard(db, scope, source) {
       if (kind !== "comment") positive(event.revision);
       const payload = canonical([actor.principal, actor.origin ?? null, event]);
       const key = canonical([item, event.id]);
-      return transaction(db, () => {
+      return guarded(() => {
         const previous = prior.get(root, key);
         if (previous) {
           if (previous.payload !== payload) refuse("conflict");
           return "duplicate";
         }
         receive.run(root, key, payload);
+        bump();
         const card = kind === "create" ? initial(event) : load(item);
         if (kind === "create") {
           if (read.get(root, canonical(item))) refuse("conflict");
@@ -193,17 +209,17 @@ export function openBoard(db, scope, source) {
     },
     read(item, actor) {
       authorize(actor, "read");
-      return transaction(db, () => snapshot(load(item)));
+      return guarded(() => snapshot(load(item)));
     },
     list(actor) {
       authorize(actor, "read");
       const cache = new Map();
-      return transaction(db, () => all.all(root).map(row => snapshot(JSON.parse(String(row.data)), cache))
+      return guarded(() => all.all(root).map(row => snapshot(JSON.parse(String(row.data)), cache))
         .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0)));
     },
     claim(item, actor) {
       const binding = authorize(actor, "claim");
-      return transaction(db, () => {
+      return guarded(() => {
         const card = load(item);
         const { owner, version, workflow, thread } = card.config;
         if (owner && owner !== actor.principal) refuse("denied");
@@ -234,7 +250,7 @@ export function openBoard(db, scope, source) {
     finish(item, run, actor) {
       const retire = actor.retiredRun === run;
       const binding = authorize(actor, retire ? "retire" : "claim");
-      return transaction(db, () => {
+      return guarded(() => {
         const previous = ended.get(root, canonical(run));
         if (previous) {
           if (previous.item !== canonical(item) || previous.actor !== binding) refuse("denied");
@@ -249,6 +265,7 @@ export function openBoard(db, scope, source) {
         const work = active.run;
         delete card.active;
         end.run(root, canonical(run), canonical(item), binding);
+        bump();
         const view = snapshot(card);
         if (card.closed || work.revision !== card.revision || view.reasons.length ||
             card.config.approval && work.approvalSequence !== card.approve?.sequence ||
@@ -278,7 +295,7 @@ export function openBoard(db, scope, source) {
     take(item, actor) {
       const writer = authorize(actor, "write");
       if (db.isTransaction) refuse("uncommitted");
-      return transaction(db, () => {
+      return guarded(() => {
         const card = load(item);
         if (snapshot(card).column !== "done" || card.effects.some(e => ["inflight", "unknown"].includes(e.status))) return;
         const effect = card.effects.find(e => e.status === "retry" && e.attempt.run === card.completed?.id);
@@ -287,19 +304,22 @@ export function openBoard(db, scope, source) {
         effect.status = "inflight";
         effect.writer = writer;
         save(card);
+        bump();
         return effect.attempt;
       });
     },
     outstanding(item, actor) {
       const writer = authorize(actor, "write");
-      const entry = load(item).effects.find(e => e.status === "inflight" || e.status === "unknown");
-      if (entry && entry.writer !== writer) refuse("denied");
-      return entry?.attempt;
+      return guarded(() => {
+        const entry = load(item).effects.find(e => e.status === "inflight" || e.status === "unknown");
+        if (entry && entry.writer !== writer) refuse("denied");
+        return entry?.attempt;
+      });
     },
     record(write, evidence, actor) {
       const writer = authorize(actor, "write");
       if (!["unknown", "accepted", "not-sent"].includes(evidence)) refuse("invalid");
-      return transaction(db, () => {
+      return guarded(() => {
         const card = load(write.item);
         const effect = card.effects.find(e => e.attempt.id === write.id);
         if (!effect) refuse("missing");
@@ -308,11 +328,16 @@ export function openBoard(db, scope, source) {
         if (canonical(write) !== canonical(effect.attempt)) refuse("conflict");
         if (effect.status === "accepted") return evidence === "accepted" ? "duplicate" : "stale";
         if (effect.status === "retry") return evidence === "not-sent" ? "duplicate" : "stale";
-        effect.status = evidence === "not-sent" ? "retry" : evidence;
-        save(card);
+        const next = evidence === "not-sent" ? "retry" : evidence;
+        if (effect.status !== next) {
+          effect.status = next;
+          save(card);
+          bump();
+        }
         if (card.completed?.id !== write.run || snapshot(card).column !== "done") return "stale";
-        return effect.status;
+        return next;
       });
     },
   };
+  return { board, flows, bump, guarded };
 }
