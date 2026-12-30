@@ -368,3 +368,29 @@ test("R10 a lost lookup and repeated empty reads leave one actionable manual che
   assert.deepEqual(b.unresolved(facts()), []);
   assert.deepEqual(f.effects().map(e => e.kind), ["start", "inspect"]);
 });
+
+test("F02 a stopped attempt keeps its report key across reopen and cannot settle another task", t => {
+  const f = fixture(t);
+  const db = f.open();
+  for (const task of ["drop", "keep"]) apply(db, submit(task));
+  const starts = db.apply(tick("start-both"), facts(host, { capacity: 2 })).actions;
+  assert.deepEqual(starts.map(a => a.intent.task), ["drop", "keep"]);
+  const [drop, keep] = starts.map(a => f.accept(db, a));
+  apply(db, event("stop-first", "A", { kind: "stop", task: "drop", epoch: 0 }));
+  const late = report(drop, "archived");
+  assert.equal(apply(db, late).outcome, "stale");
+  const reader = f.reopen(db);
+  const before = reader.read();
+  assert.equal(apply(reader, late).outcome, "stale");
+  for (const collision of [report(drop, "altered"), report(keep, "accepted"),
+    event("note", "W", { kind: "post", mail: { kind: "note", id: "m", from: "W", to: "A", body: "late" } })]) {
+    const input = { ...collision, id: late.id };
+    assert.throws(() => reader.apply(input, facts("W", { authorized: false })));
+    const decision = apply(reader, input);
+    assert.equal(decision.outcome, "conflict");
+    assert.deepEqual(decision.actions, []);
+    assert.deepEqual(reader.read(), before);
+    assert.deepEqual(reader.history(facts()).map(entry => entry.event), [late]);
+  }
+  assert.equal(apply(reader, report(keep, "accepted")).outcome, "applied");
+});
