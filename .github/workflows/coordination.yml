@@ -57,6 +57,7 @@ jobs:
           cp tests/origin/t3-pressure*.mjs "$RUNNER_TEMP/app/origin/"
           cp -R tests/origin/g4 "$RUNNER_TEMP/app/origin/"
           cp -R tests/origin/g5 "$RUNNER_TEMP/app/origin/"
+          cp licenses/Paseo-Apache-2.0.txt "$RUNNER_TEMP/app/origin/g5/PASEO-LICENSE.txt"
           cp -R tests/origin/placement "$RUNNER_TEMP/app/origin/"
           cp tests/cost/candidate.mjs "$RUNNER_TEMP/app/cost/"
           cp examples/coordination.mjs "$RUNNER_TEMP/app/"

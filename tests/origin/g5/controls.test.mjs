@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { cases, judge } from "./cases.mjs";
 
@@ -9,7 +9,9 @@ test("G5 routing workload, reference store and attribution match the pinned inpu
     .update(readFileSync(new URL(name, import.meta.url))).digest("hex"), expected, name);
   pin("cases.mjs", "16e55f2c6d1977b6fcd513ab698903cb5b7716c51bd59eecde1e89c00e61b3a4");
   pin("definition.json", "96ba9535e999db90eeff05132ff6c0c5284858261c58f84038de29190b54ab1b");
-  pin("PASEO-LICENSE.txt", "79d5aedce6aa0adc547336dc1bd34c5cc9308ba110fac7079ed97515ee573ad3");
+  const license = existsSync(new URL("PASEO-LICENSE.txt", import.meta.url))
+    ? "PASEO-LICENSE.txt" : "../../../licenses/Paseo-Apache-2.0.txt";
+  pin(license, "79d5aedce6aa0adc547336dc1bd34c5cc9308ba110fac7079ed97515ee573ad3");
   pin("../ORCA-LICENSE.txt", "ff1b611f80580d49f4b97e93a97b24eb050b0671b26b8afe16341fab699112f3");
   pin("../orca.mjs", "1c36b1dcd957f1f4394982576fab048648b834fa1dd2b2bca02a735ba860af8c");
 });

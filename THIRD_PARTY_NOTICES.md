@@ -80,6 +80,6 @@ authorized snapshot and owns database reads, leases and actual delivery.
 The portable route selector adapts the transition and loop handling in
 [Paseo 45e16b0b](https://github.com/getpaseo/paseo/tree/45e16b0b7e6ab5f51d3eb2784b25d0cab395990c/packages/workflows/src/internal).
 Copyright (c) 2025-present Mohamed Boudra.
-The [Apache 2.0 license](tests/origin/g5/PASEO-LICENSE.txt) accompanies the
+The [Apache 2.0 license](licenses/Paseo-Apache-2.0.txt) accompanies the
 Node package. Changes include input validation, own-key checks, iterative
 loop guards and copied results.

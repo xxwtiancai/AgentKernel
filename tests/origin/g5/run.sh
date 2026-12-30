@@ -9,6 +9,7 @@ work=$(mktemp -d "$RUNNER_TEMP/g5-routing.XXXXXXXX")
 mkdir -p "$work"/{host,consumer/origin} "$OUT"
 git -C "$HOST_SRC" archive "$revision" | tar -x -C "$work/host"
 cp -R "$here" "$work/consumer/origin/g5"
+cp "$here/../../../licenses/Paseo-Apache-2.0.txt" "$work/consumer/origin/g5/PASEO-LICENSE.txt"
 cp "$here/../"{orca.mjs,ORCA-LICENSE.txt} "$work/consumer/origin/"
 cd "$work/host"
 {
@@ -23,7 +24,7 @@ cd "$work/host"
 6f1c05631f1a20effc4a66457e2beb4bfdc9233a5b385e28e4cbaf26026c9ea5  packages/workflows/src/internal/machine.ts
 22c69cda365778db0196532c0bf7bbe31daba98eb4f7bb0bd4e6657d51649a98  packages/workflows/src/internal/routes.ts
 HASHES
-  cmp packages/workflows/LICENSE "$here/PASEO-LICENSE.txt"
+  cmp packages/workflows/LICENSE "$work/consumer/origin/g5/PASEO-LICENSE.txt"
 } | tee "$OUT/routing-sources.txt"
 node --test "$work/consumer/origin/g5/controls.test.mjs" | tee "$OUT/routing-controls.tap"
 {

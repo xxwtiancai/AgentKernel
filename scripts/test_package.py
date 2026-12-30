@@ -147,6 +147,7 @@ class PackageTests(unittest.TestCase):
                 self.assertIn("ak/LICENSE", tar.getnames())
                 self.assertIn("ak/README.md", tar.getnames())
                 self.assertIn("ak/THIRD_PARTY_NOTICES.md", tar.getnames())
+                self.assertIn("ak/licenses/Paseo-Apache-2.0.txt", tar.getnames())
                 self.assertIn("ak/examples/Makefile", tar.getnames())
                 self.assertIn("ak/examples/replay/mixed.json", tar.getnames())
                 for member in tar:

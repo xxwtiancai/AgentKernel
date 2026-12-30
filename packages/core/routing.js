@@ -1,6 +1,6 @@
 // Adapted from getpaseo/paseo 45e16b0b7e6ab5f51d3eb2784b25d0cab395990c,
 // packages/workflows/src/internal/{machine.ts:63-154,routes.ts:4-20}.
-// Copyright (c) 2025-present Mohamed Boudra. Apache-2.0, see tests/origin/g5/PASEO-LICENSE.txt.
+// Copyright (c) 2025-present Mohamed Boudra. Apache-2.0, see licenses/Paseo-Apache-2.0.txt.
 // Changes: plain data checks, own state/count keys, iterative loop guards and copied terminal data.
 /** @import {WorkflowEnding, WorkflowRouteStep, WorkflowTarget, WorkflowRoutes, WorkflowTransition} from "../agentkernel/routing.js" */
 import { id } from "./graph.js";

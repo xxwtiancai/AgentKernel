@@ -1,6 +1,6 @@
 {
   "name": "agentkernel-scheduler",
-  "version": "0.2.0-g5.10",
+  "version": "0.2.0-g5.11",
   "private": true,
   "description": "Delegate agent tasks, route questions and schedule async tools in your application",
   "license": "MIT",
@@ -62,7 +62,7 @@
     "packages/protocols",
     "licenses/orca-MIT.txt",
     "licenses/Go.txt",
-    "tests/origin/g5/PASEO-LICENSE.txt",
+    "licenses/Paseo-Apache-2.0.txt",
     "THIRD_PARTY_NOTICES.md",
     "docs/api/v2.md",
     "docs/api/lineage.md",
