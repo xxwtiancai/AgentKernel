@@ -1,8 +1,9 @@
 /** @import { PostgresClient, PostgresOptions, PostgresStore } from "../agentkernel/postgres.js" */
 /** @import { Domain, DomainEvent, Facts } from "../agentkernel/domain.js" */
-import { canClaim, createDomain, decide } from "../core/domain.js";
+import { canClaim, createDomain } from "../core/domain.js";
 import { id } from "../core/graph.js";
 import { canonical, decodeEvent } from "../core/wire.js";
+import { decideWithLate, lateKey, readLate } from "./late.js";
 
 const attached = new WeakSet();
 
@@ -106,8 +107,14 @@ export async function openPostgres(client, scope, options) {
       )`);
       await query(`CREATE TABLE IF NOT EXISTS agentkernel_pg_late (
         scope text NOT NULL, seq bigint GENERATED ALWAYS AS IDENTITY, entry text NOT NULL,
-        PRIMARY KEY(scope, seq)
+        command_key text, PRIMARY KEY(scope, seq)
       )`);
+      const column = await query(`SELECT 1 FROM pg_catalog.pg_attribute
+        WHERE attrelid = 'agentkernel_pg_late'::regclass AND attname = 'command_key' AND NOT attisdropped`);
+      if (!column.rows.length) await query("ALTER TABLE agentkernel_pg_late ADD COLUMN command_key text");
+      await query("CREATE INDEX IF NOT EXISTS agentkernel_pg_command ON agentkernel_pg_late USING hash(command_key)");
+      await query(`CREATE INDEX IF NOT EXISTS agentkernel_pg_legacy ON agentkernel_pg_late(scope)
+        WHERE command_key IS NULL`);
       if (poolId) {
         await query("INSERT INTO agentkernel_pg_pools(id, capacity) VALUES ($1, $2) ON CONFLICT DO NOTHING",
           [poolId, limit]);
@@ -117,6 +124,13 @@ export async function openPostgres(client, scope, options) {
       await query(`INSERT INTO agentkernel_pg_domains(scope, pool, revision, data)
         VALUES ($1, $2, 0, $3) ON CONFLICT DO NOTHING`, [scope, poolId, JSON.stringify({ format: 1, domain: initial })]);
       await load(false);
+      const legacy = await query(`SELECT seq, entry FROM agentkernel_pg_late
+        WHERE scope = $1 AND command_key IS NULL`, [scope]);
+      for (const row of legacy.rows) {
+        const prior = readLate(scope, row.entry);
+        await query("UPDATE agentkernel_pg_late SET command_key = $3 WHERE scope = $1 AND seq = $2",
+          [scope, String(row.seq), lateKey(prior.event, prior.namespace)]);
+      }
     });
   } catch (error) {
     attached.delete(client);
@@ -152,24 +166,19 @@ export async function openPostgres(client, scope, options) {
       if (!Number.isSafeInteger(facts.capacity) || facts.capacity < 0) throw new RangeError("Invalid capacity");
       facts = { ...facts, capacity: Math.min(facts.capacity, limit - used + occupied) };
     }
-    const decision = decide(state, event, facts);
-    const record = { event, namespace: facts.namespace, instance: facts.instance };
+    const key = lateKey(event, facts.namespace);
+    const { rows } = await query(`SELECT entry FROM agentkernel_pg_late
+      WHERE scope = $1 AND (command_key = $2 OR command_key IS NULL) ORDER BY seq`, [scope, key]);
+    const { decision, late } = decideWithLate(state, event, facts, rows);
     if (decision.outcome === "applied") {
       if (expected !== undefined && expected !== decision.expectedRevision) {
         throw Object.assign(new Error("Revision conflict"), { code: "conflict" });
       }
-      await save(decision.next, decision.expectedRevision, held(decision.next) - occupied, record);
-    } else if (event.fact.kind === "report" && decision.outcome === "stale") {
-      const { attempt, grant } = event.fact;
-      const original = state.graph.attempts.find(a => a.id === attempt);
-      const task = state.graph.tasks.find(t => t.id === original?.task);
-      if (original?.stopRequested && task?.target === event.actor &&
-          state.instances.some(i => i.attempt === attempt && i.grant === grant &&
-            i.instance === facts.instance && i.generation === facts.memberGeneration)) {
-        await query(`INSERT INTO agentkernel_pg_late(scope, entry)
-          SELECT $1::text, $2::text WHERE NOT EXISTS
-          (SELECT 1 FROM agentkernel_pg_late WHERE scope = $1 AND entry = $2)`, [scope, canonical(record)]);
-      }
+      await save(decision.next, decision.expectedRevision, held(decision.next) - occupied,
+        { event, namespace: facts.namespace, instance: facts.instance });
+    } else if (late !== undefined) {
+      await query("INSERT INTO agentkernel_pg_late(scope, command_key, entry) VALUES ($1, $2, $3)",
+        [scope, key, late]);
     }
     return decision;
   }
@@ -231,16 +240,7 @@ export async function openPostgres(client, scope, options) {
       return run(async () => {
         await asHost(facts);
         const { rows } = await query("SELECT entry FROM agentkernel_pg_late WHERE scope = $1 ORDER BY seq", [scope]);
-        return rows.map(row => {
-          if (typeof row.entry !== "string") throw new Error("Invalid history row");
-          const entry = JSON.parse(row.entry);
-          const event = decodeEvent(entry.event);
-          if (event.scope !== scope || event.fact.kind !== "report" ||
-              typeof entry.namespace !== "string" || typeof entry.instance !== "string") {
-            throw new Error("Invalid late report");
-          }
-          return { event, namespace: entry.namespace, instance: entry.instance };
-        });
+        return rows.map(row => readLate(scope, row.entry));
       });
     },
     async close() {

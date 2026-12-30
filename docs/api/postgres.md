@@ -75,6 +75,14 @@ original recipient before recording their outcome. Read
 attempts. `close()` drains queued operations and releases the client
 for the host to close or return to its pool.
 
+The first verified late report reserves its command key within the
+scope, namespace, and actor. Replaying it returns `stale`. A different
+payload with that key returns `conflict`, even if its grant belongs
+to another active task. Neither operation advances the graph. Opening
+an older database adds a nullable command key column and indexes the
+scope's existing late reports. The original evidence stays intact.
+Fence older writers before upgrading. They cannot enforce this rule.
+
 The reference driver covers one shared pool. Its revision journal
 records accepted commands and claims. Backups, snapshot migration,
 lease expiry, and multi-resource scheduling require separate procedures.

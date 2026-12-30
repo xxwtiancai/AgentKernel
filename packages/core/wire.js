@@ -128,7 +128,7 @@ const fact = tagged({
   receipt: { action: id, evidence: oneOf("accepted", "rejected", "unknown", "stopped"),
     session: optional(id), run: optional(id) },
   handoff: { ...control, to: id },
-  retry: control,
+  retry: { ...control, notBeforeMs: optional(count) },
   stop: control,
   tick: {},
   gate: { ...control, id, to: id },

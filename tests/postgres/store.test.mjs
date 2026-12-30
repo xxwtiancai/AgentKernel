@@ -189,3 +189,59 @@ test("M07.1 a connection with outstanding writes cannot be adopted or committed"
   await store.close();
   assert.deepEqual((await client.query("SELECT 1 AS live")).rows, [{ live: 1 }]);
 });
+
+test("F02 a verified late key cannot settle another task or become a different command after reconnect", async t => {
+  const scope = randomUUID();
+  const a = await fixture(t, scope);
+  const first = submit(scope);
+  await apply(a, first);
+  await apply(a, { ...first, id: "second", fact: { ...first.fact, task: "B", lane: "B" } });
+  const starts = (await apply(a, tick(scope))).actions;
+  assert.deepEqual(starts.map(action => action.intent.task), ["T", "B"]);
+  for (const start of starts) {
+    assert.ok(await a.claim(start.id, facts()));
+    await apply(a, event(scope, "accepted-" + start.intent.task,
+      { kind: "receipt", action: start.id, evidence: "accepted" }));
+  }
+  await apply(a, event(scope, "stop", { kind: "stop", task: "T", epoch: 0 }, "editor"));
+  const before = await a.read();
+  const key = "late-" + "k".repeat(4096);
+  const report = ({ intent: { attempt, grant } }, result) => event(scope, key,
+    { kind: "report", attempt, grant, result, outcome: "succeeded" }, "worker");
+  const original = report(starts[0], "first");
+  const replacement = report(starts[1], "second");
+  const changed = report(starts[0], "altered");
+  const unrelated = event(scope, key, { kind: "post", mail: {
+    kind: "note", from: "worker", to: "editor", id: "note", body: "not a report",
+  } }, "worker");
+  await assert.rejects(a.apply(original, { ...facts("worker"), authorized: false }));
+  const reassigned = { ...targets, worker: { ...targets.worker, instance: "other" } };
+  assert.equal((await a.apply(original, { ...facts("worker"), targets: reassigned })).outcome, "stale");
+  assert.deepEqual(await a.history(facts()), []);
+  assert.equal((await apply(a, original)).outcome, "stale");
+  assert.deepEqual(await a.read(), before);
+  const b = await fixture(t, scope);
+  await assert.rejects(b.apply(changed, { ...facts("worker"), authorized: false }));
+  assert.equal((await apply(b, original)).outcome, "stale");
+  for (const command of [changed, replacement, unrelated]) {
+    const refusal = await apply(b, command);
+    assert.equal(refusal.outcome, "conflict");
+    assert.deepEqual(refusal.actions, []);
+    assert.deepEqual(refusal.next, before);
+  }
+  assert.deepEqual(await a.read(), before);
+  assert.deepEqual((await b.history(facts())).map(row => row.event), [original]);
+  const sql = await connect();
+  t.after(() => sql.end());
+  await sql.query("UPDATE agentkernel_pg_late SET command_key = NULL WHERE scope = $1", [scope]);
+  assert.equal((await apply(a, changed)).outcome, "conflict");
+  const upgraded = await fixture(t, scope);
+  assert.equal((await apply(upgraded, replacement)).outcome, "conflict");
+  assert.deepEqual((await sql.query(
+    "SELECT command_key IS NOT NULL AS indexed FROM agentkernel_pg_late WHERE scope = $1", [scope])).rows,
+  [{ indexed: true }]);
+  assert.deepEqual(await upgraded.read(), before);
+  const next = await a.apply(replacement, { ...facts("worker"), namespace: "other" });
+  assert.equal(next.outcome, "applied");
+  assert.equal(next.next.graph.tasks[1].result, "second");
+});

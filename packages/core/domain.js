@@ -147,6 +147,19 @@ export function decide(state, input, ctx) {
         requires: fact.requires ?? [], ...(fact.displayParent && { displayParent: fact.displayParent }) }];
       change = fact;
       break;
+    case "retry": {
+      const { notBeforeMs } = fact;
+      const original = state.plans.find(p => p.task === fact.task);
+      if (notBeforeMs !== undefined || original?.notBeforeMs !== undefined) {
+        /** @type {Domain["plans"][number]} */
+        const plan = original ? { ...original } : { task: fact.task, requires: [], version: "1" };
+        if (notBeforeMs === undefined) delete plan.notBeforeMs;
+        else plan.notBeforeMs = notBeforeMs;
+        next.plans = original ? state.plans.map(p => p === original ? plan : p) : [...state.plans, plan];
+      }
+      change = fact;
+      break;
+    }
     case "dependencies": {
       const version = state.plans.find(p => p.task === fact.task)?.version ?? "1";
       if (!task || fact.revision !== expectedRevision || version !== fact.version ||
@@ -314,7 +327,9 @@ function bindRecipients(next, roster) {
 /** @param {Task} task @param {Domain} state @param {Facts} ctx */
 function canStart(task, state, ctx) {
   if (!Object.hasOwn(ctx.targets, task.target)) return false;
-  const request = state.plans.find(p => p.task === task.id)?.invocation;
+  const plan = state.plans.find(p => p.task === task.id);
+  if (plan?.notBeforeMs !== undefined && ctx.nowMs < plan.notBeforeMs) return false;
+  const request = plan?.invocation;
   if (request) {
     if (request.policy !== ctx.policy || request.principal !== task.owner) return false;
     const grants = ctx.grants?.filter(e => canonical(e.request) === canonical(request));

@@ -2,9 +2,10 @@
 /** @import { Domain, DomainEvent, Facts } from "../agentkernel/domain.js" */
 /** @import { Checkpoint, Journal, Storage } from "../runtime/checkpoint.js" */
 import { DatabaseSync } from "node:sqlite";
-import { canClaim, createDomain, decide } from "../core/domain.js";
+import { canClaim, createDomain } from "../core/domain.js";
 import { id } from "../core/graph.js";
-import { canonical, decodeEvent } from "../core/wire.js";
+import { canonical } from "../core/wire.js";
+import { decideWithLate, readLate } from "./late.js";
 import { transaction } from "./transaction.js";
 export { transaction };
 
@@ -107,6 +108,8 @@ export function openStore(source, scope, options) {
   db.exec(`CREATE TABLE IF NOT EXISTS agentkernel_late (
     scope TEXT NOT NULL, entry TEXT NOT NULL, PRIMARY KEY(scope, entry)
   ) STRICT`);
+  db.exec("CREATE INDEX IF NOT EXISTS agentkernel_late_event ON agentkernel_late(scope, entry->'$.event.id')");
+  const prior = db.prepare("SELECT entry FROM agentkernel_late WHERE scope=? AND entry->'$.event.id'=? ORDER BY rowid");
   const late = db.prepare("INSERT OR IGNORE INTO agentkernel_late VALUES (?, ?)");
   const entries = db.prepare("SELECT entry FROM agentkernel_late WHERE scope = ? ORDER BY rowid");
 
@@ -120,17 +123,7 @@ export function openStore(source, scope, options) {
   /** @param {Facts} facts */
   function history(facts) {
     requireHost(facts, read());
-    return entries.all(scope).map(row => {
-      if (typeof row.entry !== "string") throw new Error("Invalid history row");
-      /** @type {{ event: unknown; namespace: unknown; instance: unknown }} */
-      const entry = JSON.parse(row.entry);
-      if (typeof entry?.namespace !== "string" || typeof entry.instance !== "string") {
-        throw new Error("Missing report identity");
-      }
-      const event = decodeEvent(entry.event);
-      if (event.scope !== scope || event.fact.kind !== "report") throw new Error("Invalid late report");
-      return { event, namespace: entry.namespace, instance: entry.instance };
-    });
+    return entries.all(scope).map(row => readLate(scope, row.entry));
   }
 
   /** @param {DomainEvent} event @param {Facts} facts @param {number} [expectedRevision] */
@@ -148,7 +141,8 @@ export function openStore(source, scope, options) {
         if (!Number.isSafeInteger(facts.capacity) || facts.capacity < 0) throw new RangeError("Invalid capacity");
         facts = { ...facts, capacity: Math.min(facts.capacity, pool.capacity - used + occupied) };
       }
-      const decision = decide(current, event, facts);
+      const known = prior.all(scope, canonical(event.id));
+      const { decision, late: entry } = decideWithLate(current, event, facts, known);
       if (decision.outcome === "applied") {
         const delta = pool ? held(decision.next) - occupied : 0;
         if (pool && delta) {
@@ -157,15 +151,8 @@ export function openStore(source, scope, options) {
           if (Number(updated.changes) !== 1) throw new Error("Invalid pool reservation");
         }
         save(decision.next, undefined, expectedRevision ?? decision.expectedRevision);
-      } else if (event.fact.kind === "report" && decision.outcome === "stale") {
-        const { attempt, grant } = event.fact;
-        const original = current.graph.attempts.find(a => a.id === attempt);
-        const work = current.graph.tasks.find(t => t.id === original?.task);
-        if (original?.stopRequested && work?.target === event.actor &&
-            current.instances.some(i => i.attempt === attempt && i.grant === grant &&
-              i.instance === facts.instance && i.generation === facts.memberGeneration)) {
-          late.run(scope, canonical({ event, namespace: facts.namespace, instance: facts.instance }));
-        }
+      } else if (entry !== undefined) {
+        late.run(scope, entry);
       }
       return decision;
     });

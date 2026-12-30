@@ -102,3 +102,12 @@ older driver refuses to write them. Calls without a pool retain format 1.
 Existing scopes cannot change their pool in place. A zero capacity
 prevents all new starts. This limit covers one SQLite database and
 does not guarantee fair selection across domains.
+
+## Keep a late report separate
+
+A verified result received after a stop remains in the audit history.
+It occupies its original command key. The same report stays stale after
+reconnect. Reusing its ID in the same scope, namespace and actor with a
+different payload is a conflict, even for a different task. The active
+graph stays unchanged in both cases. Upgrade all writers before relying
+on this check with a database created by an older driver.

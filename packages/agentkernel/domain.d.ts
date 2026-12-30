@@ -14,7 +14,9 @@ interface Review {
   decision: "approve" | "reject"
 }
 type DomainFact =
-  | Exclude<Fact, { kind: "submit" | "admit" | "report" }>
+  | Exclude<Fact, { kind: "submit" | "admit" | "report" | "retry" | "stop" }>
+  | { kind: "retry"; task: string; epoch: number; notBeforeMs?: number }
+  | { kind: "stop"; task: string; epoch: number }
   | (Extract<Fact, { kind: "report" }> & { grant: string })
   | (Extract<Fact, { kind: "submit" }> & {
       version?: string
@@ -78,7 +80,7 @@ export interface Domain {
   gates: readonly Gate[]
   holds: readonly { id: string; task: string }[]
   plans: readonly { task: string; version: string; requires: readonly Requirement[]; displayParent?: string;
-    invocation?: Invocation }[]
+    invocation?: Invocation; notBeforeMs?: number }[]
   reviews: readonly Review[]
   instances: readonly { attempt: string; grant: string; instance: string; generation?: number }[]
   receipts: readonly Receipt[]
