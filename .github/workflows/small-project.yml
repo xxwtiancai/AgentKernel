@@ -7,6 +7,9 @@ on:
       - '.github/workflows/small-project.yml'
       - 'tests/cost/b1/**'
       - 'packages/runtime/project.js'
+      - 'packages/store/allocation.js'
+      - 'packages/store/budget.js'
+      - 'packages/core/selection.js'
   workflow_dispatch:
 
 permissions:
@@ -38,7 +41,8 @@ jobs:
             npm --version
             echo "$ImageOS $ImageVersion"
             uname -a
-            sha256sum tests/cost/b1/*mjs tests/cost/b1/native/*.mjs
+            sha256sum tests/cost/b1/*mjs tests/cost/b1/native/*.mjs tests/cost/b1/candidate/*.mjs \
+              tests/cost/b1/supplement/{contract.mjs,native.patch} packages/runtime/project.js
           } | tee "$out/environment.txt"
           git archive "$base" | tar xf - -C "$RUNNER_TEMP/base"
           cp -R tests/cost/b1/{native,contract.mjs,baseline.test.mjs} "$RUNNER_TEMP/app"
