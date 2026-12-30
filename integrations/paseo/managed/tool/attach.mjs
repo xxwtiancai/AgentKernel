@@ -86,11 +86,11 @@ assert.equal(gateway.split(admission).length, 2);
 writeFileSync(socket, gateway.replace(point, point + `
         let admitReview = batch.admit;
         if (batch.recipientId === process.env.AK_REVIEW_AGENT) {
-          if (batch.messageIds.length !== 1) throw new Error("Ambiguous review batch");
-          if (batch.messageIds[0]?.startsWith("ak2-")) {
+          if (batch.messageIds.some(id => /^ak2-[0-9a-f]{64}$/.test(id))) {
+            if (batch.messageIds.length !== 1) throw new Error("Ambiguous review batch");
             const { openChannel, reviewFacts } = await import("../../managed/review/server/review/channel.mjs");
             admitReview = () => {
-              const channel = openChannel(process.env.AK_REVIEW_DIRECTORY, "review");
+              const channel = openChannel(process.env.AK_REVIEW_DIRECTORY, process.env.AK_REVIEW_SCOPE);
               try {
                 return channel.admit(batch, reviewFacts("@host", batch.recipientId, process.env.AK_REVIEW_INSTANCE));
               } finally { channel.close(); }
@@ -99,3 +99,25 @@ writeFileSync(socket, gateway.replace(point, point + `
           process.send?.({ type: "ak:sender", owner: batch.caller.account.id,
             ids: batch.messageIds, agent: batch.recipientId, body: batch.prompt });
         }`).replace(admission, "          admit: admitReview,"));
+
+const session = "src/server/session.ts";
+const inbound = readFileSync(session, "utf8");
+const fingerprint = "      const fingerprint = messageId ? fingerprintRequest(request) : undefined;";
+assert.equal(inbound.split(fingerprint).length, 2);
+writeFileSync(session, inbound.replace(fingerprint, `
+      if (messageId && /^ak2-[0-9a-f]{64}$/.test(messageId) && agentId === process.env.AK_REVIEW_AGENT) {
+        const caller = this.getPluginRpcCaller?.();
+        if (!this.pluginRuntime || !caller || msg.sourceAgentId || msg.providerSwitch ||
+            msg.sessionMode || msg.activeTurnBehavior !== "queue" || uploadedImages?.length || msg.attachments?.length) {
+          throw new Error("Unsupported review request");
+        }
+        const { output, requiredPermissions } = await this.pluginRuntime.invokePluginRpc(
+          "ak-review", "review.verify", { message: messageId, target: agentId, body: prompt }, caller);
+        if (!this.authorization.allows(requiredPermissions) || !output || typeof output !== "object" ||
+            !("message" in output) || output.message !== messageId ||
+            !("scope" in output) || typeof output.scope !== "string" || !/^[0-9a-f]{64}$/.test(output.scope)) {
+          throw new Error("Unverified review");
+        }
+        process.env.AK_REVIEW_SCOPE = output.scope;
+      }
+` + fingerprint));

@@ -12,18 +12,19 @@ import { WebSocket } from "ws";
 import { openChannel, reviewFacts } from "./managed/review/server/review/channel.mjs";
 import { bindReceipts } from "./managed/receipts/bridge.mjs";
 import { startMeter } from "./meter.mjs";
+import { activate } from "./prepare.mjs";
 
 const home = process.env.HOME;
 const out = process.argv[2];
 const model = "qwen3:4b-instruct-2507-q4_K_M";
 const agent = randomUUID();
 const instance = randomUUID();
-const scope = "review";
+let scope;
 const host = "@host";
 const plugin = "ak-review";
 const directory = join(home, "plugin-data", plugin);
 mkdirSync(directory, { recursive: true });
-let channel = openChannel(directory, scope);
+let channel;
 const facts = actor => reviewFacts(actor, agent, instance);
 const offline = process.argv[3] === "route";
 const denied = [];
@@ -251,6 +252,7 @@ async function settleReports() {
   channel.close();
   channel = openChannel(directory, scope);
   await launch();
+  assert.equal((await admin.invokePluginRpc(plugin, "review.scope", {})).scope, scope);
   client = await connect(1);
   peer = await connect(2);
   assert.deepEqual(channel.store.read(), before);
@@ -280,6 +282,16 @@ async function settleReports() {
     apply(host, { kind: "release", grant: calls[index].report.grant });
     save();
   }
+  await admin.reloadPlugin(plugin);
+  assert.equal((await invoke(client, collect(0))).status, "duplicate");
+  await admin.removePlugin(plugin);
+  assert.equal((await admin.installDirectoryPlugin(resolve("managed/review"))).status, "running");
+  await assert.rejects(invoke(client, collect(0)), /Inactive installation/);
+  await activate(admin, plugin);
+  const replacement = await admin.invokePluginRpc(plugin, "review.scope", {});
+  assert.notEqual(replacement.scope, scope);
+  await assert.rejects(invoke(client, collect(0)), /Unavailable review/);
+  result.isolatedReinstall = true;
 }
 
 async function revoke(user, item) {
@@ -297,6 +309,10 @@ try {
   const installation = await admin.installDirectoryPlugin(resolve("managed/review"));
   assert.equal(installation.status, "running");
   await admin.setAccessPolicy({ mode: "protected" });
+  await activate(admin, plugin);
+  ({ scope } = await admin.invokePluginRpc(plugin, "review.scope", {}));
+  assert.match(scope, /^[0-9a-f]{64}$/);
+  channel = openChannel(directory, scope);
   async function invite(index) {
     const request = await admin.createAccessInvitation({
       targetKind: "new_account", targetLabel: "Reviewer " + index, targetPermissions: permissions,
@@ -331,20 +347,29 @@ try {
   assert.equal(starts.length, 2);
   for (const [index, action] of starts.entries()) {
     const account = accounts[index];
-    const { text: body, messageId } = channel.submission(action.id, account);
+    const { text: body, messageId } = channel.prepare(action.id, account, Buffer.from(data[index]));
     writeFileSync(join(directory, messageId), data[index], { mode: 0o600, flag: "wx" });
     sources.push({ account, user: index === 0 ? client : peer, messageId, body, action: action.id });
   }
   assert.notEqual(sources[0].messageId, sources[1].messageId);
   await assert.rejects(invoke(peer, { op: "dispatch", action: sources[0].action }), /Unavailable review/);
+  async function rejectOtherSender() {
+    const { body, messageId } = sources[0];
+    await assert.rejects(bounded(peer.sendMessage(agent, body, { messageId, activeTurnBehavior: "queue" }),
+      "wrong sender"), /Unavailable review/);
+    result.rejectedSenders = (result.rejectedSenders ?? 0) + 1;
+  }
+  await rejectOtherSender();
   if (offline) {
     assert.equal(sources[0].body, sources[1].body);
     await dispatch(sources[0], false);
+    await rejectOtherSender();
     await revoke(client, sources[0]);
     await dispatch(sources[1], true);
     assert.deepEqual(denied, [true, true]);
   } else {
     await dispatch(sources[0], true);
+    await rejectOtherSender();
     await dispatch({ user: client, account: accounts[0], chat: true,
       messageId: randomUUID(), body: "Ordinary conversation. What is a tree? Answer briefly in plain text." }, false);
     await dispatch(sources[1], true);
@@ -359,6 +384,6 @@ try {
     firewall.closeAllConnections();
     firewall.close();
   }
-  channel.close();
+  channel?.close();
   save();
 }

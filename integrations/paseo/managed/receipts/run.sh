@@ -14,7 +14,7 @@ cd "$work/host"
   echo "$revision"
   node -p 'process.versions'
   npm --version
-  sha256sum package-lock.json LICENSE "$here/"{run.sh,trace.mjs,bridge.mjs,receiver.mjs,check.mjs,handoff.mjs,../reports.mjs}
+  sha256sum package-lock.json LICENSE "$here/"{run.sh,trace.mjs,bridge.mjs,receiver.mjs,check.mjs,handoff.mjs,../reports.mjs,groups.patch,groups.mjs,groups-judge.mjs}
   sha256sum -c <<'COMPOSER'
 b4caaa7702db3efe86f779cad3a18b46febfdc5e50605d8ccfd0a11cef2195c2  packages/app/src/composer/queue/actions.ts
 754c6e68070370d6e8f89a0782862308c291f48d0cdca86c5ab5b824b8011d87  packages/app/src/composer/provider-switch/store.ts
@@ -22,6 +22,7 @@ COMPOSER
   cd packages/server/src/server
   sha256sum -c <<'HASHES'
 aaa02e9e993d4792faa6e8d54b298e53e0a28793250ca0c0d54f530ef3d2e98d  agent/agent-messages/delivery.ts
+ccdb91c41d12beb6f00bb4bceec496f0d314cce36656c02d445421341f62702f  websocket-server.ts
 8c1450f308d98cd9544933dc6470b97b1b83b80c2a3e31d5903b2147365b775b  message-receipts/index.ts
 7501f069fcfbe189d80d2a9093413ded90ead1a55fae80cf2160ece952ea7725  message-receipts/receipts-table.ts
 48ee7632ab55ebd725715ea3aad4c5230d6f3935482c0a87565ced51c29ea6da  receipt-lifecycle.ts
@@ -29,11 +30,12 @@ aaa02e9e993d4792faa6e8d54b298e53e0a28793250ca0c0d54f530ef3d2e98d  agent/agent-me
 HASHES
 } | tee "$OUT/inputs.txt"
 node "$here/check.mjs" | tee "$OUT/controls.json"
+node "$here/groups-judge.mjs" | tee "$OUT/groups-controls.json"
 timeout 20m npm ci --ignore-scripts --no-fund --no-audit --include-workspace-root \
   --workspace=@getpaseo/server --workspace=@getpaseo/cli --workspace=@getpaseo/builtin-plugins
 timeout 10m npm run build:server-deps
 cd packages/server
-cp "$here/"{trace,receiver,bridge,handoff}.mjs .
+cp "$here/"{trace,receiver,bridge,handoff,groups}.mjs .
 node --input-type=module <<'JS'
 import { readFileSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
@@ -51,6 +53,13 @@ writeFileSync("composer.mjs", [
 ].join("\n"), { flag: "wx" });
 JS
 sha256sum composer.mjs >> "$OUT/inputs.txt"
+run_busy_queue() {
+  local dir="$work/groups-$1-$2" out="$OUT/round-$2/groups-$1"
+  mkdir -p "$dir"
+  env -i PATH="$PATH" HOME="$dir" CI=true \
+    /usr/bin/time -o "$out.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
+    timeout 60s node --import tsx groups.mjs "$dir" "$out.jsonl"
+}
 trial() {
   local side=$1 dir="$work/$1/$2" out="$OUT/round-$2"
   mkdir -p "$dir/home" "$out"
@@ -85,7 +94,23 @@ for index in 1 2 3; do
   node "$here/check.mjs" "$round/native-restart.json"
   trial native-pending "$index"
   node "$here/check.mjs" "$round/native-restart.json" "$round/native-pending-restart.json"
+  run_busy_queue native "$index"
+  node "$here/groups-judge.mjs" "$round/groups-native.jsonl"
+  sha256sum "$round/groups-native.jsonl" >> "$OUT/inputs.txt"
   sha256sum "$round"/native*-restart.json >> "$OUT/inputs.txt"
+done
+(
+  cd "$work/host"
+  git apply --check "$here/groups.patch"
+  git apply --numstat "$here/groups.patch" | tee "$OUT/groups-changes.tsv"
+  git apply "$here/groups.patch"
+  sha256sum packages/server/src/server/{agent/agent-messages/delivery,websocket-server}.ts >> "$OUT/inputs.txt"
+)
+for index in 1 2 3; do
+  round="$OUT/round-$index"
+  run_busy_queue patched "$index"
+  node "$here/groups-judge.mjs" "$round/groups-native.jsonl" "$round/groups-patched.jsonl" \
+    | tee "$round/groups-verdict.json"
 done
 sha256sum "$KERNEL_TGZ" >> "$OUT/inputs.txt"
 mkdir -p "$work/consumer"

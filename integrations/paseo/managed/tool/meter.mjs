@@ -17,9 +17,9 @@ export function userInputHashes(input) {
   if (typeof input === "string") return [hash(input)];
   if (!Array.isArray(input)) throw new Error("unsupported_user_content");
   const user = input.findLast(item => item?.role === "user");
-  if (!user) return [];
+  if (!user || (user.type !== undefined && user.type !== "message")) throw new Error("unsupported_user_content");
   if (typeof user.content === "string") return [hash(user.content)];
-  if (!Array.isArray(user.content)) throw new Error("unsupported_user_content");
+  if (!Array.isArray(user.content) || !user.content.length) throw new Error("unsupported_user_content");
   return user.content.map(part => {
     if (part?.type !== "input_text" || typeof part.text !== "string") throw new Error("unsupported_user_content");
     return hash(part.text);
@@ -36,10 +36,33 @@ function toolEvidence(item) {
   } catch {
     throw new Error("invalid_tool_call");
   }
-  if (typeof args?.result !== "string" || Object.keys(args).length !== 1) {
+  if (typeof args?.result !== "string" || !args.result.trim() || args.result.length > 100 ||
+      Object.keys(args).length !== 1) {
     throw new Error("invalid_tool_call");
   }
-  return { name: item.name, call: hash(item.call_id), result: hash(args.result) };
+  return { name: item.name, call: hash(item.call_id), result: hash(args.result),
+    normalizedResult: hash(args.result.trim().toLowerCase()) };
+}
+
+function outputEvidence(output) {
+  const tools = [];
+  let hasText = false;
+  if (!Array.isArray(output)) throw new Error("invalid_output");
+  for (const item of output) {
+    if (item?.type === "reasoning") continue;
+    if (item?.type === "function_call") {
+      tools.push(toolEvidence(item));
+      continue;
+    }
+    if (item?.type !== "message" || item.status !== "completed" || item.role !== "assistant" ||
+        !Array.isArray(item.content) || !item.content.length ||
+        !item.content.every(part => part?.type === "output_text" && typeof part.text === "string")) {
+      throw new Error("invalid_output");
+    }
+    hasText ||= item.content.some(part => part.text.trim().length > 0);
+  }
+  if (!tools.length && !hasText) throw new Error("empty_output");
+  return { tools, hasText };
 }
 
 export function responseUsage(onCompletion) {
@@ -70,9 +93,9 @@ export function responseUsage(onCompletion) {
     const { input_tokens: inputTokens, output_tokens: outputTokens, total_tokens: total } = response.usage ?? {};
     if (![inputTokens, outputTokens, total].every(n => Number.isSafeInteger(n) && n >= 0) ||
         total !== inputTokens + outputTokens || !total || total > context) throw new Error("invalid_usage");
-    counts = { inputTokens, outputTokens, tools: [] };
+    counts = { inputTokens, outputTokens, tools: [], hasText: false };
     try {
-      counts.tools = (response.output ?? []).filter(item => item?.type === "function_call").map(toolEvidence);
+      Object.assign(counts, outputEvidence(response.output));
     } catch {
       // Keep passing through the original response even when its tool evidence fails validation.
       counts.invalidTool = true;

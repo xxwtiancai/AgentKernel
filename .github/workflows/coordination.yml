@@ -121,11 +121,13 @@ jobs:
         if: matrix.node == '24.14.0'
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/app/managed/receipts"
+          mkdir -p "$RUNNER_TEMP/app/managed/"{receipts,review}
           cp integrations/paseo/managed/receipts/bridge.mjs "$RUNNER_TEMP/app/managed/receipts/"
           cp integrations/paseo/managed/reports*.mjs "$RUNNER_TEMP/app/managed/"
+          cp integrations/paseo/managed/review/channel*.mjs "$RUNNER_TEMP/app/managed/review/"
           cd "$RUNNER_TEMP/app"
           node --test managed/reports.test.mjs | tee "$RUNNER_TEMP/evidence/paseo-reports.tap"
+          node --test managed/review/channel.test.mjs | tee "$RUNNER_TEMP/evidence/paseo-channel.tap"
       - name: Compare frozen Orca admission with installed report handling and read-only replay
         if: matrix.node == '24.14.0'
         shell: bash

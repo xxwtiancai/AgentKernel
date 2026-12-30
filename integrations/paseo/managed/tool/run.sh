@@ -20,10 +20,15 @@ cd "$work/host"
 9c75f05eef8eb08ab83619173da1773b03418003231c745d699626b427be035a  packages/server/src/server/agent/providers/codex-app-server-agent.ts
 770bccb4a6346364ae430762663fadcd2fb6e4b453ee8f9508a3668a75c4f149  packages/server/src/server/agent/providers/codex/app-server-transport.ts
 ccdb91c41d12beb6f00bb4bceec496f0d314cce36656c02d445421341f62702f  packages/server/src/server/websocket-server.ts
+1ef4065b85dc3bd28c01789079c1b933685ac439fbaced43c7ad2ed30d2fcbeb  packages/server/src/server/session.ts
+aaa02e9e993d4792faa6e8d54b298e53e0a28793250ca0c0d54f530ef3d2e98d  packages/server/src/server/agent/agent-messages/delivery.ts
 HASHES
 } | tee "$OUT/tools.txt"
 git apply --check "$here/../codex-input/forward.patch"
 git apply "$here/../codex-input/forward.patch"
+git apply --check "$here/../receipts/groups.patch"
+git apply "$here/../receipts/groups.patch"
+sha256sum "$here/../receipts/groups.patch" packages/server/src/server/agent/agent-messages/delivery.ts >> "$OUT/tools.txt"
 (
   cd "$work/consumer"
   printf '%s\n' '{"private":true,"type":"module"}' > package.json
@@ -51,10 +56,11 @@ cp managed/reports.mjs managed/review/server/
 cp managed/receipts/bridge.mjs managed/review/server/receipts/
 cp -R "$work/consumer/node_modules" managed/review/
 cp "$here/control.mjs" ak-control.mjs
+cp "$here/../live/prepare.mjs" .
 cp "$here/meter.mjs" .
 node "$here/../codex-input/instrument.mjs"
 node "$here/attach.mjs"
-sha256sum src/server/{websocket-server,agent/providers/codex-app-server-agent,agent/providers/codex/app-server-transport}.ts >> "$OUT/tools.txt"
+sha256sum src/server/{session,websocket-server,agent/providers/codex-app-server-agent,agent/providers/codex/app-server-transport}.ts >> "$OUT/tools.txt"
 cat >"$work/home/.codex/config.toml" <<'TOML'
 model_provider = "ak_local"
 model = "qwen3:4b-instruct-2507-q4_K_M"

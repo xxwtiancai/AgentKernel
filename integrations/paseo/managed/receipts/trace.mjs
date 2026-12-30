@@ -70,6 +70,7 @@ async function open(name, authority = facts, beforeWrite) {
     receipts.complete({ agentId: recipientId, messageId: id, fingerprint });
   const delivery = createAgentMessageDelivery({
     store, paseoHome: root,
+    isolateMessage: (id, messageId) => id === recipient && /^ak2-[a-f0-9]{64}$/.test(messageId),
     onError(error) { errors.push(error.message); },
     onStop(listener) {
       signals.on("stop", listener);

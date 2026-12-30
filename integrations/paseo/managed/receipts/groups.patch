@@ -1,0 +1,60 @@
+diff --git a/packages/server/src/server/agent/agent-messages/delivery.ts b/packages/server/src/server/agent/agent-messages/delivery.ts
+--- a/packages/server/src/server/agent/agent-messages/delivery.ts
++++ b/packages/server/src/server/agent/agent-messages/delivery.ts
+@@ -264,5 +264,6 @@ interface Dependencies {
+   /** Holds every admitted message until the provider takes it. */
+   store: AgentMessageQueueStore;
++  isolateMessage?: (recipientId: string, messageId: string) => boolean;
+   /** Where uploaded image attachments are read from at dispatch. */
+   paseoHome?: string;
+   /** What startup recovery may do with a recipient's saved messages. Absent: active. */
+@@ -521,6 +522,7 @@
+ function dispatchGroups<Entry>(input: {
+   entries: readonly Entry[];
+   boundaryOf: (entry: Entry) => DispatchBoundary;
++  isolate?: (entry: Entry) => boolean;
+ }): Entry[][] {
+   const groups: Entry[][] = [];
+   let group: Entry[] = [];
+@@ -527,7 +529,7 @@
+   let mode: string | undefined;
+   for (const entry of input.entries) {
+     const boundary = input.boundaryOf(entry);
+-    if (travelsAlone(boundary)) {
++    if (travelsAlone(boundary) || input.isolate?.(entry)) {
+       if (group.length) {
+         groups.push(group);
+         group = [];
+@@ -563,7 +565,3 @@
+-function modeGroups(messages: readonly Admitted[]): Admitted[][] {
+-  return dispatchGroups({ entries: messages, boundaryOf: boundaryOfAdmitted });
+-}
+-
+ /**
+  * Owns the order in which prompts reach a recipient. Delivery order equals admission order:
+  * only a prefix of the queue is ever dispatched, except a command a provider runs out of band.
+@@ -578,6 +576,12 @@
+  */
+ export function createAgentMessageDelivery(dependencies: Dependencies): AgentMessageDelivery {
+   const { store } = dependencies;
++  function modeGroups(messages: readonly Admitted[]): Admitted[][] {
++    return dispatchGroups({
++      entries: messages, boundaryOf: boundaryOfAdmitted,
++      isolate: ({ recipientId, id }) => dependencies.isolateMessage?.(recipientId, id) ?? false,
++    });
++  }
+   const schedule =
+     dependencies.schedule ??
+     ((delayMs, callback) => {
+diff --git a/packages/server/src/server/websocket-server.ts b/packages/server/src/server/websocket-server.ts
+--- a/packages/server/src/server/websocket-server.ts
++++ b/packages/server/src/server/websocket-server.ts
+@@ -1171,6 +1171,8 @@
+     this.agentMessages = createAgentMessageDelivery({
+       store: resolveAgentMessageQueueStore(agentMessageQueueStore),
+       paseoHome,
++      isolateMessage: (recipientId, id) =>
++        recipientId === process.env.AK_REVIEW_AGENT && /^ak2-[a-f0-9]{64}$/.test(id),
+       recipientStatus: async (agentId) => {
+         const record = await agentStorage.get(agentId);
+         if (!record) return { status: "deleted" };

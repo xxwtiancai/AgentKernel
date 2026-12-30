@@ -1,9 +1,12 @@
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { openStore, transaction } from "agentkernel-scheduler/sqlite";
 import { openReports } from "../reports.mjs";
 import { bindReceipts, nativeId } from "../receipts/bridge.mjs";
+
+const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 
 export function openChannel(directory, scope) {
   const db = new DatabaseSync(join(directory, "operations.sqlite"));
@@ -16,14 +19,49 @@ export function openChannel(directory, scope) {
   ) STRICT`);
   const find = db.prepare("SELECT * FROM review_inbox WHERE scope=? AND message=?");
   const insert = db.prepare("INSERT INTO review_inbox VALUES (?, ?, ?, ?)");
+  db.exec(`CREATE TABLE IF NOT EXISTS review_inputs (
+    scope TEXT NOT NULL, message TEXT NOT NULL, owner TEXT NOT NULL, target TEXT NOT NULL,
+    instruction TEXT NOT NULL, artifact TEXT NOT NULL, PRIMARY KEY(scope, message)
+  ) STRICT`);
+  const inputs = db.prepare("SELECT * FROM review_inputs WHERE scope=? AND message=?");
+  const pin = db.prepare("INSERT OR IGNORE INTO review_inputs VALUES (?, ?, ?, ?, ?, ?)");
   function artifact(id) {
     if (!/^ak2-[a-f0-9]{64}$/.test(id)) throw new Error("Missing review reference");
-    return readFileSync(join(directory, id));
+    const bytes = readFileSync(join(directory, id));
+    if (inputs.get(scope, id)?.artifact !== digest(bytes)) throw new Error("Wrong review artifact");
+    return bytes;
+  }
+
+  function ready(action, account) {
+    const item = bindReceipts(store).submission(action);
+    if (!item || item.owner !== account) throw new Error("Unavailable review");
+    return item;
+  }
+
+  function prepare(action, account, bytes) {
+    if (!(bytes instanceof Uint8Array)) throw new TypeError("Expected artifact bytes");
+    return transaction(db, () => {
+      const item = ready(action, account);
+      const { messageId, recipientId, text } = item;
+      pin.run(scope, messageId, account, recipientId, digest(text), digest(bytes));
+      if (inputs.get(scope, messageId)?.artifact !== digest(bytes)) throw new Error("Conflicting artifact");
+      verify(messageId, account, recipientId, text);
+      return item;
+    });
+  }
+
+  function verify(message, owner, target, text) {
+    const row = inputs.get(scope, message);
+    if (!row || row.owner !== owner || row.target !== target || row.instruction !== digest(text)) {
+      throw new Error("Unavailable review");
+    }
+    return true;
   }
 
   function submission(action, account) {
-    const item = bindReceipts(store).submission(action);
-    if (!item || item.owner !== account) throw new Error("Unavailable review");
+    const item = ready(action, account);
+    verify(item.messageId, account, item.recipientId, item.text);
+    artifact(item.messageId);
     return item;
   }
 
@@ -33,6 +71,7 @@ export function openChannel(directory, scope) {
     if (account.service || !account.permissions.includes("workspace.write")) return false;
     const pending = store.read().graph.pending.find(a => nativeId(a.id) === id);
     if (!pending) return false;
+    verify(id, account.id, batch.recipientId, batch.prompt);
     const bytes = artifact(id);
     const bridge = bindReceipts(store, () => authority);
     if (!bridge.admit(batch)) return false;
@@ -74,7 +113,7 @@ export function openChannel(directory, scope) {
     });
   }
 
-  return { store, reports, submission, admit, receive, collect,
+  return { store, reports, prepare, verify, submission, admit, receive, collect,
     close() { store.close(); db.close(); } };
 }
 
