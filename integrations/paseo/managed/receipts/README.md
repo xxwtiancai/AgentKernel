@@ -39,11 +39,22 @@ An ID is not a credential.
 
 ## What the job measures
 
-The receiver is a separate local file-writing process. Each invocation
-appends a durable record with the actual submitted IDs and a digest of
-the input. The test caller supplies the account and Stop event directly
-at the queue boundary. No provider or model is contacted.
+The receiver is a separate file-writing process on the runner. Each
+invocation generates a fresh ID and records the submitted IDs and input
+digest. The test supplies the accounts and Stop event at the queue
+boundary. No provider or model is contacted.
 
+- HP15 uses [two assignments to one worker](handoff.mjs). The owner
+  transfers the first to a lead after both deliveries. In a second
+  trace the lead also requests cancellation. The child exits before
+  confirmation. On restart, the test resubmits both original requests
+  and processes the receiver records in reverse order. It compares
+  read-only decisions with [stored reports](../reports.mjs). Each
+  accepted result travels through the native queue to its current
+  owner. Old control cannot cancel a transferred task. A late result
+  during uncertain cancellation stays in history with its grant held.
+  The callbacks are synthetic. This trace checks the real queue and
+  receipt boundary. It cannot establish provider tool provenance.
 - HP17 exercises interruption with an intent awaiting admission, with a
   saved and held message, and after the receiver writes but the native
   receipt fails. One child prepares independent database files for these
@@ -69,8 +80,19 @@ callback to persist a pending record immediately before the local write.
 For this injected failure the completed receipt is lost, but the native
 pending record should block a duplicate. The native caller verifies the
 receiver's record and completes the existing receipt before retrying.
-This A1 control applies to the receipt-loss case only. A successful
+This pending record applies to the receipt-loss case only. A successful
 recovery in both corrected paths supports parity for that case.
+
+The unmodified queue provides delivery receipts. It has no ownership
+transfer for a business task. For HP15 the native control checks
+resubmission only. The second caller persists the new recipient and
+stop flag in the operation checkpoint. Both this caller and the
+managed caller submit each valid notification twice with its original
+key. The judge compares completed native receipts with receiver files
+saved before and after restart. It checks three repetitions per caller
+in separate homes and databases. Each repetition interrupts one child
+with several independent database files. The supervisor keeps results
+under `round-1`, `round-2`, and `round-3`.
 
 This slice does not establish overall A1 cost, platform-wide reliability
 or takeover. It does not verify the daemon's user authorization,

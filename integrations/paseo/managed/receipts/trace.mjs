@@ -15,6 +15,7 @@ import { MessageReceiptsTable } from "./src/server/message-receipts/receipts-tab
 import { RECEIPT_RETENTION_MS } from "./src/server/receipt-lifecycle.ts";
 import { bindReceipts, nativeId } from "./bridge.mjs";
 import { editQueuedMessage } from "./composer.mjs";
+import { handoff } from "./handoff.mjs";
 
 const [mode, phase, dir] = process.argv.slice(2);
 assert.ok(["native", "native-pending", "managed"].includes(mode));
@@ -33,7 +34,7 @@ const facts = (principal = "@host") => ({
 const run = promisify(execFile);
 const read = path => readFileSync(path, "utf8").split("\n").filter(Boolean).map(line => JSON.parse(line));
 
-async function open(name) {
+async function open(name, authority = facts, beforeWrite) {
   const root = join(dir, name);
   mkdirSync(root, { recursive: true });
   const log = join(root, "receiver.jsonl");
@@ -48,8 +49,8 @@ async function open(name) {
   await receipts.initialize();
   const store = createSqliteAgentMessageQueueStore(database);
   const work = kernel?.openStore(join(root, "kernel.sqlite"), name);
-  const bridge = work && bindReceipts(work, facts);
-  const dispatch = (id, actor, fact) => work.apply({ schema: 2, id, scope: name, actor, fact }, facts(actor));
+  const bridge = work && bindReceipts(work, authority);
+  const dispatch = (id, actor, fact) => work.apply({ schema: 2, id, scope: name, actor, fact }, authority(actor));
   const errors = [];
   const edits = [];
   const composer = { draft: "unsent draft", alreadySending: 0 };
@@ -74,11 +75,11 @@ async function open(name) {
       signals.on("stop", listener);
       return () => signals.off("stop", listener);
     },
-    resolveSenderAccount: sender => sender.accountId === owner
-      ? { id: owner, label: owner, permissions: ["agent.write"] } : null,
+    resolveSenderAccount: ({ accountId }) => accountId === owner || (beforeWrite && accountId === recipient)
+      ? { id: accountId, label: accountId, permissions: ["agent.write"] } : null,
     async dispatch(request) {
       const { recipientId, messageIds, caller, prompt } = request;
-      assert.equal(caller.account.id, owner);
+      assert.equal(caller.account.id, recipientId === recipient ? owner : recipient);
       appendFileSync(calls, JSON.stringify(messageIds) + "\n", { flush: true });
       if (name !== "reopen") edits.push((await delivery.withdraw(recipientId, messageIds[0])).status);
       const managed = bridge && messageIds.some(id => id.startsWith("ak2-"));
@@ -90,7 +91,9 @@ async function open(name) {
         assert.equal(cancel.status, "already_dispatching");
         assert.deepEqual(work.read(), before);
       }
-      const input = { recipientId, accountId: caller.account.id, messageIds, text: prompt, instance: "worker-1" };
+      beforeWrite?.(request);
+      const input = { recipientId, accountId: caller.account.id, messageIds, text: prompt,
+        instance: authority().targets[recipientId].instance };
       const write = () => run(process.execPath, ["./receiver.mjs", log, JSON.stringify(input)],
         { timeout: 5_000 }).then(() => undefined);
       const started = mode === "native-pending" && name === "loss"
@@ -109,12 +112,13 @@ async function open(name) {
       ? bridge.delivered(item, complete) : complete(item),
   });
   await delivery.start();
-  const flush = () => delivery.runInOrder(recipient, async () => {});
-  async function enqueue(messageId, text) {
+  const flush = (target = recipient) => delivery.runInOrder(target, async () => {});
+  async function enqueue(messageId, text, recipientId = recipient) {
     const request = { prompt: text };
-    await receipts.accept({ agentId: recipient, messageId, request, admit: async () => {
-      await delivery.enqueue({ recipientId: recipient, messageId, text, activeTurnBehavior: "queue",
-        author: { accountId: owner, label: owner }, fingerprint: fingerprintRequest(request) });
+    const accountId = recipientId === recipient ? owner : recipient;
+    await receipts.accept({ agentId: recipientId, messageId, request, admit: async () => {
+      await delivery.enqueue({ recipientId, messageId, text, activeTurnBehavior: "queue",
+        author: { accountId, label: accountId }, fingerprint: fingerprintRequest(request) });
     } });
   }
   function submit() {
@@ -351,9 +355,12 @@ const file = join(dir, "checkpoint.json");
 const prior = phase === "restart" ? JSON.parse(readFileSync(file, "utf8")) : null;
 const output = { hold: await hold(), reopen: await reopen(), intent: await admission(true),
   admission: await admission(false), loss: await loss() };
+for (const name of ["handoff", "stopped"]) {
+  output[name] = await handoff({ name, open, facts, mode, prior: prior?.[name], dir });
+}
 if (!prior) {
   writeFileSync(file, JSON.stringify(output), { flag: "wx", flush: true });
-  writeSync(1, "intent,admission,held,receipt-failure");
+  writeSync(1, "intent,admission,held,receipt-failure,handoff,stopped");
   process.kill(process.pid, "SIGKILL");
 } else {
   output.expiry = await expiry();

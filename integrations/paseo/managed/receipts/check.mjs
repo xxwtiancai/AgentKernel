@@ -1,9 +1,34 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+const hash = text => createHash("sha256").update(text).digest("hex");
+
+function transfers(mode, stopped) {
+  const first = hash("review red");
+  const second = hash("review blue");
+  const effects = [["worker", "editor", "review red"], ["worker", "editor", "review blue"]];
+  if (mode !== "native") {
+    effects.push(["editor", "worker", second]);
+    if (!stopped) effects.push(["lead", "worker", first]);
+  }
+  return {
+    effects, completed: effects.map(row => row[0]).sort(), queued: 0,
+    ...(mode === "managed" && {
+      oldControl: "stale", late: stopped ? [first] : [],
+      reports: ["applied", stopped ? "stale" : "applied"],
+      tasks: [["lead", stopped ? "uncertain" : "succeeded", !stopped && first], ["editor", "succeeded", second]],
+      grants: stopped ? ["red"] : [], pending: stopped ? ["cancel"] : [],
+    }),
+  };
+}
 
 function check(row, mode) {
   const pending = mode === "native-pending";
   const managed = mode === "managed";
+  assert.deepEqual(row.handoff, transfers(mode, false));
+  assert.deepEqual(row.stopped, transfers(mode, true));
   assert.deepEqual(row.hold, {
     held: ["keep-a", "cancel", "keep-b"], promoted: ["keep-a", "keep-b"],
     effects: [["keep-a", "keep-b"]], edit: "already_dispatching", queued: 0,
@@ -28,9 +53,48 @@ function check(row, mode) {
 }
 
 const read = file => JSON.parse(readFileSync(file, "utf8"));
+function checkFiles(file, mode) {
+  const row = read(file);
+  check(row, mode);
+  const prefix = join(dirname(file), mode + "-");
+  assert.deepEqual(read(prefix + "crash.json"), {
+    hit: "intent,admission,held,receipt-failure,handoff,stopped", signal: "SIGKILL",
+  });
+  const invocations = [];
+  for (const name of ["handoff", "stopped"]) {
+    const load = phase => readFileSync(prefix + name + "-" + phase + ".jsonl", "utf8")
+      .trim().split("\n").map(line => JSON.parse(line));
+    const before = load("save");
+    const after = load("restart");
+    assert.equal(before.length, 2);
+    assert.deepEqual(after.slice(0, 2), before);
+    assert.deepEqual(after.map(r => [r.recipientId, r.accountId, r.text]), row[name].effects);
+    for (const item of after) {
+      assert.equal(item.instance, item.recipientId + "-1");
+      assert.equal(item.digest, hash(item.text));
+      assert.equal(item.messageIds.length, 1);
+      assert.ok(item.callId);
+      invocations.push(item.callId);
+    }
+    assert.equal(new Set(after.map(item => item.messageIds[0])).size, after.length);
+  }
+  return invocations;
+}
+
 const [baseline, fixed, candidate] = process.argv.slice(2);
-if (!baseline) {
+if (baseline === "--compare") {
+  const invocations = [];
+  for (const mode of ["native", "native-pending", "managed"]) {
+    for (let round = 1; round <= 3; round++) {
+      const file = join(fixed, "round-" + round, mode + "-restart.json");
+      invocations.push(...checkFiles(file, mode));
+    }
+  }
+  assert.equal(new Set(invocations).size, invocations.length);
+  console.log(JSON.stringify({ repeats: 3, modes: 3, invocations: invocations.length, endpoint: "local document writer" }));
+} else if (!baseline) {
   const valid = {
+    handoff: transfers("managed", false), stopped: transfers("managed", true),
     reopen: {
       held: ["keep-a", "cancel", "keep-b", "editable"],
       dispatches: [["keep-a", "keep-b", "new"]],
@@ -49,6 +113,13 @@ if (!baseline) {
   };
   check(valid, "managed");
   const mutations = [
+    v => { v.handoff.effects[3][0] = "editor"; },
+    v => { v.handoff.effects[2][2] = v.handoff.effects[3][2]; },
+    v => { v.handoff.oldControl = "applied"; },
+    v => v.handoff.completed.pop(), v => v.stopped.effects.push(v.handoff.effects[3]),
+    v => v.stopped.late.pop(), v => v.stopped.grants.pop(), v => v.stopped.pending.pop(),
+    v => { v.stopped.tasks[0][2] = v.stopped.late[0]; },
+    v => { v.stopped.reports[1] = "applied"; },
     v => v.reopen.dispatches[0].push("cancel"), v => v.reopen.received[0].reverse(),
     v => { v.reopen.draft = "first"; }, v => { v.reopen.alreadySending = 0; },
     v => { v.reopen.restored = null; }, v => { v.reopen.replay = "withdrawn"; },
@@ -65,9 +136,9 @@ if (!baseline) {
   }
   console.log(JSON.stringify({ rejected: mutations.length, equivalent: true }));
 } else {
-  check(read(baseline), "native");
-  if (fixed) check(read(fixed), "native-pending");
-  if (candidate) check(read(candidate), "managed");
+  checkFiles(baseline, "native");
+  if (fixed) checkFiles(fixed, "native-pending");
+  if (candidate) checkFiles(candidate, "managed");
   console.log(JSON.stringify({ native: true, pending: Boolean(fixed),
     managed: Boolean(candidate), endpoint: "local document writer" }));
 }

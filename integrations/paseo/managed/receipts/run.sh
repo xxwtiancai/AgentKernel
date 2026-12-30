@@ -14,7 +14,7 @@ cd "$work/host"
   echo "$revision"
   node -p 'process.versions'
   npm --version
-  sha256sum package-lock.json LICENSE "$here/"{run.sh,trace.mjs,bridge.mjs,receiver.mjs,check.mjs}
+  sha256sum package-lock.json LICENSE "$here/"{run.sh,trace.mjs,bridge.mjs,receiver.mjs,check.mjs,handoff.mjs,../reports.mjs}
   sha256sum -c <<'COMPOSER'
 b4caaa7702db3efe86f779cad3a18b46febfdc5e50605d8ccfd0a11cef2195c2  packages/app/src/composer/queue/actions.ts
 754c6e68070370d6e8f89a0782862308c291f48d0cdca86c5ab5b824b8011d87  packages/app/src/composer/provider-switch/store.ts
@@ -33,7 +33,7 @@ timeout 20m npm ci --ignore-scripts --no-fund --no-audit --include-workspace-roo
   --workspace=@getpaseo/server --workspace=@getpaseo/cli --workspace=@getpaseo/builtin-plugins
 timeout 10m npm run build:server-deps
 cd packages/server
-cp "$here/"{trace,receiver,bridge}.mjs .
+cp "$here/"{trace,receiver,bridge,handoff}.mjs .
 node --input-type=module <<'JS'
 import { readFileSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
@@ -52,12 +52,13 @@ writeFileSync("composer.mjs", [
 JS
 sha256sum composer.mjs >> "$OUT/inputs.txt"
 trial() {
-  local side=$1
-  env -i PATH="$PATH" HOME="$work/home" CI=true \
-    /usr/bin/time -o "$OUT/$side.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
-    timeout 180s node --input-type=module - "$side" "$work/$side" "$OUT" <<'JS'
+  local side=$1 dir="$work/$1/$2" out="$OUT/round-$2"
+  mkdir -p "$dir/home" "$out"
+  env -i PATH="$PATH" HOME="$dir/home" CI=true \
+    /usr/bin/time -o "$out/$side.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
+    timeout 180s node --input-type=module - "$side" "$dir" "$out" <<'JS'
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { copyFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 const [side, dir, out] = process.argv.slice(2);
 for (const phase of ["save", "restart"]) {
@@ -66,28 +67,41 @@ for (const phase of ["save", "restart"]) {
   assert.ifError(task.error);
   if (phase === "save") {
     assert.equal(task.signal, "SIGKILL", task.stderr);
-    assert.equal(task.stdout, "intent,admission,held,receipt-failure");
+    assert.equal(task.stdout, "intent,admission,held,receipt-failure,handoff,stopped");
     writeFileSync(out + "/" + side + "-crash.json", JSON.stringify({ hit: task.stdout, signal: task.signal }));
   } else {
     assert.equal(task.status, 0, task.stderr);
     writeFileSync(out + "/" + side + "-restart.json", task.stdout);
   }
+  for (const name of ["handoff", "stopped"]) {
+    copyFileSync(dir + "/" + name + "/receiver.jsonl", out + "/" + side + "-" + name + "-" + phase + ".jsonl");
+  }
 }
 JS
 }
-trial native
-node "$here/check.mjs" "$OUT/native-restart.json"
-trial native-pending
-node "$here/check.mjs" "$OUT/native-restart.json" "$OUT/native-pending-restart.json"
-sha256sum "$OUT/native-restart.json" "$OUT/native-pending-restart.json" "$KERNEL_TGZ" >> "$OUT/inputs.txt"
+for index in 1 2 3; do
+  round="$OUT/round-$index"
+  trial native "$index"
+  node "$here/check.mjs" "$round/native-restart.json"
+  trial native-pending "$index"
+  node "$here/check.mjs" "$round/native-restart.json" "$round/native-pending-restart.json"
+  sha256sum "$round"/native*-restart.json >> "$OUT/inputs.txt"
+done
+sha256sum "$KERNEL_TGZ" >> "$OUT/inputs.txt"
 mkdir -p "$work/consumer"
 (
   cd "$work/consumer"
   printf '%s\n' '{"private":true,"type":"module"}' > package.json
   npm install --offline --ignore-scripts --no-audit --no-fund --no-save "$KERNEL_TGZ"
 )
-mkdir -p node_modules
+mkdir -p node_modules receipts
+cp "$here/../reports.mjs" .
+ln -s ../bridge.mjs receipts/bridge.mjs
 ln -s "$work/consumer/node_modules/agentkernel-scheduler" node_modules/agentkernel-scheduler
-trial managed
-node "$here/check.mjs" "$OUT/native-restart.json" "$OUT/native-pending-restart.json" \
-  "$OUT/managed-restart.json" | tee "$OUT/verdict.json"
+for index in 1 2 3; do
+  round="$OUT/round-$index"
+  trial managed "$index"
+  node "$here/check.mjs" "$round/native-restart.json" "$round/native-pending-restart.json" \
+    "$round/managed-restart.json" | tee "$round/verdict.json"
+done
+node "$here/check.mjs" --compare "$OUT" | tee "$OUT/verdict.json"
