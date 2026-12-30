@@ -4,7 +4,7 @@ on:
   push:
     branches: ['codex/v2-*']
     paths:
-      - 'integrations/*/preflight/**'
+      - 'integrations/*/preflight/*'
       - '.github/workflows/host-preflight.yml'
   workflow_dispatch:
 
