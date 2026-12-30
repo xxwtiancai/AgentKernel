@@ -1,0 +1,31 @@
+diff --git a/src/main/runtime/orchestration/db/messages/role-mailbox-delivery.ts b/src/main/runtime/orchestration/db/messages/role-mailbox-delivery.ts
+--- a/src/main/runtime/orchestration/db/messages/role-mailbox-delivery.ts
++++ b/src/main/runtime/orchestration/db/messages/role-mailbox-delivery.ts
+@@ -1,3 +1,4 @@
++import { runMailPolicy, selectRunMail, observeRunMail } from './agentkernel-mail'
+ import { OrchestrationStore } from '../orchestration-store'
+ import { noteQuestionEdge } from './question-edges'
+ import {
+@@ -89,10 +90,13 @@
+     // Cross-audience outstanding delivery: only fence it if this turn has matching mail to take.
+     incompatibleOutstandingId = existing.id
+   }
++  const policy = runMailPolicy(db, params)
+   const selection = params.selectMessageIds
+     ? params.selectMessageIds(limit, params.wakeTypes)
+     : {
+-        messageIds: selectUnfilteredMailboxMessageIds(db, params, limit),
++        messageIds: policy?.mode === 'managed'
++          ? selectRunMail(db, policy, params, limit)
++          : selectUnfilteredMailboxMessageIds(db, params, limit),
+         hasMore: undefined
+       }
+   const { messageIds } = selection
+@@ -120,6 +124,7 @@
+     )
+   const delivery = requireDeliveryRaw(db, deliveryId)
+   const messages = db.mailboxDeliveries.getDeliveryMessages(delivery)
++  if (policy?.mode === 'shadow') observeRunMail(policy, params, limit, messages)
+   return {
+     delivery: exposeDeliveryTimestamps(delivery),
+     messages,
