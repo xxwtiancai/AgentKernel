@@ -423,3 +423,14 @@ G5 最新独立审查还提出接收后认领前崩溃、执行中重连、MCP �
 ## M10.3 与 M13.1 交接中的错误裁决
 
 [第一组](https://github.com/xxwtiancai/AgentKernel/actions/runs/52859107912)的[模型原始回报](b556210/duo/trace.jsonl)中，环境从占用 1 个槽变为占用 2 个，复核者算出剩余 6 个，却同意了原配置 7 个。[第二组](https://github.com/xxwtiancai/AgentKernel/actions/runs/52859228349)的[原始回报](afcdbdc/duo/trace.jsonl)同样计算出上限 6，仍接受 9 个。两例均在测试内失败，未部署任何策略。后续由宿主在提交决定前独立检查容量，模型无权放宽硬约束。原始失败输入和新输入一并重验。
+
+[997a3a4 交接复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52859739931)沿用 G5.31，先验[裁决判分器和业务约束](997a3a4/duo/controls.tap)。每个样本用真实 Pi 起草，OpenCode 根据更新后的计数退回，Pi 读取退回记录后修正，OpenCode 再次审查。每步重开 SQLite 工作流，复核客户端启动、请求和退出。分别将[七个改为六个](997a3a4/duo/prior/trace.jsonl)、[九个改为六个](997a3a4/duo/prior2/trace.jsonl)、[新输入七个改为四个](997a3a4/duo/fresh/trace.jsonl)。合计 12 次本地 Qwen3 推理，输入 3,185、输出 219 token。总耗时 77.16 秒，峰值 RSS 7,758,472 KiB。没有把配额写到外部系统，模型裁决不满足具名审批。[同包全仓 CI](https://github.com/xxwtiancai/AgentKernel/actions/runs/52859143592)已通过。后续发现以下过期缺陷，禁止以该版本签收工作区授权。
+
+## G5 过期批准
+
+[G5.31 反例](https://github.com/xxwtiancai/AgentKernel/actions/runs/52860238399)的[原始结果](37e21f3/24.14.0/workspace.tap.gz)中，另一个进程持有数据库写锁，原先有效的授权在等待期间过期。发布和回滚均未拒绝。G5.32 在取锁后和发出 Git 引用更新前复查。[1d7508f](https://github.com/xxwtiancai/AgentKernel/actions/runs/52860558675)的[工作区 20 项](1d7508f/24.14.0/workspace.tap)全部通过。两条路径的目标引用和回执引用都保持不变。新增只读查询能在批准过期后按原凭据核对历史发布结果。包摘要 `7d6847c0a2d9c4088f2e96defcbfda4381736b703660e38dfc4643962a7a1839`。
+
+## B6 局部原始对照
+
+- [P48 原版](https://github.com/xxwtiancai/AgentKernel/actions/runs/52860558834)使用 Agentbox dcb4fef3 的 FairScheduler。六个独立进程各七组冷、热输入通过[固定判分](1d7508f/p48/verdict.json)。在此共同范围 A1 沿用 A0。新增生产维护量为零，减码率不可计算。每租户执行上限和全局等候上限分开，原入口未提供单租户独立等候上限。
+- P59 仅限公开行为，A0 未取得。独立 A1 初次遇到[文件同步 API 被拒](https://github.com/xxwtiancai/AgentKernel/actions/runs/52860558790)，保留原权限，改为按路径同步落盘。[复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52860827923)五次正常及三次提交后中断[均通过](fb12029/p59/verdict.json)。每次三份追加、三次读取和四份隔离，邮件操作按原 ID 恢复。[A1 维护代码](fb12029/p59/cost.tsv)为 50 行。未据此推断上游实现表现。

@@ -1,0 +1,16 @@
+fb12029ff09f724b6a766069c74186302ebfdff1
+3efcb0dbcdc013af8b4b098a7b71d618d60f7fde
+Linux 7.0.0-1018-aws x86_64 GNU/Linux
+v24.14.0
+ 23:19:48 up 2 min,  0 user,  load average: 0.39, 0.19, 0.08
+4
+1ac5338b0127c9efdcfee0e7fd8f4ed675955f9edb89580df6d3560eaf135776  tests/cost/b6/p59/README.md
+c6d78a34ed2b44d7585643436d365fecbeb6f0711d76fb6914b0076969572b91  tests/cost/b6/p59/controls.test.mjs
+22dae1848218c741b8edff837a23cf970f3dbeca6f68f2ba9c4cee921f96efc8  tests/cost/b6/p59/dispatch.mjs
+0b3d68d87b92ade8ea38a2cc654cf7bf6c8635acfd133e9ecf1ac5718191f0ca  tests/cost/b6/p59/judge.mjs
+6d9e3949e8909bae318b0921f0167fb63b6855dad9d982af43e2c286642285d2  tests/cost/b6/p59/mailbox.mjs
+264ceae5d556bfd87e4132c35905915715402ae7779f28fa3dcf8bf35358dcc3  tests/cost/b6/p59/observe.mjs
+4fd2da3584a64ed44281d757bcc0eebee40e6b9b9577d06086346b31efc84d74  tests/cost/b6/p59/reader.mjs
+a241f23a183e7298c7bb610afda05d1d2f1b8c9f468bc08a3ce8c95e80eb6bcb  tests/cost/b6/p59/run.sh
+5e76dcba9562ecb80142dab0f45ea94b3f9a248dbe8d8116bf35ccdd4d4a5dac  tests/cost/b6/p59/workload.json
+a98d665bda338758e9b8553518d2262e015066e2eccf573d9b1d3ac13cf57df8  .github/workflows/p59-origin.yml

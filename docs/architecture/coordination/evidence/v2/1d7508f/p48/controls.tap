@@ -1,0 +1,10 @@
+✔ F18 accept complete callback records before judging the native entry (8.360301ms)
+✔ F18 reject missing, crossed, repeated, excessive and expired work (18.948793ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 66.644267

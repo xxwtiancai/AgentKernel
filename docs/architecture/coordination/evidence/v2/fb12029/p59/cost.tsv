@@ -1,0 +1,11 @@
+file	category	physicalLines	maintainedLines	bytes
+tests/cost/b6/p59/README.md	documentation	20	12	3934
+tests/cost/b6/p59/controls.test.mjs	verification	48	44	2033
+tests/cost/b6/p59/dispatch.mjs	shared-instrumentation	8	7	368
+tests/cost/b6/p59/judge.mjs	verification	47	44	2411
+tests/cost/b6/p59/mailbox.mjs	A1	53	50	1903
+tests/cost/b6/p59/observe.mjs	verification	101	96	4609
+tests/cost/b6/p59/reader.mjs	shared-recipient	19	18	1035
+tests/cost/b6/p59/run.sh	verification	46	42	2023
+tests/cost/b6/p59/workload.json	verification	8	8	666
+.github/workflows/p59-origin.yml	verification	34	31	1002

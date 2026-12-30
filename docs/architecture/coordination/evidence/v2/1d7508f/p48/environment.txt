@@ -1,0 +1,30 @@
+1d7508faf07b94690811f6bd40d32c12f3982898
+dcb4fef325768262b8dce60ebab966f2d3714c7a
+https://github.com/xxwtiancai/AgentKernel/actions/runs/52860558834
+ubuntu24 20261129.29.1
+v24.14.0
+Linux 7.0.0-1018-aws x86_64 GNU/Linux
+ 23:17:56 up 17 min,  0 user,  load average: 0.15, 0.03, 0.01
+4
+               total        used        free      shared  buff/cache   available
+Mem:        16078392     1231620    13799572       46220     1393504    14846772
+Swap:        3145724           0     3145724
+Filesystem           1024-blocks     Used Available Capacity Mounted on
+/dev/mapper/cow-root   151263856 59503044  91744428      40% /
+9e8e48a064781cb04cebee2f5a5bd6f8dedc304945c209ce6ef712d16ceb2cf7  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/p48/controls.test.mjs
+f8baae92ebfdba9fa9ddee9af140477adb0d943c5927664f0314f0d553f84575  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/p48/inputs.mjs
+f6611cf811a3b065be3181b75941cc7ea4a25d099a8729867ff229263e663aa6  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/p48/judge.mjs
+10d2c720fc8c57c4bca3387f6d7ec80473cdadd4bdd93e6234e1d7a7e2f00a46  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/p48/native.mjs
+6dda517790970c687dd64ba7ee9bdceaa8595eb72bc5fad9143d81e239d264bc  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/p48/record.mjs
+e5c497ea98b70e239462d67a23c2c837db4b568dbfeb9d81d14af2414121bba6  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/p48/report.mjs
+b2fd32692f12faa896e383a2c93426699acaf3cc1a3a26f355c3ae8a23b2072f  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/p48/run.sh
+LICENSE: OK
+package.json: OK
+src/scheduler/scheduler.ts: OK
+src/index.ts: OK
+897c99309a8961080b869ee61eb6ea045d137a7bf513446741f0a7696755f40d  LICENSE
+f5f97a3a3071b922f4f5082c58f934b29ea9c7eb86a647b60742bf17a9ee3065  package.json
+b3a2e257b006801157b56ee78ec18b2db981246eeac8d86ae70ad186c52985ab  src/scheduler/scheduler.ts
+75210a18992ce6e54e4d2d02695ca3ff9b999e5d54b000fbf094414340b79514  src/index.ts
+true
+maxRSSKiB=10485760

@@ -1,0 +1,12 @@
+✔ F18 the observer reads both policies in emitted key order and both JSON reply forms (3.804333ms)
+✔ F18 reject incorrect or unlinked decisions even if metered input and output still match (31.548531ms)
+✔ F18 detect detached, missing and additional model evidence (11.04625ms)
+✔ The observed seven-slot grant on a six-slot budget cannot be committed (0.674557ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 87.227486

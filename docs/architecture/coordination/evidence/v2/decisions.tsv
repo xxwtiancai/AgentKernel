@@ -180,3 +180,8 @@ ts	phase	decision	why	evidence	result
 2026-12-30T23:13:24Z	G7	归一化 SDK 安装分支及 wheel 时间来源	相同内容须能重建同包	https://github.com/xxwtiancai/AgentKernel/actions/runs/52859131901	b556210 与两版 Python 构建逐字节相同
 2026-12-30T23:13:24Z	G5	真实双客户端交接	首例复核者同意在 6 个槽内使用 7 个	https://github.com/xxwtiancai/AgentKernel/actions/runs/52859107912	b556210 模型错误，失败
 2026-12-30T23:13:24Z	G5	保留第二次错误裁决	复核者同意在 6 个槽内使用 9 个	https://github.com/xxwtiancai/AgentKernel/actions/runs/52859228349	afcdbdc 模型错误，失败
+2026-12-30T23:21:06Z	G5	模型退回、修复与再审	先决条件不能由模型覆盖	https://github.com/xxwtiancai/AgentKernel/actions/runs/52859739931	997a3a4 三组十二次真实推理
+2026-12-30T23:21:06Z	G5	M11.4 写锁等待过期	授权进入时有效，提交前过期	https://github.com/xxwtiancai/AgentKernel/actions/runs/52860238399	37e21f3 两个预期拒绝失败
+2026-12-30T23:21:06Z	G5	取锁后及写引用前复查	失去批准后只准核查已存在的回执	https://github.com/xxwtiancai/AgentKernel/actions/runs/52860558675	1d7508f 工作区 20 项通过
+2026-12-30T23:21:06Z	G7	B6 P48.S 原始样本	冻结原始 FairScheduler 行为	https://github.com/xxwtiancai/AgentKernel/actions/runs/52860558834	1d7508f 六轮共同范围 A1 沿用 A0
+2026-12-30T23:21:06Z	G7	B6 P59.C R 独立对照	公开行为隔离坏件，临时离线保留	https://github.com/xxwtiancai/AgentKernel/actions/runs/52860827923	fb12029 五次正常三次中断通过，A0 未获

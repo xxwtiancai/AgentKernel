@@ -1,0 +1,118 @@
+TAP version 13
+# Subtest: F18 the observer accepts a complete normal record
+ok 1 - F18 the observer accepts a complete normal record
+  ---
+  duration_ms: 2.280253
+  type: 'test'
+  ...
+# Subtest: F18 the observer accepts a complete interrupted record
+ok 2 - F18 the observer accepts a complete interrupted record
+  ---
+  duration_ms: 0.437514
+  type: 'test'
+  ...
+# Subtest: F18 rejects lostOffline
+ok 3 - F18 rejects lostOffline
+  ---
+  duration_ms: 1.652362
+  type: 'test'
+  ...
+# Subtest: F18 rejects lostLegacy
+ok 4 - F18 rejects lostLegacy
+  ---
+  duration_ms: 0.575878
+  type: 'test'
+  ...
+# Subtest: F18 rejects lostBrokenBytes
+ok 5 - F18 rejects lostBrokenBytes
+  ---
+  duration_ms: 0.380752
+  type: 'test'
+  ...
+# Subtest: F18 rejects crossOrigin
+ok 6 - F18 rejects crossOrigin
+  ---
+  duration_ms: 0.400918
+  type: 'test'
+  ...
+# Subtest: F18 rejects unreadClaim
+ok 7 - F18 rejects unreadClaim
+  ---
+  duration_ms: 0.328932
+  type: 'test'
+  ...
+# Subtest: F18 rejects missedCrash
+ok 8 - F18 rejects missedCrash
+  ---
+  duration_ms: 0.207704
+  type: 'test'
+  ...
+# Subtest: F18 rejects earlyRemoval
+ok 9 - F18 rejects earlyRemoval
+  ---
+  duration_ms: 0.280117
+  type: 'test'
+  ...
+# Subtest: F18 rejects duplicateAppend
+ok 10 - F18 rejects duplicateAppend
+  ---
+  duration_ms: 0.457498
+  type: 'test'
+  ...
+# Subtest: F18 rejects overwritten
+ok 11 - F18 rejects overwritten
+  ---
+  duration_ms: 0.37319
+  type: 'test'
+  ...
+# Subtest: F18 rejects ignoredConflict
+ok 12 - F18 rejects ignoredConflict
+  ---
+  duration_ms: 0.307986
+  type: 'test'
+  ...
+# Subtest: F18 rejects replyToNote
+ok 13 - F18 rejects replyToNote
+  ---
+  duration_ms: 0.578079
+  type: 'test'
+  ...
+# Subtest: F18 rejects wrongTotal
+ok 14 - F18 rejects wrongTotal
+  ---
+  duration_ms: 0.476654
+  type: 'test'
+  ...
+# Subtest: F18 rejects missingConsumer
+ok 15 - F18 rejects missingConsumer
+  ---
+  duration_ms: 0.283487
+  type: 'test'
+  ...
+# Subtest: F18 rejects lostRead
+ok 16 - F18 rejects lostRead
+  ---
+  duration_ms: 0.435144
+  type: 'test'
+  ...
+# Subtest: F18 rejects sameProcess
+ok 17 - F18 rejects sameProcess
+  ---
+  duration_ms: 0.270378
+  type: 'test'
+  ...
+# Subtest: F18 rejects allDenied
+ok 18 - F18 rejects allDenied
+  ---
+  duration_ms: 0.516888
+  type: 'test'
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 18
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 61.165138

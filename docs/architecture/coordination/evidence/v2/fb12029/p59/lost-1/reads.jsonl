@@ -1,0 +1,3 @@
+{"id":"currency","from":"billing","to":"review","body":"计价单位为分"}
+{"id":"order","from":"billing","to":"review","body":"7 x 125"}
+{"id":"reply-order","from":"review","to":"billing","body":"875","replyTo":"order"}

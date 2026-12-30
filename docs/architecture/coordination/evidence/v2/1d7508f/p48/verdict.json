@@ -1,0 +1,1 @@
+{"role":"A0","project":"P48","subject":"FairScheduler","successful":6,"failures":[],"commonScope":"reuse A0 as A1","separatePerTenantWaitLimit":"not configurable at the pinned native entry","upstreamChanges":0,"comparison":null,"reduction":null,"paidCalls":0,"processSeconds":{"min":0.37,"max":0.38,"median":0.37},"maxRSSKiB":{"min":68236,"max":74760,"median":68362}}
