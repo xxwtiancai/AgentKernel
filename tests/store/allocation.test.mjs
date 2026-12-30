@@ -320,3 +320,18 @@ test("M08.5 expiry leaves outstanding claims visible and clock rollback cannot r
   assert.equal(restored.observe(grant, "not-started", owner("A")), true);
   assert.equal(restored.step(cycle("agent"), 12).grant.request.id, "B");
 });
+
+test("TC02 temporary restrictions are checked before ranking and can be lifted between cycles", t => {
+  const queue = setup(t).open();
+  queue.configure(1, pools());
+  queue.enqueue(request("A"));
+  queue.enqueue(request("B"));
+  const hold = [{ id: "A", code: "checkout" }];
+  const dry = queue.step({ ...cycle("named"), requested: "A" }, 0, undefined, hold);
+  assert.equal(dry.status, "idle");
+  assert.deepEqual(dry.reasons, hold);
+  const available = queue.step(cycle("other"), 1, undefined, hold);
+  assert.equal(available.grant.request.scope, "B");
+  assert.equal(queue.observe(available.grant, "not-started", owner("B")), true);
+  assert.equal(queue.step(cycle("again"), 2).grant.request.scope, "A");
+});

@@ -51,3 +51,5 @@ Supply an independently authenticated `identity` with `authorized`, `scope`, `ho
 Expiry prevents a new claim. It never frees the resources automatically. On restart, use `read().held` to reconcile the full grant with its original instance. If the process is still alive or proof is missing, retain the grant. Use `cancel(requestId, identity)` for queued requests only.
 
 `close()` closes a connection opened by path. An injected connection stays with its host. The allocator uses SQLite rollback journals and retains request and cycle history for replay. It reads the open candidate set for each step. The single-database transaction does not cover other databases or an external executor.
+
+Pass a fourth argument to `step` for temporary exclusions such as a model window, revoked permission or busy checkout. Supply an array of `{ id, code }` for the current observation. A blocked item is excluded before ranking and remains queued. The synchronous acceptance check still has to verify the actual target and latest authorization inside the transaction.

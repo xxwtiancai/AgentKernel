@@ -49,7 +49,8 @@ export interface Allocator {
   configure(version: number, pools: readonly WorkPool[]): void
   enqueue(request: AllocationRequest): number
   cancel(requestId: string, identity: AllocationIdentity): boolean
-  step(cycle: AllocationCycle, nowMs: number, accept?: (grant: AllocationGrant) => boolean): AllocationStep
+  step(cycle: AllocationCycle, nowMs: number, accept?: (grant: AllocationGrant) => boolean,
+    blocked?: readonly { readonly id: string; readonly code: string }[]): AllocationStep
   claim(grant: AllocationGrant, nowMs: number, identity: AllocationIdentity): boolean
   observe(grant: AllocationGrant, evidence: "running" | "unknown" | "not-started" | "exited",
     identity: AllocationIdentity): boolean

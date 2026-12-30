@@ -51,6 +51,7 @@ jobs:
           cp -R tests/store "$RUNNER_TEMP/app/"
           cp tests/origin/managed.mjs "$RUNNER_TEMP/app/origin/"
           cp tests/origin/t3-pressure*.mjs "$RUNNER_TEMP/app/origin/"
+          cp -R tests/origin/g4 "$RUNNER_TEMP/app/origin/"
           cp tests/cost/candidate.mjs "$RUNNER_TEMP/app/cost/"
           cp examples/coordination.mjs "$RUNNER_TEMP/app/"
           cd "$RUNNER_TEMP/app"
@@ -69,6 +70,17 @@ jobs:
           node --test origin/{orca,legacy}.test.mjs | tee "$RUNNER_TEMP/evidence/sources.tap"
           node origin/compare.mjs orca legacy | tee "$RUNNER_TEMP/evidence/origin.jsonl"
           node --test origin/t3-pressure.test.mjs | tee "$RUNNER_TEMP/evidence/t3-pressure.tap"
+      - name: Check scheduling sources before comparing all three choices
+        if: matrix.node == '24.14.0'
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/app"
+          out="$RUNNER_TEMP/evidence"
+          node --test origin/g4/{sources,controls}.test.mjs | tee "$out/g4-controls.tap"
+          node --test origin/g4/comparison.test.mjs | tee "$out/g4-origins.tap"
+          for route in A B C; do
+            node origin/g4/observe.mjs "$route" > "$out/g4-$route.json"
+          done
       - name: Check the same traces before the first managed dispatch
         shell: bash
         run: |

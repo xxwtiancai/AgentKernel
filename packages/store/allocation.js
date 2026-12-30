@@ -125,8 +125,8 @@ export function openAllocator(source, authority) {
   }
 
   /** @param {AllocationCycle} cycle @param {number} nowMs @param {Parameters<Allocator["step"]>[2]} [accept]
-   * @returns {AllocationStep} */
-  function step(cycle, nowMs, accept) {
+   * @param {Parameters<Allocator["step"]>[3]} [blocked] @returns {AllocationStep} */
+  function step(cycle, nowMs, accept, blocked = []) {
     const config = canonical(cycle);
     const { id, budget, leaseMs, policy, agingMs, requested } = cycle;
     key(id);
@@ -144,7 +144,9 @@ export function openAllocator(source, authority) {
       if (receipt.closed) return { status: "replay", receipt, reasons: [] };
       head.nowMs = integer(nowMs, head.nowMs);
       const { queued, pools } = snapshot(head);
-      const candidates = queued.filter(row => row.order <= receipt.watermark);
+      const restrictions = new Map(blocked.map(row => [key(row.id), key(row.code)]));
+      const candidates = queued.filter(row => row.order <= receipt.watermark).map(row =>
+        restrictions.has(row.id) ? { ...row, blocked: restrictions.get(row.id) } : row);
       const { selected, cursor, reasons } = selectWork(candidates, pools,
         { nowMs, policy, agingMs, requested, cursor: head.cursor });
       /** @type {AllocationGrant | undefined} */
