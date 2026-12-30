@@ -1,5 +1,7 @@
 # RFC 001 · AgentKernel 多 Agent 协作内核
 
+[v2 总体架构图](../../roadmap/prd-agentkernel-v2.md#v2-architecture) · [代码从哪里来](reuse.md#origins) · [v2 冻结审查](coverage/README.md) · [交付计划](../../roadmap/prd-agentkernel-v2.md) · [验收规则](../../roadmap/test-spec-agentkernel-v2.md)
+
 **开发预览，尚未在 npm 发布。** 从 [SDK 指南](../../api/README.zh-CN.md)了解安装方式。面向已经能启动 Codex、Claude Code 或其他 Agent 的开发者，核心记录谁在处理、还在等谁、哪次执行的结果有效，以及谁有权接着做。
 
 [接入指南](integration.md) · [接口声明](contract.d.ts) · [状态与恢复规则](semantics.md) · [63 项复用决策](reuse.md) · [验收与停止条件](acceptance.md)
@@ -24,7 +26,7 @@
 
 ## 核心结构
 
-采用 **一个确定性决策函数、两种调用方式、一个负责执行的宿主**。先支持 TypeScript。核心无需守护进程、模型密钥或指定数据库。
+下图描述 **v1 当前实现**。两种调用方式共用一个确定性决策函数，宿主负责执行。先支持 TypeScript。核心无需守护进程、模型密钥或指定数据库。v2 的多 Agent 协作、按职责接入及调度与执行关系见[总体架构图](../../roadmap/prd-agentkernel-v2.md#v2-architecture)。
 
 ```text
 小应用 createTeam                         已有平台
@@ -83,8 +85,8 @@ const verdict = await check.result()
 - 复用[现有调度器](https://github.com/xxwtiancai/AgentKernel/blob/5ace2190664d57f5599cbd00b0f07e800680510d/sdk/javascript/scheduler.js#L42-L99)的轮转、排队取消和容量调整测试。只有 Promise 覆盖整个操作时才能直接用它约束该操作。不得持槽等待同池子任务，收到远端句柄也不表示名额已归还。
 - [本机命令池](https://github.com/xxwtiancai/AgentKernel/blob/5ace2190664d57f5599cbd00b0f07e800680510d/docs/design.md)继续独立工作，无须为安装协作包编译 Go。已有 Paseo 工作流、T3 事务、Orca 信箱和执行 SDK 由各自宿主维护。第一版不新增强制运行时依赖。
 
-## 先验证什么
+## v1 的试点范围
 
-先在内存模式验证单槽委派、两项请求交错和用户停止。再在现有平台上只读比较投递决策，之后才接管一个可关闭的动作类别。优先试点为小型插件与 Paseo 的显式委派。T3 Code、Orca、OpenChamber、Xum 和 Pi Durable 为对照。
+先在内存模式验证单槽委派、两项请求交错和用户停止。再在现有平台上只读比较投递决策，之后才接管一个可关闭的动作类别。优先试点为小型插件与 Paseo 的显式委派。T3 Code、Orca、OpenChamber、Xum 和 Pi Durable 为早期对照。v2 要求 Paseo、T3 Code、Orca 各自实接 L1 并通过 [L2 完整调度接管](../../roadmap/test-spec-agentkernel-v2.md#replacement)，另交付 L3 完整运行时。
 
 若适配器必须重写各平台的状态机，或已有库加小补丁更省事，则保留共用测试和必要的窄模块。具体判断见[验收标准](acceptance.md)。

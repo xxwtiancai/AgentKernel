@@ -1,0 +1,184 @@
+项目	模块	判定	优先行	冻结来源	静态证据与正反判据
+P02	M15	纳入	1519	https://github.com/stablyai/orca/blob/8a238481be32889e88b0c8c1abe4bb4049069fea/src/cli/specs/reference.ts#L13	指定工作树附加工单或评审引用，重复链接保持原样，非 Jira 来源拒用裸键。
+P04	M10	纳入	2043	https://github.com/BloopAI/vibe-kanban/blob/09576b3e6589abe3ee11d090fc1abd506bc39272/npx-cli/src/cli.ts#L344	mcp 子命令透传参数启动服务，接收未知选项不表示对端支持该能力。
+P05	M11	纳入	2112	https://github.com/ParadevAI/Paradev/blob/c4b5123e1d170a3559068cfc48e8628df3fc1efb/apps/usercontent/src/index.ts#L584	按 fileId 取文件，带文件名别名走同一处理器，不得凭改名扩大读取权限。
+P05	M12	纳入	2104	https://github.com/ParadevAI/Paradev/blob/c4b5123e1d170a3559068cfc48e8628df3fc1efb/apps/relay/src/index.ts#L172	控制通道按获准 hostId 和分配代次绑定，非升级请求返回 426，缺主机号关闭连接。
+P05	M15	纳入	2088	https://github.com/ParadevAI/Paradev/blob/c4b5123e1d170a3559068cfc48e8628df3fc1efb/apps/realtime/src/index.ts#L186	按 pageId 读取存储记录，缺令牌返回 401，其他页面不得继承读取权。
+P05	M17	纳入	2067	https://github.com/ParadevAI/Paradev/blob/c4b5123e1d170a3559068cfc48e8628df3fc1efb/apps/desktop/src/main/lib/notifications/server.ts#L38	登录回调接收 token、expiresAt、state，非字符串参数返回 400，状态不匹配不得绑定会话。
+P05	M18	纳入	2103	https://github.com/ParadevAI/Paradev/blob/c4b5123e1d170a3559068cfc48e8628df3fc1efb/apps/relay/src/index.ts#L48	健康查询返回 ok 和协议号 2，不能据此认定目标主机在线或任务完成。
+P06	M06	纳入	2803	https://github.com/openchamber/openchamber/blob/77238646834926a445f21f1bb31efbb440215194/packages/web/server/lib/openchamber-control/routes.ts#L100	渲染页回答提交给 answerPage，普通状态刷新不得替代用户答复。
+P06	M07	纳入	2816	https://github.com/openchamber/openchamber/blob/77238646834926a445f21f1bb31efbb440215194/packages/web/server/lib/openchamber-sessions/session-metadata-route.ts#L44	对指定会话元数据执行条件写，恢复时旧预期值不应覆盖较新状态。
+P06	M10	纳入	2625	https://github.com/openchamber/openchamber/blob/77238646834926a445f21f1bb31efbb440215194/packages/web/server/lib/fs/routes.ts#L1383	执行请求区分目录与后台选项，空命令列表拒绝，后台受理不算执行完成。
+P06	M13	纳入	3044	https://github.com/openchamber/openchamber/blob/77238646834926a445f21f1bb31efbb440215194/packages/web/server/lib/workflows/routes.ts#L159	按目录和名称启动已存工作流，参数非法返回 400，不触发运行。
+P06	M14	纳入	2992	https://github.com/openchamber/openchamber/blob/77238646834926a445f21f1bb31efbb440215194/packages/web/server/lib/tracked-items/routes.ts#L49	主动刷新跟踪项，解析超出 300 项上限返回 400，受理不等于外部状态已更新。
+P06	M16	纳入	2987	https://github.com/openchamber/openchamber/blob/77238646834926a445f21f1bb31efbb440215194/packages/web/server/lib/terminal/runtime.ts#L847	按终端会话号重启，目标不存在返回 404，不得偷偷换绑其他终端。
+P06	M19	纳入	2854	https://github.com/openchamber/openchamber/blob/77238646834926a445f21f1bb31efbb440215194/packages/web/server/lib/opencode/routes.ts#L169	支持升级时合并在途请求，内置版本或管理员锁定返回 409，不能绕过宿主升级策略。
+P07	M02	纳入	3258	https://github.com/manaflow-ai/cmux/blob/80801f653fd928f7f154e7702548d808d4c270b8/cmux-tui/bindings/java/src/com/cmux/raw/Commands.java#L177	控制端分别列举 Agent、客户端与终端，可见条目不自动获得委派权。
+P07	M18	纳入	3263	https://github.com/manaflow-ai/cmux/blob/80801f653fd928f7f154e7702548d808d4c270b8/cmux-tui/bindings/java/src/com/cmux/raw/Commands.java#L182	控制端按 machine-usage-v1 取机器指标，不能当作逐任务费用。
+P08	M10	纳入	3898	https://github.com/AutoMaker-Org/automaker/blob/5888d2e6f3618e06762803687ea7b181c10edcbd/apps/ui/src/lib/http-api-client.ts#L3205	MCP 工具发现按已保存的 serverId 请求，不接受任意命令配置替换。
+P08	M16	纳入	3890	https://github.com/AutoMaker-Org/automaker/blob/5888d2e6f3618e06762803687ea7b181c10edcbd/apps/ui/src/lib/http-api-client.ts#L3145	按项目及通知号标记已读，不触发独立的清除操作。
+P08	M17	纳入	3526	https://github.com/AutoMaker-Org/automaker/blob/5888d2e6f3618e06762803687ea7b181c10edcbd/apps/server/src/routes/auth/index.ts#L124	开发环境显式开启时查询认证状态可能创建会话，生产诊断不得借此自动登录。
+P08	M18	纳入	3892	https://github.com/AutoMaker-Org/automaker/blob/5888d2e6f3618e06762803687ea7b181c10edcbd/apps/ui/src/lib/http-api-client.ts#L3158	按项目和过滤条件读事件历史，只读查询不能触发回放钩子或清除记录。
+P09	M13	纳入	4041	https://github.com/coder/xum/blob/07f3daad4adea779d4f2a57cd8beccf6bc5917c3/src/cli/index.ts#L188	已开放 workflow 或 wf 时按显式路径调度脚本，命令未开放不得启动。
+P09	M17	纳入	4042	https://github.com/coder/xum/blob/07f3daad4adea779d4f2a57cd8beccf6bc5917c3/src/cli/index.ts#L193	trust 单独授予项目自动化信任，能列出脚本不代表已获执行许可。
+P09	M18	纳入	4051	https://github.com/coder/xum/blob/07f3daad4adea779d4f2a57cd8beccf6bc5917c3/src/node/orpc/server.ts#L1123	健康路由透传探针状态码和响应体，探测失败不得改报健康。
+P11	M03	旁证	5860	https://github.com/tiann/hapi/blob/6795c2d74e7f4afb44d30a3191d8c48a36b7805a/hub/src/web/routes/workGraph.ts#L126	按命名空间插入事件关系，缺端点返回 404。账本链接不等于执行依赖，不据此解锁下游。
+P11	M09	纳入	5789	https://github.com/tiann/hapi/blob/6795c2d74e7f4afb44d30a3191d8c48a36b7805a/hub/src/web/routes/sessions.ts#L1092	对指定会话请求中断，缺同步引擎时返回失败，不提前标记已停止。
+P11	M11	纳入	5816	https://github.com/tiann/hapi/blob/6795c2d74e7f4afb44d30a3191d8c48a36b7805a/hub/src/web/routes/sessions.ts#L1967	按会话上传临时附件，缺同步引擎或目标不可用时不得产生成功凭据。
+P11	M15	纳入	5811	https://github.com/tiann/hapi/blob/6795c2d74e7f4afb44d30a3191d8c48a36b7805a/hub/src/web/routes/sessions.ts#L1822	单独修改会话摘要，不得将摘要覆盖当成对待答请求的实际回应。
+P11	M16	纳入	5700	https://github.com/tiann/hapi/blob/6795c2d74e7f4afb44d30a3191d8c48a36b7805a/hub/src/web/routes/devices.ts#L63	按命名空间登记设备和推送偏好，正文校验失败返回 400，不更新绑定。
+P11	M17	纳入	5802	https://github.com/tiann/hapi/blob/6795c2d74e7f4afb44d30a3191d8c48a36b7805a/hub/src/web/routes/sessions.ts#L1471	按会话修改权限模式，不能通过更改一个会话提升其他会话权限。
+P13	M02	纳入	7185	https://github.com/kdlbs/kandev/blob/8c3c89b04dd7aae4e7831ffc15796bc2a8ff2053/apps/backend/internal/task/handlers/task_handlers.go#L327	按任务读取管理权声明，变更须走独立写入口，查询不触发接管。
+P13	M08	纳入	6746	https://github.com/kdlbs/kandev/blob/8c3c89b04dd7aae4e7831ffc15796bc2a8ff2053/apps/backend/internal/office/costs/handler.go#L57	按预算号调整上限，修改不得误删预算或覆盖工作区默认值。
+P13	M10	纳入	6617	https://github.com/kdlbs/kandev/blob/8c3c89b04dd7aae4e7831ffc15796bc2a8ff2053/apps/backend/internal/mcp/server/core_discovery_tools.go#L69	枚举认证调用方可用的执行器含自定义标识，发现条目不授予额外执行权限。
+P13	M13	纳入	6236	https://github.com/kdlbs/kandev/blob/8c3c89b04dd7aae4e7831ffc15796bc2a8ff2053/apps/backend/internal/automation/handlers.go#L52	分别按自动化号和绑定号接收回调，不能串用两类标识或重复派发同一交付。
+P13	M14	纳入	6341	https://github.com/kdlbs/kandev/blob/8c3c89b04dd7aae4e7831ffc15796bc2a8ff2053/apps/backend/internal/github/controller.go#L87	创建任务与 PR 的关联，按关联号解除时不得删除 PR 本身。
+P13	M15	纳入	6591	https://github.com/kdlbs/kandev/blob/8c3c89b04dd7aae4e7831ffc15796bc2a8ff2053/apps/backend/internal/mcp/server/config_handlers.go#L247	读取保存的提示词时忽略名称两端空白，大小写不同不得命中同名项。
+P13	M18	纳入	7231	https://github.com/kdlbs/kandev/blob/8c3c89b04dd7aae4e7831ffc15796bc2a8ff2053/apps/backend/internal/task/handlers/task_handlers.go#L379	分别查询任务、工作流和会话用量，同一用量不得跨层重复相加。
+P17	M16	纳入	7506	https://github.com/coollabsio/jean/blob/69abaeb54437f40b851ae302c782a8ff85503d22/internal/pushrelay/handler.go#L61	登记设备令牌与环境，非法输入返回 400，超限返回 429，登记不等于推送送达。
+P17	M17	纳入	7511	https://github.com/coollabsio/jean/blob/69abaeb54437f40b851ae302c782a8ff85503d22/internal/server/server.go#L94	WebSocket 接入要求认证，登出后旧凭据不得再建立新连接。
+P17	M20	旁证	7516	https://github.com/coollabsio/jean/blob/69abaeb54437f40b851ae302c782a8ff85503d22/internal/server/server.go#L99	认证后只返回构建信息，不能推断已协商线协议或允许跨版本写入。
+P19	M09	纳入	7722	https://github.com/slopus/happy/blob/d2bd44570b6db34a7b66bce468004a62231614da/packages/happy-server/sources/app/api/routes/sessionRoutes.ts#L420	按账号和会话号归档并标为不活跃，未命中返回 404，归档不证明进程退出。
+P19	M11	纳入	7670	https://github.com/slopus/happy/blob/d2bd44570b6db34a7b66bce468004a62231614da/packages/happy-server/sources/app/api/routes/artifactsRoutes.ts#L65	认证后按产物号读取，其他账号仅知道标识不得取回内容。
+P19	M14	纳入	7702	https://github.com/slopus/happy/blob/d2bd44570b6db34a7b66bce468004a62231614da/packages/happy-server/sources/app/api/routes/projectRoutes.ts#L162	按账号和外部标识创建或取回项目，重试不得覆盖已更新的元数据。
+P19	M15	纳入	7696	https://github.com/slopus/happy/blob/d2bd44570b6db34a7b66bce468004a62231614da/packages/happy-server/sources/app/api/routes/kvRoutes.ts#L84	批量取键接受 1 至 100 项，空数组和 101 项均拒绝。
+P19	M18	纳入	7668	https://github.com/slopus/happy/blob/d2bd44570b6db34a7b66bce468004a62231614da/packages/happy-server/sources/app/api/routes/accountRoutes.ts#L179	按会话和时间范围查询用量，提供非正整数时间不得当作有效过滤条件。
+P20	M14	纳入	7858	https://github.com/siteboon/claudecodeui/blob/e8ae3b0a477c8a899c0feeea540ae2aeaae70843/server/modules/taskmaster/taskmaster.routes.ts#L645	在指定项目按提示或标题加描述建任务，信息不足返回 400，项目缺失返回 404。
+P20	M17	纳入	7839	https://github.com/siteboon/claudecodeui/blob/e8ae3b0a477c8a899c0feeea540ae2aeaae70843/server/modules/settings/settings.routes.ts#L38	按用户及凭据号切换启用状态，跨用户同号不得改变他人凭据。
+P20	M18	纳入	7742	https://github.com/siteboon/claudecodeui/blob/e8ae3b0a477c8a899c0feeea540ae2aeaae70843/server/index.ts#L155	健康响应提供时间、安装模式和版本，不以静态 ok 认定执行器可用。
+P21	M06	纳入	7947	https://github.com/asheshgoplani/agent-deck/blob/7092b1b08c12fca32c55adeb8e4a9bb843c04fa7/internal/web/server.go#L305	授权且允许写入时提交推送答复，只读模式返回 403，接收提醒不能替代回答。
+P21	M11	纳入	7906	https://github.com/asheshgoplani/agent-deck/blob/7092b1b08c12fca32c55adeb8e4a9bb843c04fa7/internal/web/handlers_files.go#L75	在配置根目录内只读打开终端文件链接，越界路径不得读取。
+P21	M12	纳入	7932	https://github.com/asheshgoplani/agent-deck/blob/7092b1b08c12fca32c55adeb8e4a9bb843c04fa7/internal/web/server.go#L286	区分远端清单和指定远端会话路由，目标不可达不得静默转到本机。
+P21	M13	纳入	7886	https://github.com/asheshgoplani/agent-deck/blob/7092b1b08c12fca32c55adeb8e4a9bb843c04fa7/internal/watcher/github.go#L66	仅 POST 触发 GitHub 回调处理，其他方法返回 405，不能派发任务。
+P21	M14	纳入	7920	https://github.com/asheshgoplani/agent-deck/blob/7092b1b08c12fca32c55adeb8e4a9bb843c04fa7/internal/web/handlers_todos.go#L44	按待办号和动作变更任务，只读、禁写或限流时不得生效。
+P21	M17	纳入	7909	https://github.com/asheshgoplani/agent-deck/blob/7092b1b08c12fca32c55adeb8e4a9bb843c04fa7/internal/web/handlers_mcps.go#L653	按会话和名称管理 MCP 绑定，修改或删除不得传播到同名的其他会话。
+P21	M18	纳入	7897	https://github.com/asheshgoplani/agent-deck/blob/7092b1b08c12fca32c55adeb8e4a9bb843c04fa7/internal/web/handlers_costs.go#L569	分查成本汇总、每日与会话明细，同一消费不能跨维度重复累加。
+P25	M11	纳入	8177	https://github.com/microsoft/vscode/blob/ad79150669ec7bdb26575cddb46783b9c3595d87/extensions/copilot/src/extension/inlineChat/vscode-node/inlineChatCommands.ts#L280	区分应用和丢弃评审建议，丢弃不得改写工作区内容。
+P25	M14	纳入	8171	https://github.com/microsoft/vscode/blob/ad79150669ec7bdb26575cddb46783b9c3595d87/extensions/copilot/src/extension/inlineChat/vscode-node/inlineChatCommands.ts#L268	显式选择暂存区发起评审，未暂存差异不能混入本轮审查。
+P25	M15	纳入	8147	https://github.com/microsoft/vscode/blob/ad79150669ec7bdb26575cddb46783b9c3595d87/extensions/copilot/src/extension/chatSessions/copilotcli/vscode-node/tools/getSelection.ts#L52	优先取活动编辑器选区，无活动编辑器时可返回缓存，不得冒充当前选择。
+P25	M18	纳入	8265	https://github.com/microsoft/vscode/blob/ad79150669ec7bdb26575cddb46783b9c3595d87/src/vs/workbench/api/browser/mainThreadCLICommands.ts#L43	远端命令转查系统状态，结果缺失不能解读为任务正常或成功。
+P26	M06	纳入	8381	https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/hub/client/session-client.ts#L631	按审批号发送允许或拒绝并保留答复端身份，不能用会话号代替审批号。
+P26	M09	纳入	8294	https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/apps/cli/src/commands/hub.ts#L294	排空期间拒绝新增变更并待已接工作结束，关闭排空才恢复准入。
+P26	M10	纳入	8374	https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/hub/client/session-client.ts#L334	创建运行端会话传提供方、模型与工作目录，创建成功不代表轮次已结束。
+P26	M12	纳入	8369	https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/sdk/packages/core/src/cloud/hub-client.ts#L157	云调用派发前核对账号作用域，换号拒绝，已派发而结果不明禁止直接重发。
+P26	M13	纳入	8326	https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/apps/cli/src/commands/schedule/handlers.ts#L264	按计划号暂停触发，调度中枢不可用不记暂停成功。
+P26	M15	纳入	8288	https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/apps/cli/src/commands/history-command.ts#L106	按会话号导出独立 HTML 到指定路径，导出不等于授权共享。
+P26	M18	纳入	8345	https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/apps/cli/src/main.ts#L575	诊断查询与修复分开，修复可停进程，不能作为只读探针。
+P26	M19	纳入	8295	https://github.com/cline/cline/blob/9989d14323e87ca176c90916100e9437751b9129/apps/cli/src/commands/hub.ts#L329	中枢排空后重启，明确不等待 zen 或计划任务，不能宣称全部工作已释放。
+P30	M16	纳入	8691	https://github.com/gastownhall/gascity/blob/828eafece0cfbd19083226b94a37a8be68182d8b/cmd/gc/cmd_session.go#L2772	按会话标识或别名预览窗格，无需附着，预览不作接单。
+P30	M20	纳入	8642	https://github.com/gastownhall/gascity/blob/828eafece0cfbd19083226b94a37a8be68182d8b/cmd/gc/cmd_pack_release.go#L66	按来源、必填版本与摘要校验发布包，缺参数或内容不符须失败。
+P31	M03	纳入	9377	https://github.com/OrchestratorInc/agent-orchestrator/blob/9a816a3bbee095bdfba2bade347184daf0a520d2/backend/internal/cli/subagent.go#L363	可等待具名或全部未回报子助手，遇待答提前返回不能算汇合完成。
+P31	M06	纳入	9360	https://github.com/OrchestratorInc/agent-orchestrator/blob/9a816a3bbee095bdfba2bade347184daf0a520d2/backend/internal/cli/session_answer.go#L62	只给会话号时查看问题，回答审批还需指定请求，子助手提问保留来源。
+P31	M07	纳入	9564	https://github.com/OrchestratorInc/agent-orchestrator/blob/9a816a3bbee095bdfba2bade347184daf0a520d2/backend/internal/httpd/controllers/conversations.go#L166	按 appRunId 认领旁路启动，认领成功返回空响应，不能据此断定结果已恢复。
+P31	M08	纳入	9606	https://github.com/OrchestratorInc/agent-orchestrator/blob/9a816a3bbee095bdfba2bade347184daf0a520d2/backend/internal/httpd/controllers/conversations.go#L208	请求续办受额度阻止的轮次，接受返回 202，无受限轮次或已排队返回冲突。
+P31	M10	纳入	9177	https://github.com/OrchestratorInc/agent-orchestrator/blob/9a816a3bbee095bdfba2bade347184daf0a520d2/backend/internal/cli/agent_models.go#L52	按执行端列模型并支持刷新，禁用模型不能列作可选。
+P31	M12	纳入	9363	https://github.com/OrchestratorInc/agent-orchestrator/blob/9a816a3bbee095bdfba2bade347184daf0a520d2/backend/internal/cli/session_move.go#L58	同账号跨机移动分支、未提交工作和会话，须由源机发起，云托管拒绝。
+P31	M13	纳入	9192	https://github.com/OrchestratorInc/agent-orchestrator/blob/9a816a3bbee095bdfba2bade347184daf0a520d2/backend/internal/cli/automation.go#L445	按自动化编号立即排队，入队不作执行成功。
+P31	M15	纳入	9361	https://github.com/OrchestratorInc/agent-orchestrator/blob/9a816a3bbee095bdfba2bade347184daf0a520d2/backend/internal/cli/session_fork.go#L36	从最近已结束轮次分叉，复制当前文件与对话记忆到独立工作树，不继承未结束轮次结果。
+P31	M16	纳入	9284	https://github.com/OrchestratorInc/agent-orchestrator/blob/9a816a3bbee095bdfba2bade347184daf0a520d2/backend/internal/cli/pane.go#L122	按标签分割窗格，区分文件、终端和已有会话，拆窗不等于新建任务。
+P31	M17	纳入	9161	https://github.com/OrchestratorInc/agent-orchestrator/blob/9a816a3bbee095bdfba2bade347184daf0a520d2/backend/internal/cli/access.go#L279	按编号或名称撤销令牌，云端密钥与本机令牌分别处理，不能跨域代销。
+P31	M18	纳入	9365	https://github.com/OrchestratorInc/agent-orchestrator/blob/9a816a3bbee095bdfba2bade347184daf0a520d2/backend/internal/cli/session_top.go#L61	按会话进程树统计并排序常驻内存，观察值不能证明资源已归还。
+P31	M19	纳入	9663	https://github.com/OrchestratorInc/agent-orchestrator/blob/9a816a3bbee095bdfba2bade347184daf0a520d2/backend/internal/httpd/controllers/host_update.go#L32	远端升级前检查版本，升级进行中返回冲突，无更新器不支持，检查不代替升级。
+P32	M02	纳入	10014	https://github.com/gastownhall/gastown/blob/c781c1204077a55db0f0a5413293d518ca69ee43/internal/cmd/agents_resolve.go#L23	按工作域与城镇范围顺序解析在任角色，排除已关闭记录。
+P32	M03	纳入	10056	https://github.com/gastownhall/gastown/blob/c781c1204077a55db0f0a5413293d518ca69ee43/internal/cmd/convoy.go#L297	检查指定批次或全部开放批次，所跟踪事项全部完成才关闭，不能当只读探针。
+P32	M06	纳入	10153	https://github.com/gastownhall/gastown/blob/c781c1204077a55db0f0a5413293d518ca69ee43/internal/cmd/escalate.go#L80	人工确认升级记录确认者与时间并停止逾期提醒，确认不等于解决。
+P32	M07	纳入	10031	https://github.com/gastownhall/gastown/blob/c781c1204077a55db0f0a5413293d518ca69ee43/internal/cmd/checkpoint_cmd.go#L35	交接前保存 Git、流程进度与挂接工作，检查点不作任务完成。
+P32	M10	旁证	10490	https://github.com/gastownhall/gastown/blob/c781c1204077a55db0f0a5413293d518ca69ee43/internal/web/handler.go#L484	两处 /api/ 均为网页多路器前缀挂载，不能由前缀推出执行端协议或请求关联。
+P32	M11	纳入	10333	https://github.com/gastownhall/gastown/blob/c781c1204077a55db0f0a5413293d518ca69ee43/internal/cmd/prune_branches.go#L17	按分支模式筛选过期跟踪分支，保留安全删除检查，远端删除不授权强删未合并工作。
+P32	M12	纳入	10488	https://github.com/gastownhall/gastown/blob/c781c1204077a55db0f0a5413293d518ca69ee43/internal/proxy/server.go#L233	代理仅接受 POST，命令及受限子命令核对许可清单，越权返回拒绝。
+P32	M13	纳入	10165	https://github.com/gastownhall/gastown/blob/c781c1204077a55db0f0a5413293d518ca69ee43/internal/cmd/formula.go#L105	具名或默认配方生成工作实例并派发，解析配方本身不算执行完成。
+P32	M15	纳入	10361	https://github.com/gastownhall/gastown/blob/c781c1204077a55db0f0a5413293d518ca69ee43/internal/cmd/remember.go#L45	按显式键或内容生成键持久保存记忆，后续 prime 注入，不能混作一次性输入。
+P32	M16	纳入	10307	https://github.com/gastownhall/gastown/blob/c781c1204077a55db0f0a5413293d518ca69ee43/internal/cmd/peek.go#L23	按工作域与成员预览会话近期输出，抓取文本不作发送确认。
+P32	M17	纳入	10004	https://github.com/gastownhall/gastown/blob/c781c1204077a55db0f0a5413293d518ca69ee43/internal/cmd/account.go#L279	切换账号更改本地关联和配置，需重启生效，不能把现有进程视为新身份。
+P33	M02	旁证	10494	https://github.com/smtg-ai/claude-squad/blob/070eb9387cda2be2e64aa1a32ee81be160c457a1/main.go#L28	根命令选择程序、守护模式和工作台，未给出成员注册、角色绑定或任务所有权。
+P38	M06	纳入	11183	https://github.com/google-gemini/gemini-cli/blob/d27a9316881a8e3d9d63bdfc8576422b0cd0a9d1/packages/core/src/policy/policies/non-interactive.toml#L4	非交互策略拒绝 ask_user，交互式 yolo 规则仍要求提问，不能自动代答。
+P38	M13	纳入	11209	https://github.com/google-gemini/gemini-cli/blob/d27a9316881a8e3d9d63bdfc8576422b0cd0a9d1/tools/caretaker-agent/cloudrun/ingestion-service/app.ts#L67	仅 caretaker 辅助服务，已验签新工单发布到队列，拒绝错误签名，忽略机器人事件。
+P39	M11	纳入	11225	https://github.com/aaif-goose/goose/blob/250d77def390b48065d22aa8841e1404361b69d8/ui/desktop/src/utils/gitBranchIpc.ts#L41	桌面列举本地分支，空目录或命令失败也返回空表，不可据此断言仓库确无分支。
+P40	M04	纳入	11271	https://github.com/OpenHands/software-agent-sdk/blob/de083aaac0ffa744f25bca5ff09adcd10b892a57/openhands-agent-server/openhands/agent_server/event_router.py#L248	按事件号批读并保持请求顺序，缺项为 null，批读不作已读或业务确认。
+P40	M09	纳入	11266	https://github.com/OpenHands/software-agent-sdk/blob/de083aaac0ffa744f25bca5ff09adcd10b892a57/openhands-agent-server/openhands/agent_server/credential_binding.py#L117	沙箱暂停前调用准备并返回 204，准备成功不能视为已暂停或已销毁。
+P40	M11	纳入	11280	https://github.com/OpenHands/software-agent-sdk/blob/de083aaac0ffa744f25bca5ff09adcd10b892a57/openhands-agent-server/openhands/agent_server/git_router.py#L232	按路径与引用或提交读取仓库差异，提交参数受格式约束，读取不构成换版审批。
+P40	M12	纳入	11267	https://github.com/OpenHands/software-agent-sdk/blob/de083aaac0ffa744f25bca5ff09adcd10b892a57/openhands-agent-server/openhands/agent_server/docker_runtime/routers.py#L387	Docker 按会话返回该运行环境凭据，缺会话元数据拒绝，禁止把本地重查当重新供给。
+P40	M14	纳入	11303	https://github.com/OpenHands/software-agent-sdk/blob/de083aaac0ffa744f25bca5ff09adcd10b892a57/openhands-agent-server/openhands/agent_server/projects_router.py#L548	按项目标签聚合会话看板计数，不读事件日志，摘要不能证明单项完整历程。
+P40	M16	纳入	11318	https://github.com/OpenHands/software-agent-sdk/blob/de083aaac0ffa744f25bca5ff09adcd10b892a57/openhands-agent-server/openhands/agent_server/vscode_router.py#L23	生成含认证令牌的编辑器地址，未提供基址时使用配置端口，禁止按公开地址记录。
+P40	M18	纳入	11309	https://github.com/OpenHands/software-agent-sdk/blob/de083aaac0ffa744f25bca5ff09adcd10b892a57/openhands-agent-server/openhands/agent_server/server_details_router.py#L141	初始化完成才报告就绪，初始化中返回 503，区分存活和可接流量。
+P42	M03	纳入	11388	https://github.com/paperclipai/paperclip/blob/0b393392039e19339cae75227195723fbe0b9bf5/cli/src/commands/board/tasks-workflows.ts#L373	批加前置依赖，可显式释放租约退回待办，不能把加边当依赖已完成。
+P42	M05	纳入	12038	https://github.com/paperclipai/paperclip/blob/0b393392039e19339cae75227195723fbe0b9bf5/server/src/routes/agents.ts#L7828	唤醒按来源路由，区分跳过原因和接收结果，收到请求不证明实际启动。
+P42	M09	纳入	12031	https://github.com/paperclipai/paperclip/blob/0b393392039e19339cae75227195723fbe0b9bf5/server/src/routes/agents.ts#L7253	先验成员访问和终止权限，待批准者走拒聘，已生效者走终止，不能混报清理。
+P42	M10	纳入	11449	https://github.com/paperclipai/paperclip/blob/0b393392039e19339cae75227195723fbe0b9bf5/cli/src/commands/client/adapter.ts#L104	按公司和适配器类型列模型，可按环境刷新，不将单环境能力推广到其他环境。
+P42	M11	纳入	11578	https://github.com/paperclipai/paperclip/blob/0b393392039e19339cae75227195723fbe0b9bf5/cli/src/commands/client/issue.ts#L661	按工单编号登记产物，载荷须通过模式校验，登记不作验收通过。
+P42	M12	纳入	12323	https://github.com/paperclipai/paperclip/blob/0b393392039e19339cae75227195723fbe0b9bf5/server/src/routes/environments.ts#L892	读取环境能力先校验权限并按就绪驱动汇总，未就绪驱动不能据注册名放行。
+P42	M13	纳入	11639	https://github.com/paperclipai/paperclip/blob/0b393392039e19339cae75227195723fbe0b9bf5/cli/src/commands/client/routine-api.ts#L82	按公开触发号提交例程载荷，JSON 无效不派发，触发响应不作流程完成。
+P42	M15	纳入	11364	https://github.com/paperclipai/paperclip/blob/0b393392039e19339cae75227195723fbe0b9bf5/cli/src/commands/board/records-db.ts#L217	以路径或编号修改记录库元数据、自然键和归档状态，重命名不作新库。
+P42	M16	纳入	12092	https://github.com/paperclipai/paperclip/blob/0b393392039e19339cae75227195723fbe0b9bf5/server/src/routes/attention.ts#L81	按公司和用户上下文汇总待办，无加入申请读取权时排除该来源。
+P42	M18	纳入	11534	https://github.com/paperclipai/paperclip/blob/0b393392039e19339cae75227195723fbe0b9bf5/cli/src/commands/client/cost.ts#L41	按工单读取费用汇总，不能用单工单费用充当全账户账单。
+P42	M20	纳入	12916	https://github.com/paperclipai/paperclip/blob/0b393392039e19339cae75227195723fbe0b9bf5/server/src/services/scripts/v11/client.py#L1127	Muse 升级时核验并保留 v10 绑定和检测器，切至 v11 须提供已启用钩子的脚本路径。
+P43	M04	纳入	14390	https://github.com/openclaw/openclaw/blob/a6984072e3502ea49776e25961ea99bbebf4b13d/src/cli/program/register.message.ts#L438	广播按目标清单逐人核收，缺目标拒绝，单人成功不作全员送达
+P43	M11	纳入	14526	https://github.com/openclaw/openclaw/blob/a6984072e3502ea49776e25961ea99bbebf4b13d/src/cli/worktrees-cli.ts#L443	恢复中断的删树操作须核工作树号和原快照提交，旧提交不得清理重建实例
+P43	M13	纳入	14181	https://github.com/openclaw/openclaw/blob/a6984072e3502ea49776e25961ea99bbebf4b13d/src/cli/cron-cli/register.ts#L30	cron 和 automations 共用网关管理入口，不得按别名重复登记同一触发
+P43	M14	纳入	13378	https://github.com/openclaw/openclaw/blob/a6984072e3502ea49776e25961ea99bbebf4b13d/extensions/workboard/src/cli.ts#L231	按卡片号或前缀转移到有效状态，非法状态拒绝
+P43	M15	纳入	13260	https://github.com/openclaw/openclaw/blob/a6984072e3502ea49776e25961ea99bbebf4b13d/extensions/memory-core/src/cli.ts#L138	记忆检索按 Agent 和命中上限核对，不能跨未授权角色查找
+P43	M16	纳入	14126	https://github.com/openclaw/openclaw/blob/a6984072e3502ea49776e25961ea99bbebf4b13d/src/cli/attach-cli.ts#L42	Claude 附着指定网关会话时限于其工具范围，不能控制其他会话
+P43	M18	纳入	14230	https://github.com/openclaw/openclaw/blob/a6984072e3502ea49776e25961ea99bbebf4b13d/src/cli/gateway-cli/register.ts#L347	按天数、单 Agent 或全体查询会话日志费用，不把汇总计到单一成员
+P44	M06	纳入	15447	https://github.com/NousResearch/hermes-agent/blob/0ae2795d35be86184bcf6e761a6472b5e177505a/hermes_cli/web_routers/memory_pending.py#L150	记忆审批按配置档和已选待审号核验，不能连带批准未选项
+P44	M10	纳入	15090	https://github.com/NousResearch/hermes-agent/blob/0ae2795d35be86184bcf6e761a6472b5e177505a/hermes_cli/subcommands/mcp.py#L38	MCP 配置详情和显式探测分开，普通查看不得额外连接
+P44	M11	纳入	14721	https://github.com/NousResearch/hermes-agent/blob/0ae2795d35be86184bcf6e761a6472b5e177505a/apps/desktop/electron/git-ipc.ts#L52	建工作树按窗口路由的配置档和剩余空间复核，低于门槛不创建
+P44	M12	纳入	14797	https://github.com/NousResearch/hermes-agent/blob/0ae2795d35be86184bcf6e761a6472b5e177505a/apps/desktop/electron/user-device/ipc.ts#L349	设备执行绑定所有者，取消和释放不接受无关 Agent
+P44	M13	纳入	15071	https://github.com/NousResearch/hermes-agent/blob/0ae2795d35be86184bcf6e761a6472b5e177505a/hermes_cli/subcommands/cron.py#L217	立即触发含真实投递，取消在途运行不得撤销原调度
+P44	M15	纳入	15696	https://github.com/NousResearch/hermes-agent/blob/0ae2795d35be86184bcf6e761a6472b5e177505a/hermes_cli/web_routers/sessions.py#L1243	按配置档和会话取指定行附近的历史，行号非正或超过每页 120 条拒绝
+P44	M16	纳入	14788	https://github.com/NousResearch/hermes-agent/blob/0ae2795d35be86184bcf6e761a6472b5e177505a/apps/desktop/electron/terminal-ipc.ts#L448	仅当前窗口归属匹配的终端允许附着，陌生会话返回失败
+P44	M17	纳入	14771	https://github.com/NousResearch/hermes-agent/blob/0ae2795d35be86184bcf6e761a6472b5e177505a/apps/desktop/electron/plugin-files-ipc.ts#L65	撤销插件目录授权后通知更新，无实际移除不重复广播
+P44	M18	纳入	15160	https://github.com/NousResearch/hermes-agent/blob/0ae2795d35be86184bcf6e761a6472b5e177505a/hermes_cli/web_routers/actions.py#L210	网关排空与取消排空分测，非交互令牌校验不得因能查询而跳过
+P45	M01	纳入	16026	https://github.com/agentscope-ai/agentscope/blob/818e574b50e29e6336da88c00e70a3e049cb0e19/src/agentscope/app/_router/_chat.py#L109	语音输入前按用户和会话预留限时提交号，队满 429 与暂忙 503 分列
+P45	M10	纳入	16072	https://github.com/agentscope-ai/agentscope/blob/818e574b50e29e6336da88c00e70a3e049cb0e19/src/agentscope/workspace/_mcp_gateway/_mcp_gateway_app.py#L375	按 Agent、会话和注册代次查工具全集，目录出现不授予使用权
+P45	M11	纳入	16057	https://github.com/agentscope-ai/agentscope/blob/818e574b50e29e6336da88c00e70a3e049cb0e19/src/agentscope/app/_router/_workspace.py#L771	只对当前用户会话的指定路径签发限时下载许可，不能跨路径复用
+P45	M14	纳入	16022	https://github.com/agentscope-ai/agentscope/blob/818e574b50e29e6336da88c00e70a3e049cb0e19/src/agentscope/app/_router/_channel.py#L337	只列当前用户所拥有渠道派生的会话，不能串到他人同名渠道
+P45	M15	纳入	16049	https://github.com/agentscope-ai/agentscope/blob/818e574b50e29e6336da88c00e70a3e049cb0e19/src/agentscope/app/_router/_session.py#L913	锚点前后各取指定数量，单侧超过 100 拒绝且不跨会话
+P45	M17	纳入	16038	https://github.com/agentscope-ai/agentscope/blob/818e574b50e29e6336da88c00e70a3e049cb0e19/src/agentscope/app/_router/_oauth.py#L75	新登录与重连原有授权二选一，同时传名称和原凭据编号拒绝
+P45	M18	纳入	16063	https://github.com/agentscope-ai/agentscope/blob/818e574b50e29e6336da88c00e70a3e049cb0e19/src/agentscope/workspace/_mcp_gateway/_mcp_gateway_app.py#L171	健康检查返回协议版与可选实例标记，可达不等于工具已启用
+P46	M02	纳入	16088	https://github.com/AgentWorkforce/relay/blob/0e36929037ae563c2dac2817b952903bbeb248e8/packages/cli/src/cli/commands/agent.ts#L75	同名重注册允许换令牌，严格模式应拒绝且保留原身份
+P46	M06	纳入	16142	https://github.com/AgentWorkforce/relay/blob/0e36929037ae563c2dac2817b952903bbeb248e8/packages/cli/src/cli/commands/delegates.ts#L218	按不可变 Agent 号委托审批，仅授予指定动作和目标，越界拒绝
+P46	M09	纳入	16136	https://github.com/AgentWorkforce/relay/blob/0e36929037ae563c2dac2817b952903bbeb248e8/packages/cli/src/cli/commands/cloud.ts#L1435	按运行号取消在途工作流，不能连带终止同定义的其他运行
+P46	M11	纳入	16194	https://github.com/AgentWorkforce/relay/blob/0e36929037ae563c2dac2817b952903bbeb248e8/packages/cli/src/cli/commands/message.ts#L339	上传文件只发频道或单一 Agent，两者同选或都不选均拒绝
+P46	M13	纳入	16131	https://github.com/AgentWorkforce/relay/blob/0e36929037ae563c2dac2817b952903bbeb248e8/packages/cli/src/cli/commands/cloud.ts#L1187	区分定时重复和一次性触发，定时工作流仅支持 v1，指定 v2 拒绝
+P46	M14	纳入	16165	https://github.com/AgentWorkforce/relay/blob/0e36929037ae563c2dac2817b952903bbeb248e8/packages/cli/src/cli/commands/integration.ts#L2242	为选定频道创建入站回调，建成不等于已收到外部事件
+P46	M15	纳入	16203	https://github.com/AgentWorkforce/relay/blob/0e36929037ae563c2dac2817b952903bbeb248e8/packages/cli/src/cli/commands/session.ts#L210	依会话 UUID 重建已结束会话，缺历史源不得假装完整回放
+P46	M17	纳入	16201	https://github.com/AgentWorkforce/relay/blob/0e36929037ae563c2dac2817b952903bbeb248e8/packages/cli/src/cli/commands/observer.ts#L228	工作区内按编号撤销观察令牌，不得误撤其他工作区令牌
+P46	M18	纳入	16134	https://github.com/AgentWorkforce/relay/blob/0e36929037ae563c2dac2817b952903bbeb248e8/packages/cli/src/cli/commands/cloud.ts#L1301	日志按运行号和字节偏移续读，跟随轮询不得重启运行
+P47	M02	纳入	17034	https://github.com/agentproto/ts/blob/df431a704c683de926b3dd8f7cb085b2a84e9b3c/packages/vscode/src/commands/sessionActions.ts#L37	复制选中会话的真实编号，取消选择不改剪贴板，编号不授予控制权
+P47	M07	纳入	17047	https://github.com/agentproto/ts/blob/df431a704c683de926b3dd8f7cb085b2a84e9b3c/packages/vscode/src/commands/sessionResume.ts#L40	守护进程重启中断的合格会话沿原号续办，其他原因退出不得套用原地恢复
+P47	M09	纳入	17032	https://github.com/agentproto/ts/blob/df431a704c683de926b3dd8f7cb085b2a84e9b3c/packages/vscode/src/commands/sessionActions.ts#L31	中断以新输入打断当前轮，不能等同终止整个会话
+P47	M11	纳入	17052	https://github.com/agentproto/ts/blob/df431a704c683de926b3dd8f7cb085b2a84e9b3c/packages/vscode/src/commands/worktreeCleanup.ts#L26	先预演指定仓库的合并工作树清理，取消确认不得删树
+P47	M13	纳入	17004	https://github.com/agentproto/ts/blob/df431a704c683de926b3dd8f7cb085b2a84e9b3c/packages/vscode/src/commands/apps.ts#L74	选工作流并解析参数后才执行，取消输入或解析失败不得发起运行
+P47	M15	纳入	17040	https://github.com/agentproto/ts/blob/df431a704c683de926b3dd8f7cb085b2a84e9b3c/packages/vscode/src/commands/sessionContinuity.ts#L23	对选定会话发压缩请求，不能当作新建延续会话或已压缩完成
+P47	M18	纳入	17014	https://github.com/agentproto/ts/blob/df431a704c683de926b3dd8f7cb085b2a84e9b3c/packages/vscode/src/commands/daemonConfig.ts#L37	对照持久配置与健康回报，待重启配置不能报告为已生效
+P50	M14	纳入	17170	https://github.com/rivet-dev/agents/blob/7a46bf33b00d230b1ec60bf55cbbb5e528184c55/sandbox-agent/foundry/packages/backend/src/index.ts#L391	GitHub 回调转交原文、签名及事件头，缺头不得仅凭路由成功认定可信
+P51	M01	纳入	17265	https://github.com/dichovsky/crew/blob/f329dae74788917034e0dce5a70dc29a605aa8a6/src/cli.ts#L91	指定目标可安装项目级组件，默认探测或列举不得写文件
+P51	M05	纳入	17281	https://github.com/dichovsky/crew/blob/f329dae74788917034e0dce5a70dc29a605aa8a6/src/cli.ts#L430	内部中继向指定 tmux 会话提示收件箱，缺会话拒绝，提示不算已读
+P52	M02	纳入	17300	https://github.com/langchain-ai/langgraph/blob/5069018864d5f07dd862dce5deceed63de5523da/libs/sdk-py/langgraph_sdk/_sync/threads.py#L174	创建线程允许指定编号，重号按策略报错或返回已有线程，不得重复新建
+P52	M12	纳入	17297	https://github.com/langchain-ai/langgraph/blob/5069018864d5f07dd862dce5deceed63de5523da/libs/cli/langgraph_cli/deploy.py#L2850	按环境和 Agent 号查询远程部署，空白编号拒绝，列出不证明可执行
+P53	M09	纳入	17345	https://github.com/microsoft/agent-framework/blob/6399b77f484cb6d2b537f2c4b5efd62048886ba2/python/packages/devui/agent_framework_devui/_server.py#L929	按响应号取消运行流，已结束和未知号分列，短等超时不证明已停
+P53	M10	纳入	17337	https://github.com/microsoft/agent-framework/blob/6399b77f484cb6d2b537f2c4b5efd62048886ba2/python/packages/devui/agent_framework_devui/_server.py#L588	查询实体详情可触发惰性加载，未知实体返回 404，不能视作无副作用探测
+P53	M12	纳入	17343	https://github.com/microsoft/agent-framework/blob/6399b77f484cb6d2b537f2c4b5efd62048886ba2/python/packages/devui/agent_framework_devui/_server.py#L843	开发模式下按路径实体部署，正文不得替换目标，关闭开发模式拒绝
+P53	M14	纳入	17322	https://github.com/microsoft/agent-framework/blob/6399b77f484cb6d2b537f2c4b5efd62048886ba2/python/packages/core/agent_framework/_harness/_todo.py#L473	按当前会话加锁批量新增待办，空列表拒绝
+P54	M10	旁证	17361	https://github.com/crewAIInc/crewAI/blob/7122963e4f05905a6c9581f8669830f362b4c5a6/lib/cli/src/crewai_cli/cli.py#L1481	只列 CLI 设置，组织与企业登录配置也不能证明运行时能力协商
+P54	M18	纳入	17365	https://github.com/crewAIInc/crewAI/blob/7122963e4f05905a6c9581f8669830f362b4c5a6/lib/cli/src/crewai_cli/cli.py#L1591	显式同意后启用执行追踪，仅符合条件的工程补写项目号，普通查询不得开采集
+P55	M17	纳入	17410	https://github.com/openai/openai-agents-python/blob/f378d9550aaecafa8254b8ff11f3a71b5d00501e/src/agents/sandbox/capabilities/skills.py#L305	按名延迟加载已配置技能到沙箱，无匹配或同名歧义均拒绝
+P56	M02	纳入	17420	https://github.com/google/adk-python/blob/16cba76fc36b4ebdde971e68477272707ee8a4ca/src/google/adk/cli/api_server.py#L1961	按应用读取根 Agent 身份，应用名与根角色名分存，不能凭名称取得控制权
+P56	M07	纳入	17421	https://github.com/google/adk-python/blob/16cba76fc36b4ebdde971e68477272707ee8a4ca/src/google/adk/cli/api_server.py#L2067	按应用、用户、会话三元组删除存储记录，不能波及其他用户同号会话
+P56	M12	纳入	17441	https://github.com/google/adk-python/blob/16cba76fc36b4ebdde971e68477272707ee8a4ca/src/google/adk/cli/cli_tools_click.py#L3356	按云项目、区域和集群部署服务，缺目标不得当作远端已启动
+P56	M17	纳入	17418	https://github.com/google/adk-python/blob/16cba76fc36b4ebdde971e68477272707ee8a4ca/src/google/adk/cli/api_server.py#L1870	按凭据服务核验身份完成请求，验证状态解码失败不得签发成功
+P56	M18	纳入	17443	https://github.com/google/adk-python/blob/16cba76fc36b4ebdde971e68477272707ee8a4ca/src/google/adk/cli/dev_server.py#L576	开发端按事件号查追踪，未知号返回 404，路径含应用名不能证明隔离
+P57	M12	纳入	17869	https://github.com/mastra-ai/mastra/blob/9801c3edbf9c9b36b098e771561280862919a988/packages/cli/src/commands/sandboxes/sandboxes.ts#L70	按沙箱号、工作目录和时限执行命令，超时不得误报正常完成
+P57	M14	纳入	17783	https://github.com/mastra-ai/mastra/blob/9801c3edbf9c9b36b098e771561280862919a988/packages/cli/src/commands/api/index.ts#L702	查看工单及关联运行会话，列出关联不代表工单已完成
+P57	M16	纳入	17893	https://github.com/mastra-ai/mastra/blob/9801c3edbf9c9b36b098e771561280862919a988/packages/cli/src/index.ts#L291	启动 Studio 时分开界面端口与 API 地址，界面可达不证明后台可派发
+P60	M03	纳入	19250	https://github.com/Yeachan-Heo/oh-my-claudecode/blob/f9a1e580ad6085ad5171edb34e7748930c2be923/src/cli/commands/council.ts#L417	区分独立议席与多轮辩论，上下文文件按不可信数据传入，不能视为裁决指令
+P60	M10	纳入	19187	https://github.com/Yeachan-Heo/oh-my-claudecode/blob/f9a1e580ad6085ad5171edb34e7748930c2be923/src/cli/commands/a2a.ts#L84	读取 A2A 名片及 RPC 方法，仅显式添加时落盘，发现不等于授权
+P60	M12	纳入	19425	https://github.com/Yeachan-Heo/oh-my-claudecode/blob/f9a1e580ad6085ad5171edb34e7748930c2be923/src/cli/commands/ssh.ts#L326	按别名登记 SSH 主机、端口和远端根目录，非法端口拒绝，登记不等于执行
+P60	M13	纳入	19256	https://github.com/Yeachan-Heo/oh-my-claudecode/blob/f9a1e580ad6085ad5171edb34e7748930c2be923/src/cli/commands/cron.ts#L706	按项目目录和作业名立即触发，不能串到其他目录同名作业
+P60	M14	纳入	19212	https://github.com/Yeachan-Heo/oh-my-claudecode/blob/f9a1e580ad6085ad5171edb34e7748930c2be923/src/cli/commands/board.ts#L134	仅阻塞任务允许重回待办并清失败计数，其他状态拒绝
+P60	M15	纳入	19344	https://github.com/Yeachan-Heo/oh-my-claudecode/blob/f9a1e580ad6085ad5171edb34e7748930c2be923/src/cli/commands/memory-corpus.ts#L111	在指定项目中查询已准备的语料库，不能回退到其他项目同名库
+P60	M18	纳入	19430	https://github.com/Yeachan-Heo/oh-my-claudecode/blob/f9a1e580ad6085ad5171edb34e7748930c2be923/src/cli/commands/team-report.ts#L129	读取已保存的团队报告及可选摘要，未知号报错，不补造摘要
+P61	M17	纳入	19771	https://github.com/langchain-ai/deepagents/blob/955f27aa8d3fcb652de8c1359a98079d4b032a5a/libs/code/deepagents_code/client/commands/plugin.py#L72	按插件号禁用，禁用不得冒充卸载，另核实际调用是否已拒绝
+P63	M02	纳入	19830	https://github.com/microsoft/autogen/blob/8390985108cb1e3881f5f7297765758d8ad2540c/python/packages/autogen-studio/autogenstudio/web/routes/teams.py#L28	以用户和团队号联合取团队，归属不符或不存在返回 404
+P63	M10	纳入	19822	https://github.com/microsoft/autogen/blob/8390985108cb1e3881f5f7297765758d8ad2540c/python/packages/autogen-studio/autogenstudio/web/routes/mcp.py#L185	服务端暂存 MCP 连接参数，地址只含会话号，签发地址不等于连接成功
+P63	M17	纳入	19814	https://github.com/microsoft/autogen/blob/8390985108cb1e3881f5f7297765758d8ad2540c/python/packages/autogen-studio/autogenstudio/web/auth/authroutes.py#L43	OAuth 回调受理授权码，提供方报错或缺码不得确认登录

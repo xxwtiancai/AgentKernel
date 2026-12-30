@@ -1,5 +1,7 @@
 # 决策函数与恢复规则
 
+[v2 冻结审查](coverage/README.md) · [交付计划](../../roadmap/prd-agentkernel-v2.md) · [验收规则](../../roadmap/test-spec-agentkernel-v2.md)
+
 [返回架构](README.md) · [类型声明](contract.d.ts) · [接入示例](integration.md)
 
 本文规定 v1 的核心行为与宿主责任。**外部动作不能靠重放纯函数直接执行。** 同一个已提交事件再次送达，宿主必须返回首次决定的回执，不得再次运行副作用。[SQLite 示例](../../../examples/sqlite/host.mjs)演示了这个边界。内存驱动只接受自己生成的事件，进程退出后不保留状态。

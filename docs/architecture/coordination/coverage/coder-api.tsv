@@ -1,0 +1,520 @@
+方法	路径	operationId	用途分组	来源	验收或边界主项	仍需核实的条件	Swagger security	声明弃用	列示响应码	Go 处理器	注解至声明（相对主提交）
+GET	/.well-known/oauth-authorization-server	oauth2-authorization-server-metadata	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	200	oauth2AuthorizationServerMetadata	coderd/oauth2.go#L250-L255
+GET	/.well-known/oauth-protected-resource	oauth2-protected-resource-metadata	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	200	oauth2ProtectedResourceMetadata	coderd/oauth2.go#L263-L268
+GET	/api/experimental/ai-gateway/retention	get-ai-gateway-data-retention	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	aiGatewayRetention	enterprise/coderd/aibridge.go#L674-L681
+GET	/api/experimental/ai/model-prices	list-ai-model-prices	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	listAIModelPrices	enterprise/coderd/aimodelprices.go#L39-L49
+POST	/api/experimental/ai/model-prices	upsert-ai-model-prices	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	204	upsertAIModelPrices	enterprise/coderd/aimodelprices.go#L97-L105
+POST	/api/experimental/chats/automations/{automation}/mcp-events	receive-chat-automation-mcp-event-webhook	自动化触发	原表	P10.U21	核所有者、启用、来源与幂等条件，受理不代表已调度	未声明	否	200	postChatAutomationMCPEvents	coderd/chatautomation_events_webhook.go#L21-L29
+GET	/api/experimental/chats/projects	list-chat-projects	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	200	listChatProjects	coderd/chat_projects.go#L30-L37
+PUT	/api/experimental/chats/projects/pins/order	reorder-chat-project-pins	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	204	putChatProjectPinOrder	coderd/chat_project_pins.go#L87-L95
+GET	/api/experimental/chats/projects/summaries	list-chat-project-summaries	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	200	listChatProjectSummaries	coderd/chat_project_pins.go#L21-L28
+GET	/api/experimental/chats/{chat}/stream/desktop	connect-to-chat-workspace-desktop-via-websockets	顾问与桌面	原表	P10.U22	核模型、权限与模板，连接成功不证明工具执行	CoderSessionToken	否	101	watchChatDesktop	coderd/exp_chats.go#L2642-L2653
+GET	/api/experimental/experiments/rules	list-experiment-rules	部署特性开关	增核	M10.1	按当前角色和实验开关取交集，更新后重新枚举	CoderSessionToken	否	200	experimentRules	coderd/experiments.go#L58-L65
+PUT	/api/experimental/experiments/rules/{experiment}	update-experiment-rule	部署特性开关	增核	M10.1	按当前角色和实验开关取交集，更新后重新枚举	CoderSessionToken	否	200	putExperimentRule	coderd/experiments.go#L109-L119
+GET	/api/experimental/mcp/servers/{mcpServer}/oauth2/callback	handle-mcp-server-oauth2-callback	MCP 目录与授权	原表	P10.U10	核来源、配置、停用与令牌状态，不用列表展示推断可调用	CoderSessionToken	否	200	mcpServerOAuth2Callback	coderd/mcp.go#L1321-L1335
+GET	/api/experimental/mcp/servers/{mcpServer}/oauth2/client-metadata.json	get-mcp-server-oauth2-client-metadata-document	MCP 目录与授权	原表	P10.U10	核来源、配置、停用与令牌状态，不用列表展示推断可调用	未声明	否	200	mcpServerOAuth2ClientMetadata	coderd/mcp.go#L1715-L1722
+GET	/api/experimental/organizations/{organization}/ai/model-prices/unpriced	list-organization-unpriced-ai-models	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	organizationUnpricedAIModels	enterprise/coderd/aimodelprices.go#L357-L369
+GET	/api/experimental/organizations/{organization}/ai/models	list-organization-ai-models	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	listOrganizationAIModels	enterprise/coderd/aimodels.go#L511-L521
+POST	/api/experimental/organizations/{organization}/ai/models	create-organization-ai-model	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	201	createOrganizationAIModel	enterprise/coderd/aimodels.go#L63-L73
+GET	/api/experimental/organizations/{organization}/ai/models/{aimodel}	get-organization-ai-model	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	organizationAIModel	enterprise/coderd/aimodels.go#L586-L595
+DELETE	/api/experimental/organizations/{organization}/ai/models/{aimodel}/price	delete-organization-ai-model-price	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	deleteOrganizationAIModelPrice	enterprise/coderd/aimodels.go#L695-L704
+PUT	/api/experimental/organizations/{organization}/ai/models/{aimodel}/price	set-organization-ai-model-price	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	putOrganizationAIModelPrice	enterprise/coderd/aimodels.go#L645-L656
+GET	/api/experimental/organizations/{organization}/ai/spend	get-organization-ai-spend-overview	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	organizationAISpend	enterprise/coderd/aibridge.go#L1706-L1718
+GET	/api/experimental/organizations/{organization}/ai/spend/users	list-organization-ai-spend-by-user	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	organizationAISpendUsers	enterprise/coderd/aibridge.go#L1833-L1850
+GET	/api/experimental/organizations/{organization}/chats/automations	list-chat-automations	自动化触发	原表	P10.U21	核所有者、启用、来源与幂等条件，受理不代表已调度	CoderSessionToken	否	200	listChatAutomations	coderd/chatautomations.go#L123-L134
+POST	/api/experimental/organizations/{organization}/chats/automations	create-chat-automation	自动化触发	原表	P10.U21	核所有者、启用、来源与幂等条件，受理不代表已调度	CoderSessionToken	否	201	postChatAutomation	coderd/chatautomations.go#L50-L60
+DELETE	/api/experimental/organizations/{organization}/chats/automations/{automation}	delete-chat-automation	自动化触发	原表	P10.U21	核所有者、启用、来源与幂等条件，受理不代表已调度	CoderSessionToken	否	204	deleteChatAutomation	coderd/chatautomations.go#L248-L256
+GET	/api/experimental/organizations/{organization}/chats/automations/{automation}	get-chat-automation	自动化触发	原表	P10.U21	核所有者、启用、来源与幂等条件，受理不代表已调度	CoderSessionToken	否	200	getChatAutomation	coderd/chatautomations.go#L213-L224
+PATCH	/api/experimental/organizations/{organization}/chats/automations/{automation}	update-chat-automation	自动化触发	原表	P10.U21	核所有者、启用、来源与幂等条件，受理不代表已调度	CoderSessionToken	否	200	patchChatAutomation	coderd/chatautomations.go#L288-L299
+POST	/api/experimental/organizations/{organization}/chats/automations/{automation}/runs	run-chat-automation	自动化触发	原表	P10.U21	核所有者、启用、来源与幂等条件，受理不代表已调度	CoderSessionToken	否	200	postChatAutomationRun	coderd/chatautomations.go#L363-L372
+POST	/api/experimental/organizations/{organization}/chats/projects	create-chat-project	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	201	postChatProject	coderd/chat_projects.go#L61-L71
+DELETE	/api/experimental/organizations/{organization}/chats/projects/{project}	delete-chat-project	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	204	deleteChatProject	coderd/chat_projects.go#L317-L325
+GET	/api/experimental/organizations/{organization}/chats/projects/{project}	get-chat-project	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	200	getChatProject	coderd/chat_projects.go#L196-L207
+PATCH	/api/experimental/organizations/{organization}/chats/projects/{project}	update-chat-project	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	200	patchChatProject	coderd/chat_projects.go#L217-L228
+GET	/api/experimental/organizations/{organization}/chats/projects/{project}/acl	get-chat-project-acl	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	200	getChatProjectACL	coderd/chat_project_acl.go#L28-L39
+PATCH	/api/experimental/organizations/{organization}/chats/projects/{project}/acl	update-chat-project-acl	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	204	patchChatProjectACL	coderd/chat_project_acl.go#L80-L90
+DELETE	/api/experimental/organizations/{organization}/chats/projects/{project}/instructions	delete-chat-project-instructions	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	204	deleteChatProjectInstructions	coderd/chat_project_instructions.go#L178-L186
+GET	/api/experimental/organizations/{organization}/chats/projects/{project}/instructions	get-chat-project-instructions	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	200	getChatProjectInstructions	coderd/chat_project_instructions.go#L23-L34
+PUT	/api/experimental/organizations/{organization}/chats/projects/{project}/instructions	update-chat-project-instructions	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	200	putChatProjectInstructions	coderd/chat_project_instructions.go#L59-L70
+GET	/api/experimental/organizations/{organization}/chats/projects/{project}/memories	list-chat-project-memories	项目记忆	原表	P10.U09	检查当前项目、根项身份与并发更新冲突	CoderSessionToken	否	200	listChatProjectMemories	coderd/chat_project_memories.go#L21-L30
+POST	/api/experimental/organizations/{organization}/chats/projects/{project}/memories	create-chat-project-memory	项目记忆	原表	P10.U09	检查当前项目、根项身份与并发更新冲突	CoderSessionToken	否	201	postChatProjectMemory	coderd/chat_project_memories.go#L46-L57
+DELETE	/api/experimental/organizations/{organization}/chats/projects/{project}/memories/{memory}	delete-chat-project-memory	项目记忆	原表	P10.U09	检查当前项目、根项身份与并发更新冲突	CoderSessionToken	否	204	deleteChatProjectMemory	coderd/chat_project_memories.go#L120-L129
+GET	/api/experimental/organizations/{organization}/chats/projects/{project}/memories/{memory}	get-chat-project-memory	项目记忆	原表	P10.U09	检查当前项目、根项身份与并发更新冲突	CoderSessionToken	否	200	getChatProjectMemory	coderd/chat_project_memories.go#L96-L108
+DELETE	/api/experimental/organizations/{organization}/chats/projects/{project}/pin	unpin-chat-project	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	204	deleteChatProjectPin	coderd/chat_project_pins.go#L132-L140
+PUT	/api/experimental/organizations/{organization}/chats/projects/{project}/pin	pin-chat-project	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	204	putChatProjectPin	coderd/chat_project_pins.go#L51-L59
+GET	/api/experimental/organizations/{organization}/chats/projects/{project}/skills	list-chat-project-skills	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	listChatProjectSkills	coderd/chat_project_skills.go#L35-L44
+POST	/api/experimental/organizations/{organization}/chats/projects/{project}/skills	create-chat-project-skill	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	201	postChatProjectSkill	coderd/chat_project_skills.go#L60-L71
+DELETE	/api/experimental/organizations/{organization}/chats/projects/{project}/skills/{skillName}	delete-chat-project-skill	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	204	deleteChatProjectSkill	coderd/chat_project_skills.go#L196-L205
+GET	/api/experimental/organizations/{organization}/chats/projects/{project}/skills/{skillName}	get-chat-project-skill-by-name	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	getChatProjectSkill	coderd/chat_project_skills.go#L99-L111
+PATCH	/api/experimental/organizations/{organization}/chats/projects/{project}/skills/{skillName}	update-chat-project-skill	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	patchChatProjectSkill	coderd/chat_project_skills.go#L134-L146
+DELETE	/api/experimental/organizations/{organization}/chats/projects/{project}/templates/{template}	detach-template-from-chat-project	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	204	deleteChatProjectTemplate	coderd/chat_project_templates.go#L83-L92
+PUT	/api/experimental/organizations/{organization}/chats/projects/{project}/templates/{template}	attach-template-to-chat-project	项目与授权	原表	P10.U08	区分项目管理、成员身份和会话所有权，检查组织一致性	CoderSessionToken	否	204	putChatProjectTemplate	coderd/chat_project_templates.go#L29-L38
+GET	/api/experimental/organizations/{organization}/members/{user}/skill-preferences	get-organization-skill-preferences-for-a-member	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	getOrganizationSkillPreferences	coderd/organizationskillpreferences.go#L93-L102
+PATCH	/api/experimental/organizations/{organization}/members/{user}/skill-preferences	update-organization-skill-preferences-for-a-member	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	patchOrganizationSkillPreferences	coderd/organizationskillpreferences.go#L122-L133
+GET	/api/experimental/organizations/{organization}/skill-settings	get-organization-skill-settings	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	getOrganizationSkillSettings	coderd/organizationskillpreferences.go#L26-L34
+PUT	/api/experimental/organizations/{organization}/skill-settings	update-organization-skill-settings	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	putOrganizationSkillSettings	coderd/organizationskillpreferences.go#L42-L52
+GET	/api/experimental/organizations/{organization}/skills	list-organization-skills	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	getOrganizationSkills	coderd/organizationskills.go#L84-L92
+POST	/api/experimental/organizations/{organization}/skills	create-an-organization-skill	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	201	postOrganizationSkill	coderd/organizationskills.go#L32-L42
+DELETE	/api/experimental/organizations/{organization}/skills/{skillName}	delete-an-organization-skill	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	204	deleteOrganizationSkill	coderd/organizationskills.go#L179-L187
+GET	/api/experimental/organizations/{organization}/skills/{skillName}	get-an-organization-skill-by-name	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	getOrganizationSkill	coderd/organizationskills.go#L110-L119
+PATCH	/api/experimental/organizations/{organization}/skills/{skillName}	update-an-organization-skill	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	patchOrganizationSkill	coderd/organizationskills.go#L124-L135
+GET	/api/experimental/organizations/{organization}/skills/{skillName}/acl	get-an-organization-skill-acl	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	getOrganizationSkillACL	coderd/organizationskills_acl.go#L21-L30
+PATCH	/api/experimental/organizations/{organization}/skills/{skillName}/acl	update-an-organization-skill-acl	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	204	patchOrganizationSkillACL	coderd/organizationskills_acl.go#L73-L83
+GET	/api/experimental/organizations/{organization}/skills/{skillName}/acl/available	get-available-organization-skill-acl-users-and-groups	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	getOrganizationSkillACLAvailable	coderd/organizationskills_acl.go#L55-L68
+PUT	/api/experimental/users/email	update-user-email-experimental	用户资料与生命周期	增核	M17.1	按用户、组织、权限和失效代次限域，身份管理由宿主承担	CoderSessionToken	否	204	putUserEmailExperimental	coderd/users.go#L890-L898
+GET	/api/experimental/users/{user}/skills	list-user-skills	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	getUserSkills	coderd/userskills.go#L84-L92
+POST	/api/experimental/users/{user}/skills	create-a-user-skill	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	201	postUserSkill	coderd/userskills.go#L43-L53
+DELETE	/api/experimental/users/{user}/skills/{skillName}	delete-a-user-skill	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	204	deleteUserSkill	coderd/userskills.go#L196-L204
+GET	/api/experimental/users/{user}/skills/{skillName}	get-a-user-skill-by-name	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	getUserSkill	coderd/userskills.go#L110-L119
+PATCH	/api/experimental/users/{user}/skills/{skillName}	update-a-user-skill	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	patchUserSkill	coderd/userskills.go#L141-L152
+GET	/api/experimental/watch-all-workspacebuilds	watch-all-workspace-builds	订阅与恢复	增核	M16.5	区分连接、快照与更新，断流后补读，SSE 与 WebSocket 能力分别验	CoderSessionToken	否	101	watchAllWorkspaceBuilds	coderd/workspaces.go#L2456-L2463
+POST	/api/experimental/workspaces/{workspace}/app-previews/address	get-a-workspace-preview-address	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	200	postAppPreviewAddress	coderd/apppreviews.go#L41-L51
+POST	/api/experimental/workspaces/{workspace}/app-previews/sign-in	sign-in-to-a-workspace-preview	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	200	postAppPreviewSignIn	coderd/apppreviews.go#L63-L73
+GET	/api/experimental/workspaces/{workspace}/app-previews/watch	watch-a-workspace-file-preview	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	101	watchAppPreview	coderd/apppreviews.go#L114-L124
+GET	/api/v2/	api-root-handler	服务与版本	增核	M10.1	按版本和部署配置协商，不以服务可达推断工具可用	未声明	否	200	apiRoot	coderd/apiroot.go#L13-L18
+GET	/api/v2/agent-firewall/sessions/{id}	get-agent-firewall-session-by-id	工作区与网络	原表	P10.U13	查关联工作区、文件访问和网络策略实效，日志单独授权	CoderSessionToken	否	200	agentFirewallSessionByID	enterprise/coderd/agentfirewall.go#L20-L27
+GET	/api/v2/agent-firewall/sessions/{id}/logs	get-agent-firewall-session-logs	工作区与网络	原表	P10.U13	查关联工作区、文件访问和网络策略实效，日志单独授权	CoderSessionToken	否	200	agentFirewallSessionLogs	enterprise/coderd/agentfirewall.go#L59-L69
+GET	/api/v2/ai-gateway/clients	list-ai-gateway-clients	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	aiBridgeListClients	enterprise/coderd/aibridge.go#L614-L620
+GET	/api/v2/ai-gateway/keys	list-ai-gateway-keys	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	aiGatewayKeys	enterprise/coderd/aigatewaykeys.go#L122-L128
+POST	/api/v2/ai-gateway/keys	create-ai-gateway-key	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	201	postAIGatewayKey	enterprise/coderd/aigatewaykeys.go#L28-L36
+DELETE	/api/v2/ai-gateway/keys/{key}	delete-ai-gateway-key	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	204	deleteAIGatewayKey	enterprise/coderd/aigatewaykeys.go#L156-L162
+GET	/api/v2/ai-gateway/models	list-ai-gateway-models	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	aiBridgeListModels	enterprise/coderd/aibridge.go#L539-L547
+GET	/api/v2/ai-gateway/serve	ai-gateway-serve	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	AIGatewayKey	否	101	aiGatewayServe	enterprise/coderd/aibridgeserve.go#L44-L49
+GET	/api/v2/ai-gateway/sessions	list-ai-gateway-sessions	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	aiBridgeListSessions	enterprise/coderd/aibridge.go#L165-L175
+GET	/api/v2/ai-gateway/sessions/{session_id}	get-ai-gateway-session-threads	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	aiBridgeGetSessionThreads	enterprise/coderd/aibridge.go#L297-L307
+GET	/api/v2/ai/providers	list-ai-providers	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	aiProvidersList	coderd/ai_providers.go#L52-L59
+POST	/api/v2/ai/providers	create-an-ai-provider	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	201	aiProvidersCreate	coderd/ai_providers.go#L180-L188
+DELETE	/api/v2/ai/providers/{idOrName}	delete-an-ai-provider	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	204	aiProvidersDelete	coderd/ai_providers.go#L514-L520
+GET	/api/v2/ai/providers/{idOrName}	get-an-ai-provider	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	aiProvidersGet	coderd/ai_providers.go#L135-L142
+PATCH	/api/v2/ai/providers/{idOrName}	update-an-ai-provider	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	aiProvidersUpdate	coderd/ai_providers.go#L315-L324
+GET	/api/v2/appearance	get-appearance	宿主体验与商业流程	增核	M20.4	只核用户可见性和配置影响，不将点击或主题偏好当作购买授权	CoderSessionToken	否	200	appearance	enterprise/coderd/appearance.go#L27-L33
+PUT	/api/v2/appearance	update-appearance	宿主体验与商业流程	增核	M20.4	只核用户可见性和配置影响，不将点击或主题偏好当作购买授权	CoderSessionToken	否	200	putAppearance	enterprise/coderd/appearance.go#L152-L160
+GET	/api/v2/applications/auth-redirect	sign-in-to-workspace-apps	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	303	workspaceApplicationAuth	coderd/workspaceapps.go#L62-L68
+GET	/api/v2/applications/host	get-applications-host	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	是	200	appHost	coderd/workspaceapps.go#L30-L37
+POST	/api/v2/applications/reconnecting-pty-signed-token	issue-signed-app-token-for-reconnecting-pty	终端重连	增核	M16.2	工作区、终端号与当前主体绑定，重连回执不证明旧指令结束	CoderSessionToken	否	200	reconnectingPTYSignedToken	enterprise/coderd/workspaceproxy.go#L887-L896
+GET	/api/v2/audit	get-audit-logs	审计与连接记录	增核	M18.2	保留主体与来源，模拟审计不得计真实操作	CoderSessionToken	否	200	auditLogs	coderd/audit.go#L40-L49
+POST	/api/v2/audit/testgenerate	generate-fake-audit-log	审计与连接记录	增核	M18.2	保留主体与来源，模拟审计不得计真实操作	CoderSessionToken	否	204	generateFakeAuditLog	coderd/audit.go#L117-L125
+GET	/api/v2/auth/scopes	list-api-key-scopes	身份与授权	增核	M17.2	按主体、范围、资源及凭据代次判，未声明不等于免授权	未声明	否	200	listExternalScopes	coderd/scopes_catalog.go#L18-L23
+POST	/api/v2/authcheck	check-authorization	身份与授权	增核	M17.2	按主体、范围、资源及凭据代次判，未声明不等于免授权	CoderSessionToken	否	200	checkAuthorization	coderd/authorize.go#L188-L196
+GET	/api/v2/buildinfo	build-info	服务与版本	增核	M10.1	按版本和部署配置协商，不以服务可达推断工具可用	未声明	否	200	buildInfoHandler	coderd/deployment.go#L72-L77
+GET	/api/v2/chats	list-chats	Chat 身份	原表	P10.U01 P10.U23	核工作区映射、根与子项和历史身份	CoderSessionToken	否	200	listChats	coderd/exp_chats.go#L461-L474
+POST	/api/v2/chats	create-chat	Chat 身份	原表	P10.U01 P10.U23	核工作区映射、根与子项和历史身份	CoderSessionToken	否	201,400,413	postChats	coderd/exp_chats.go#L1259-L1269
+GET	/api/v2/chats/by-workspace	list-chats-by-workspace	Chat 身份	原表	P10.U01	核工作区映射、根与子项和历史身份	CoderSessionToken	否	200	chatsByWorkspace	coderd/exp_chats.go#L388-L395
+GET	/api/v2/chats/config/advisor	get-chat-advisor-config	顾问与桌面	原表	P10.U22	核模型、权限与模板，连接成功不证明工具执行	CoderSessionToken	否	200	getChatAdvisorConfig	coderd/exp_chats.go#L6695-L6703
+PUT	/api/v2/chats/config/advisor	update-chat-advisor-config	顾问与桌面	原表	P10.U22	核模型、权限与模板，连接成功不证明工具执行	CoderSessionToken	否	204,400,403	putChatAdvisorConfig	coderd/exp_chats.go#L6733-L6742
+GET	/api/v2/chats/config/auto-archive-days	get-chat-auto-archive-days	归档与保留	原表	P10.U15	分别核归档、清除与调试记录期限	CoderSessionToken	否	200	getChatAutoArchiveDays	coderd/exp_chats.go#L7006-L7014
+PUT	/api/v2/chats/config/auto-archive-days	update-chat-auto-archive-days	归档与保留	原表	P10.U15	分别核归档、清除与调试记录期限	CoderSessionToken	否	204	putChatAutoArchiveDays	coderd/exp_chats.go#L7039-L7046
+GET	/api/v2/chats/config/debug-logging	get-chat-debug-logging-setting	调试与计量	原表	P10.U16	部署与个人可见性分开，日志脱敏，指标缺失不当作零	CoderSessionToken	否	200	getChatDebugLogging	coderd/exp_chats.go#L6541-L6549
+PUT	/api/v2/chats/config/debug-logging	update-chat-debug-logging-setting	调试与计量	原表	P10.U16	部署与个人可见性分开，日志脱敏，指标缺失不当作零	CoderSessionToken	否	204	putChatDebugLogging	coderd/exp_chats.go#L6573-L6580
+GET	/api/v2/chats/config/debug-retention-days	get-chat-debug-retention-days	归档与保留	原表	P10.U15	分别核归档、清除与调试记录期限	CoderSessionToken	否	200	getChatDebugRetentionDays	coderd/exp_chats.go#L6947-L6955
+PUT	/api/v2/chats/config/debug-retention-days	update-chat-debug-retention-days	归档与保留	原表	P10.U15	分别核归档、清除与调试记录期限	CoderSessionToken	否	204	putChatDebugRetentionDays	coderd/exp_chats.go#L6980-L6987
+GET	/api/v2/chats/config/personal-model-overrides	get-chat-personal-model-override-settings	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	getChatPersonalModelOverridesAdminSettings	coderd/exp_chats.go#L6106-L6114
+PUT	/api/v2/chats/config/personal-model-overrides	update-chat-personal-model-override-settings	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	204	putChatPersonalModelOverridesAdminSettings	coderd/exp_chats.go#L6284-L6291
+GET	/api/v2/chats/config/plan-mode-instructions	get-chat-plan-mode-instructions	模型与指令	原表	P10.U06 P10.U12	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	getChatPlanModeInstructions	coderd/exp_chats.go#L5751-L5759
+PUT	/api/v2/chats/config/plan-mode-instructions	update-chat-plan-mode-instructions	模型与指令	原表	P10.U06 P10.U12	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	204	putChatPlanModeInstructions	coderd/exp_chats.go#L5783-L5790
+GET	/api/v2/chats/config/retention-days	get-chat-retention-days	归档与保留	原表	P10.U15	分别核归档、清除与调试记录期限	CoderSessionToken	否	200	getChatRetentionDays	coderd/exp_chats.go#L6892-L6901
+PUT	/api/v2/chats/config/retention-days	update-chat-retention-days	归档与保留	原表	P10.U15	分别核归档、清除与调试记录期限	CoderSessionToken	否	204	putChatRetentionDays	coderd/exp_chats.go#L6921-L6929
+GET	/api/v2/chats/config/system-prompt	get-chat-system-prompt	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	getChatSystemPrompt	coderd/exp_chats.go#L5470-L5478
+PUT	/api/v2/chats/config/system-prompt	update-chat-system-prompt	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	204	putChatSystemPrompt	coderd/exp_chats.go#L5507-L5514
+GET	/api/v2/chats/config/user-compaction-thresholds	get-user-chat-compaction-thresholds	会话与历史	原表	P10.U23	核实际轮次和历史范围，压缩、清空与重新执行分验	CoderSessionToken	否	200	getUserChatCompactionThresholds	coderd/exp_chats.go#L7141-L7150
+DELETE	/api/v2/chats/config/user-compaction-thresholds/{modelConfig}	delete-user-chat-compaction-threshold	会话与历史	原表	P10.U23	核实际轮次和历史范围，压缩、清空与重新执行分验	CoderSessionToken	否	204	deleteUserChatCompactionThreshold	coderd/exp_chats.go#L7288-L7295
+PUT	/api/v2/chats/config/user-compaction-thresholds/{modelConfig}	update-user-chat-compaction-threshold	会话与历史	原表	P10.U23	核实际轮次和历史范围，压缩、清空与重新执行分验	CoderSessionToken	否	200	putUserChatCompactionThreshold	coderd/exp_chats.go#L7207-L7217
+GET	/api/v2/chats/config/user-debug-logging	get-user-chat-debug-logging-setting	调试与计量	原表	P10.U16	部署与个人可见性分开，日志脱敏，指标缺失不当作零	CoderSessionToken	否	200	getUserChatDebugLogging	coderd/exp_chats.go#L6592-L6600
+PUT	/api/v2/chats/config/user-debug-logging	update-user-chat-debug-logging-setting	调试与计量	原表	P10.U16	部署与个人可见性分开，日志脱敏，指标缺失不当作零	CoderSessionToken	否	204	putUserChatDebugLogging	coderd/exp_chats.go#L6641-L6648
+GET	/api/v2/chats/config/user-prompt	get-user-chat-custom-prompt	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	getUserChatCustomPrompt	coderd/exp_chats.go#L7061-L7069
+PUT	/api/v2/chats/config/user-prompt	update-user-chat-custom-prompt	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	putUserChatCustomPrompt	coderd/exp_chats.go#L7096-L7104
+GET	/api/v2/chats/config/workspace-ttl	get-chat-workspace-time-to-live	工作区期限	原表	P10.U14	模板优先，改期限不得冒充进程退出	CoderSessionToken	否	200	getChatWorkspaceTTL	coderd/exp_chats.go#L6822-L6830
+PUT	/api/v2/chats/config/workspace-ttl	update-chat-workspace-time-to-live	工作区期限	原表	P10.U14	模板优先，改期限不得冒充进程退出	CoderSessionToken	否	204	putChatWorkspaceTTL	coderd/exp_chats.go#L6862-L6869
+POST	/api/v2/chats/files	upload-chat-file	分享与附件	原表	P10.U07 P10.U19	按分享范围、所有者、文件号和时效核实访问	CoderSessionToken	否	201,413	postChatFile	coderd/exp_chats.go#L7323-L7335
+GET	/api/v2/chats/files/{file}	get-chat-file	分享与附件	原表	P10.U07 P10.U19	按分享范围、所有者、文件号和时效核实访问	CoderSessionToken	否	200	chatFileByID	coderd/exp_chats.go#L7597-L7604
+GET	/api/v2/chats/files/{file}/download	download-chat-file-with-signed-token	分享与附件	原表	P10.U07 P10.U19	按分享范围、所有者、文件号和时效核实访问	未声明	否	200	downloadChatFile	coderd/exp_chats.go#L7546-L7554
+POST	/api/v2/chats/files/{file}/download-url	create-chat-file-download-url	分享与附件	原表	P10.U07 P10.U19	按分享范围、所有者、文件号和时效核实访问	CoderSessionToken	否	200	postChatFileDownloadURL	coderd/exp_chats.go#L7480-L7488
+GET	/api/v2/chats/watch	watch-chat-events-for-a-user-via-websockets	流与状态修复	原表	P10.U17	核事件版本和尝试身份，缺口补读，不用修复入口旁路观察	CoderSessionToken	否	101	watchChats	coderd/exp_chats.go#L289-L295
+GET	/api/v2/chats/{chat}	get-chat-by-id	Chat 身份	原表	P10.U01 P10.U08	核工作区映射、根与子项和历史身份	CoderSessionToken	否	200	getChat	coderd/exp_chats.go#L1807-L1816
+PATCH	/api/v2/chats/{chat}	update-chat	Chat 身份	原表	P10.U01 P10.U08	核工作区映射、根与子项和历史身份	CoderSessionToken	否	204,400	patchChat	coderd/exp_chats.go#L2814-L2823
+GET	/api/v2/chats/{chat}/acl	get-chat-acls	分享与附件	原表	P10.U07	按分享范围、所有者、文件号和时效核实访问	CoderSessionToken	否	200	getChatACL	coderd/exp_chats_acl.go#L29-L39
+PATCH	/api/v2/chats/{chat}/acl	update-chat-acl	分享与附件	原表	P10.U07	按分享范围、所有者、文件号和时效核实访问	CoderSessionToken	否	204	patchChatACL	coderd/exp_chats_acl.go#L83-L92
+GET	/api/v2/chats/{chat}/attachments	list-chat-attachments	分享与附件	原表	P10.U07 P10.U19	按分享范围、所有者、文件号和时效核实访问	CoderSessionToken	否	200	getChatAttachments	coderd/exp_chats.go#L2187-L2198
+POST	/api/v2/chats/{chat}/clear	clear-chat-context	会话与历史	原表	P10.U23	核实际轮次和历史范围，压缩、清空与重新执行分验	CoderSessionToken	否	200	clearChat	coderd/exp_chats.go#L4396-L4409
+POST	/api/v2/chats/{chat}/compact	compact-chat	会话与历史	原表	P10.U23	核实际轮次和历史范围，压缩、清空与重新执行分验	CoderSessionToken	否	200	compactChat	coderd/exp_chats.go#L4326-L4338
+PUT	/api/v2/chats/{chat}/context	refresh-chat-context	技能与上下文	原表	P10.U24	核组织、项目、用户的权限与作用域，更改后查实际生效时点	CoderSessionToken	否	200	refreshChatContext	coderd/exp_chats.go#L2753-L2760
+GET	/api/v2/chats/{chat}/cost	get-chat-cost	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	getChatCost	coderd/exp_chats.go#L2056-L2075
+GET	/api/v2/chats/{chat}/diff	get-chat-diff-contents	Git 变更	原表	P10.U20	核对工作区、提供方和提交版本，缺权限不报无差异	CoderSessionToken	否	200	getChatDiffContents	coderd/exp_chats.go#L4581-L4592
+GET	/api/v2/chats/{chat}/diff/local-file	get-a-file-from-a-chats-workspace	工作区与网络	原表	P10.U13 P10.U20	查关联工作区、文件访问和网络策略实效，日志单独授权	CoderSessionToken	否	200,400,403,404,409,413,422,500,502	getChatDiffLocalFile	coderd/exp_chats.go#L2508-L2528
+POST	/api/v2/chats/{chat}/interrupt	interrupt-chat	计划与中断	原表	P10.U12	权限与排队状态分别核对，不能把暂停视为取消完成	CoderSessionToken	否	200	postChatInterrupt	coderd/exp_chats.go#L4276-L4285
+GET	/api/v2/chats/{chat}/messages	list-chat-messages	会话与历史	原表	P10.U23	核实际轮次和历史范围，压缩、清空与重新执行分验	CoderSessionToken	否	200	getChatMessages	coderd/exp_chats.go#L1927-L1939
+POST	/api/v2/chats/{chat}/messages	send-chat-message	会话与历史	原表	P10.U23	核实际轮次和历史范围，压缩、清空与重新执行分验	CoderSessionToken	否	200	postChatMessages	coderd/exp_chats.go#L3264-L3273
+PATCH	/api/v2/chats/{chat}/messages/{message}	edit-chat-message	会话与历史	原表	P10.U23	核实际轮次和历史范围，压缩、清空与重新执行分验	CoderSessionToken	否	200	patchChatMessage	coderd/exp_chats.go#L3533-L3543
+GET	/api/v2/chats/{chat}/prompts	list-chat-user-prompts	会话与历史	原表	P10.U23	核实际轮次和历史范围，压缩、清空与重新执行分验	CoderSessionToken	否	200	getChatUserPrompts	coderd/exp_chats.go#L2116-L2132
+DELETE	/api/v2/chats/{chat}/queue/{queuedMessage}	delete-chat-queued-message	排队与容量	原表	P10.U19	目标队列项版本、编辑权与投递顺序分验	CoderSessionToken	否	204	deleteChatQueuedMessage	coderd/exp_chats.go#L3693-L3700
+PATCH	/api/v2/chats/{chat}/queue/{queuedMessage}	edit-chat-queued-message	排队与容量	原表	P10.U19	目标队列项版本、编辑权与投递顺序分验	CoderSessionToken	否	204	patchChatQueuedMessage	coderd/exp_chats.go#L3868-L3877
+POST	/api/v2/chats/{chat}/queue/{queuedMessage}/promote	promote-chat-queued-message	排队与容量	原表	P10.U19	目标队列项版本、编辑权与投递顺序分验	CoderSessionToken	否	202	promoteChatQueuedMessage	coderd/exp_chats.go#L3771-L3779
+POST	/api/v2/chats/{chat}/reconcile-invalid	reconcile-invalid-chat-state	流与状态修复	原表	P10.U17	核事件版本和尝试身份，缺口补读，不用修复入口旁路观察	CoderSessionToken	否	200	reconcileInvalidChatState	coderd/exp_chats.go#L4467-L4476
+GET	/api/v2/chats/{chat}/stream	stream-chat-events-via-websockets	流与状态修复	原表	P10.U17	核事件版本和尝试身份，缺口补读，不用修复入口旁路观察	CoderSessionToken	否	101	streamChat	coderd/exp_chats.go#L4070-L4123
+GET	/api/v2/chats/{chat}/stream/git	watch-chat-workspace-git-state-via-websockets	Git 变更	原表	P10.U20	核对工作区、提供方和提交版本，缺权限不报无差异	CoderSessionToken	否	101	watchChatGit	coderd/exp_chats.go#L2382-L2389
+GET	/api/v2/chats/{chat}/stream/parts	stream-chat-parts-via-websockets	流与状态修复	原表	P10.U17	核事件版本和尝试身份，缺口补读，不用修复入口旁路观察	CoderSessionToken	否	101	streamChatParts	coderd/exp_chats.go#L10068-L10076
+POST	/api/v2/chats/{chat}/title/propose	propose-chat-title	会话与历史	原表	P10.U23	核实际轮次和历史范围，压缩、清空与重新执行分验	CoderSessionToken	否	200	proposeChatTitle	coderd/exp_chats.go#L4518-L4527
+POST	/api/v2/chats/{chat}/tool-results	submit-chat-tool-results	工具结果	原表	P10.U18	绑定实际调用号与持有人，只有有效待答可推进	CoderSessionToken	否	204	postChatToolResults	coderd/exp_chats.go#L9851-L9861
+POST	/api/v2/chats/{chat}/workspace-files	upload-a-file-to-a-chats-workspace	工作区与网络	原表	P10.U13	查关联工作区、文件访问和网络策略实效，日志单独授权	CoderSessionToken	否	201,400,403,409,429,500,502	postChatWorkspaceFile	coderd/exp_chats.go#L7700-L7722
+GET	/api/v2/connectionlog	get-connection-logs	审计与连接记录	增核	M18.2	保留主体与来源，模拟审计不得计真实操作	CoderSessionToken	否	200	connectionLogs	enterprise/coderd/connectionlog.go#L28-L37
+POST	/api/v2/csp/reports	report-csp-violations	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	未声明	否	200,413	logReportCSPViolations	coderd/csp.go#L29-L36
+GET	/api/v2/debug/coordinator	debug-info-wireguard-coordinator	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	debugCoordinator	coderd/debug.go#L38-L44
+GET	/api/v2/debug/derp/traffic	debug-derp-traffic	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	_debugDERPTraffic	coderd/debug.go#L318-L325
+GET	/api/v2/debug/expvar	debug-expvar	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	_debugExpVar	coderd/debug.go#L328-L335
+GET	/api/v2/debug/health	debug-info-deployment-health	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	debugDeploymentHealth	coderd/debug.go#L65-L72
+GET	/api/v2/debug/health/settings	get-health-settings	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	deploymentHealthSettings	coderd/debug.go#L177-L183
+PUT	/api/v2/debug/health/settings	update-health-settings	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	putDeploymentHealthSettings	coderd/debug.go#L213-L221
+GET	/api/v2/debug/metrics	debug-metrics	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	_debugMetrics	coderd/debug.go#L691-L697
+GET	/api/v2/debug/pprof	debug-pprof-index	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	_debugPprofIndex	coderd/debug.go#L646-L652
+GET	/api/v2/debug/pprof/cmdline	debug-pprof-cmdline	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	_debugPprofCmdline	coderd/debug.go#L655-L661
+GET	/api/v2/debug/pprof/profile	debug-pprof-profile	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	_debugPprofProfile	coderd/debug.go#L664-L670
+GET	/api/v2/debug/pprof/symbol	debug-pprof-symbol	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	_debugPprofSymbol	coderd/debug.go#L673-L679
+GET	/api/v2/debug/pprof/trace	debug-pprof-trace	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	_debugPprofTrace	coderd/debug.go#L682-L688
+POST	/api/v2/debug/profile	collect-debug-profiles	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	debugCollectProfile	coderd/debug.go#L427-L433
+GET	/api/v2/debug/tailnet	debug-info-tailnet	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	debugTailnet	coderd/debug.go#L51-L57
+GET	/api/v2/debug/ws	debug-info-websocket-test	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	201	_debugws	coderd/debug.go#L308-L315
+GET	/api/v2/debug/{user}/debug-link	debug-oidc-context-for-a-user	用户资料与生命周期	增核	M17.1	按用户、组织、权限和失效代次限域，身份管理由宿主承担	CoderSessionToken	否	200	userDebugOIDC	coderd/users.go#L43-L50
+GET	/api/v2/deployment/config	get-deployment-config	服务与版本	增核	M10.1	按版本和部署配置协商，不以服务可达推断工具可用	CoderSessionToken	否	200	deploymentValues	coderd/deployment.go#L16-L22
+POST	/api/v2/deployment/premium-funnel-events	report-a-premium-paywall-click	宿主体验与商业流程	增核	M20.4	只核用户可见性和配置影响，不将点击或主题偏好当作购买授权	CoderSessionToken	否	204	postPremiumFunnelEvent	coderd/premiumfunnel.go#L19-L26
+GET	/api/v2/deployment/ssh	ssh-config	服务与版本	增核	M10.1	按版本和部署配置协商，不以服务可达推断工具可用	CoderSessionToken	否	200	sshConfig	coderd/deployment.go#L87-L93
+GET	/api/v2/deployment/stats	get-deployment-stats	服务与版本	增核	M10.1	按版本和部署配置协商，不以服务可达推断工具可用	CoderSessionToken	否	200	deploymentStats	coderd/deployment.go#L46-L52
+GET	/api/v2/deployment/user-secrets/capabilities	get-user-secrets-capabilities	凭据与机密	增核	M17.4	仅宿主操作，核对实际主体和目的地，不导出密钥或正文	CoderSessionToken	否	200	userSecretsCapabilities	coderd/usersecrets.go#L124-L130
+GET	/api/v2/derp-map	get-derp-map-updates	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	未声明	否	101	derpMapUpdates	coderd/workspaceagents.go#L1286-L1290
+GET	/api/v2/entitlements	get-entitlements	部署权益	增核	M08.3	核权益、有效期和硬限制，授权变化不代替正在运行项的释放	未声明	否	200	serveEntitlements	enterprise/coderd/coderd.go#L1471-L1476
+GET	/api/v2/experiments	get-enabled-experiments	部署特性开关	增核	M10.1	按当前角色和实验开关取交集，更新后重新枚举	CoderSessionToken	否	200	handleExperimentsGet	coderd/experiments.go#L26-L32
+GET	/api/v2/experiments/available	get-safe-experiments	部署特性开关	增核	M10.1	按当前角色和实验开关取交集，更新后重新枚举	CoderSessionToken	否	200	handleExperimentsAvailable	coderd/experiments.go#L42-L48
+GET	/api/v2/external-auth	get-user-external-auths	凭据与机密	增核	M17.4	仅宿主操作，核对实际主体和目的地，不导出密钥或正文	CoderSessionToken	否	200	listUserExternalAuths	coderd/externalauth.go#L364-L370
+DELETE	/api/v2/external-auth/{externalauth}	delete-external-auth-user-link-by-id	凭据与机密	增核	M17.4	仅宿主操作，核对实际主体和目的地，不导出密钥或正文	CoderSessionToken	否	200	deleteExternalAuthByID	coderd/externalauth.go#L91-L98
+GET	/api/v2/external-auth/{externalauth}	get-external-auth-by-id	外部授权	增核	M17.2	区分发起、轮询、身份确认与授权失效，不据设备可见性授予 Git 权限	CoderSessionToken	否	200	externalAuthByID	coderd/externalauth.go#L26-L33
+GET	/api/v2/external-auth/{externalauth}/device	get-external-auth-device-by-id	外部授权	增核	M17.2	区分发起、轮询、身份确认与授权失效，不据设备可见性授予 Git 权限	CoderSessionToken	否	200	externalAuthDeviceByID	coderd/externalauth.go#L244-L251
+POST	/api/v2/external-auth/{externalauth}/device	post-external-auth-device-by-id	外部授权	增核	M17.2	区分发起、轮询、身份确认与授权失效，不据设备可见性授予 Git 权限	CoderSessionToken	否	204	postExternalAuthDeviceByID	coderd/externalauth.go#L148-L154
+POST	/api/v2/files	upload-file	文件存储	增核	M11.5	校验文件身份、用途与访问范围，不把模板上传等同聊天附件	CoderSessionToken	否	200,201,413	postFile	coderd/files.go#L39-L50
+GET	/api/v2/files/{fileID}	get-file-by-id	文件存储	增核	M11.5	校验文件身份、用途与访问范围，不把模板上传等同聊天附件	CoderSessionToken	否	200	fileByID	coderd/files.go#L178-L185
+GET	/api/v2/groups	get-groups	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	groups	enterprise/coderd/groups.go#L693-L702
+DELETE	/api/v2/groups/{group}	delete-group-by-name	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	deleteGroup	enterprise/coderd/groups.go#L351-L358
+GET	/api/v2/groups/{group}	get-group-by-id	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	group	enterprise/coderd/groups.go#L422-L430
+PATCH	/api/v2/groups/{group}	update-group-by-name	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	patchGroup	enterprise/coderd/groups.go#L102-L111
+DELETE	/api/v2/groups/{group}/ai/budget	delete-group-ai-budget	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	204	deleteGroupAIBudget	enterprise/coderd/aibridge.go#L817-L823
+GET	/api/v2/groups/{group}/ai/budget	get-group-ai-budget	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	groupAIBudget	enterprise/coderd/aibridge.go#L707-L714
+PUT	/api/v2/groups/{group}/ai/budget	upsert-group-ai-budget	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	upsertGroupAIBudget	enterprise/coderd/aibridge.go#L752-L761
+GET	/api/v2/groups/{group}/ai/spend	get-group-ai-spend	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	groupAISpend	enterprise/coderd/aibridge.go#L1943-L1950
+GET	/api/v2/groups/{group}/members	get-group-members-by-group-id	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	groupMembers	enterprise/coderd/groups.go#L495-L506
+GET	/api/v2/groups/{group}/members/ai/spend	get-group-members-ai-spend	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	groupMembersAISpend	enterprise/coderd/aibridge.go#L2014-L2022
+GET	/api/v2/init-script/{os}/{arch}	get-agent-init-script	执行环境初始化	增核	M12.1	来源、系统与架构单列，取得脚本不能证明已执行	未声明	否	200	initScript	coderd/initscript.go#L21-L28
+GET	/api/v2/insights/daus	get-deployment-daus	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	deploymentDAUs	coderd/insights.go#L34-L41
+GET	/api/v2/insights/templates	get-insights-about-templates	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	insightsTemplates	coderd/insights.go#L405-L415
+GET	/api/v2/insights/user-activity	get-insights-about-user-activity	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	insightsUserActivity	coderd/insights.go#L108-L117
+GET	/api/v2/insights/user-latency	get-insights-about-user-latency	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	insightsUserLatency	coderd/insights.go#L214-L223
+GET	/api/v2/insights/user-status-counts	get-insights-about-user-status-counts	诊断与统计	增核	M18.2	按部署授权、数据可见范围和时间窗核实，脱敏后取证	CoderSessionToken	否	200	insightsUserStatusCounts	coderd/insights.go#L309-L317
+GET	/api/v2/licenses	get-licenses	部署权益	增核	M08.3	核权益、有效期和硬限制，授权变化不代替正在运行项的释放	CoderSessionToken	否	200	licenses	enterprise/coderd/licenses.go#L379-L385
+POST	/api/v2/licenses	add-new-license	部署权益	增核	M08.3	核权益、有效期和硬限制，授权变化不代替正在运行项的释放	CoderSessionToken	否	201	postLicense	enterprise/coderd/licenses.go#L74-L82
+POST	/api/v2/licenses/refresh-entitlements	update-license-entitlements	部署权益	增核	M08.3	核权益、有效期和硬限制，授权变化不代替正在运行项的释放	CoderSessionToken	否	201	postRefreshEntitlements	enterprise/coderd/licenses.go#L310-L316
+POST	/api/v2/licenses/trial	request-a-trial-license	部署权益	增核	M08.3	核权益、有效期和硬限制，授权变化不代替正在运行项的释放	CoderSessionToken	否	201	postTrialLicense	enterprise/coderd/licenses.go#L138-L146
+DELETE	/api/v2/licenses/{id}	delete-license	部署权益	增核	M08.3	核权益、有效期和硬限制，授权变化不代替正在运行项的释放	CoderSessionToken	否	200	deleteLicense	enterprise/coderd/licenses.go#L422-L429
+DELETE	/api/v2/mcp/servers/{mcpServer}/oauth2/disconnect	disconnect-mcp-server-oauth2-token	MCP 目录与授权	原表	P10.U10	核来源、配置、停用与令牌状态，不用列表展示推断可调用	CoderSessionToken	否	200	mcpServerOAuth2Disconnect	coderd/mcp.go#L1566-L1574
+POST	/api/v2/notifications/custom	send-a-custom-notification	通知配置与推送	增核	M16.4	发送权限、模板、设备订阅与接收分验，测试通知不能冒充业务结果	CoderSessionToken	否	204,400,403,500	postCustomNotification	coderd/notifications.go#L365-L376
+GET	/api/v2/notifications/dispatch-methods	get-notification-dispatch-methods	通知配置与推送	增核	M16.4	发送权限、模板、设备订阅与接收分验，测试通知不能冒充业务结果	CoderSessionToken	否	200	notificationDispatchMethods	coderd/notifications.go#L181-L187
+GET	/api/v2/notifications/inbox	list-inbox-notifications	通知收件箱	增核	M04.3	订阅按用户过滤，读取、标记已读和实际执行分验	CoderSessionToken	否	200	listInboxNotifications	coderd/inboxnotifications.go#L298-L308
+PUT	/api/v2/notifications/inbox/mark-all-as-read	mark-all-unread-notifications-as-read	通知收件箱	增核	M04.3	订阅按用户过滤，读取、标记已读和实际执行分验	CoderSessionToken	否	204	markAllInboxNotificationsAsRead	coderd/inboxnotifications.go#L470-L475
+GET	/api/v2/notifications/inbox/watch	watch-for-new-inbox-notifications	通知收件箱	增核	M04.3	订阅按用户过滤，读取、标记已读和实际执行分验	CoderSessionToken	否	200	watchInboxNotifications	coderd/inboxnotifications.go#L117-L127
+PUT	/api/v2/notifications/inbox/{id}/read-status	update-read-status-of-a-notification	通知收件箱	增核	M04.3	订阅按用户过滤，读取、标记已读和实际执行分验	CoderSessionToken	否	200	updateInboxNotificationReadStatus	coderd/inboxnotifications.go#L393-L400
+GET	/api/v2/notifications/settings	get-notifications-settings	通知配置与推送	增核	M16.4	发送权限、模板、设备订阅与接收分验，测试通知不能冒充业务结果	CoderSessionToken	否	200	notificationsSettings	coderd/notifications.go#L27-L33
+PUT	/api/v2/notifications/settings	update-notifications-settings	通知配置与推送	增核	M16.4	发送权限、模板、设备订阅与接收分验，测试通知不能冒充业务结果	CoderSessionToken	否	200,304	putNotificationsSettings	coderd/notifications.go#L61-L70
+GET	/api/v2/notifications/templates/custom	get-custom-notification-templates	通知配置与推送	增核	M16.4	发送权限、模板、设备订阅与接收分验，测试通知不能冒充业务结果	CoderSessionToken	否	200,500	customNotificationTemplates	coderd/notifications.go#L167-L174
+GET	/api/v2/notifications/templates/system	get-system-notification-templates	通知配置与推送	增核	M16.4	发送权限、模板、设备订阅与接收分验，测试通知不能冒充业务结果	CoderSessionToken	否	200,500	systemNotificationTemplates	coderd/notifications.go#L153-L160
+PUT	/api/v2/notifications/templates/{notification_template}/method	update-notification-template-dispatch-method	通知配置与推送	增核	M16.4	发送权限、模板、设备订阅与接收分验，测试通知不能冒充业务结果	CoderSessionToken	否	200,304	updateNotificationTemplateMethod	enterprise/coderd/notifications.go#L21-L29
+POST	/api/v2/notifications/test	send-a-test-notification	通知配置与推送	增核	M16.4	发送权限、模板、设备订阅与接收分验，测试通知不能冒充业务结果	CoderSessionToken	否	200	postTestNotification	coderd/notifications.go#L207-L212
+GET	/api/v2/oauth2-provider/apps	get-oauth2-applications	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	CoderSessionToken	否	200	oAuth2ProviderApps	coderd/oauth2.go#L21-L28
+POST	/api/v2/oauth2-provider/apps	create-oauth2-application	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	CoderSessionToken	否	200	postOAuth2ProviderApp	coderd/oauth2.go#L51-L59
+DELETE	/api/v2/oauth2-provider/apps/{app}	delete-oauth2-application	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	CoderSessionToken	否	204	deleteOAuth2ProviderApp	coderd/oauth2.go#L84-L90
+GET	/api/v2/oauth2-provider/apps/{app}	get-oauth2-application	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	CoderSessionToken	否	200	oAuth2ProviderApp	coderd/oauth2.go#L36-L43
+PUT	/api/v2/oauth2-provider/apps/{app}	update-oauth2-application	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	CoderSessionToken	否	200	putOAuth2ProviderApp	coderd/oauth2.go#L67-L76
+GET	/api/v2/oauth2-provider/apps/{app}/secrets	get-oauth2-application-secrets	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	CoderSessionToken	否	200	oAuth2ProviderAppSecrets	coderd/oauth2.go#L98-L105
+POST	/api/v2/oauth2-provider/apps/{app}/secrets	create-oauth2-application-secret	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	CoderSessionToken	否	200,400	postOAuth2ProviderAppSecret	coderd/oauth2.go#L113-L121
+DELETE	/api/v2/oauth2-provider/apps/{app}/secrets/{secretID}	delete-oauth2-application-secret	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	CoderSessionToken	否	204	deleteOAuth2ProviderAppSecret	coderd/oauth2.go#L130-L137
+GET	/api/v2/oauth2-provider/settings	get-oauth2-provider-settings	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	CoderSessionToken	否	200	oauth2ProviderSettings	coderd/oauth2.go#L292-L298
+PUT	/api/v2/oauth2-provider/settings	update-oauth2-provider-settings	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	CoderSessionToken	否	200	putOAuth2ProviderSettings	coderd/oauth2.go#L318-L326
+GET	/api/v2/organizations	get-organizations	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	organizations	coderd/organizations.go#L17-L23
+POST	/api/v2/organizations	create-organization	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	201	postOrganizations	enterprise/coderd/organizations.go#L263-L271
+DELETE	/api/v2/organizations/{organization}	delete-organization	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	deleteOrganization	enterprise/coderd/organizations.go#L173-L180
+GET	/api/v2/organizations/{organization}	get-organization-by-id	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	organization	coderd/organizations.go#L44-L51
+PATCH	/api/v2/organizations/{organization}	update-organization	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	patchOrganization	enterprise/coderd/organizations.go#L29-L38
+GET	/api/v2/organizations/{organization}/ai/spend/export	export-organization-ai-spend-as-csv	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	exportOrganizationAISpend	enterprise/coderd/aibridge.go#L1540-L1554
+GET	/api/v2/organizations/{organization}/chats/config/system-prompt	get-organization-chat-system-prompt	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	getOrganizationChatSystemPrompt	coderd/exp_chats.go#L5633-L5642
+PUT	/api/v2/organizations/{organization}/chats/config/system-prompt	update-organization-chat-system-prompt	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	204	putOrganizationChatSystemPrompt	coderd/exp_chats.go#L5665-L5673
+GET	/api/v2/organizations/{organization}/chats/model-overrides	list-organization-chat-model-overrides	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	getOrganizationChatModelOverrides	coderd/exp_chats.go#L5898-L5908
+PUT	/api/v2/organizations/{organization}/chats/model-overrides/{context}	update-organization-chat-model-override	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	putOrganizationChatModelOverride	coderd/exp_chats.go#L5933-L5944
+GET	/api/v2/organizations/{organization}/chats/models	list-ai-models-and-provider-descriptors-in-an-organization	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	listChatModelConfigsByOrganization	coderd/exp_chats.go#L8594-L8601
+POST	/api/v2/organizations/{organization}/chats/models	create-an-ai-model-in-an-organization	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	201	createChatModelConfig	coderd/exp_chats.go#L8828-L8837
+DELETE	/api/v2/organizations/{organization}/chats/models/{model}	delete-an-ai-model	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	204	deleteChatModelConfig	coderd/exp_chats.go#L9420-L9428
+GET	/api/v2/organizations/{organization}/chats/models/{model}	get-an-ai-model	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	getChatModelConfig	coderd/exp_chats.go#L8701-L8712
+PATCH	/api/v2/organizations/{organization}/chats/models/{model}	update-an-ai-model	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	updateChatModelConfig	coderd/exp_chats.go#L9179-L9190
+GET	/api/v2/organizations/{organization}/chats/models/{model}/acl	get-an-ai-model-acl	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	chatModelConfigACLHandler	coderd/exp_chats_model_acl.go#L24-L33
+PATCH	/api/v2/organizations/{organization}/chats/models/{model}/acl	update-an-ai-model-acl	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	204	updateChatModelConfigACL	coderd/exp_chats_model_acl.go#L91-L101
+GET	/api/v2/organizations/{organization}/chats/models/{model}/acl/available	get-available-ai-model-acl-users-and-groups	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	chatModelConfigACLAvailable	coderd/exp_chats_model_acl.go#L59-L72
+GET	/api/v2/organizations/{organization}/groups	get-groups-by-organization	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	groupsByOrganization	enterprise/coderd/groups.go#L572-L579
+POST	/api/v2/organizations/{organization}/groups	create-group-for-organization	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	201	postGroupByOrganization	enterprise/coderd/groups.go#L29-L38
+GET	/api/v2/organizations/{organization}/groups/ai/spend	get-organization-groups-ai-spend	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	organizationGroupsAISpend	enterprise/coderd/aibridge.go#L1271-L1279
+GET	/api/v2/organizations/{organization}/groups/{groupName}	get-group-by-organization-and-group-name	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	groupByOrganization	enterprise/coderd/groups.go#L406-L414
+GET	/api/v2/organizations/{organization}/groups/{groupName}/members	get-group-members-by-organization-and-group-name	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	groupMembersByOrganization	enterprise/coderd/groups.go#L475-L487
+GET	/api/v2/organizations/{organization}/groups/{groupName}/members/ai/spend	get-group-members-ai-spend-by-organization	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	groupMembersAISpendByOrganization	enterprise/coderd/aibridge.go#L1997-L2006
+GET	/api/v2/organizations/{organization}/mcp-servers	list-mcp-server-configs	MCP 目录与授权	原表	P10.U10	核来源、配置、停用与令牌状态，不用列表展示推断可调用	CoderSessionToken	否	200	listMCPServerConfigs	coderd/mcp.go#L150-L160
+POST	/api/v2/organizations/{organization}/mcp-servers	create-mcp-server-config	MCP 目录与授权	原表	P10.U10	核来源、配置、停用与令牌状态，不用列表展示推断可调用	CoderSessionToken	否	201	createMCPServerConfig	coderd/mcp.go#L289-L301
+DELETE	/api/v2/organizations/{organization}/mcp-servers/{mcpserverconfig}	delete-mcp-server-config	MCP 目录与授权	原表	P10.U10	核来源、配置、停用与令牌状态，不用列表展示推断可调用	CoderSessionToken	否	204	deleteMCPServerConfig	coderd/mcp.go#L1159-L1167
+GET	/api/v2/organizations/{organization}/mcp-servers/{mcpserverconfig}	get-mcp-server-config	MCP 目录与授权	原表	P10.U10	核来源、配置、停用与令牌状态，不用列表展示推断可调用	CoderSessionToken	否	200	getMCPServerConfig	coderd/mcp.go#L465-L476
+PATCH	/api/v2/organizations/{organization}/mcp-servers/{mcpserverconfig}	update-mcp-server-config	MCP 目录与授权	原表	P10.U10	核来源、配置、停用与令牌状态，不用列表展示推断可调用	CoderSessionToken	否	200	updateMCPServerConfig	coderd/mcp.go#L560-L573
+GET	/api/v2/organizations/{organization}/mcp-servers/{mcpserverconfig}/acl	get-mcp-server-config-acl	MCP 目录与授权	原表	P10.U10	核来源、配置、停用与令牌状态，不用列表展示推断可调用	CoderSessionToken	否	200	mcpServerConfigACL	coderd/mcp_acl.go#L26-L35
+PATCH	/api/v2/organizations/{organization}/mcp-servers/{mcpserverconfig}/acl	update-mcp-server-config-acl	MCP 目录与授权	原表	P10.U10	核来源、配置、停用与令牌状态，不用列表展示推断可调用	CoderSessionToken	否	204	patchMCPServerConfigACL	coderd/mcp_acl.go#L176-L186
+GET	/api/v2/organizations/{organization}/mcp-servers/{mcpserverconfig}/acl/available	get-available-mcp-server-config-acl-users-and-groups	MCP 目录与授权	原表	P10.U10	核来源、配置、停用与令牌状态，不用列表展示推断可调用	CoderSessionToken	否	200	mcpServerConfigACLAvailable	coderd/mcp_acl.go#L67-L80
+GET	/api/v2/organizations/{organization}/mcp-servers/{mcpserverconfig}/oauth2/connect	initiate-mcp-server-oauth2-connect	MCP 目录与授权	原表	P10.U10	核来源、配置、停用与令牌状态，不用列表展示推断可调用	CoderSessionToken	否	307	mcpServerOAuth2Connect	coderd/mcp.go#L1218-L1228
+GET	/api/v2/organizations/{organization}/members	list-organization-members	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	是	200	listMembers	coderd/members.go#L220-L228
+GET	/api/v2/organizations/{organization}/members/roles	get-member-roles-by-organization	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	assignableOrgRoles	coderd/roles.go#L63-L70
+POST	/api/v2/organizations/{organization}/members/roles	insert-a-custom-organization-role	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	postOrgRoles	enterprise/coderd/roles.go#L30-L39
+PUT	/api/v2/organizations/{organization}/members/roles	update-a-custom-organization-role	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	putOrgRoles	enterprise/coderd/roles.go#L101-L110
+DELETE	/api/v2/organizations/{organization}/members/roles/{roleName}	delete-a-custom-organization-role	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	deleteOrgRole	enterprise/coderd/roles.go#L195-L203
+DELETE	/api/v2/organizations/{organization}/members/{user}	remove-organization-member	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	204	deleteOrganizationMember	coderd/members.go#L100-L107
+GET	/api/v2/organizations/{organization}/members/{user}	get-organization-member	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	organizationMember	coderd/members.go#L158-L166
+POST	/api/v2/organizations/{organization}/members/{user}	add-organization-member	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	postOrganizationMember	coderd/members.go#L29-L37
+GET	/api/v2/organizations/{organization}/members/{user}/ai/spend	get-organization-member-ai-spend	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	organizationMemberAISpendStatus	enterprise/coderd/aibridge.go#L1342-L1350
+GET	/api/v2/organizations/{organization}/members/{user}/chats/model-overrides	get-organization-member-chat-model-overrides	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	getUserChatPersonalModelOverrides	coderd/exp_chats.go#L6301-L6312
+PUT	/api/v2/organizations/{organization}/members/{user}/chats/model-overrides/{context}	update-organization-member-chat-model-override	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	204	putUserChatPersonalModelOverride	coderd/exp_chats.go#L6378-L6389
+PUT	/api/v2/organizations/{organization}/members/{user}/roles	assign-role-to-organization-member	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	putMemberRoles	coderd/members.go#L417-L427
+GET	/api/v2/organizations/{organization}/members/{user}/workspace-quota	get-workspace-quota-by-user	工作区配额	增核	M08.2	区分组织、用户与工作区容量，不替代聊天根池或子池	CoderSessionToken	否	200	workspaceQuota	enterprise/coderd/workspacequota.go#L817-L825
+POST	/api/v2/organizations/{organization}/members/{user}/workspaces	create-user-workspace-by-organization	工作区生命周期	增核	M11.1	按工作区身份、模板、期限与当前占用判定，历史视图不证明仍在运行	CoderSessionToken	是	201	postWorkspacesByOrganization	coderd/workspaces.go#L472-L482
+GET	/api/v2/organizations/{organization}/members/{user}/workspaces/available-users	get-users-available-for-workspace-creation	工作区生命周期	增核	M11.1	按工作区身份、模板、期限与当前占用判定，历史视图不证明仍在运行	CoderSessionToken	否	200	workspaceAvailableUsers	coderd/workspaces.go#L3413-L3424
+GET	/api/v2/organizations/{organization}/paginated-groups	get-groups-by-organization-paginated	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	paginatedGroups	enterprise/coderd/groups.go#L590-L606
+GET	/api/v2/organizations/{organization}/paginated-members	paginated-organization-members	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	paginatedMembers	coderd/members.go#L280-L291
+GET	/api/v2/organizations/{organization}/provisionerdaemons	get-provisioner-daemons	资源配置器	增核	M12.2	核实组织、执行节点、作业和配置器身份，领取不等于完成	CoderSessionToken	否	200	provisionerDaemons	coderd/provisionerdaemons.go#L23-L34
+GET	/api/v2/organizations/{organization}/provisionerdaemons/serve	serve-provisioner-daemon	资源配置器	增核	M12.2	核实组织、执行节点、作业和配置器身份，领取不等于完成	CoderSessionToken	否	101	provisionerDaemonServe	enterprise/coderd/provisionerdaemons.go#L161-L167
+GET	/api/v2/organizations/{organization}/provisionerjobs	get-provisioner-jobs	资源配置器	增核	M12.2	核实组织、执行节点、作业和配置器身份，领取不等于完成	CoderSessionToken	否	200	provisionerJobs	coderd/provisionerjobs.go#L74-L86
+GET	/api/v2/organizations/{organization}/provisionerjobs/{job}	get-provisioner-job	资源配置器	增核	M12.2	核实组织、执行节点、作业和配置器身份，领取不等于完成	CoderSessionToken	否	200	provisionerJob	coderd/provisionerjobs.go#L36-L44
+GET	/api/v2/organizations/{organization}/provisionerkeys	list-provisioner-key	资源配置器	增核	M12.2	核实组织、执行节点、作业和配置器身份，领取不等于完成	CoderSessionToken	否	200	provisionerKeys	enterprise/coderd/provisionerkeys.go#L112-L119
+POST	/api/v2/organizations/{organization}/provisionerkeys	create-provisioner-key	资源配置器	增核	M12.2	核实组织、执行节点、作业和配置器身份，领取不等于完成	CoderSessionToken	否	201	postProvisionerKey	enterprise/coderd/provisionerkeys.go#L27-L34
+GET	/api/v2/organizations/{organization}/provisionerkeys/daemons	list-provisioner-key-daemons	资源配置器	增核	M12.2	核实组织、执行节点、作业和配置器身份，领取不等于完成	CoderSessionToken	否	200	provisionerKeyDaemons	enterprise/coderd/provisionerkeys.go#L138-L145
+DELETE	/api/v2/organizations/{organization}/provisionerkeys/{provisionerkey}	delete-provisioner-key	资源配置器	增核	M12.2	核实组织、执行节点、作业和配置器身份，领取不等于完成	CoderSessionToken	否	204	deleteProvisionerKey	enterprise/coderd/provisionerkeys.go#L208-L215
+GET	/api/v2/organizations/{organization}/settings/idpsync/available-fields	get-the-available-organization-idp-sync-claim-fields	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	organizationIDPSyncClaimFields	enterprise/coderd/idpsync.go#L648-L655
+GET	/api/v2/organizations/{organization}/settings/idpsync/field-values	get-the-organization-idp-sync-claim-field-values	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	organizationIDPSyncClaimFieldValues	enterprise/coderd/idpsync.go#L700-L708
+GET	/api/v2/organizations/{organization}/settings/idpsync/groups	get-group-idp-sync-settings-by-organization	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	groupIDPSyncSettings	enterprise/coderd/idpsync.go#L24-L31
+PATCH	/api/v2/organizations/{organization}/settings/idpsync/groups	update-group-idp-sync-settings-by-organization	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	patchGroupIDPSyncSettings	enterprise/coderd/idpsync.go#L56-L65
+PATCH	/api/v2/organizations/{organization}/settings/idpsync/groups/config	update-group-idp-sync-config	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	patchGroupIDPSyncConfig	enterprise/coderd/idpsync.go#L142-L151
+PATCH	/api/v2/organizations/{organization}/settings/idpsync/groups/mapping	update-group-idp-sync-mapping	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	patchGroupIDPSyncMapping	enterprise/coderd/idpsync.go#L218-L227
+GET	/api/v2/organizations/{organization}/settings/idpsync/roles	get-role-idp-sync-settings-by-organization	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	roleIDPSyncSettings	enterprise/coderd/idpsync.go#L294-L301
+PATCH	/api/v2/organizations/{organization}/settings/idpsync/roles	update-role-idp-sync-settings-by-organization	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	patchRoleIDPSyncSettings	enterprise/coderd/idpsync.go#L325-L334
+PATCH	/api/v2/organizations/{organization}/settings/idpsync/roles/config	update-role-idp-sync-config	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	patchRoleIDPSyncConfig	enterprise/coderd/idpsync.go#L341-L350
+PATCH	/api/v2/organizations/{organization}/settings/idpsync/roles/mapping	update-role-idp-sync-mapping	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	patchRoleIDPSyncMapping	enterprise/coderd/idpsync.go#L358-L367
+GET	/api/v2/organizations/{organization}/settings/workspace-sharing	get-workspace-sharing-settings-for-organization	工作区共享策略	增核	M17.1	对象访问、组织共享和聊天权限分验	CoderSessionToken	否	200	workspaceSharingSettings	enterprise/coderd/workspacesharing.go#L26-L33
+PATCH	/api/v2/organizations/{organization}/settings/workspace-sharing	update-workspace-sharing-settings-for-organization	工作区共享策略	增核	M17.1	对象访问、组织共享和聊天权限分验	CoderSessionToken	否	200	patchWorkspaceSharingSettings	enterprise/coderd/workspacesharing.go#L60-L69
+GET	/api/v2/organizations/{organization}/templates	get-templates-by-organization	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templatesByOrganization	coderd/templates.go#L570-L577
+POST	/api/v2/organizations/{organization}/templates	create-template-by-organization	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	postTemplateByOrganization	coderd/templates.go#L197-L206
+GET	/api/v2/organizations/{organization}/templates/examples	get-template-examples-by-organization	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	是	200	templateExamplesByOrganization	coderd/templates.go#L975-L983
+GET	/api/v2/organizations/{organization}/templates/{templatename}	get-templates-by-organization-and-template-name	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateByOrganizationAndName	coderd/templates.go#L648-L656
+GET	/api/v2/organizations/{organization}/templates/{templatename}/versions/{templateversionname}	get-template-version-by-organization-template-and-name	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateVersionByOrganizationTemplateAndName	coderd/templateversions.go#L1061-L1070
+GET	/api/v2/organizations/{organization}/templates/{templatename}/versions/{templateversionname}/previous	get-previous-template-version-by-organization-template-and-name	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200,204	previousTemplateVersionByOrganizationTemplateAndName	coderd/templateversions.go#L1146-L1156
+POST	/api/v2/organizations/{organization}/templateversions	create-template-version-by-organization	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	201	postTemplateVersionsByOrganization	coderd/templateversions.go#L1536-L1545
+GET	/api/v2/prebuilds/settings	get-prebuilds-settings	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	prebuildsSettings	enterprise/coderd/prebuilds.go#L21-L27
+PUT	/api/v2/prebuilds/settings	update-prebuilds-settings	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200,304	putPrebuildsSettings	enterprise/coderd/prebuilds.go#L56-L65
+GET	/api/v2/provisionerkeys/{provisionerkey}	fetch-provisioner-key-details	资源配置器	增核	M12.2	核实组织、执行节点、作业和配置器身份，领取不等于完成	CoderProvisionerKey	否	200	fetchProvisionerKey	enterprise/coderd/provisionerkeys.go#L245-L252
+GET	/api/v2/regions	get-site-wide-regions-for-workspace-connections	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	200	regions	coderd/workspaceproxies.go#L75-L81
+GET	/api/v2/replicas	get-active-replicas	服务副本	增核	M18.3	区分部署与单副本统计，共用占用不重复加总	CoderSessionToken	否	200	replicas	enterprise/coderd/replicas.go#L18-L24
+GET	/api/v2/settings/idpsync/available-fields	get-the-available-idp-sync-claim-fields	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	deploymentIDPSyncClaimFields	enterprise/coderd/idpsync.go#L664-L670
+GET	/api/v2/settings/idpsync/field-values	get-the-idp-sync-claim-field-values	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	deploymentIDPSyncClaimFieldValues	enterprise/coderd/idpsync.go#L717-L724
+GET	/api/v2/settings/idpsync/organization	get-organization-idp-sync-settings	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	organizationIDPSyncSettings	enterprise/coderd/idpsync.go#L409-L415
+PATCH	/api/v2/settings/idpsync/organization	update-organization-idp-sync-settings	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	patchOrganizationIDPSyncSettings	enterprise/coderd/idpsync.go#L442-L450
+PATCH	/api/v2/settings/idpsync/organization/config	update-organization-idp-sync-config	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	patchOrganizationIDPSyncConfig	enterprise/coderd/idpsync.go#L509-L517
+PATCH	/api/v2/settings/idpsync/organization/mapping	update-organization-idp-sync-mapping	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	patchOrganizationIDPSyncMapping	enterprise/coderd/idpsync.go#L578-L586
+GET	/api/v2/tailnet	user-scoped-tailnet-rpc-connection	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	CoderSessionToken	否	101	tailnetRPCConn	coderd/workspaceagents.go#L2618-L2623
+GET	/api/v2/templatebuilder/bases	list-template-builder-base-templates	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateBuilderBases	coderd/templatebuilder_handler.go#L44-L50
+POST	/api/v2/templatebuilder/compose	compose-template-from-base-and-modules	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateBuilderCompose	coderd/templatebuilder_handler.go#L210-L218
+POST	/api/v2/templatebuilder/compose/template	compose-and-create-a-template	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	201,400,404,409,504	templateBuilderCreateTemplate	coderd/templatebuilder_handler.go#L332-L344
+GET	/api/v2/templatebuilder/modules	list-template-builder-modules	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateBuilderModules	coderd/templatebuilder_handler.go#L144-L151
+POST	/api/v2/templatebuilder/sessions	report-a-template-builder-session-event	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	204	templateBuilderSession	coderd/templatebuilder_handler.go#L781-L788
+GET	/api/v2/templates	get-all-templates	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	fetchTemplates	coderd/templates.go#L592-L598
+GET	/api/v2/templates/examples	get-template-examples	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateExamples	coderd/templates.go#L1009-L1015
+DELETE	/api/v2/templates/{template}	delete-template-by-id	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	deleteTemplate	coderd/templates.go#L76-L83
+GET	/api/v2/templates/{template}	get-template-settings-by-id	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	template	coderd/templates.go#L58-L65
+PATCH	/api/v2/templates/{template}	update-template-settings-by-id	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	patchTemplateMeta	coderd/templates.go#L686-L695
+GET	/api/v2/templates/{template}/acl	get-template-acls	对象授权	增核	M17.1	逐对象核对授权对象、成员身份与当前版本，失效后不得沿用旧权	CoderSessionToken	否	200	templateACL	enterprise/coderd/templates.go#L134-L141
+PATCH	/api/v2/templates/{template}/acl	update-template-acl	对象授权	增核	M17.1	逐对象核对授权对象、成员身份与当前版本，失效后不得沿用旧权	CoderSessionToken	否	200	patchTemplateACL	enterprise/coderd/templates.go#L222-L231
+GET	/api/v2/templates/{template}/acl/available	get-template-available-acl-usersgroups	对象授权	增核	M17.1	逐对象核对授权对象、成员身份与当前版本，失效后不得沿用旧权	CoderSessionToken	否	200	templateAvailablePermissions	enterprise/coderd/templates.go#L30-L41
+GET	/api/v2/templates/{template}/daus	get-template-daus-by-id	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateDAUs	coderd/templates.go#L958-L966
+POST	/api/v2/templates/{template}/prebuilds/invalidate	invalidate-presets-for-template	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	postInvalidateTemplatePresets	enterprise/coderd/templates.go#L380-L387
+GET	/api/v2/templates/{template}/versions	list-template-versions-by-template-id	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateVersionsByTemplate	coderd/templateversions.go#L869-L880
+PATCH	/api/v2/templates/{template}/versions	update-active-template-version-by-template-id	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	patchActiveTemplateVersion	coderd/templateversions.go#L1429-L1438
+POST	/api/v2/templates/{template}/versions/archive	archive-template-unused-versions-by-template-id	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	postArchiveTemplateVersions	coderd/templateversions.go#L1254-L1263
+GET	/api/v2/templates/{template}/versions/{templateversionname}	get-template-version-by-template-id-and-name	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateVersionByName	coderd/templateversions.go#L995-L1003
+GET	/api/v2/templateversions/{templateversion}	get-template-version-by-id	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateVersion	coderd/templateversions.go#L52-L59
+PATCH	/api/v2/templateversions/{templateversion}	patch-template-version-by-id	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	patchTemplateVersion	coderd/templateversions.go#L115-L124
+POST	/api/v2/templateversions/{templateversion}/archive	archive-template-version	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	postArchiveTemplateVersion	coderd/templateversions.go#L1324-L1331
+PATCH	/api/v2/templateversions/{templateversion}/cancel	cancel-template-version-by-id	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	patchCancelTemplateVersion	coderd/templateversions.go#L233-L240
+POST	/api/v2/templateversions/{templateversion}/dry-run	create-template-version-dry-run	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	201	postTemplateVersionDryRun	coderd/templateversions.go#L515-L524
+GET	/api/v2/templateversions/{templateversion}/dry-run/{jobID}	get-template-version-dry-run-by-job-id	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateVersionDryRun	coderd/templateversions.go#L636-L644
+PATCH	/api/v2/templateversions/{templateversion}/dry-run/{jobID}/cancel	cancel-template-version-dry-run-by-job-id	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	patchTemplateVersionDryRunCancel	coderd/templateversions.go#L742-L750
+GET	/api/v2/templateversions/{templateversion}/dry-run/{jobID}/logs	get-template-version-dry-run-logs-by-job-id	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateVersionDryRunLogs	coderd/templateversions.go#L717-L729
+GET	/api/v2/templateversions/{templateversion}/dry-run/{jobID}/matched-provisioners	get-template-version-dry-run-matched-provisioners	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateVersionDryRunMatchedProvisioners	coderd/templateversions.go#L657-L665
+GET	/api/v2/templateversions/{templateversion}/dry-run/{jobID}/resources	get-template-version-dry-run-resources-by-job-id	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateVersionDryRunResources	coderd/templateversions.go#L696-L704
+GET	/api/v2/templateversions/{templateversion}/dynamic-parameters	open-dynamic-parameters-websocket-by-template-version	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	101	templateVersionDynamicParametersWebsocket	coderd/parameters.go#L50-L57
+POST	/api/v2/templateversions/{templateversion}/dynamic-parameters/evaluate	evaluate-dynamic-parameters-for-template-version	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateVersionDynamicParametersEvaluate	coderd/parameters.go#L25-L34
+GET	/api/v2/templateversions/{templateversion}/external-auth	get-external-auth-by-template-version	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateVersionExternalAuth	coderd/templateversions.go#L339-L347
+GET	/api/v2/templateversions/{templateversion}/logs	get-logs-by-template-version	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateVersionLogs	coderd/templateversions.go#L2045-L2056
+GET	/api/v2/templateversions/{templateversion}/parameters	removed-get-parameters-by-template-version	旧模板入口	增核	M20.5	返回空数组不代表当前模板无参数，另核 rich-parameters	CoderSessionToken	否	200	templateVersionParametersDeprecated	coderd/deprecated.go#L15-L21
+GET	/api/v2/templateversions/{templateversion}/presets	get-template-version-presets	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateVersionPresets	coderd/presets.go#L15-L22
+GET	/api/v2/templateversions/{templateversion}/resources	get-resources-by-template-version	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateVersionResources	coderd/templateversions.go#L2012-L2019
+GET	/api/v2/templateversions/{templateversion}/rich-parameters	get-rich-parameters-by-template-version	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateVersionRichParameters	coderd/templateversions.go#L291-L298
+GET	/api/v2/templateversions/{templateversion}/schema	removed-get-schema-by-template-version	旧模板入口	增核	M20.5	返回空数组不代表当前模板无参数，另核 rich-parameters	CoderSessionToken	否	200	templateVersionSchemaDeprecated	coderd/deprecated.go#L29-L35
+POST	/api/v2/templateversions/{templateversion}/unarchive	unarchive-template-version	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	postUnarchiveTemplateVersion	coderd/templateversions.go#L1338-L1345
+GET	/api/v2/templateversions/{templateversion}/variables	get-template-variables-by-template-version	模板与预建	增核	M12.1	模板可见、版本可用、预演及实际部署能力分验	CoderSessionToken	否	200	templateVersionVariables	coderd/templateversions.go#L473-L480
+GET	/api/v2/updatecheck	update-check	服务与版本	增核	M10.1	按版本和部署配置协商，不以服务可达推断工具可用	未声明	否	200	updateCheck	coderd/updatecheck.go#L19-L24
+GET	/api/v2/users	get-users	用户资料与生命周期	增核	M17.1	按用户、组织、权限和失效代次限域，身份管理由宿主承担	CoderSessionToken	否	200	users	coderd/users.go#L345-L355
+POST	/api/v2/users	create-new-user	用户资料与生命周期	增核	M17.1	按用户、组织、权限和失效代次限域，身份管理由宿主承担	CoderSessionToken	否	201	postUser	coderd/users.go#L473-L481
+GET	/api/v2/users/authmethods	get-authentication-methods	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	200	userAuthMethods	coderd/userauth.go#L858-L863
+GET	/api/v2/users/first	check-initial-user-created	用户资料与生命周期	增核	M17.1	按用户、组织、权限和失效代次限域，身份管理由宿主承担	未声明	否	200	firstUser	coderd/users.go#L143-L148
+POST	/api/v2/users/first	create-initial-user	用户资料与生命周期	增核	M17.1	按用户、组织、权限和失效代次限域，身份管理由宿主承担	未声明	否	201	postFirstUser	coderd/users.go#L178-L185
+POST	/api/v2/users/login	log-in-user	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	201	postLogin	coderd/userauth.go#L556-L563
+POST	/api/v2/users/logout	log-out-user	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	CoderSessionToken	否	200	postLogout	coderd/userauth.go#L743-L749
+GET	/api/v2/users/oauth2/github/callback	oauth-20-github-callback	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	307	userOAuth2Github	coderd/userauth.go#L945-L949
+GET	/api/v2/users/oauth2/github/device	get-github-device-auth	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	200	userOAuth2GithubDevice	coderd/userauth.go#L896-L901
+GET	/api/v2/users/oidc-claims	get-oidc-claims-for-the-authenticated-user	用户资料与生命周期	增核	M17.1	按用户、组织、权限和失效代次限域，身份管理由宿主承担	CoderSessionToken	否	200	userOIDCClaims	coderd/users.go#L83-L89
+GET	/api/v2/users/oidc/callback	openid-connect-callback	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	307	userOIDC	coderd/userauth.go#L1293-L1297
+POST	/api/v2/users/otp/change-password	change-password-with-a-one-time-passcode	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	204	postChangePasswordWithOneTimePasscode	coderd/userauth.go#L383-L389
+POST	/api/v2/users/otp/request	request-one-time-passcode	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	204	postRequestOneTimePasscode	coderd/userauth.go#L229-L235
+GET	/api/v2/users/roles	get-site-member-roles	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	CoderSessionToken	否	200	AssignableSiteRoles	coderd/roles.go#L24-L30
+POST	/api/v2/users/validate-password	validate-user-password	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	200	validateUserPassword	coderd/userauth.go#L519-L526
+DELETE	/api/v2/users/{user}	delete-user	用户资料与生命周期	增核	M17.1	按用户、组织、权限和失效代次限域，身份管理由宿主承担	CoderSessionToken	否	200	deleteUser	coderd/users.go#L709-L715
+GET	/api/v2/users/{user}	get-user-by-name	用户资料与生命周期	增核	M17.1	按用户、组织、权限和失效代次限域，身份管理由宿主承担	CoderSessionToken	否	200	userByName	coderd/users.go#L823-L830
+GET	/api/v2/users/{user}/ai-provider-keys	list-user-ai-provider-key-configurations	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	listUserAIProviderKeyConfigs	coderd/exp_chats.go#L8419-L8426
+DELETE	/api/v2/users/{user}/ai-provider-keys/{aiProvider}	delete-user-ai-provider-key	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	204	deleteUserAIProviderKey	coderd/exp_chats.go#L8552-L8559
+PUT	/api/v2/users/{user}/ai-provider-keys/{aiProvider}	update-user-ai-provider-key	模型与指令	原表	P10.U06	按组织、成员和模型 ACL 分层核对，密钥只由宿主持有	CoderSessionToken	否	200	upsertUserAIProviderKey	coderd/exp_chats.go#L8469-L8479
+DELETE	/api/v2/users/{user}/ai/budget/override	delete-user-ai-budget-override	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	204	deleteUserAIBudgetOverride	enterprise/coderd/aibridge.go#L1000-L1006
+GET	/api/v2/users/{user}/ai/budget/override	get-user-ai-budget-override	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	userAIBudgetOverride	enterprise/coderd/aibridge.go#L858-L865
+PUT	/api/v2/users/{user}/ai/budget/override	upsert-user-ai-budget-override	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	upsertUserAIBudgetOverride	enterprise/coderd/aibridge.go#L888-L897
+GET	/api/v2/users/{user}/ai/spend	get-user-ai-spend	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	userAISpendStatus	enterprise/coderd/aibridge.go#L1071-L1078
+GET	/api/v2/users/{user}/ai/spend/organizations	get-user-ai-spend-by-organization	费用与预算	原表	P10.U05	核部署权益、组织与个人覆盖、在途计费和导出权限	CoderSessionToken	否	200	userOrganizationsAISpendStatus	enterprise/coderd/aibridge.go#L1139-L1146
+GET	/api/v2/users/{user}/appearance	get-user-appearance-settings	用户偏好	增核	M16.3	展示设置与操作授权分离，设备更新不改原工作归属	CoderSessionToken	否	200	userAppearanceSettings	coderd/users.go#L1306-L1313
+PUT	/api/v2/users/{user}/appearance	update-user-appearance-settings	用户偏好	增核	M16.3	展示设置与操作授权分离，设备更新不改原工作归属	CoderSessionToken	否	200	putUserAppearanceSettings	coderd/users.go#L1358-L1367
+POST	/api/v2/users/{user}/convert-login	convert-user-from-password-to-oauth-authentication	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	CoderSessionToken	否	201	postConvertLoginType	coderd/userauth.go#L84-L93
+GET	/api/v2/users/{user}/gitsshkey	get-user-git-ssh-key	凭据与机密	增核	M17.4	仅宿主操作，核对实际主体和目的地，不导出密钥或正文	CoderSessionToken	否	200	gitSSHKey	coderd/gitsshkey.go#L88-L95
+PUT	/api/v2/users/{user}/gitsshkey	regenerate-user-ssh-key	凭据与机密	增核	M17.4	仅宿主操作，核对实际主体和目的地，不导出密钥或正文	CoderSessionToken	否	200	regenerateGitSSHKey	coderd/gitsshkey.go#L21-L28
+POST	/api/v2/users/{user}/keys	create-new-session-key	身份与授权	增核	M17.2	按主体、范围、资源及凭据代次判，未声明不等于免授权	CoderSessionToken	否	201	postAPIKey	coderd/apikey.go#L220-L227
+GET	/api/v2/users/{user}/keys/tokens	get-user-tokens	身份与授权	增核	M17.2	按主体、范围、资源及凭据代次判，未声明不等于免授权	CoderSessionToken	否	200	tokens	coderd/apikey.go#L349-L358
+POST	/api/v2/users/{user}/keys/tokens	create-token-api-key	身份与授权	增核	M17.2	按主体、范围、资源及凭据代次判，未声明不等于免授权	CoderSessionToken	否	201	postToken	coderd/apikey.go#L60-L69
+GET	/api/v2/users/{user}/keys/tokens/tokenconfig	get-token-config	身份与授权	增核	M17.2	按主体、范围、资源及凭据代次判，未声明不等于免授权	CoderSessionToken	否	200	tokenConfig	coderd/apikey.go#L547-L554
+GET	/api/v2/users/{user}/keys/tokens/{keyname}	get-api-key-by-token-name	身份与授权	增核	M17.2	按主体、范围、资源及凭据代次判，未声明不等于免授权	CoderSessionToken	否	200	apiKeyByName	coderd/apikey.go#L312-L320
+DELETE	/api/v2/users/{user}/keys/{keyid}	delete-api-key	身份与授权	增核	M17.2	按主体、范围、资源及凭据代次判，未声明不等于免授权	CoderSessionToken	否	204	deleteAPIKey	coderd/apikey.go#L436-L443
+GET	/api/v2/users/{user}/keys/{keyid}	get-api-key-by-id	身份与授权	增核	M17.2	按主体、范围、资源及凭据代次判，未声明不等于免授权	CoderSessionToken	否	200	apiKeyByID	coderd/apikey.go#L280-L288
+PUT	/api/v2/users/{user}/keys/{keyid}/expire	expire-api-key	身份与授权	增核	M17.2	按主体、范围、资源及凭据代次判，未声明不等于免授权	CoderSessionToken	否	204,404,500	expireAPIKey	coderd/apikey.go#L482-L491
+GET	/api/v2/users/{user}/login-type	get-user-login-type	用户资料与生命周期	增核	M17.1	按用户、组织、权限和失效代次限域，身份管理由宿主承担	CoderSessionToken	否	200	userLoginType	coderd/users.go#L854-L861
+GET	/api/v2/users/{user}/notifications/preferences	get-user-notification-preferences	通知配置与推送	增核	M16.4	发送权限、模板、设备订阅与接收分验，测试通知不能冒充业务结果	CoderSessionToken	否	200	userNotificationPreferences	coderd/notifications.go#L256-L263
+PUT	/api/v2/users/{user}/notifications/preferences	update-user-notification-preferences	通知配置与推送	增核	M16.4	发送权限、模板、设备订阅与接收分验，测试通知不能冒充业务结果	CoderSessionToken	否	200	putUserNotificationPreferences	coderd/notifications.go#L288-L297
+GET	/api/v2/users/{user}/organizations	get-organizations-by-user	用户的角色与组织	增核	M17.1	账户状态、角色与组织绑定独立，重新授权前禁止沿用旧会话权利	CoderSessionToken	否	200	organizationsByUser	coderd/users.go#L2227-L2234
+GET	/api/v2/users/{user}/organizations/{organizationname}	get-organization-by-user-and-organization-name	用户的角色与组织	增核	M17.1	账户状态、角色与组织绑定独立，重新授权前禁止沿用旧会话权利	CoderSessionToken	否	200	organizationByUserAndName	coderd/users.go#L2270-L2278
+PUT	/api/v2/users/{user}/password	update-user-password	用户资料与生命周期	增核	M17.1	按用户、组织、权限和失效代次限域，身份管理由宿主承担	CoderSessionToken	否	204	putUserPassword	coderd/users.go#L1941-L1949
+GET	/api/v2/users/{user}/preferences	get-user-preference-settings	用户偏好	增核	M16.3	展示设置与操作授权分离，设备更新不改原工作归属	CoderSessionToken	否	200	userPreferenceSettings	coderd/users.go#L1483-L1490
+PUT	/api/v2/users/{user}/preferences	update-user-preference-settings	用户偏好	增核	M16.3	展示设置与操作授权分离，设备更新不改原工作归属	CoderSessionToken	否	200	putUserPreferenceSettings	coderd/users.go#L1574-L1583
+PUT	/api/v2/users/{user}/profile	update-user-profile	用户资料与生命周期	增核	M17.1	按用户、组织、权限和失效代次限域，身份管理由宿主承担	CoderSessionToken	否	200	putUserProfile	coderd/users.go#L1035-L1044
+GET	/api/v2/users/{user}/quiet-hours	get-user-quiet-hours-schedule	用户静默时段	增核	M13.3	按用户时区和工作区强制重启策略核对，不据名称推断屏蔽消息	CoderSessionToken	否	200	userQuietHoursSchedule	enterprise/coderd/users.go#L43-L50
+PUT	/api/v2/users/{user}/quiet-hours	update-user-quiet-hours-schedule	用户静默时段	增核	M13.3	按用户时区和工作区强制重启策略核对，不据名称推断屏蔽消息	CoderSessionToken	否	200	putUserQuietHoursSchedule	enterprise/coderd/users.go#L81-L90
+GET	/api/v2/users/{user}/roles	get-user-roles	用户的角色与组织	增核	M17.1	账户状态、角色与组织绑定独立，重新授权前禁止沿用旧会话权利	CoderSessionToken	否	200	userRoles	coderd/users.go#L2099-L2106
+PUT	/api/v2/users/{user}/roles	assign-role-to-user	用户的角色与组织	增核	M17.1	账户状态、角色与组织绑定独立，重新授权前禁止沿用旧会话权利	CoderSessionToken	否	200	putUserRoles	coderd/users.go#L2146-L2155
+GET	/api/v2/users/{user}/secrets	list-user-secrets	凭据与机密	增核	M17.4	仅宿主操作，核对实际主体和目的地，不导出密钥或正文	CoderSessionToken	否	200	getUserSecrets	coderd/usersecrets.go#L369-L376
+POST	/api/v2/users/{user}/secrets	create-a-new-user-secret	凭据与机密	增核	M17.4	仅宿主操作，核对实际主体和目的地，不导出密钥或正文	CoderSessionToken	否	201,400,409	postUserSecret	coderd/usersecrets.go#L143-L154
+POST	/api/v2/users/{user}/secrets/batch	import-user-secrets-from-a-file	凭据与机密	增核	M17.4	仅宿主操作，核对实际主体和目的地，不导出密钥或正文	CoderSessionToken	否	201,400,409,413	postUserSecretsBatch	coderd/usersecrets.go#L230-L242
+DELETE	/api/v2/users/{user}/secrets/{name}	delete-a-user-secret	凭据与机密	增核	M17.4	仅宿主操作，核对实际主体和目的地，不导出密钥或正文	CoderSessionToken	否	204	deleteUserSecret	coderd/usersecrets.go#L601-L608
+GET	/api/v2/users/{user}/secrets/{name}	get-a-user-secret-by-name	凭据与机密	增核	M17.4	仅宿主操作，核对实际主体和目的地，不导出密钥或正文	CoderSessionToken	否	200	getUserSecret	coderd/usersecrets.go#L394-L402
+PATCH	/api/v2/users/{user}/secrets/{name}	update-a-user-secret	凭据与机密	增核	M17.4	仅宿主操作，核对实际主体和目的地，不导出密钥或正文	CoderSessionToken	否	200,400,409	patchUserSecret	coderd/usersecrets.go#L431-L443
+PUT	/api/v2/users/{user}/status/activate	activate-user-account	用户的角色与组织	增核	M17.1	账户状态、角色与组织绑定独立，重新授权前禁止沿用旧会话权利	CoderSessionToken	否	200	putActivateUserAccount	coderd/users.go#L1153-L1160
+PUT	/api/v2/users/{user}/status/suspend	suspend-user-account	用户的角色与组织	增核	M17.1	账户状态、角色与组织绑定独立，重新授权前禁止沿用旧会话权利	CoderSessionToken	否	200	putSuspendUserAccount	coderd/users.go#L1139-L1146
+DELETE	/api/v2/users/{user}/webpush/subscription	delete-user-webpush-subscription	通知配置与推送	增核	M16.4	发送权限、模板、设备订阅与接收分验，测试通知不能冒充业务结果	CoderSessionToken	否	204	deleteUserWebpushSubscription	coderd/webpush.go#L114-L123
+POST	/api/v2/users/{user}/webpush/subscription	create-user-webpush-subscription	通知配置与推送	增核	M16.4	发送权限、模板、设备订阅与接收分验，测试通知不能冒充业务结果	CoderSessionToken	否	204	postUserWebpushSubscription	coderd/webpush.go#L25-L34
+POST	/api/v2/users/{user}/webpush/test	send-a-test-push-notification	通知配置与推送	增核	M16.4	发送权限、模板、设备订阅与接收分验，测试通知不能冒充业务结果	CoderSessionToken	否	204	postUserPushNotificationTest	coderd/webpush.go#L174-L181
+GET	/api/v2/users/{user}/workspace-schedule	get-user-default-workspace-schedule	自动启动	增核	M13.3	按时区、模板和有效日程核对，配置可读不代表已经启动	CoderSessionToken	否	200	userDefaultWorkspaceSchedule	coderd/userworkspaceschedule.go#L47-L54
+PUT	/api/v2/users/{user}/workspace-schedule	update-user-default-workspace-schedule	自动启动	增核	M13.3	按时区、模板和有效日程核对，配置可读不代表已经启动	CoderSessionToken	否	200	putUserDefaultWorkspaceSchedule	coderd/userworkspaceschedule.go#L75-L84
+GET	/api/v2/users/{user}/workspace/{workspacename}	get-workspace-metadata-by-user-and-workspace-name	工作区生命周期	增核	M11.1	按工作区身份、模板、期限与当前占用判定，历史视图不证明仍在运行	CoderSessionToken	否	200	workspaceByOwnerAndName	coderd/workspaces.go#L345-L355
+GET	/api/v2/users/{user}/workspace/{workspacename}/builds/{buildnumber}	get-workspace-build-by-user-workspace-name-and-build-number	工作区构建	增核	M09.2	按构建、任务与状态追踪，提交取消不得代替确认退出	CoderSessionToken	否	200	workspaceBuildByBuildNumber	coderd/workspacebuilds.go#L238-L247
+POST	/api/v2/users/{user}/workspaces	create-user-workspace	工作区生命周期	增核	M11.1	按工作区身份、模板、期限与当前占用判定，历史视图不证明仍在运行	CoderSessionToken	否	201	postUserWorkspaces	coderd/workspaces.go#L534-L543
+GET	/api/v2/workspace-quota/{user}	get-workspace-quota-by-user-deprecated	工作区配额	增核	M08.2	区分组织、用户与工作区容量，不替代聊天根池或子池	CoderSessionToken	是	200	workspaceQuotaByUser	enterprise/coderd/workspacequota.go#L792-L800
+POST	/api/v2/workspaceagents/aws-instance-identity	authenticate-agent-on-aws-instance	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	未声明	否	200	postWorkspaceAuthAWSInstanceIdentity	coderd/workspaceresourceauth.go#L67-L74
+POST	/api/v2/workspaceagents/azure-instance-identity	authenticate-agent-on-azure-instance	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	未声明	否	200	postWorkspaceAuthAzureInstanceIdentity	coderd/workspaceresourceauth.go#L27-L34
+GET	/api/v2/workspaceagents/connection	get-connection-info-for-workspace-agent-generic	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	CoderSessionToken	否	200	workspaceAgentConnectionGeneric	coderd/workspaceagents.go#L1265-L1272
+POST	/api/v2/workspaceagents/google-instance-identity	authenticate-agent-on-google-cloud-instance	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	未声明	否	200	postWorkspaceAuthGoogleInstanceIdentity	coderd/workspaceresourceauth.go#L99-L106
+PATCH	/api/v2/workspaceagents/me/app-status	patch-workspace-agent-app-status	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	CoderSessionToken	是	200	patchWorkspaceAgentAppStatus	coderd/workspaceagents.go#L310-L319
+GET	/api/v2/workspaceagents/me/external-auth	get-workspace-agent-external-auth	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	CoderSessionToken	否	200	workspaceAgentsExternalAuth	coderd/workspaceagents.go#L2211-L2220
+GET	/api/v2/workspaceagents/me/gitauth	removed-get-workspace-agent-git-auth	旧版别名	增核	M20.5	转交现有入口后仍核原身份，禁止假定所有会话均可读取	CoderSessionToken	否	200	workspaceAgentsGitAuth	coderd/deprecated.go#L62-L71
+GET	/api/v2/workspaceagents/me/gitsshkey	get-workspace-agent-git-ssh-key	凭据与机密	增核	M17.4	仅宿主操作，核对实际主体和目的地，不导出密钥或正文	CoderSessionToken	否	200	agentGitSSHKey	coderd/gitsshkey.go#L120-L126
+POST	/api/v2/workspaceagents/me/log-source	post-workspace-agent-log-source	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	CoderSessionToken	否	200	workspaceAgentPostLogSource	coderd/workspaceagents.go#L1671-L1679
+PATCH	/api/v2/workspaceagents/me/logs	patch-workspace-agent-logs	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	CoderSessionToken	否	200,413	patchWorkspaceAgentLogs	coderd/workspaceagents.go#L149-L158
+GET	/api/v2/workspaceagents/me/reinit	get-workspace-agent-reinitialization	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	CoderSessionToken	否	200,409	workspaceAgentReinit	coderd/workspaceagents.go#L1724-L1732
+GET	/api/v2/workspaceagents/me/rpc	workspace-agent-rpc-api	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	CoderSessionToken	否	101	workspaceAgentRPC	coderd/workspaceagentsrpc.go#L35-L41
+GET	/api/v2/workspaceagents/{workspaceagent}	get-workspace-agent-by-id	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	CoderSessionToken	否	200	workspaceAgent	coderd/workspaceagents.go#L61-L68
+GET	/api/v2/workspaceagents/{workspaceagent}/connection	get-connection-info-for-workspace-agent	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	CoderSessionToken	否	200	workspaceAgentConnection	coderd/workspaceagents.go#L1243-L1250
+GET	/api/v2/workspaceagents/{workspaceagent}/containers	get-running-containers-for-workspace-agent	容器实例	增核	M09.5	按容器实例核验重建、退出及目标所有权，禁止按复用名称归还资源	CoderSessionToken	否	200	workspaceAgentListContainers	coderd/workspaceagents.go#L931-L939
+DELETE	/api/v2/workspaceagents/{workspaceagent}/containers/devcontainers/{devcontainer}	delete-devcontainer-for-workspace-agent	容器实例	增核	M09.5	按容器实例核验重建、退出及目标所有权，禁止按复用名称归还资源	CoderSessionToken	否	204	workspaceAgentDeleteDevcontainer	coderd/workspaceagents.go#L1031-L1038
+POST	/api/v2/workspaceagents/{workspaceagent}/containers/devcontainers/{devcontainer}/recreate	recreate-devcontainer-for-workspace-agent	容器实例	增核	M09.5	按容器实例核验重建、退出及目标所有权，禁止按复用名称归还资源	CoderSessionToken	否	202	workspaceAgentRecreateDevcontainer	coderd/workspaceagents.go#L1122-L1130
+GET	/api/v2/workspaceagents/{workspaceagent}/containers/watch	watch-workspace-agent-for-container-updates	容器实例	增核	M09.5	按容器实例核验重建、退出及目标所有权，禁止按复用名称归还资源	CoderSessionToken	否	200	watchWorkspaceAgentContainers	coderd/workspaceagents.go#L821-L828
+GET	/api/v2/workspaceagents/{workspaceagent}/coordinate	coordinate-workspace-agent	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	CoderSessionToken	否	101	workspaceAgentClientCoordinate	coderd/workspaceagents.go#L1395-L1401
+GET	/api/v2/workspaceagents/{workspaceagent}/listening-ports	get-listening-ports-for-workspace-agent	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	CoderSessionToken	否	200	workspaceAgentListeningPorts	coderd/workspaceagents.go#L708-L715
+GET	/api/v2/workspaceagents/{workspaceagent}/logs	get-logs-by-workspace-agent	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	CoderSessionToken	否	200	workspaceAgentLogs	coderd/workspaceagents.go#L392-L404
+GET	/api/v2/workspaceagents/{workspaceagent}/pty	open-pty-to-workspace-agent	交互终端	增核	M16.2	重新附着和启动命令分别验，禁止观察者另开 PTY	CoderSessionToken	否	101	workspaceAgentPTY	coderd/workspaceapps/proxy.go#L1158-L1171
+GET	/api/v2/workspaceagents/{workspaceagent}/startup-logs	removed-get-logs-by-workspace-agent	旧版别名	增核	M20.5	转交现有入口后仍核原身份，禁止假定所有会话均可读取	CoderSessionToken	否	200	workspaceAgentLogsDeprecated	coderd/deprecated.go#L43-L54
+GET	/api/v2/workspaceagents/{workspaceagent}/watch-metadata	watch-for-workspace-agent-metadata-updates	订阅与恢复	增核	M16.5	区分连接、快照与更新，断流后补读，SSE 与 WebSocket 能力分别验	CoderSessionToken	是	200	watchWorkspaceAgentMetadataSSE	coderd/workspaceagents.go#L1936-L1944
+GET	/api/v2/workspaceagents/{workspaceagent}/watch-metadata-ws	watch-for-workspace-agent-metadata-updates-via-websockets	订阅与恢复	增核	M16.5	区分连接、快照与更新，断流后补读，SSE 与 WebSocket 能力分别验	CoderSessionToken	否	101	watchWorkspaceAgentMetadataWS	coderd/workspaceagents.go#L1950-L1958
+GET	/api/v2/workspacebuilds/{workspacebuild}	get-workspace-build	工作区构建	增核	M09.2	按构建、任务与状态追踪，提交取消不得代替确认退出	CoderSessionToken	否	200	workspaceBuild	coderd/workspacebuilds.go#L47-L54
+PATCH	/api/v2/workspacebuilds/{workspacebuild}/cancel	cancel-workspace-build	取消构建	增核	M09.4	锁内验证预期状态和权限，已领取时等待执行端终止证据	CoderSessionToken	否	200	patchCancelWorkspaceBuild	coderd/workspacebuilds.go#L859-L867
+POST	/api/v2/workspacebuilds/{workspacebuild}/debug-events	report-a-workspace-build-debug-click	工作区构建	增核	M09.2	按构建、任务与状态追踪，提交取消不得代替确认退出	CoderSessionToken	否	204	postWorkspaceBuildDebugEvent	coderd/workspacebuilds.go#L793-L802
+GET	/api/v2/workspacebuilds/{workspacebuild}/logs	get-workspace-build-logs	工作区构建	增核	M09.2	按构建、任务与状态追踪，提交取消不得代替确认退出	CoderSessionToken	否	200	workspaceBuildLogs	coderd/workspacebuilds.go#L1072-L1083
+GET	/api/v2/workspacebuilds/{workspacebuild}/parameters	get-build-parameters-for-workspace-build	工作区构建	增核	M09.2	按构建、任务与状态追踪，提交取消不得代替确认退出	CoderSessionToken	否	200	workspaceBuildParameters	coderd/workspacebuilds.go#L1045-L1052
+GET	/api/v2/workspacebuilds/{workspacebuild}/resources	removed-get-workspace-resources-for-workspace-build	旧构建资源	增核	M20.5	构建结束前返回错误，不能据此断言资源不存在	CoderSessionToken	是	200	workspaceBuildResourcesDeprecated	coderd/deprecated.go#L79-L87
+GET	/api/v2/workspacebuilds/{workspacebuild}/secrets	get-workspace-build-secrets	凭据与机密	增核	M17.4	仅宿主操作，核对实际主体和目的地，不导出密钥或正文	CoderSessionToken	否	200	workspaceBuildSecrets	coderd/workspacesecrets.go#L85-L92
+GET	/api/v2/workspacebuilds/{workspacebuild}/state	get-provisioner-state-for-workspace-build	工作区构建	增核	M09.2	按构建、任务与状态追踪，提交取消不得代替确认退出	CoderSessionToken	否	200	workspaceBuildState	coderd/workspacebuilds.go#L1101-L1108
+PUT	/api/v2/workspacebuilds/{workspacebuild}/state	update-workspace-build-state	工作区构建	增核	M09.2	按构建、任务与状态追踪，提交取消不得代替确认退出	CoderSessionToken	否	204	workspaceBuildUpdateState	coderd/workspacebuilds.go#L1153-L1161
+GET	/api/v2/workspacebuilds/{workspacebuild}/timings	get-workspace-build-timings-by-id	工作区构建	增核	M09.2	按构建、任务与状态追踪，提交取消不得代替确认退出	CoderSessionToken	否	200	workspaceBuildTimings	coderd/workspacebuilds.go#L1212-L1219
+GET	/api/v2/workspaceproxies	get-workspace-proxies	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	200	workspaceProxies	enterprise/coderd/workspaceproxy.go#L434-L440
+POST	/api/v2/workspaceproxies	create-workspace-proxy	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	201	postWorkspaceProxy	enterprise/coderd/workspaceproxy.go#L325-L333
+POST	/api/v2/workspaceproxies/me/app-stats	report-workspace-app-stats	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	204	workspaceProxyReportAppStats	enterprise/coderd/workspaceproxy.go#L529-L537
+GET	/api/v2/workspaceproxies/me/coordinate	workspace-proxy-coordinate	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	101	workspaceProxyCoordinate	enterprise/coderd/workspaceproxycoordinate.go#L16-L22
+GET	/api/v2/workspaceproxies/me/crypto-keys	get-workspace-proxy-crypto-keys	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	200	workspaceProxyCryptoKeys	enterprise/coderd/workspaceproxy.go#L771-L779
+POST	/api/v2/workspaceproxies/me/deregister	deregister-workspace-proxy	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	204	workspaceProxyDeregister	enterprise/coderd/workspaceproxy.go#L809-L817
+POST	/api/v2/workspaceproxies/me/issue-signed-app-token	issue-signed-workspace-app-token	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	201	workspaceProxyIssueSignedAppToken	enterprise/coderd/workspaceproxy.go#L476-L485
+POST	/api/v2/workspaceproxies/me/register	register-workspace-proxy	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	201	workspaceProxyRegister	enterprise/coderd/workspaceproxy.go#L568-L577
+DELETE	/api/v2/workspaceproxies/{workspaceproxy}	delete-workspace-proxy	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	200	deleteWorkspaceProxy	enterprise/coderd/workspaceproxy.go#L249-L256
+GET	/api/v2/workspaceproxies/{workspaceproxy}	get-workspace-proxy	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	200	workspaceProxy	enterprise/coderd/workspaceproxy.go#L303-L310
+PATCH	/api/v2/workspaceproxies/{workspaceproxy}	update-workspace-proxy	应用与代理	增核	M12.4	代理、用户和工作区分权，短期连接与执行实例分别核对	CoderSessionToken	否	200	patchWorkspaceProxy	enterprise/coderd/workspaceproxy.go#L94-L103
+GET	/api/v2/workspaces	list-workspaces	工作区生命周期	增核	M11.1	按工作区身份、模板、期限与当前占用判定，历史视图不证明仍在运行	CoderSessionToken	否	200	workspaces	coderd/workspaces.go#L179-L188
+GET	/api/v2/workspaces/{workspace}	get-workspace-metadata-by-id	工作区生命周期	增核	M11.1	按工作区身份、模板、期限与当前占用判定，历史视图不证明仍在运行	CoderSessionToken	否	200	workspace	coderd/workspaces.go#L66-L75
+PATCH	/api/v2/workspaces/{workspace}	update-workspace-metadata-by-id	工作区生命周期	增核	M11.1	按工作区身份、模板、期限与当前占用判定，历史视图不证明仍在运行	CoderSessionToken	否	204	patchWorkspace	coderd/workspaces.go#L1295-L1303
+DELETE	/api/v2/workspaces/{workspace}/acl	completely-clears-the-workspaces-user-and-group-acls	对象授权	增核	M17.1	逐对象核对授权对象、成员身份与当前版本，失效后不得沿用旧权	CoderSessionToken	否	204	deleteWorkspaceACL	coderd/workspaces.go#L2815-L2821
+GET	/api/v2/workspaces/{workspace}/acl	get-workspace-acls	对象授权	增核	M17.1	逐对象核对授权对象、成员身份与当前版本，失效后不得沿用旧权	CoderSessionToken	否	200	workspaceACL	coderd/workspaces.go#L2581-L2588
+PATCH	/api/v2/workspaces/{workspace}/acl	update-workspace-acl	对象授权	增核	M17.1	逐对象核对授权对象、成员身份与当前版本，失效后不得沿用旧权	CoderSessionToken	否	204	patchWorkspaceACL	coderd/workspaces.go#L2700-L2709
+GET	/api/v2/workspaces/{workspace}/agent-connection-watch	workspace-agent-connection-watch	工作区运行端	增核	M12.2	核工作区 Agent、代理与用户身份，连接事件不替代 Chat 业务回报	CoderSessionToken	否	101	WorkspaceAgentConnectionWatch	coderd/workspaceconnwatcher/watcher.go#L62-L70
+PUT	/api/v2/workspaces/{workspace}/autostart	update-workspace-autostart-schedule-by-id	自动启动	增核	M13.3	按时区、模板和有效日程核对，配置可读不代表已经启动	CoderSessionToken	否	204	putWorkspaceAutostart	coderd/workspaces.go#L1402-L1410
+PUT	/api/v2/workspaces/{workspace}/autoupdates	update-workspace-automatic-updates-by-id	工作区生命周期	增核	M11.1	按工作区身份、模板、期限与当前占用判定，历史视图不证明仍在运行	CoderSessionToken	否	204	putWorkspaceAutoupdates	coderd/workspaces.go#L2129-L2137
+GET	/api/v2/workspaces/{workspace}/builds	get-workspace-builds-by-workspace-id	工作区构建	增核	M09.2	按构建、任务与状态追踪，提交取消不得代替确认退出	CoderSessionToken	否	200	workspaceBuilds	coderd/workspacebuilds.go#L116-L127
+POST	/api/v2/workspaces/{workspace}/builds	create-workspace-build	工作区构建	增核	M09.2	按构建、任务与状态追踪，提交取消不得代替确认退出	CoderSessionToken	否	201	postWorkspaceBuilds	coderd/workspacebuilds.go#L339-L348
+PUT	/api/v2/workspaces/{workspace}/dormant	update-workspace-dormancy-status-by-id	停机与保留	增核	M09.2	区分停止计划、休眠请求、执行退出和保留资源	CoderSessionToken	否	200	putWorkspaceDormant	coderd/workspaces.go#L1641-L1650
+PUT	/api/v2/workspaces/{workspace}/extend	extend-workspace-deadline-by-id	停机与保留	增核	M09.2	区分停止计划、休眠请求、执行退出和保留资源	CoderSessionToken	否	200	putExtendWorkspace	coderd/workspaces.go#L1810-L1819
+GET	/api/v2/workspaces/{workspace}/external-agent/{agent}/credentials	get-workspace-external-agent-credentials	执行凭据	增核	M17.4	受限身份单独核对，不将外部代理凭据转交聊天成员	CoderSessionToken	否	200	workspaceExternalAgentCredentials	enterprise/coderd/workspaceagents.go#L32-L40
+DELETE	/api/v2/workspaces/{workspace}/favorite	unfavorite-workspace-by-id	工作区生命周期	增核	M11.1	按工作区身份、模板、期限与当前占用判定，历史视图不证明仍在运行	CoderSessionToken	否	204	deleteFavoriteWorkspace	coderd/workspaces.go#L2080-L2086
+PUT	/api/v2/workspaces/{workspace}/favorite	favorite-workspace-by-id	工作区生命周期	增核	M11.1	按工作区身份、模板、期限与当前占用判定，历史视图不证明仍在运行	CoderSessionToken	否	204	putFavoriteWorkspace	coderd/workspaces.go#L2031-L2037
+DELETE	/api/v2/workspaces/{workspace}/port-share	delete-workspace-agent-port-share	端口共享	增核	M12.4	按工作区、身份、端口和网络范围分验，不继承工具权限	CoderSessionToken	否	200	deleteWorkspaceAgentPortShare	coderd/workspaceagentportshare.go#L179-L187
+GET	/api/v2/workspaces/{workspace}/port-share	get-workspace-agent-port-shares	端口共享	增核	M12.4	按工作区、身份、端口和网络范围分验，不继承工具权限	CoderSessionToken	否	200	workspaceAgentPortShares	coderd/workspaceagentportshare.go#L153-L160
+POST	/api/v2/workspaces/{workspace}/port-share	upsert-workspace-agent-port-share	端口共享	增核	M12.4	按工作区、身份、端口和网络范围分验，不继承工具权限	CoderSessionToken	否	200	postWorkspaceAgentPortShare	coderd/workspaceagentportshare.go#L23-L32
+GET	/api/v2/workspaces/{workspace}/resolve-autostart	resolve-workspace-autostart-by-id	自动启动	增核	M13.3	按时区、模板和有效日程核对，配置可读不代表已经启动	CoderSessionToken	否	200	resolveAutostart	coderd/workspaces.go#L2192-L2199
+GET	/api/v2/workspaces/{workspace}/timings	get-workspace-timings-by-id	工作区生命周期	增核	M11.1	按工作区身份、模板、期限与当前占用判定，历史视图不证明仍在运行	CoderSessionToken	否	200	workspaceTimings	coderd/workspaces.go#L2544-L2551
+PUT	/api/v2/workspaces/{workspace}/ttl	update-workspace-ttl-by-id	停机与保留	增核	M09.2	区分停止计划、休眠请求、执行退出和保留资源	CoderSessionToken	否	204	putWorkspaceTTL	coderd/workspaces.go#L1506-L1514
+POST	/api/v2/workspaces/{workspace}/usage	post-workspace-usage-by-id	使用上报	增核	M18.3	按应用和时间段核验，重复上报不得重复扣费	CoderSessionToken	否	204	postWorkspaceUsage	coderd/workspaces.go#L1925-L1933
+GET	/api/v2/workspaces/{workspace}/watch	watch-workspace-by-id	订阅与恢复	增核	M16.5	区分连接、快照与更新，断流后补读，SSE 与 WebSocket 能力分别验	CoderSessionToken	是	200	watchWorkspaceSSE	coderd/workspaces.go#L2289-L2297
+GET	/api/v2/workspaces/{workspace}/watch-ws	watch-workspace-by-id-via-websockets	订阅与恢复	增核	M16.5	区分连接、快照与更新，断流后补读，SSE 与 WebSocket 能力分别验	CoderSessionToken	否	101	watchWorkspaceWS	coderd/workspaces.go#L2303-L2310
+GET	/oauth2/authorize	oauth2-authorization-request-get	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	CoderSessionToken	否	200,302,400,500	getOAuth2ProviderAppAuthorize	coderd/oauth2.go#L145-L161
+POST	/oauth2/authorize	oauth2-authorization-request-post	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	CoderSessionToken	否	302,400,500	postOAuth2ProviderAppAuthorize	coderd/oauth2.go#L169-L185
+DELETE	/oauth2/clients/{client_id}	delete-oauth2-client-configuration	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	204	deleteOAuth2ClientConfiguration	coderd/oauth2.go#L418-L423
+GET	/oauth2/clients/{client_id}	get-oauth2-client-configuration	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	200	oauth2ClientConfiguration	coderd/oauth2.go#L386-L393
+PUT	/oauth2/clients/{client_id}	put-oauth2-client-configuration	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	200,413	putOAuth2ClientConfiguration	coderd/oauth2.go#L401-L410
+POST	/oauth2/register	oauth2-dynamic-client-registration	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	201,413	postOAuth2ClientRegistration	coderd/oauth2.go#L276-L284
+POST	/oauth2/revoke	oauth2-token-revocation	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	200,400,401,413	revokeOAuth2Token	coderd/oauth2.go#L228-L242
+DELETE	/oauth2/tokens	delete-oauth2-application-tokens	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	CoderSessionToken	否	204	deleteOAuth2ProviderAppTokens	coderd/oauth2.go#L214-L220
+POST	/oauth2/tokens	oauth2-token-exchange	认证与授权流程	增核	M17.2	核部署开关、实际发起主体、授权回调和撤销，禁止代用户操作	未声明	否	200,400,413	postOAuth2ProviderAppToken	coderd/oauth2.go#L193-L206
+GET	/scim/v2/ServiceProviderConfig	scim-get-service-provider-config	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	未声明	否	200	scimServiceProviderConfig	enterprise/coderd/legacyscim/legacyscim.go#L111-L116
+GET	/scim/v2/Users	scim-get-users	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	Authorization	否	200	scimGetUsers	enterprise/coderd/legacyscim/legacyscim.go#L180-L188
+POST	/scim/v2/Users	scim-create-new-user	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	Authorization	否	200	scimPostUser	enterprise/coderd/legacyscim/legacyscim.go#L267-L274
+GET	/scim/v2/Users/{id}	scim-get-user-by-id	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	Authorization	否	404	scimGetUser	enterprise/coderd/legacyscim/legacyscim.go#L211-L220
+PATCH	/scim/v2/Users/{id}	scim-update-user-status	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	Authorization	否	200	scimPatchUser	enterprise/coderd/legacyscim/legacyscim.go#L419-L427
+PUT	/scim/v2/Users/{id}	scim-replace-user-status	组织与成员	增核	M17.1	组织、组、角色与对象分别核权，撤权和同步延迟独立验	Authorization	否	200	scimPutUser	enterprise/coderd/legacyscim/legacyscim.go#L507-L515

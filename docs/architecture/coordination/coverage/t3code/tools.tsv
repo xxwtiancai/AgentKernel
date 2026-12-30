@@ -1,0 +1,106 @@
+名称	验收主项	发现条件	处理器声明	父	子	外	链	延迟初始	代理初始	Codex 直接	定义	处理器
+t3_attachment_prepare_upload	M11.5 HT17	无额外 EnabledWhen	writes	1	1	1	1	0	0	0	toolkits/attachment/tools.ts#L37	toolkits/attachment/handlers.ts#L82
+t3_attachment_discard	M11.5 HT17	无额外 EnabledWhen	writes	1	1	1	1	0	0	0	toolkits/attachment/tools.ts#L47	toolkits/attachment/handlers.ts#L101
+t3_thread_send_attachments	M11.5 HT17	无额外 EnabledWhen	writesThreads	1	1	1	1	0	0	0	toolkits/attachment/tools.ts#L53	toolkits/attachment/handlers.ts#L119
+device_list	M12.4 M17.2	hiddenFromOutsideClients	readsAsCaller	1	1	0	0	0	0	0	toolkits/device/tools.ts#L32	toolkits/device/handlers.ts#L293
+device_open	M12.4 M17.2	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/device/tools.ts#L53	toolkits/device/handlers.ts#L324
+device_screenshot	M12.4 M17.2	hiddenFromOutsideClients	readsAsCaller	1	1	0	0	0	0	0	toolkits/device/tools.ts#L75	toolkits/device/handlers.ts#L429
+device_close	M12.4 M17.2	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/device/tools.ts#L90	toolkits/device/handlers.ts#L467
+t3_environment_read	HT17	无额外 EnabledWhen	reads	1	1	1	1	0	0	0	toolkits/environment/tools.ts#L70	toolkits/environment/handlers.ts#L310
+t3_environment_preferences_update	HT17	无额外 EnabledWhen	writesEnvironment	1	1	1	1	0	0	0	toolkits/environment/tools.ts#L87	toolkits/environment/handlers.ts#L324
+t3_mcp_servers_read	HT17	无额外 EnabledWhen	reads	1	1	1	1	0	0	0	toolkits/environment/tools.ts#L129	toolkits/environment/handlers.ts#L341
+t3_mcp_server_update	HT17	无额外 EnabledWhen	writesEnvironment	1	1	1	1	0	0	0	toolkits/environment/tools.ts#L143	toolkits/environment/handlers.ts#L349
+t3_feedback	M18.2	hiddenWhileFeedbackOff	writes	1	1	1	1	0	0	0	toolkits/feedback/tools.ts#L27	toolkits/feedback/handlers.ts#L14
+t3_widget_set	M16.3	homeWidgets	writes	1	1	1	1	0	0	0	toolkits/homeWidgets/tools.ts#L21	toolkits/homeWidgets/handlers.ts#L18
+t3_widget_list	M16.3	homeWidgets	reads	1	1	1	1	0	0	0	toolkits/homeWidgets/tools.ts#L34	toolkits/homeWidgets/handlers.ts#L30
+t3_widget_delete	M16.3	homeWidgets	writes	1	1	1	1	0	0	0	toolkits/homeWidgets/tools.ts#L44	toolkits/homeWidgets/handlers.ts#L36
+html_preview	M16.1 M17.5	hiddenFromOutsideClients	readsAsCaller	1	1	0	0	0	0	0	toolkits/html/tools.ts#L33	toolkits/html/handlers.ts#L62
+html_render	M16.1 M17.5	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/html/tools.ts#L82	toolkits/html/handlers.ts#L86
+list_issues	M14.2	无额外 EnabledWhen	reads	1	1	1	1	0	0	0	toolkits/issues/tools.ts#L242	toolkits/issues/handlers.ts#L172
+read_issue	M14.2	无额外 EnabledWhen	reads	1	1	1	1	0	0	0	toolkits/issues/tools.ts#L268	toolkits/issues/handlers.ts#L224
+create_issue	M14.2	无额外 EnabledWhen	writesWithCapability	1	1	1	1	0	0	0	toolkits/issues/tools.ts#L282	toolkits/issues/handlers.ts#L261
+comment_on_issue	M14.2	无额外 EnabledWhen	writesWithCapability	1	1	1	1	0	0	0	toolkits/issues/tools.ts#L308	toolkits/issues/handlers.ts#L279
+set_issue_state	M14.2	无额外 EnabledWhen	writesWithCapability	1	1	1	1	0	0	0	toolkits/issues/tools.ts#L331	toolkits/issues/handlers.ts#L286
+link_issue	M14.2	无额外 EnabledWhen	writesThread	1	1	1	1	0	0	0	toolkits/issues/tools.ts#L349	toolkits/issues/handlers.ts#L296
+unlink_issue	M14.2	无额外 EnabledWhen	writesThread	1	1	1	1	0	0	0	toolkits/issues/tools.ts#L363	toolkits/issues/handlers.ts#L330
+list_thread_issues	M14.2	无额外 EnabledWhen	reads	1	1	1	1	0	0	0	toolkits/issues/tools.ts#L376	toolkits/issues/handlers.ts#L345
+send_to_user	M05.3	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/message/tools.ts#L13	toolkits/message/handlers.ts#L7
+orchestrator_capabilities	HT01	无额外 EnabledWhen	reads	1	1	1	1	1	1	0	toolkits/orchestrator/tools.ts#L86	toolkits/orchestrator/handlers.ts#L27
+delegate_task	HT01	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	1	1	1	toolkits/orchestrator/tools.ts#L100	toolkits/orchestrator/handlers.ts#L34
+task_status	HT04	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	1	1	0	toolkits/orchestrator/tools.ts#L114	toolkits/orchestrator/handlers.ts#L41
+task_cancel	HT01 T.X03	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/orchestrator/tools.ts#L129	toolkits/orchestrator/handlers.ts#L48
+t3_workflow_stop	HT12	无额外 EnabledWhen	writesThreads	1	1	1	1	0	0	0	toolkits/orchestrator/tools.ts#L142	toolkits/orchestrator/handlers.ts#L55
+t3_background_wait	HT09	hiddenWithoutBackgroundWait	readsAsCaller	1	1	0	0	0	0	0	toolkits/orchestrator/tools.ts#L157	toolkits/orchestrator/handlers.ts#L76
+schedule_task	HT11	无额外 EnabledWhen	either · 无 scheduledTaskId 用 startsThreads，有则用 writes	1	1	1	1	0	0	0	toolkits/orchestrator/tools.ts#L184	toolkits/orchestrator/handlers.ts#L110
+list_scheduled_tasks	HT11	无额外 EnabledWhen	reads	1	1	1	1	0	0	0	toolkits/orchestrator/tools.ts#L197	toolkits/orchestrator/handlers.ts#L157
+delete_scheduled_task	HT11	无额外 EnabledWhen	writes	1	1	1	1	0	0	0	toolkits/orchestrator/tools.ts#L211	toolkits/orchestrator/handlers.ts#L164
+request_secret	M17.4	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/orchestrator/tools.ts#L222	toolkits/orchestrator/handlers.ts#L171
+create_threads	HT01	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/orchestrator/tools.ts#L237	toolkits/orchestrator/handlers.ts#L178
+t3_thread_list	HT01	无额外 EnabledWhen	afterForwarding · readsHistory	1	1	1	1	0	0	0	toolkits/orchestrator/tools.ts#L251	toolkits/orchestrator/handlers.ts#L185
+t3_thread_read	HT04 HT05	无额外 EnabledWhen	afterForwarding · readsHistory	1	1	1	1	0	0	0	toolkits/orchestrator/tools.ts#L265	toolkits/orchestrator/handlers.ts#L202
+t3_thread_update	HT03	无额外 EnabledWhen	writesThreads	1	1	1	1	0	0	0	toolkits/orchestrator/tools.ts#L280	toolkits/orchestrator/handlers.ts#L216
+t3_thread_send	HT03 T.X05	无额外 EnabledWhen	afterForwarding · writesThreads	1	1	1	1	0	0	0	toolkits/orchestrator/tools.ts#L297	toolkits/orchestrator/handlers.ts#L225
+t3_thread_wait	HT05	无额外 EnabledWhen	reads	1	1	1	1	0	0	1	toolkits/orchestrator/tools.ts#L310	toolkits/orchestrator/handlers.ts#L243
+t3_thread_interrupt	HT01	无额外 EnabledWhen	writesThreads	1	1	1	1	0	0	0	toolkits/orchestrator/tools.ts#L324	toolkits/orchestrator/handlers.ts#L317
+t3_thread_force_stop	HT14	hiddenFromThreads	writesThreads	0	0	1	1	0	0	0	toolkits/orchestrator/tools.ts#L336	toolkits/orchestrator/handlers.ts#L326
+t3_thread_handoff	HT08	hiddenWhileLinksOff	writesThreads	1	1	1	1	0	0	0	toolkits/orchestrator/tools.ts#L349	toolkits/orchestrator/handlers.ts#L250
+t3_environment_links	HT17	hiddenWhileLinksOff	reads	1	1	1	1	0	0	0	toolkits/orchestrator/tools.ts#L363	toolkits/orchestrator/handlers.ts#L287
+t3_environment_link	HT17	hiddenWhileLinksOff	writesEnvironment	1	1	1	1	0	0	0	toolkits/orchestrator/tools.ts#L377	toolkits/orchestrator/handlers.ts#L296
+t3_environment_unlink	HT17	hiddenWhileLinksOff	writesEnvironment	1	1	1	1	0	0	0	toolkits/orchestrator/tools.ts#L391	toolkits/orchestrator/handlers.ts#L303
+preview_status	M09.5 M17.5	hiddenFromOutsideClients	readsAsCaller	1	1	0	0	0	0	0	toolkits/preview/tools.ts#L63	toolkits/preview/handlers.ts#L197
+preview_open	M09.5 M17.5	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/preview/tools.ts#L81	toolkits/preview/handlers.ts#L201
+preview_dialog	M09.5 M17.5	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/preview/tools.ts#L97	toolkits/preview/handlers.ts#L194
+preview_navigate	M09.5 M17.5	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/preview/tools.ts#L108	toolkits/preview/handlers.ts#L219
+preview_resize	M09.5 M17.5	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/preview/tools.ts#L119	toolkits/preview/handlers.ts#L222
+preview_set_appearance	M09.5 M17.5	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/preview/tools.ts#L132	toolkits/preview/handlers.ts#L225
+preview_snapshot	M09.5 M17.5	hiddenFromOutsideClients	readsAsCaller	1	1	0	0	0	0	0	toolkits/preview/tools.ts#L149	toolkits/preview/handlers.ts#L228
+preview_act	M09.5 M17.5	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/preview/tools.ts#L176	toolkits/preview/handlers.ts#L242
+preview_evaluate	M09.5 M17.5	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/preview/tools.ts#L198	toolkits/preview/handlers.ts#L267
+preview_wait_for	M09.5 M17.5	hiddenFromOutsideClients	readsAsCaller	1	1	0	0	0	0	0	toolkits/preview/tools.ts#L209	toolkits/preview/handlers.ts#L275
+preview_recording_start	M09.5 M17.5	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/preview/tools.ts#L220	toolkits/preview/handlers.ts#L278
+preview_recording_stop	M09.5 M17.5	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/preview/tools.ts#L234	toolkits/preview/handlers.ts#L283
+t3_preview_list	M09.5	hiddenFromOutsideClients	readsAsCaller	1	1	0	0	0	0	0	toolkits/previewControls/tools.ts#L24	toolkits/previewControls/handlers.ts#L14
+t3_preview_close	M09.5	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/previewControls/tools.ts#L40	toolkits/previewControls/handlers.ts#L27
+t3_project_list	HT07 T.X10	无额外 EnabledWhen	afterForwarding · reads	1	1	1	1	0	0	0	toolkits/project/tools.ts#L95	toolkits/project/handlers.ts#L878
+t3_project_read	HT07 T.X10	无额外 EnabledWhen	reads	1	1	1	1	0	0	0	toolkits/project/tools.ts#L110	toolkits/project/handlers.ts#L899
+t3_project_create	HT07 T.X10	无额外 EnabledWhen	writesEnvironment	1	1	1	1	0	0	0	toolkits/project/tools.ts#L120	toolkits/project/handlers.ts#L911
+t3_project_update	HT07 T.X10	无额外 EnabledWhen	writesEnvironment	1	1	1	1	0	0	0	toolkits/project/tools.ts#L133	toolkits/project/handlers.ts#L972
+t3_project_delete	HT07 T.X10	无额外 EnabledWhen	writesEnvironment	1	1	1	1	0	0	0	toolkits/project/tools.ts#L143	toolkits/project/handlers.ts#L981
+t3_project_clone	HT07 T.X10	无额外 EnabledWhen	writesEnvironment	1	1	1	1	0	0	0	toolkits/project/tools.ts#L157	toolkits/project/handlers.ts#L999
+t3_thread_launch	HT07 T.X10	无额外 EnabledWhen	afterForwarding · startsThreads	1	1	1	1	0	0	0	toolkits/project/tools.ts#L197	toolkits/project/handlers.ts#L727
+t3_thread_import	HT08 HT17	linkedCallersOnly	startsThreads	0	0	0	1	0	0	0	toolkits/project/tools.ts#L275	toolkits/project/handlers.ts#L766
+link_pull_request	HT10	无额外 EnabledWhen	writesThread	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L416	toolkits/pullRequests/handlers.ts#L1140
+link_pull_requests	HT10	无额外 EnabledWhen	writesThread	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L430	toolkits/pullRequests/handlers.ts#L1176
+unlink_pull_request	HT10	无额外 EnabledWhen	writesThread	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L448	toolkits/pullRequests/handlers.ts#L1226
+unlink_pull_requests	HT10	无额外 EnabledWhen	writesThread	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L461	toolkits/pullRequests/handlers.ts#L1266
+list_thread_pull_requests	HT10	无额外 EnabledWhen	reads	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L479	toolkits/pullRequests/handlers.ts#L1302
+watch_pull_request	HT10	hiddenFromSubagents	writesThread	1	0	1	1	0	0	0	toolkits/pullRequests/tools.ts#L513	toolkits/pullRequests/handlers.ts#L1307
+unwatch_pull_request	HT10	hiddenFromSubagents	writesThread	1	0	1	1	0	0	0	toolkits/pullRequests/tools.ts#L528	toolkits/pullRequests/handlers.ts#L1308
+write_pull_request_guides	HT10	无额外 EnabledWhen	writesWithCapability	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L573	toolkits/pullRequests/handlers.ts#L1309
+read_pull_request_guide	HT10	无额外 EnabledWhen	reads	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L590	toolkits/pullRequests/handlers.ts#L1361
+pull_request_read	HT10	hiddenWithoutForge	reads	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L809	toolkits/pullRequests/handlers.ts#L1410
+pull_request_list	HT10	hiddenWithoutForge	reads	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L837	toolkits/pullRequests/handlers.ts#L1448
+pull_request_create	HT10	hiddenWithoutForge	writesWithCapability	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L863	toolkits/pullRequests/handlers.ts#L1517
+pull_request_update	HT10	hiddenWithoutForge	writesWithCapability	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L893	toolkits/pullRequests/handlers.ts#L1669
+pull_request_respond	HT10	hiddenWithoutForge	writesWithCapability	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L917	toolkits/pullRequests/handlers.ts#L1725
+pull_request_review	HT10	hiddenWithoutForge	writesWithCapability	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L950	toolkits/pullRequests/handlers.ts#L1769
+pull_request_merge	HT10	hiddenWithoutForge	writesWithCapability	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L971	toolkits/pullRequests/handlers.ts#L1793
+ci_logs	HT10	hiddenWithoutForge	reads	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L1026	toolkits/pullRequests/handlers.ts#L1831
+ci_rerun	HT10	hiddenWithoutForge	writesWithCapability	1	1	1	1	0	0	0	toolkits/pullRequests/tools.ts#L1048	toolkits/pullRequests/handlers.ts#L1844
+t3_theme_read	M17.1	无额外 EnabledWhen	reads	1	1	1	1	0	0	0	toolkits/theme/tools.ts#L26	toolkits/theme/handlers.ts#L19
+t3_theme_set	M17.1	无额外 EnabledWhen	writesEnvironment	1	1	1	1	0	0	0	toolkits/theme/tools.ts#L55	toolkits/theme/handlers.ts#L57
+t3_thread_organize	T.X08	无额外 EnabledWhen	writesThread	1	1	1	1	0	0	0	toolkits/thread/tools.ts#L47	toolkits/thread/handlers.ts#L522
+t3_thread_group	T.X08	hiddenWhileThreadGroupsOff	writesThread	1	1	1	1	0	0	0	toolkits/thread/tools.ts#L94	toolkits/thread/handlers.ts#L563
+t3_queue	HT06 T.X06	无额外 EnabledWhen	either · list/read 用 reads，其余写线程	1	1	1	1	0	0	0	toolkits/thread/tools.ts#L116	toolkits/thread/handlers.ts#L413
+t3_pending_request	HT06 T.X06	无额外 EnabledWhen	either · respond 写线程，其余 reads	1	1	1	1	0	0	0	toolkits/thread/tools.ts#L163	toolkits/thread/handlers.ts#L343
+t3_thread_configure	HT01	无额外 EnabledWhen	either · 未传 modelSelection 用 reads，传入则写线程	1	1	1	1	0	0	0	toolkits/thread/tools.ts#L189	toolkits/thread/handlers.ts#L301
+t3_thread_transfer	M15.2 HT08	无额外 EnabledWhen	either · status 用 reads，其余写线程	1	1	1	1	0	0	0	toolkits/thread/tools.ts#L202	toolkits/thread/handlers.ts#L243
+t3_thread_search	HT05	无额外 EnabledWhen	readsHistory	1	1	1	1	0	0	0	toolkits/thread/tools.ts#L229	toolkits/thread/handlers.ts#L226
+run_scheduled_task_now	HT11	无额外 EnabledWhen	writesEnvironment	1	1	1	1	0	0	0	toolkits/thread/tools.ts#L257	toolkits/thread/handlers.ts#L189
+t3_submit_output	HT12	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	1	0	toolkits/thread/tools.ts#L280	toolkits/thread/handlers.ts#L390
+tool_search	M10.1 HT01	hiddenFromOutsideClients	readsAsCaller	0	0	0	0	1	1	0	toolkits/toolSearch/tools.ts#L10	toolkits/toolSearch/handlers.ts#L9
+t3_workflow	HT12	hiddenFromThreads	either · list/read/questions/store 用 reads，其余 writesOwnerWork	0	0	1	1	0	0	0	toolkits/workflow/tools.ts#L22	toolkits/workflow/handlers.ts#L21
+t3_worktree_handoff	HT08 T.X10	hiddenFromOutsideClients	actsAsCaller	1	1	0	0	0	0	0	toolkits/worktree/tools.ts#L31	toolkits/worktree/handlers.ts#L42
+t3_worktree_status	HT08 T.X10	hiddenFromOutsideClients	readsAsCaller	1	1	0	0	0	0	0	toolkits/worktree/tools.ts#L47	toolkits/worktree/handlers.ts#L49
+t3_worktree_list	HT08 T.X10	无额外 EnabledWhen	reads	1	1	1	1	0	0	0	toolkits/worktree/tools.ts#L66	toolkits/worktree/handlers.ts#L13
+tool_call	M10.1 HT01	hiddenFromOutsideClients	转交目标检查	0	0	0	0	0	1	0	McpHttpServer.ts#L1969	McpHttpServer.ts#L1986

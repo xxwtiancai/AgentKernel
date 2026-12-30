@@ -1,5 +1,7 @@
 # 如何判断这个包值得引入
 
+[v2 冻结审查](coverage/README.md) · [交付计划](../../roadmap/prd-agentkernel-v2.md) · [验收规则](../../roadmap/test-spec-agentkernel-v2.md)
+
 [架构首页](README.md) · [决策语义](semantics.md) · [复用对照](reuse.md)
 
 这里是验收设计，测试范围以代码和具体提交的 Actions 记录为准。公开包覆盖[内存团队](../../../tests/sdk/coordination-team.test.mjs)、[宿主事件](../../../tests/sdk/coordination-plan.test.mjs)和[投递竞争](../../../tests/sdk/coordination-routing.test.mjs)。宿主侧另有 [SQLite](../../../examples/sqlite/host.test.mjs)、[Paseo](../../../integrations/paseo/recovery.test.mts)和 [Pi](../../../adapters/pi/extension.test.mjs) 检查。所有比较都使用相同的应用需求、提供方权限、初始队列、外部证据和故障注入时点。先用合成事件检验决策，再在隔离 CI 用真实客户端或插件验证接入。两种结论分开记录。
@@ -53,6 +55,10 @@
 | 4. 第二个宿主 | 只替换适配器和原生策略输入 | 核心规则是否原样复用。统计删除与新增的维护代码、待维护的数据表、后台服务和权限改动。 |
 
 每轮保留事件顺序、版本、目标能力、动作、回执及独立观察结果。使用合成正文和临时身份。时间指标报告中位数、P95、最长等待与完整任务数。把模型自身失败、主动停止、证据不足与内核判断错误分别报告。
+
+## 早期试点判断
+
+下列两点只保留 v1 的决策背景。v2 保留三家接入和全量验收。每家另须独立通过 [L2 完整调度接管](../../roadmap/test-spec-agentkernel-v2.md#replacement)，仅替换一个动作只能作为 L1 证据。
 
 **建议继续投入的条件。** 已知可判定的案例不允许错配结果、双重占位、越权唤醒或静默丢件。不可判定的案例要保留可查询状态。不能靠全部拒绝或全部返回未知通过测试。小应用和至少一个已有平台都能复用同一决策函数，在相同功能下删掉自写的状态判断，且无需新增常驻服务。
 
