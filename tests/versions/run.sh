@@ -8,7 +8,8 @@ digest=867a99060f34d47ac3a0126ae11564c686e5a2de98a47abfe78531498d557623
 out="$RUNNER_TEMP/versions"
 work=$(mktemp -d "$RUNNER_TEMP/mixed.XXXXXXXX")
 mkdir "$out" "$work"/{previous,current,source}
-git archive "$previous" | tar -xf - -C "$work/source"
+# Reproduce GitHub checkout modes inside the private temporary directory.
+(umask 022; git archive "$previous" | tar -xf - -C "$work/source")
 {
   git rev-parse HEAD
   echo "$previous"
