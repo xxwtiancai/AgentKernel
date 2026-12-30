@@ -36,3 +36,15 @@ B0 每个进程按固定顺序执行两项成功输入和两种失败输入。�
 ## 未闭合的分母
 
 三家原入口族 OR 13、PA 14、TC 14，实际逐分支分母未知，三家获证完整替换均为 0。未分类总数未知。[U01 至 U03](../../coverage/README.md) 仍缺主版授权目录、组织部署及设备能力、全量入口反查。本阶段没有关闭完整 M 项、平台专项或项目总案例。G8 全量结果仍为 M 0/100、HT 0/17、HO 0/17、HP 0/17、平台 X 0/32、P 0/63、E 0/162、U 0/224。目录子断言另验。K、V、完整迁移与回退、真实模型协作和跨语言分发均未签收。各组独立计数。
+
+## G1R 和 G6a 的首次运行
+
+[通用 CI](https://github.com/xxwtiancai/AgentKernel/actions/runs/52790398840) 与 G1 同提交通过。G1R 和 G6a 的开发工作树使用 `codex/v2-recovery`。从 [e0ab169](https://github.com/xxwtiancai/AgentKernel/actions/runs/52792307422) 安装的包在 Node 24.14.0、SQLite 3.51.2 下通过 18 项存储检查，包括内层保存点、外层提交与回滚、C01 交接和停止、R10、R11、三个子进程中断。包摘要为 `6d7fe5b5f0566f286ea940dac873f414a2ef99286a8c1d1869aa33b41d936fbe`。独立判分、全部故障边界和跨权限重验另计。
+
+[三家预检 816d8f9](https://github.com/xxwtiancai/AgentKernel/actions/runs/52791926410)固定使用 G1 的 d5667ee 产物。下表只计实际跑到的原生模块。三家未切换决策权，未触发真实模型。U01 至 U03 保留。
+
+| 固定宿主 | 独立观察 | 仍未核对 |
+| --- | --- | --- |
+| [Paseo](816d8f9/paseo/) | PA03 生产 SQLite 队列，无旁路和旁路各 13 次变更，摘要相同。先等待，解除后选择 M1，重复认领为空 | [完整 daemon、实际权限与外发](../../../../../integrations/paseo/preflight/README.md) |
+| [Orca](816d8f9/orca/) | OR01、OR02 和 OR04 真实编排库，两种顺序各一份 Dispatch。未读进度仍在，观察器不额外分配标识 | [终端、CLI、配对端和物理执行](../../../../../integrations/orca/preflight/README.md) |
+| [T3 Code](816d8f9/t3code/) | 原生 wake-policy 测试，投递认领一致。两侧各一次分配，一次 offer，SQLite 变更从 320 到 329 | [该用例停用了 EffectWorker，未证明实际外发](../../../../../integrations/t3code/preflight/README.md) |

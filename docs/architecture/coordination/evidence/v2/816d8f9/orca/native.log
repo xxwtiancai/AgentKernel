@@ -1,0 +1,7 @@
+{
+  mode: 'native',
+  node: 'v24.16.0',
+  sqlite: '3.53.0',
+  maxRSSKiB: 88924
+}
+F18 positive and eight negative controls passed. Native trace accepted.

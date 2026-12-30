@@ -290,3 +290,37 @@ test("C01 seven-step single-slot handoff survives a process exit before the last
   ]);
   t.diagnostic(JSON.stringify({ boundary: crash.stdout, effects }));
 });
+
+test("F03 recovery converts abandoned claims to unknown without claiming queued work", t => {
+  const f = fixture(t);
+  const store = f.open();
+  apply(store, submit("T"));
+  const [start] = apply(store, tick("cycle")).actions;
+  assert.deepEqual(store.recover(facts()).graph.pending, [start]);
+  f.execute(store, start);
+  const restarted = f.reopen(store);
+  assert.throws(() => restarted.recover(facts(host, { authorized: false })));
+  const recovered = restarted.recover(facts());
+  assert.equal(recovered.graph.tasks[0].status, "uncertain");
+  assert.equal(recovered.graph.pending.find(a => a.id === start.id).state, "unknown");
+  assert.deepEqual(restarted.recover(facts()), recovered);
+  assert.equal(restarted.claim(start.id, facts()), undefined);
+  assert.deepEqual(f.effects().map(e => e.kind), ["start"]);
+});
+
+test("F03 late evidence after stop is durable, separately from the active result", t => {
+  const f = fixture(t);
+  const a = f.open();
+  apply(a, submit("T"));
+  const start = f.accept(a, apply(a, tick("open")).actions[0]);
+  apply(a, event("stop", "A", { kind: "stop", task: "T", epoch: 0 }));
+  const late = report(start, "R");
+  assert.equal(apply(a, late).outcome, "stale");
+  const b = f.reopen(a);
+  assert.equal(b.read().graph.tasks[0].result, undefined);
+  assert.equal(b.read().graph.attempts[0].stopRequested, true);
+  assert.deepEqual(b.history(facts()).map(r => r.event), [late]);
+  assert.throws(() => b.history(facts("A")));
+  assert.equal(apply(b, late).outcome, "stale");
+  assert.deepEqual(b.history(facts()).map(r => r.event), [late]);
+});

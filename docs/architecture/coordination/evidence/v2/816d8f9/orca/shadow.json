@@ -1,0 +1,697 @@
+[
+  [
+    {
+      "event": "open",
+      "elapsedNs": 6444,
+      "observerNs": 143936,
+      "error": null,
+      "advice": "wait",
+      "state": {
+        "review": "blocked",
+        "code": "ready",
+        "tests": "ready",
+        "gate": "pending",
+        "resolution": null,
+        "mail": [],
+        "dispatches": [],
+        "ids": 0,
+        "changes": 1,
+        "lastId": 0,
+        "crew": [],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "progress",
+      "elapsedNs": 1430032,
+      "observerNs": 25937,
+      "error": null,
+      "advice": "wait",
+      "state": {
+        "review": "blocked",
+        "code": "ready",
+        "tests": "ready",
+        "gate": "pending",
+        "resolution": null,
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 2,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "refused",
+      "elapsedNs": 791916,
+      "observerNs": 19607,
+      "error": "task_not_startable",
+      "advice": "wait",
+      "state": {
+        "review": "blocked",
+        "code": "ready",
+        "tests": "ready",
+        "gate": "pending",
+        "resolution": null,
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 2,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "tests",
+      "elapsedNs": 1426424,
+      "observerNs": 20742,
+      "error": null,
+      "advice": "wait",
+      "state": {
+        "review": "blocked",
+        "code": "ready",
+        "tests": "completed",
+        "gate": "pending",
+        "resolution": null,
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 5,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "answer",
+      "elapsedNs": 533844,
+      "observerNs": 27707,
+      "error": null,
+      "advice": "wait",
+      "state": {
+        "review": "pending",
+        "code": "ready",
+        "tests": "completed",
+        "gate": "resolved",
+        "resolution": "yes",
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 11,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "code",
+      "elapsedNs": 586405,
+      "observerNs": 24340,
+      "error": null,
+      "advice": "ready",
+      "state": {
+        "review": "ready",
+        "code": "completed",
+        "tests": "completed",
+        "gate": "resolved",
+        "resolution": "yes",
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 17,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "replay",
+      "elapsedNs": 32708,
+      "observerNs": 12170,
+      "error": null,
+      "advice": "ready",
+      "state": {
+        "review": "ready",
+        "code": "completed",
+        "tests": "completed",
+        "gate": "resolved",
+        "resolution": "yes",
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 17,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "replay",
+      "elapsedNs": 19787,
+      "observerNs": 6863,
+      "error": null,
+      "advice": "ready",
+      "state": {
+        "review": "ready",
+        "code": "completed",
+        "tests": "completed",
+        "gate": "resolved",
+        "resolution": "yes",
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 17,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "conflict",
+      "elapsedNs": 76054,
+      "observerNs": 15963,
+      "error": "answer_conflict",
+      "advice": "ready",
+      "state": {
+        "review": "ready",
+        "code": "completed",
+        "tests": "completed",
+        "gate": "resolved",
+        "resolution": "yes",
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 17,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "claim",
+      "elapsedNs": 3226053,
+      "observerNs": 627,
+      "error": null,
+      "advice": null,
+      "state": {
+        "review": "dispatched",
+        "code": "completed",
+        "tests": "completed",
+        "gate": "resolved",
+        "resolution": "yes",
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [
+          {
+            "task_id": "review",
+            "status": "dispatched"
+          }
+        ],
+        "ids": 2,
+        "changes": 23,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "topology"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    }
+  ],
+  [
+    {
+      "event": "open",
+      "elapsedNs": 1047,
+      "observerNs": 41103,
+      "error": null,
+      "advice": "wait",
+      "state": {
+        "review": "blocked",
+        "code": "ready",
+        "tests": "ready",
+        "gate": "pending",
+        "resolution": null,
+        "mail": [],
+        "dispatches": [],
+        "ids": 0,
+        "changes": 1,
+        "lastId": 0,
+        "crew": [],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "progress",
+      "elapsedNs": 950132,
+      "observerNs": 22828,
+      "error": null,
+      "advice": "wait",
+      "state": {
+        "review": "blocked",
+        "code": "ready",
+        "tests": "ready",
+        "gate": "pending",
+        "resolution": null,
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 2,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "refused",
+      "elapsedNs": 173842,
+      "observerNs": 8861,
+      "error": "task_not_startable",
+      "advice": "wait",
+      "state": {
+        "review": "blocked",
+        "code": "ready",
+        "tests": "ready",
+        "gate": "pending",
+        "resolution": null,
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 2,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "tests",
+      "elapsedNs": 668990,
+      "observerNs": 14241,
+      "error": null,
+      "advice": "wait",
+      "state": {
+        "review": "blocked",
+        "code": "ready",
+        "tests": "completed",
+        "gate": "pending",
+        "resolution": null,
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 5,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "code",
+      "elapsedNs": 219721,
+      "observerNs": 13707,
+      "error": null,
+      "advice": "wait",
+      "state": {
+        "review": "blocked",
+        "code": "completed",
+        "tests": "completed",
+        "gate": "pending",
+        "resolution": null,
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 8,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "answer",
+      "elapsedNs": 356918,
+      "observerNs": 17326,
+      "error": null,
+      "advice": "ready",
+      "state": {
+        "review": "ready",
+        "code": "completed",
+        "tests": "completed",
+        "gate": "resolved",
+        "resolution": "yes",
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 14,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "replay",
+      "elapsedNs": 21744,
+      "observerNs": 6181,
+      "error": null,
+      "advice": "ready",
+      "state": {
+        "review": "ready",
+        "code": "completed",
+        "tests": "completed",
+        "gate": "resolved",
+        "resolution": "yes",
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 14,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "replay",
+      "elapsedNs": 15848,
+      "observerNs": 4994,
+      "error": null,
+      "advice": "ready",
+      "state": {
+        "review": "ready",
+        "code": "completed",
+        "tests": "completed",
+        "gate": "resolved",
+        "resolution": "yes",
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 14,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "conflict",
+      "elapsedNs": 36693,
+      "observerNs": 4988,
+      "error": "answer_conflict",
+      "advice": "ready",
+      "state": {
+        "review": "ready",
+        "code": "completed",
+        "tests": "completed",
+        "gate": "resolved",
+        "resolution": "yes",
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [],
+        "ids": 1,
+        "changes": 14,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    },
+    {
+      "event": "claim",
+      "elapsedNs": 1287533,
+      "observerNs": 347,
+      "error": null,
+      "advice": null,
+      "state": {
+        "review": "dispatched",
+        "code": "completed",
+        "tests": "completed",
+        "gate": "resolved",
+        "resolution": "yes",
+        "mail": [
+          {
+            "type": "status",
+            "read": 0,
+            "delivered_at": null
+          }
+        ],
+        "dispatches": [
+          {
+            "task_id": "review",
+            "status": "dispatched"
+          }
+        ],
+        "ids": 2,
+        "changes": 20,
+        "lastId": 1,
+        "crew": [
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "traffic"
+          ],
+          [
+            "topology"
+          ]
+        ],
+        "externalCalls": 0
+      }
+    }
+  ]
+]

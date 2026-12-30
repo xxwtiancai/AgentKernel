@@ -1,0 +1,1 @@
+{"before":{"changes":320,"messages":3,"runs":2,"outbox":2,"attempts":0},"allocations":1,"plans":1,"offers":1,"input":"completed","offer":true,"reserved":true,"after":{"changes":329,"messages":3,"runs":2,"outbox":2,"attempts":0},"task":"completed","delivery":"claimed"}

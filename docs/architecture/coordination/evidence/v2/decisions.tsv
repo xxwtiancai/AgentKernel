@@ -12,3 +12,7 @@ ts	phase	decision	why	evidence	result
 2026-12-30T16:14:56Z	G1	区分可见、可请求执行和可审批	同名工具可能由不同策略与部署控制	https://github.com/xxwtiancai/AgentKernel/actions/runs/52789284723	0760e21 两项反例失败
 2026-12-30T16:18:48Z	G1	新增同名替换和断联后取消的反例	独立复核发现结果可能错投，停止确认也会因状态变化被拒绝	https://github.com/xxwtiancai/AgentKernel/actions/runs/52790024771	5506204 两个反例失败
 2026-12-30T16:20:44Z	G1	向新负责人投递前检查代次，允许按原许可确认停止	保留已提交成果，避免错投与单槽永久占用	https://github.com/xxwtiancai/AgentKernel/actions/runs/52790373153	d5667ee 两个 Node 版本各 135 项通过，复核包摘要一致。进入 G1R 和 G6a
+2026-12-30T16:25:21Z	G1R	先从空目录调用可选入口	不让 Node 18 或内存入口依赖 SQLite	https://github.com/xxwtiancai/AgentKernel/actions/runs/52791212375	37f7448 三份测试缺少 sqlite 子路径
+2026-12-30T16:28:39Z	G1R	复用 Orca 保存点并在外层提交后开放条件认领	内层结束仍可能整体回滚	https://github.com/xxwtiancai/AgentKernel/actions/runs/52791801200	bfa89a2 事务、七步交接等 15 项通过，团队重开 3 项失败
+2026-12-30T16:29:10Z	G6a	用原生入口输出和只读建议配对	不触发额外发现、取信和标识分配	https://github.com/xxwtiancai/AgentKernel/actions/runs/52791926410	816d8f9 三家生产模块预检通过。限定范围见各家 README，未关闭 G6a
+2026-12-30T16:31:29Z	G1R	将等待映射、业务键和任务图同批保存	进程丢失后无法恢复局部变量，未确认写入必须等待核对	https://github.com/xxwtiancai/AgentKernel/actions/runs/52792307422	e0ab169 Node 24 通过 18 项真库测试，七处独立中断仍待验

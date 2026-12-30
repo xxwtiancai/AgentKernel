@@ -1,0 +1,7 @@
+{
+  mode: 'shadow',
+  node: 'v24.16.0',
+  sqlite: '3.53.0',
+  maxRSSKiB: 88448
+}
+OR01/OR02 readiness matches native rows. OR04 stored one dispatch per trace.

@@ -1,0 +1,19 @@
+d162d2b47b5fcc405cb5aea78ade8af5dca27faf
+v26.15.1
+11.21.3
+e0569424aa506e0ef07d68fa0ba417c0edcd08ac1c59ac2fd3a83d867d432511  pnpm-lock.yaml
+b884cf1a6ecd49b1378b04b399a45460d742c82dcf0b0031cb6b497f5a8a713b  pnpm-workspace.yaml
+935d8f2af0c703f9c39517ee57cc4930b19d02d533be930b63f0e82f93614b43  LICENSE
+50e81f854b4fd07090e54945f2eb0c337fff5575b13084bb555ef4799eeb2fd4  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/preflight/judge.mjs
+bd206f0dee92c63e53cb2126fd43117f0a5d39be5c0984471941748a9d9e4434  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/preflight/instrument.mjs
+eec1181aadd2fcac4c0f2cfcdcb9f9b9a3aca2f24f92c160f9aed7f6c79170bc  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/preflight/observer.mjs
+d32727b7f4f6bb1be1bffbbc0eb99fdc6e831656bd74e2e91bf63f795e3274e9  /home/runner/work/AgentKernel/AgentKernel/integrations/t3code/preflight/run.sh
+/home/runner/work/_temp/t3.Hys4NJuz/host/apps/server/src/orchestration-v2/Orchestrator.ts: OK
+/home/runner/work/_temp/t3.Hys4NJuz/host/apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts: OK
+12.26.0
+9e06dfec5fe38224fbc5388d603e9ee5bc7b47ecc0e4b74f3d2a82dd322263b6  /home/runner/work/_temp/out/t3-native.json
+cc0164da6a438058fcff90bfd3e27aba5100c582bf62d3a0343c2f38ed366b7d  /home/runner/work/_temp/t3.Hys4NJuz/host/apps/server/src/orchestration-v2/Orchestrator.ts
+a757520cd63672472b5b96117fd12ceb58c174c774ea50049c3b731bbebdfb65  /home/runner/work/_temp/t3.Hys4NJuz/host/apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts
+1c6dadd424501112505322073beca54ec2bb7a4a01e41a0f22a8dcd2ae00d446  /home/runner/work/_temp/g1/agentkernel-scheduler-0.2.0-g1.5.tgz
+cc0164da6a438058fcff90bfd3e27aba5100c582bf62d3a0343c2f38ed366b7d  /home/runner/work/_temp/t3.Hys4NJuz/host/apps/server/src/orchestration-v2/Orchestrator.ts
+d72d5bde2be3fbf0f29eba83ace4a0cf12c10e2bb8488253e672d8d2a44ad4b2  /home/runner/work/_temp/t3.Hys4NJuz/host/apps/server/src/orchestration-v2/Orchestrator.control-reads.test.ts
