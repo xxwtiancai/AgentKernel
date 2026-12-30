@@ -18,12 +18,20 @@ import { WebSocket } from "ws";
 import { createPaseoDaemon } from "./src/server/bootstrap.ts";
 import { loadConfig } from "./src/server/config.ts";
 import { createPaseoToolCatalog } from "./src/server/agent/tools/paseo-tools.ts";
+import { CodexAppServerAgentClient } from "./src/server/agent/providers/codex-app-server-agent.ts";
 
 const [, , side, output] = process.argv;
 const managed = side === "managed";
 const home = process.env.HOME;
 const logger = pino({ level: "silent" });
 const requests = new Map();
+const sessions = new Map();
+const create = CodexAppServerAgentClient.prototype.createSession;
+CodexAppServerAgentClient.prototype.createSession = async function (config, launch, options) {
+  const session = await create.call(this, config, launch, options);
+  if (launch?.agentId) sessions.set(launch.agentId, session);
+  return session;
+};
 const devices = [];
 const permissions = ["workspace.read", "workspace.write"];
 const response = { behavior: "deny", message: "Declined" };
@@ -66,7 +74,10 @@ function hasRequest(agent, id) {
 }
 
 async function propose(agent, label) {
-  agent.session.emitSyntheticPlanApprovalRequest(label);
+  const session = sessions.get(agent.id);
+  assert.ok(session);
+  assert.equal(session.id, agent.session.id);
+  session.emitSyntheticPlanApprovalRequest(label);
   const [request] = agent.session.getPendingPermissions();
   assert.equal(request.kind, "plan");
   for (let i = 0; i < 100 && !agentManager.getPendingPermissions(agent.id).some(p => p.id === request.id); i++) {
@@ -198,6 +209,7 @@ try {
   observed.tokenAfterClose = closed.status;
   await closed.arrayBuffer();
 } finally {
+  CodexAppServerAgentClient.prototype.createSession = create;
   await mcp.close();
   for (const client of devices) await client.close();
   await daemon.stop();

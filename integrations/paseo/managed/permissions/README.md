@@ -29,7 +29,7 @@ and catalog when a caller or policy changes.
   this gate. It must serialize changes to the item and its authority
   with the final decision.
 
-## Evidence limits
+## Read the two permission trials
 
 The [test](exercise.mjs) supplies synthetic account facts and records in
 the real host storage. It invokes the original permission tool for the
@@ -38,8 +38,39 @@ native tool disabling, read-only access, MCP matching and inheritance of
 unmatched denial. The independent [judge](judge.mjs) checks the decision
 outcomes and readback through another SQLite connection. A positive gate
 answer only records the AgentKernel decision. It cannot stand in for a
-provider accepting an answer. No client, model or credential is involved.
+provider accepting an answer. This trial uses no client or credential.
 
-This covers a P.X07 and HP16 policy slice. Real session authentication,
-provider-raised permissions, direct CLI delivery, plugin cancellation,
-archive and the other HP16 paths still need separate evidence.
+The [device trial](devices.mjs) starts the pinned Paseo daemon twice.
+It runs the original source first. The second copy uses the
+[host patch](session.patch) and the [named reviewer check](named.mjs).
+Each run uses a new directory, an invited device, three idle Codex
+sessions and an agent MCP credential. Only the loopback interface is
+available. The [judge](device-judge.mjs) checks the following observations.
+
+- The parent can list the child's request. It cannot answer for itself
+  or an unrelated agent. Its tool list includes terminal input.
+- The invited device loses write access. Its response must fail and the
+  request must stay pending. After access returns, the device declines
+  the proposal. Both the manager and the adapter must remove that request.
+- The parent tries to decline a second proposal assigned to the device.
+  The original daemon knows the parent is an ancestor. The managed
+  daemon must also require the assigned account's authenticated session
+  and the application's authorization for this exact response.
+- Closing the parent invalidates its MCP credential. The unrelated
+  request stays pending.
+
+The trial calls Paseo's
+[plan approval method](https://github.com/getpaseo/paseo/blob/45e16b0b7e6ab5f51d3eb2784b25d0cab395990c/packages/server/src/server/agent/providers/codex-app-server-agent.ts#L4753-L4792)
+directly to exercise a deterministic pending request. Both trials retain
+the original client session before the provider registry wraps it. The
+[first run](https://github.com/xxwtiancai/AgentKernel/actions/runs/52807399770)
+found that the wrapper hides this method. No model supplies
+a plan. The authenticated device runs under automation. Its response
+does not prove that a person reviewed the plan.
+
+The application registers its target before issuing the plans and owns
+the reviewer assignments. Each assignment permits one exact response.
+The gate records the decision before delivery. If delivery fails, check
+the provider before retrying. The in-memory assignments cannot recover
+across a restart. Automatic approval, CLI delivery, plugin cancellation,
+and archive still need separate checks.

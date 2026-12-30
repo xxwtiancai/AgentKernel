@@ -17,6 +17,7 @@ cd "$work/source"
   cd packages/server/src/server
   sha256sum -c <<'HASHES'
 65a490db0c6c8c145c164e9e868f053036f0526a40944b967a6e5de264cf0d1d  bootstrap.ts
+0d210ea911ca9713a63e758ee540b5d786b70a956296192e59cd2c0ec0c1be71  agent/provider-registry.ts
 1ef4065b85dc3bd28c01789079c1b933685ac439fbaced43c7ad2ed30d2fcbeb  session.ts
 9c75f05eef8eb08ab83619173da1773b03418003231c745d699626b427be035a  agent/providers/codex-app-server-agent.ts
 44951191c24501adacb8d466cafe18da358a046a50213f8bc3a36d34f6fccad0  agent/agent-caller-policy.ts
