@@ -17,13 +17,14 @@ for (const arm of ["native", "candidate"]) {
     }
     samples.push(...pair);
   }
-  const code = lines(arm === "native" ? join(out, "native.mjs") : arm + "/index.mjs");
+  const adapter = arm === "native" ? join(out, "native.mjs") : arm + "/index.mjs";
+  const code = lines(adapter);
   const production = code.filter(line => line.trim() && !line.trim().startsWith("//")).length;
   const manifest = lines(join(out, arm === "native" ? "package.json" : "candidate/package.json"));
   const total = production + manifest.filter(line => line.trim()).length;
   const entry = JSON.parse(readFileSync(join(out, arm === "native" ? "package.json.log" : "candidate/package.json.log"), "utf8"))[0];
   assert.ok(total > 0 && entry.size > 0);
-  const physicalBytes = statSync(arm + "/index.mjs").size;
+  const physicalBytes = statSync(adapter).size;
   const mean = phase => {
     const runs = samples.filter(row => row.phase === phase);
     return runs.reduce((sum, row) => sum + row.elapsedMs, 0) / runs.length;

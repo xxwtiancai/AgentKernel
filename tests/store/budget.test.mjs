@@ -202,9 +202,12 @@ test("F08 two domains compete for a final request and only one independent effec
     for (const child of children) if (child.exitCode === null && !child.signalCode) child.kill("SIGKILL");
   });
   const exits = children.map(child => once(child, "exit"));
-  const pending = children.map((child, index) => Promise.race([once(child, "message"), exits[index]]));
+  const pending = children.map((child, index) => Promise.race([
+    once(child, "message").then(([held]) => held),
+    exits[index].then(() => { throw new Error("Budget worker exited before the start barrier"); }),
+  ]));
   for (const [i, child] of children.entries()) child.send({ path, ledger, rules, scope: scopes[i], identity: identity(scopes[i]) });
-  assert.deepEqual(await Promise.all(pending), [[0], [0]]);
+  assert.deepEqual(await Promise.all(pending), [0, 0]);
   for (const child of children) child.send("go");
   assert.deepEqual(await Promise.all(exits), [[0, null], [0, null]]);
   const events = readFileSync(ledger, "utf8").trimEnd().split("\n").map(line => JSON.parse(line));
