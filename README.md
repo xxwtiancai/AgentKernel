@@ -82,7 +82,7 @@ The lab uses the JavaScript scheduling core with manually controlled task durati
 ### Python
 
 ```sh
-python -m pip install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip
+python -m pip install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/v2-recovery.zip
 ```
 
 <details>
@@ -115,7 +115,7 @@ asyncio.run(main())
 ### Node and TypeScript
 
 ```sh
-npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/coordination-rfc-001.tar.gz
+npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/v2-recovery.tar.gz
 ```
 
 <details>
@@ -138,7 +138,11 @@ console.log(started.join(" -> "));
 
 </details>
 
-Both examples print `compile -> quick check -> full suite`. The Python archive tracks main. The Node archive tracks the coordination preview branch.
+Both examples print `compile -> quick check -> full suite`.
+
+**v2 preview** · [Two functions](docs/api/v2.md) · [Native Python](docs/api/python-coordination.md) · [SQLite recovery](docs/api/sqlite.md) · [Client support](docs/api/clients.md) · [Workbench](docs/api/workbench.md) · [Terminal](docs/api/terminal.md)
+
+In-memory teams work on Node 18. The durable examples use Node 24, and interactive terminals require Linux. Both installation commands follow the same development branch. The three host trials cover selected responsibilities. Full scheduling takeover remains open.
 
 | Goal | Working examples |
 | --- | --- |

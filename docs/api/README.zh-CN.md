@@ -9,12 +9,16 @@
 适用于 Python 3.10+ 或使用 ES 模块的 Node 18+，没有运行时依赖。以下命令从 GitHub 源码安装开发版。尚未发布到 PyPI 或 npm。需要固定版本时可将整个分支引用替换为审核过的提交哈希。
 
 ```sh
-python -m pip install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip
+python -m pip install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/v2-recovery.zip
 ```
 
 ```sh
-npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/coordination-rfc-001.tar.gz
+npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/v2-recovery.tar.gz
 ```
+
+**v2 开发预览**　[两函数接入](v2.md) · [原生 Python](python-coordination.md) · [SQLite 恢复](sqlite.md) · [客户端能力](clients.md) · [工作台](workbench.md) · [终端](terminal.md)
+
+内存团队可在 Node 18 上运行。持久化示例使用 Node 24，交互终端需要 Linux。两条安装命令都指向同一开发分支。三个宿主已验证部分职责的独立切换，完整调度接管仍在开发。
 
 ## 多 Agent 协作
 

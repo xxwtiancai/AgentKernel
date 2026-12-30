@@ -30,6 +30,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: ${{ matrix.python }}
@@ -40,10 +41,13 @@ jobs:
       - name: Build and consume the published files outside the source tree
         shell: bash
         run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct -- bindings/python pyproject.toml docs/api/README.md LICENSE)"
           cd "$RUNNER_TEMP"
           mkdir packages consumer
           python -m pip wheel "$GITHUB_WORKSPACE" --no-deps --wheel-dir packages
-          npm pack "$GITHUB_WORKSPACE" --pack-destination packages
+          npm pack "$GITHUB_WORKSPACE" --ignore-scripts --pack-destination packages
+          (cd packages; sha256sum *.whl *.tgz > SHA256SUMS; sha256sum -c SHA256SUMS)
+          { echo "$GITHUB_SHA"; node --version; python --version; npm --version; } > packages/environment.txt
           cd consumer
           python -m venv env
           env/bin/python -m pip install --no-index --no-deps ../packages/*.whl

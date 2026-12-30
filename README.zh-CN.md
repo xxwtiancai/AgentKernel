@@ -82,7 +82,7 @@ async def run_tool(session_id, sandbox, argv):
 ### Python
 
 ```sh
-python -m pip install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip
+python -m pip install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/v2-recovery.zip
 ```
 
 <details>
@@ -115,7 +115,7 @@ asyncio.run(main())
 ### Node 与 TypeScript
 
 ```sh
-npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/coordination-rfc-001.tar.gz
+npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/v2-recovery.tar.gz
 ```
 
 <details>
@@ -138,7 +138,11 @@ console.log(started.join(" -> "));
 
 </details>
 
-两个示例都会输出 `compile -> quick check -> full suite`。Python 命令从主分支安装，Node 命令从协作功能的预览分支安装。
+两个示例都会输出 `compile -> quick check -> full suite`。
+
+**v2 开发预览**　[两函数接入](docs/api/v2.md) · [原生 Python](docs/api/python-coordination.md) · [SQLite 恢复](docs/api/sqlite.md) · [客户端能力](docs/api/clients.md) · [工作台](docs/api/workbench.md) · [终端](docs/api/terminal.md)
+
+内存团队可在 Node 18 上运行。持久化示例使用 Node 24，交互终端需要 Linux。两条安装命令都指向同一开发分支。三个宿主已验证部分职责的独立切换，完整调度接管仍在开发。
 
 | 你的目标 | 可以直接用的示例 |
 | --- | --- |

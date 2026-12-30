@@ -6,15 +6,19 @@
 
 ## Install from source
 
-Use Python 3.10+ or Node 18+ with ES modules. Both packages have zero runtime dependencies. The Python archive tracks main. The Node archive tracks the coordination preview branch. No PyPI or npm registry release is implied. Replace the branch reference with a reviewed commit hash for a reproducible build.
+Use Python 3.10+ or Node 18+ with ES modules. Both packages have zero runtime dependencies. No PyPI or npm registry release is implied. Replace the branch reference with a reviewed commit hash for a reproducible build.
 
 ```sh
-python -m pip install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/main.zip
+python -m pip install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/v2-recovery.zip
 ```
 
 ```sh
-npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/coordination-rfc-001.tar.gz
+npm install https://github.com/xxwtiancai/AgentKernel/archive/refs/heads/codex/v2-recovery.tar.gz
 ```
+
+**v2 preview** · [Two functions](v2.md) · [Native Python](python-coordination.md) · [SQLite recovery](sqlite.md) · [Client support](clients.md) · [Workbench](workbench.md) · [Terminal](terminal.md)
+
+In-memory teams work on Node 18. The durable examples use Node 24, and interactive terminals require Linux. Both installation commands follow the same development branch. The three host trials cover selected responsibilities. Full scheduling takeover remains open.
 
 ## Coordinate agents
 
