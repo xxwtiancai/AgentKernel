@@ -1,0 +1,7 @@
+ts	phase	decision	why	evidence	result
+2026-12-30T15:50:52Z	G1	在开发分支冻结 G0-04 对照和判分	按明确授权进入 G1。以 3efcb0d 为设计基线，保留现有草稿	https://github.com/xxwtiancai/AgentKernel/actions/runs/52784928924	E1 两条来源的三种顺序都符合预期。v1 缺首发前关卡且重答可能派发其他任务。新入口尚未导出
+2026-12-30T15:55:55Z	G1	增加版本化入口的拒绝和消费用例	原接口不能判断普通函数返回的 kind 是否为命令	https://github.com/xxwtiancai/AgentKernel/actions/runs/52785831790	JS 和 TS 消费均因入口缺失失败
+2026-12-30T16:00:11Z	G1	保留 C 的图和循环，补入独立关卡和回执判定	两路线都能正确恢复。Orca 的整套派发存储不适合无库入口	https://github.com/xxwtiancai/AgentKernel/actions/runs/52786555442	c0c431d 通过当时 109 项 SDK 测试，B0 多 2 行。未验证完整成本
+2026-12-30T16:02:21Z	G1	增加身份替换和业务写入反例	首轮未覆盖重试后的任务身份和异步调用期间的实例变化	https://github.com/xxwtiancai/AgentKernel/actions/runs/52786977444	051701c 新增反例中 9 项失败
+2026-12-30T16:04:52Z	G1	先核对工作域、成员和实例，再查回执	同名新成员不能继承旧权限	https://github.com/xxwtiancai/AgentKernel/actions/runs/52787438727	b0bf417 权限反例通过，含新增重试反例仍有 7 项失败
+2026-12-30T16:06:00Z	G1	在同一任务内用原 retry 转换重试	第二次提交会把原任务留在失败态，其他观察者仍得到错误	https://github.com/xxwtiancai/AgentKernel/actions/runs/52787645385	5e8cb04 在 Node 24 通过 123 项 SDK 测试，源码类型检查 TS2322 失败

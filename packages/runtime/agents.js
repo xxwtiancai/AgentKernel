@@ -21,13 +21,14 @@ export function step(worker) {
   return new Step(worker);
 }
 
-/** @template I,O @param {Session<I,O>} client @returns {Agent<I,Promise<Awaited<O>>>} */
+/** @template I,O @param {Session<I,O>} client */
 export function session(client) {
   const sessionId = client.id;
   id(sessionId, "session");
   if (typeof client.run !== "function") throw new TypeError("Expected a session run method");
   const run = client.run.bind(client);
-  return async (input, context) => {
+  /** @param {I} input @param {Execution} context */
+  return async function execute(input, context) {
     if (client.id !== sessionId) throw Object.assign(new Error("Session changed"), { code: "stale" });
     try {
       const value = await run(input, { ...context, sessionId });
