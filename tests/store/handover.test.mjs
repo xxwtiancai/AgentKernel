@@ -133,6 +133,78 @@ test("P07.U03 M12.3 current session, pair, subscription and old writer evidence 
     { code: "conflict" });
 });
 
+test("M12.5 a withdrawn request cannot return the next ticket at the same input position", t => {
+  const { owner, left, a, log } = setup(t);
+  owner.write(1, first, log(a, "send"));
+  const old = owner.prepare(move);
+  owner.withdraw(old);
+  const replacement = { ...move, epoch: 2, id: "replacement" };
+  left.move = replacement;
+  const active = owner.prepare(replacement);
+  assert.equal(active.through, old.through);
+  left.move = move;
+  assert.throws(() => owner.prepare(move), { code: "conflict" });
+  left.move = replacement;
+  assert.deepEqual(owner.prepare(replacement), active);
+  assert.deepEqual(owner.inspect(), { kind: "importing", ticket: active });
+});
+
+test("M12.3 a withdrawn transfer holds its staged session until verified cleanup commits", t => {
+  const { owner, next, right, a, b, log, never, reopen } = setup(t);
+  const actor = { ...source, session: "unrelated" };
+  const different = { ...origin, remoteTask: "native-8", operation: { ...origin.operation,
+    requestId: "order-8", principal: "bob", session: actor.session } };
+  const incoming = { ...move, source: actor };
+  const other = openHandover(a, different, () => ({ ...facts(actor), origin: different, move: incoming }));
+  other.register();
+  other.write(1, second, log(a, "send"));
+  const claimed = { ...different, operation: { ...different.operation,
+    target: destination.target, session: destination.session } };
+  const direct = openHandover(a, claimed, () => ({ ...facts(destination), origin: claimed }));
+  a.exec("CREATE TABLE staging(session TEXT, owner TEXT, value TEXT) STRICT");
+  const contents = () => a.prepare("SELECT owner,value FROM staging ORDER BY rowid").all()
+    .map(row => [row.owner, row.value]);
+  const write = principal => entry => {
+    b.prepare("INSERT INTO staging VALUES (?,?,?)").run(destination.session, principal, JSON.stringify(entry.value));
+    return true;
+  };
+  owner.write(1, first, log(a, "send"));
+  const ticket = owner.prepare(move);
+  next.stage(owner.export(ticket, 1), write("alice"));
+  right.cleanupApproved = true;
+  assert.throws(() => next.cleanup(ticket, never), { code: "conflict" });
+  right.cleanupApproved = false;
+  owner.withdraw(ticket);
+  assert.throws(() => other.prepare(incoming), { code: "conflict" });
+  assert.throws(() => direct.register(), { code: "conflict" });
+  const clean = original => {
+    assert.deepEqual(original, ticket);
+    return b.prepare("DELETE FROM staging WHERE session=? AND owner=?")
+      .run(original.destination.session, original.origin.operation.principal).changes === 1;
+  };
+  assert.throws(() => next.cleanup(ticket, never), { code: "denied" });
+  right.cleanupApproved = true;
+  assert.throws(() => next.cleanup({ ...ticket, through: 99 }, never), { code: "conflict" });
+  assert.throws(() => next.cleanup(ticket, original => {
+    clean(original);
+    return false;
+  }), { code: "unconfirmed" });
+  assert.throws(() => next.cleanup(ticket, original => {
+    right.cleanupApproved = false;
+    return clean(original);
+  }), { code: "denied" });
+  assert.deepEqual(contents(), [["alice", JSON.stringify(first.value)]]);
+  assert.throws(() => other.prepare(incoming), { code: "conflict" });
+  right.cleanupApproved = true;
+  assert.equal(next.cleanup(ticket, clean), "applied");
+  assert.deepEqual(contents(), []);
+  const fresh = other.prepare(incoming);
+  const target = openHandover(b, different, () => ({ ...facts(destination), origin: different, move: incoming }));
+  target.stage(other.export(fresh, 1), write("bob"));
+  assert.equal(reopen().cleanup(ticket, never), "duplicate");
+  assert.deepEqual(contents(), [["bob", JSON.stringify(second.value)]]);
+});
+
 test("M12.5 restart and reconnect preserve commands and invalidate old input authority", t => {
   const { owner, left, a, b, log, rows, never } = setup(t);
   assert.equal(owner.write(1, first, log(a, "send")), "applied");

@@ -61,11 +61,20 @@ export function openHandover(db, original, current) {
     route TEXT NOT NULL, request TEXT NOT NULL, ticket TEXT NOT NULL, receipt TEXT, alias TEXT NOT NULL,
     PRIMARY KEY(route,request)
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS agentkernel_session_clear (
+    route TEXT NOT NULL, request TEXT NOT NULL, PRIMARY KEY(route,request)
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS agentkernel_session_destination ON agentkernel_session_moves(alias);
   CREATE UNIQUE INDEX IF NOT EXISTS agentkernel_pending_session_alias
     ON agentkernel_session_moves(alias) WHERE receipt IS NULL`);
   const find = db.prepare("SELECT origin,state FROM agentkernel_session_writers WHERE route=?");
   const alias = db.prepare("SELECT route,writer FROM agentkernel_session_aliases WHERE alias=?");
   const reserved = db.prepare("SELECT route FROM agentkernel_session_moves WHERE alias=? AND receipt IS NULL");
+  const uncleared = db.prepare(`SELECT ticket,receipt FROM agentkernel_session_moves m
+    LEFT JOIN agentkernel_session_clear c USING(route,request)
+    WHERE m.alias=? AND m.receipt IS NOT NULL AND c.route IS NULL`);
+  const cleared = db.prepare("SELECT 1 FROM agentkernel_session_clear WHERE route=? AND request=?");
+  const confirmClear = db.prepare("INSERT INTO agentkernel_session_clear VALUES (?,?)");
   const save = db.prepare("UPDATE agentkernel_session_writers SET state=? WHERE route=?");
   const command = db.prepare("SELECT entry FROM agentkernel_session_inputs WHERE route=? AND item=?");
   const byNumber = db.prepare("SELECT entry FROM agentkernel_session_inputs WHERE route=? AND sequence=?");
@@ -77,6 +86,7 @@ export function openHandover(db, original, current) {
     const actor = copy(auth.actor);
     validate(actor);
     return { actor, ...(auth.move && { move: copy(auth.move) }), sourceFenced: auth.sourceFenced === true,
+      cleanupApproved: auth.cleanupApproved === true,
       workspaceRead: auth.workspaceRead === true, subscriptionConfirmed: auth.subscriptionConfirmed === true };
   }
 
@@ -104,6 +114,11 @@ export function openHandover(db, original, current) {
     const name = canonical([scope, writer.session]);
     const hold = reserved.get(name);
     if (hold && hold.route !== route) refuse("conflict");
+    // Older journals have no cleanup receipt. A nonempty withdrawal can still own staged rows.
+    for (const prior of uncleared.all(name)) {
+      if (JSON.parse(String(prior.receipt)).kind === "withdrawn" &&
+          JSON.parse(String(prior.ticket)).through > 0) refuse("conflict");
+    }
     const row = alias.get(name);
     if (row) {
       if (row.route !== route || typeof row.writer !== "string") refuse("conflict");
@@ -241,7 +256,9 @@ export function openHandover(db, original, current) {
         const request = canonical(move.id);
         const existing = transfer.get(route, request);
         if (existing) {
-          if (state.kind !== "importing" || existing.ticket !== canonical({ ...move, origin, through: state.ticket.through })) {
+          if (existing.receipt !== null || state.kind !== "importing" ||
+              existing.ticket !== canonical(state.ticket) ||
+              existing.ticket !== canonical({ ...move, origin, through: state.ticket.through })) {
             refuse("conflict");
           }
           return state.ticket;
@@ -253,6 +270,7 @@ export function openHandover(db, original, current) {
         const ticket = { ...move, origin: copy(origin), through: state.through };
         db.prepare("INSERT INTO agentkernel_session_moves VALUES (?,?,?,NULL,?)")
           .run(route, request, canonical(ticket), canonical([scope, move.destination.session]));
+        confirmClear.run(route, request);
         save.run(canonical({ kind: "importing", ticket }), route);
         return ticket;
       });
@@ -279,6 +297,8 @@ export function openHandover(db, original, current) {
         const result = log.commit(page, { ...actor, proof: { stream: actor.stream, page } }, () => store(copy(entry)));
         if (result.outcome === "duplicate") return "duplicate";
         if (result.outcome !== "applied" || result.applied !== 1) refuse("gap");
+        if (n === 1) db.prepare("DELETE FROM agentkernel_session_clear WHERE route=? AND request=?")
+          .run(route, canonical(ticket.id));
         return "applied";
       });
     },
@@ -296,5 +316,21 @@ export function openHandover(db, original, current) {
       return finish(ticket, switchWriter);
     },
     withdraw(ticket) { return finish(ticket); },
+    cleanup(raw, clear) {
+      synchronous(clear);
+      const ticket = copy(raw);
+      return guarded(auth => {
+        permit(ticket, auth, "destination");
+        if (!auth.cleanupApproved) refuse("denied");
+        const request = canonical(ticket.id);
+        const row = transfer.get(route, request);
+        if (row?.ticket !== canonical(ticket) || canonical(ticket.origin) !== identity ||
+            typeof row.receipt !== "string" || JSON.parse(row.receipt).kind !== "withdrawn") refuse("conflict");
+        if (!ticket.through || cleared.get(route, request)) return "duplicate";
+        if (clear(ticket) !== true) refuse("unconfirmed");
+        confirmClear.run(route, request);
+        return "applied";
+      });
+    },
   };
 }

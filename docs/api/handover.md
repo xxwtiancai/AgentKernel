@@ -36,15 +36,16 @@ Give the driver an idle connection. Use synchronous callbacks and write only thr
 ```js
 const next = openHandover(db, { operation, remoteTask }, currentDestination);
 const ticket = owner.prepare(move);
+const area = JSON.stringify([operation.scope, operation.session, ticket.id]);
 for (let n = next.position(ticket) + 1; n <= ticket.through; n++) {
 	const packet = owner.export(ticket, n);
 	next.stage(packet, entry => {
-		staging.run(ticket.id, entry.sequence, entry.id, entry.value);
+		staging.run(area, entry.sequence, entry.id, entry.value);
 		return true;
 	});
 }
 const receipt = next.activate(ticket, writer => {
-	switchSession.run(writer.session, ticket.id);
+	switchSession.run(writer.session, area);
 	return true;
 });
 ```
@@ -55,7 +56,15 @@ If a packet fails, correct its transport or staging error and resume at `positio
 
 If the activation response is lost, repeat `activate` with the same ticket. The receipt survives process death. A replay skips the callback. A receipt describes a past decision. Use `inspect()` for the current writer.
 
-The authorized source may withdraw a pending transfer with `withdraw(ticket)`. Withdrawal races activation in the same database. Only one can commit. Both advance the epoch, so delayed commands from the previous epoch fail. Discard any abandoned staging data only after confirming withdrawal.
+The authorized source may withdraw a pending transfer with `withdraw(ticket)`. Withdrawal races activation in the same database. Only one can commit. Both advance the epoch, so delayed commands from the previous epoch fail. A withdrawn request ID cannot recover another ticket.
+
+## Clear a withdrawn transfer
+
+Once the destination stages an entry, withdrawal keeps its session ID reserved. Verify the withdrawal and authorize cleanup of that exact ticket. The destination must supply `cleanupApproved: true` in its current host facts. Call `next.cleanup(ticket, clear)` on the destination handle. In `clear`, delete only the ticket's staging rows on the same connection. Include the original scope, original session, and move ID in the storage key. Return `true` after confirming that no rows remain for the ticket.
+
+The deletion and release commit together. A failed cleanup preserves the reservation. A replay returns `duplicate` without touching the next owner's rows. If you upgrade a journal without cleanup receipts, verify cleanup for any withdrawn transfer with a nonempty source log. Fence earlier drivers before using this journal.
+
+## Reconnect a paired instance
 
 For a connection change on the same paired instance, approve a move to a strictly newer connection generation. A reinstalled instance or a new pairing requires a newly authorized session ID.
 

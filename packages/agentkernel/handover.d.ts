@@ -39,6 +39,8 @@ export interface HandoverAuthority {
   /** The host approved this exact transfer independently of any received packet. */
   readonly move?: SessionMove
   readonly sourceFenced?: boolean
+  /** The host authorizes removal of this withdrawn ticket's staging data only. */
+  readonly cleanupApproved?: boolean
   readonly workspaceRead?: boolean
   readonly subscriptionConfirmed?: boolean
 }
@@ -64,6 +66,7 @@ export interface SessionHandover {
   position(ticket: HandoverTicket): number
   activate(ticket: HandoverTicket, switchWriter: (writer: SessionWriter) => boolean): SessionReceipt
   withdraw(ticket: HandoverTicket): SessionReceipt
+  cleanup(ticket: HandoverTicket, clear: (ticket: HandoverTicket) => boolean): "applied" | "duplicate"
 }
 
 export declare function openHandover(db: Connection, origin: HandoverOrigin,
