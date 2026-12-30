@@ -86,7 +86,11 @@ function fixture(t) {
       const { recipientId, messageId, text, owner } = submission;
       assert.equal(bridge.admit({ recipientId, prompt: text, messageIds: [messageId],
         caller: { account: { id: owner } }, admit: () => true }), true);
-      return { messageId, delivered: () => bridge.delivered({ recipientId, id: messageId }, async () => {}) };
+      db.exec("CREATE TABLE IF NOT EXISTS receiver (id TEXT PRIMARY KEY, recipient TEXT) STRICT");
+      return { messageId, delivered: () => bridge.delivered({ recipientId, id: messageId }, item => {
+        db.prepare("INSERT INTO receiver VALUES (?, ?)").run(item.id, item.recipientId);
+        assert.equal(db.prepare("SELECT recipient FROM receiver WHERE id=?").get(messageId).recipient, agent);
+      }) };
     },
     claim: i => store.claim(starts[i].id, facts(host)),
     accept: (proof, auth = facts(host)) => reports.accept(proof, auth),

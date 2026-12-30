@@ -1,4 +1,5 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
+import { nativeId } from "./receipts/bridge.mjs";
 import { openStore, transaction } from "agentkernel-scheduler/sqlite";
 import { canonical } from "agentkernel-scheduler/v2";
 
@@ -64,7 +65,8 @@ export function openReports(db, scope) {
       const owner = state.graph.tasks.find(t => t.id === task);
       const turn = state.instances.find(t => t.attempt === attempt && t.grant === grant);
       const execution = state.graph.attempts.find(t => t.id === attempt);
-      if (!owner || owner.owner !== account || owner.current !== attempt || owner.epoch !== action.guard.epoch ||
+      if (!owner || owner.owner !== account || owner.input !== body || owner.current !== attempt ||
+          owner.epoch !== action.guard.epoch ||
           execution?.stopRequested || !turn || turn.instance !== facts.targets[target]?.instance) {
         throw new Error("Stale dispatch");
       }
@@ -74,7 +76,7 @@ export function openReports(db, scope) {
             prior.instruction !== instruction) throw new Error("Conflicting Paseo operation");
         return JSON.parse(prior.binding);
       }
-      const binding = { messageId: randomUUID(), task, attempt, grant };
+      const binding = { messageId: nativeId(actionId), task, attempt, grant };
       insert.run(scope, key, actionId, binding.messageId, account, epoch, target, turn.instance,
         hash, instruction, canonical(binding));
       return binding;
@@ -89,14 +91,15 @@ export function openReports(db, scope) {
       checkProof(row, proof);
       if (row.instance !== facts.targets[row.agent]?.instance) throw new Error("Stale session");
       if (row.invocation === proof.callId) return;
+      const { attempt, grant, task } = JSON.parse(row.binding);
+      const { graph } = store.read();
+      const turn = graph.attempts.find(a => a.id === attempt);
+      const current = graph.tasks.find(t => t.id === task);
+      if (!turn || turn.stopRequested || turn.grant !== grant || current?.current !== attempt ||
+          !["active", "uncertain"].includes(current.status)) throw new Error("Stale invocation");
       if (row.invocation !== null || attach.run(proof.callId, scope, proof.messageId).changes !== 1) {
         throw new Error("Message already bound");
       }
-      const { outcome } = store.apply({
-        schema: 2, scope, actor: "@host", id: canonical(["received", row.message]),
-        fact: { kind: "receipt", action: row.action, evidence: "accepted" },
-      }, facts);
-      if (outcome !== "applied" && outcome !== "duplicate") throw new Error("Stale acceptance");
     });
   }
 
