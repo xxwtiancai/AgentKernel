@@ -434,3 +434,15 @@ G5 最新独立审查还提出接收后认领前崩溃、执行中重连、MCP �
 
 - [P48 原版](https://github.com/xxwtiancai/AgentKernel/actions/runs/52860558834)使用 Agentbox dcb4fef3 的 FairScheduler。六个独立进程各七组冷、热输入通过[固定判分](1d7508f/p48/verdict.json)。在此共同范围 A1 沿用 A0。新增生产维护量为零，减码率不可计算。每租户执行上限和全局等候上限分开，原入口未提供单租户独立等候上限。
 - P59 仅限公开行为，A0 未取得。独立 A1 初次遇到[文件同步 API 被拒](https://github.com/xxwtiancai/AgentKernel/actions/runs/52860558790)，保留原权限，改为按路径同步落盘。[复验](https://github.com/xxwtiancai/AgentKernel/actions/runs/52860827923)五次正常及三次提交后中断[均通过](fb12029/p59/verdict.json)。每次三份追加、三次读取和四份隔离，邮件操作按原 ID 恢复。[A1 维护代码](fb12029/p59/cost.tsv)为 50 行。未据此推断上游实现表现。
+
+## G5 多仓冲突和独立交还
+
+[同包重复检查](https://github.com/xxwtiancai/AgentKernel/actions/runs/52860827936)中，持锁的辅助进程在 COMMIT 遇到另一读锁，[退出码为 1](fb12029/24.14.0/workspace.tap.gz)。过期操作已被拒绝，整项按失败记录。辅助进程增加有界忙等待，不更改准入期限。另有[第一轮多仓发布](https://github.com/xxwtiancai/AgentKernel/actions/runs/52861164095)的[28 项](5d4b82a/24.14.0/workspace.tap)及[回滚只读核对](https://github.com/xxwtiancai/AgentKernel/actions/runs/52861441635)的[同路径记录](433e3a2/24.14.0/workspace.tap)。
+
+[5dd6c27 的 31 项](5dd6c27/24.14.0/workspace.tap)在[安装包](https://github.com/xxwtiancai/AgentKernel/actions/runs/52861789536)上通过。P12.E01 记录两个成功仓、一个冲突和一个明确跳过的仓，修复后只补办冲突仓。三次 Git 已提交但批次未落盘的中断均恢复。遇到已经不可访问的首仓时，继续策略仍能核查后仓，停止策略保留未决，撤权时整批拒绝。P12.E02 仅核对工作树实例、停止证据和未保存修改。未验证原生窗格与钩子。各仓分别提交，不能提供跨仓原子性。
+
+## G7 同负载成本对照
+
+**P48 回调队列。** [G5.35](https://github.com/xxwtiancai/AgentKernel/actions/runs/52861789640)、[G5.36](https://github.com/xxwtiancai/AgentKernel/actions/runs/52862074886)、[G5.38](https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482197)均复用同一份原版输入、记录器和判分器，各六对交替顺序，逐例核验回调、上限、超时和错误。G5.36 补上饱和会话之后的轮转、授权前取消和过期水位。G5.38 补上缩容失败后的唤醒。[末组](1e7ddb8/p48/verdict.json)原生新增生产量为零。接入方 22 行，含绑定 16 行和配置 6 行。[完整成本](1e7ddb8/p48/cost.tsv)另列调度器实现。原生与接入七例合计冷耗时中位数 154.74 和 154.67 ms，热耗时 151.71 和 152.42 ms，均包含刻意等待的 150 ms。原生加载 TypeScript，包加载 JavaScript。没有减码或性能领先结论。
+
+**P59 独立文件信箱。** [首轮配对](https://github.com/xxwtiancai/AgentKernel/actions/runs/52862238028)在 G5.37 上完成六对，每侧每对五次正常、三次提交后中断。[结果](23cfcc9/p59/verdict.json)与[原始观察](23cfcc9/p59/observations.tar.gz)包含收件文件、读取、回信和损坏件隔离的核对。按[维护成本](23cfcc9/p59/cost.tsv)，A1 为 50 行，B 宿主侧 7 行加专用实现、类型与导出 160 行，共 167 行，增加 117 行。每八例进程耗时中位数 1.595 至 1.875 秒。保留负结果。A0 仍不可用。

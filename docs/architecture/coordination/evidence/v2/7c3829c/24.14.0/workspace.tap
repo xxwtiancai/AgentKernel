@@ -1,0 +1,65 @@
+(node:5335) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ M11.3 each reference identifies immutable bytes, revision and attempt (9.87292ms)
+✔ M11.5 per-item and aggregate quotas apply before either side accepts data (11.501713ms)
+✔ M11.5 file handoff uses the destination root and keeps original bytes out of receipts (6.506606ms)
+✔ M11.5 original bytes and direct handles require the exact live grant (10.888962ms)
+(node:5400) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ F17 interrupt the receiver after upload without resending (57.064985ms)
+ℹ {"receipts":[{"event":"accepted","id":"42f1c173-4e66-472e-af98-4c9896e5de67","pid":5400}],"sha256":"024f1bd19625f3bab4619c6ab058a0c126ae978d2b70783a79a6af52023e19f0"}
+(node:5455) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ F17 interrupt the receiver during staging without resending (67.332963ms)
+✔ Crossed and altered receipts cannot acknowledge an upload (11.795649ms)
+✔ A transport returning a syntactically valid receipt without a durable readback stays unknown (6.088797ms)
+✔ A refused report rolls back a staged reference and cannot leak an upload (2.934626ms)
+✔ Replacing a temporary attachment with another file preserves the replacement (7.930009ms)
+(node:5336) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ P12.E01 continue records a real conflict, a skip and two publications, then retries only the repair (511.218775ms)
+✔ M11.4 stop holds later targets across restart, including an omitted unresolved predecessor (270.434663ms)
+✔ P12.E01 every job, checkout and decision stays bound, and a missing permission starts no work (185.503483ms)
+✔ P12.E02 only the confirmed repository with a stopped, matching and clean checkout is released (210.604359ms)
+✔ P12.E01 continue recovers a later commit while the first repository is unavailable (341.774361ms)
+✔ F17 revocation during a failed receipt lookup prevents any further recovery (321.23956ms)
+✔ P12.E01 stop leaves the later target untouched until the first receipt becomes readable (285.019585ms)
+✔ F17 M11.4 recover a Git receipt after the publisher died before the batch commit 1 (175.708581ms)
+✔ F17 M11.4 recover a Git receipt after the publisher died before the batch commit 2 (171.740729ms)
+✔ F17 M11.4 recover a Git receipt after the publisher died before the batch commit 3 (173.468014ms)
+✔ F17 a missing receipt cannot authorize a retry before independent writer fencing (186.419283ms)
+(node:5342) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:5467) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:5469) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ M11.1 two processes reuse a single checkout and retry after a killed initializer (182.979144ms)
+✔ M11.1 failed preparation keeps the original reservation and a successful retry runs once (73.086841ms)
+✔ M11.2 and M11.4 two authors edit the same file, one selected commit reaches only the integration branch (219.454224ms)
+✔ M11.3 stale approval cannot publish a reworked commit, a new target, or unsaved edits (204.685476ms)
+✔ M11.1 cleanup preserves untracked, modified, ignored and replaced directories (146.391281ms)
+✔ M11.4 a stopped owner archives a clean detached candidate once and can recover a new instance (100.830716ms)
+✔ M11.4 rejects checked-out targets, ambiguous references and an unowned state directory (117.194095ms)
+(node:6826) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ M11.4 apply does not write Git refs if approval expires behind another writer (1251.209313ms)
+(node:7690) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ M11.4 rollback does not write Git refs if approval expires behind another writer (1269.94251ms)
+✔ M11.4 reconnect can inspect an expired approval's receipt without authorizing another write (1615.778873ms)
+✔ P59.C damaged files keep their bytes offline while valid records arrive in filename order (10.788799ms)
+✔ P59.R repeated IDs preserve the accepted inode and preserve every conflicting file (6.064581ms)
+✔ P59.R a process dies after delivery and a new process observes a duplicate only (32.507637ms)
+✔ P59 a changed source after append never authorizes deleting its replacement (2.56862ms)
+✔ P59 authority stays on the exact route and regular files (2.202821ms)
+✔ P59 the scanner preserves an in-place queue edit and an interrupted quarantine link (1.718618ms)
+✔ P59 a dropped observer receipt preserves the input for reconciliation (1.76139ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 38
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5250.639808

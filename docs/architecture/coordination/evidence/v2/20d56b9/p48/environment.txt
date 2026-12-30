@@ -1,0 +1,41 @@
+20d56b9670e5e3985b8b97e4e40481f2653b90cd
+1d7508faf07b94690811f6bd40d32c12f3982898
+dcb4fef325768262b8dce60ebab966f2d3714c7a
+https://github.com/xxwtiancai/AgentKernel/actions/runs/52862074886
+A0 https://github.com/xxwtiancai/AgentKernel/actions/runs/52860558834
+ubuntu24 20261129.29.1
+v24.14.0
+11.9.0
+Linux 7.0.0-1020-azure x86_64 GNU/Linux
+ 23:28:17 up 0 min,  0 user,  load average: 0.27, 0.06, 0.02
+4
+               total        used        free      shared  buff/cache   available
+Mem:        16367496     1248228    14044056       47460     1432792    15119268
+Swap:        3145724           0     3145724
+Filesystem     1024-blocks     Used Available Capacity Mounted on
+/dev/root        151263856 62866812  88380660      42% /
+d0e160a8c4757bd92bfd556f967b413452be389c250eb9413707fd71430dc134  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/compare48/README.md
+9864f10095309444b61aa1f816ab03e9e70bfd75fbc060484d70a2bf08ec9bb7  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/compare48/candidate.mjs
+680992ca8dcf0f45804a4fee2408301438ccc3053bf48ea37276d8153d02dc26  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/compare48/compare.mjs
+38e91e68d8978d217c3ce3889239eb94a77634cac9925c9e887141b6c2cf9384  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/compare48/consumer.json
+cbd698ceddfaffb205ddd79df32b6b7fcf08b67f91dbc98719cb9537033bc7bc  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/compare48/cost.sh
+a6cd5da0fecc4bb58f3cca915947f2398e8d35b74380a76febc30857ca78b090  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/compare48/frozen.sha256
+081197df8905f2eb87336b7d53a947430abce2de77629395ba4e4974282213ca  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/compare48/pairing.mjs
+ac854d2689e3993443470636c80c6dbf998505f4df732cb24e6af964a632d93d  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/compare48/pairing.test.mjs
+14662c8474c23817ece4286ca3f2a3fa072e54e9dffa214105f269fa46c347c0  /home/runner/work/AgentKernel/AgentKernel/tests/cost/b6/compare48/run.sh
+868af5ebad97c03eaa1bda119e07defb1ca0c8e79440d3b2706bc8c6cb68f3d4  .github/workflows/p48-compare.yml
+controls.test.mjs: OK
+inputs.mjs: OK
+judge.mjs: OK
+native.mjs: OK
+record.mjs: OK
+LICENSE: OK
+package.json: OK
+src/scheduler/scheduler.ts: OK
+src/index.ts: OK
+897c99309a8961080b869ee61eb6ea045d137a7bf513446741f0a7696755f40d  LICENSE
+f5f97a3a3071b922f4f5082c58f934b29ea9c7eb86a647b60742bf17a9ee3065  package.json
+b3a2e257b006801157b56ee78ec18b2db981246eeac8d86ae70ad186c52985ab  src/scheduler/scheduler.ts
+75210a18992ce6e54e4d2d02695ca3ff9b999e5d54b000fbf094414340b79514  src/index.ts
+true
+maxRSSKiB=10485760

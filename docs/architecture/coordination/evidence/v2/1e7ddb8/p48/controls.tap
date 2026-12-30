@@ -1,0 +1,11 @@
+✔ F18 preserve order and all twelve observations including failed processes (2.621377ms)
+✔ F18 accept complete callback records before judging the native entry (6.248442ms)
+✔ F18 reject missing, crossed, repeated, excessive and expired work (29.920642ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 110.806419

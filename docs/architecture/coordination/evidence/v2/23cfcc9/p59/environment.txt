@@ -1,0 +1,38 @@
+23cfcc9dd3bfb6e1504885ea1ce5d600df8dfabe
+fb12029ff09f724b6a766069c74186302ebfdff1
+A1 https://github.com/xxwtiancai/AgentKernel/actions/runs/52860827923
+https://github.com/xxwtiancai/AgentKernel/actions/runs/52862238028
+ubuntu24 20261129.29.1
+v24.14.0
+11.9.0
+Linux 7.0.0-1020-azure x86_64 GNU/Linux
+ 23:29:25 up 10 min,  0 user,  load average: 0.19, 0.13, 0.08
+4
+               total        used        free      shared  buff/cache   available
+Mem:        16367500     1217424    14061108       44000     1443156    15150076
+Swap:        3145724           0     3145724
+Filesystem     1024-blocks     Used Available Capacity Mounted on
+/dev/root        151263856 62863272  88384200      42% /
+36b1d373507f36b7c71196e8082e9676da9afe944e8d4b9a8197c5baf5b77f53  tests/cost/b6/compare59/README.md
+412f68db7417f3fbe3eb8447e55a4db26eb93eb93490290409ad8dd79694e944  tests/cost/b6/compare59/candidate.mjs
+546173425f6ac1cc5bc558947884bb01cb6a50f4105bf894d72f21fdff89b440  tests/cost/b6/compare59/compare.mjs
+57f44360b2218a7bd75f1d6e1ac8a59623aa3df8f09130619dca30abbca4ed85  tests/cost/b6/compare59/compare.test.mjs
+dd284faee25bedcb1ca2f60411f27781df08b7e2a76865edfdf825d642499e34  tests/cost/b6/compare59/cost.sh
+46311bed621f1efcaa568bfb26ace78db53376a17717282728826be191c5042e  tests/cost/b6/compare59/frozen.sha256
+caeea673dafdd082ea620d840e7d08a1dc9fea71b7aa30fda952f2cda5e6bfbe  tests/cost/b6/compare59/observe-pair.mjs
+ca88a2fac26cc5254ebbebac3067cb2e0b9361d60cbd17466ef321e9bb21dc49  tests/cost/b6/compare59/run.sh
+38e91e68d8978d217c3ce3889239eb94a77634cac9925c9e887141b6c2cf9384  tests/cost/b6/compare48/consumer.json
+081197df8905f2eb87336b7d53a947430abce2de77629395ba4e4974282213ca  tests/cost/b6/compare48/pairing.mjs
+ac854d2689e3993443470636c80c6dbf998505f4df732cb24e6af964a632d93d  tests/cost/b6/compare48/pairing.test.mjs
+c7070370fedbf93cb5ffc6c4f32db74f5ca87df453f7eeb459f2a9de9ca416fe  .github/workflows/p59-compare.yml
+tests/cost/b6/p59/README.md: OK
+tests/cost/b6/p59/controls.test.mjs: OK
+tests/cost/b6/p59/dispatch.mjs: OK
+tests/cost/b6/p59/judge.mjs: OK
+tests/cost/b6/p59/mailbox.mjs: OK
+tests/cost/b6/p59/observe.mjs: OK
+tests/cost/b6/p59/reader.mjs: OK
+tests/cost/b6/p59/run.sh: OK
+tests/cost/b6/p59/workload.json: OK
+.github/workflows/p59-origin.yml: OK
+maxRSSKiB=10485760

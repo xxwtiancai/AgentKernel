@@ -1,0 +1,130 @@
+TAP version 13
+# Subtest: F18 preserve order and all twelve observations including failed processes
+ok 1 - F18 preserve order and all twelve observations including failed processes
+  ---
+  duration_ms: 4.066983
+  type: 'test'
+  ...
+# Subtest: F18 require all eight recorded trials, including three actual interruptions
+ok 2 - F18 require all eight recorded trials, including three actual interruptions
+  ---
+  duration_ms: 24.367081
+  type: 'test'
+  ...
+# Subtest: F18 the observer accepts a complete normal record
+ok 3 - F18 the observer accepts a complete normal record
+  ---
+  duration_ms: 6.443992
+  type: 'test'
+  ...
+# Subtest: F18 the observer accepts a complete interrupted record
+ok 4 - F18 the observer accepts a complete interrupted record
+  ---
+  duration_ms: 0.882101
+  type: 'test'
+  ...
+# Subtest: F18 rejects lostOffline
+ok 5 - F18 rejects lostOffline
+  ---
+  duration_ms: 3.637369
+  type: 'test'
+  ...
+# Subtest: F18 rejects lostLegacy
+ok 6 - F18 rejects lostLegacy
+  ---
+  duration_ms: 2.572625
+  type: 'test'
+  ...
+# Subtest: F18 rejects lostBrokenBytes
+ok 7 - F18 rejects lostBrokenBytes
+  ---
+  duration_ms: 0.639207
+  type: 'test'
+  ...
+# Subtest: F18 rejects crossOrigin
+ok 8 - F18 rejects crossOrigin
+  ---
+  duration_ms: 2.378653
+  type: 'test'
+  ...
+# Subtest: F18 rejects unreadClaim
+ok 9 - F18 rejects unreadClaim
+  ---
+  duration_ms: 0.992017
+  type: 'test'
+  ...
+# Subtest: F18 rejects missedCrash
+ok 10 - F18 rejects missedCrash
+  ---
+  duration_ms: 0.483996
+  type: 'test'
+  ...
+# Subtest: F18 rejects earlyRemoval
+ok 11 - F18 rejects earlyRemoval
+  ---
+  duration_ms: 0.7375
+  type: 'test'
+  ...
+# Subtest: F18 rejects duplicateAppend
+ok 12 - F18 rejects duplicateAppend
+  ---
+  duration_ms: 1.000944
+  type: 'test'
+  ...
+# Subtest: F18 rejects overwritten
+ok 13 - F18 rejects overwritten
+  ---
+  duration_ms: 0.600915
+  type: 'test'
+  ...
+# Subtest: F18 rejects ignoredConflict
+ok 14 - F18 rejects ignoredConflict
+  ---
+  duration_ms: 0.521517
+  type: 'test'
+  ...
+# Subtest: F18 rejects replyToNote
+ok 15 - F18 rejects replyToNote
+  ---
+  duration_ms: 1.589285
+  type: 'test'
+  ...
+# Subtest: F18 rejects wrongTotal
+ok 16 - F18 rejects wrongTotal
+  ---
+  duration_ms: 0.713205
+  type: 'test'
+  ...
+# Subtest: F18 rejects missingConsumer
+ok 17 - F18 rejects missingConsumer
+  ---
+  duration_ms: 0.388197
+  type: 'test'
+  ...
+# Subtest: F18 rejects lostRead
+ok 18 - F18 rejects lostRead
+  ---
+  duration_ms: 0.890707
+  type: 'test'
+  ...
+# Subtest: F18 rejects sameProcess
+ok 19 - F18 rejects sameProcess
+  ---
+  duration_ms: 0.37432
+  type: 'test'
+  ...
+# Subtest: F18 rejects allDenied
+ok 20 - F18 rejects allDenied
+  ---
+  duration_ms: 1.032553
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 125.366039

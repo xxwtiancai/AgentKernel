@@ -185,3 +185,9 @@ ts	phase	decision	why	evidence	result
 2026-12-30T23:21:06Z	G5	取锁后及写引用前复查	失去批准后只准核查已存在的回执	https://github.com/xxwtiancai/AgentKernel/actions/runs/52860558675	1d7508f 工作区 20 项通过
 2026-12-30T23:21:06Z	G7	B6 P48.S 原始样本	冻结原始 FairScheduler 行为	https://github.com/xxwtiancai/AgentKernel/actions/runs/52860558834	1d7508f 六轮共同范围 A1 沿用 A0
 2026-12-30T23:21:06Z	G7	B6 P59.C R 独立对照	公开行为隔离坏件，临时离线保留	https://github.com/xxwtiancai/AgentKernel/actions/runs/52860827923	fb12029 五次正常三次中断通过，A0 未获
+2026-12-30T23:32:14Z	G5	持锁进程退出异常保留	辅助进程提交时遇读锁	https://github.com/xxwtiancai/AgentKernel/actions/runs/52860827936	fb12029 一项失败，授权已被拒
+2026-12-30T23:32:14Z	G5	P12.E01 多仓部分失败	按仓保留状态，不重做确认的合并	https://github.com/xxwtiancai/AgentKernel/actions/runs/52861164095	5d4b82a 工作区 28 项
+2026-12-30T23:32:14Z	G5	回滚回执只读恢复	原始授权已过期时核对已落库结果	https://github.com/xxwtiancai/AgentKernel/actions/runs/52861441635	433e3a2 通过
+2026-12-30T23:32:14Z	G5	多仓核查错误按策略隔离	首仓不可读时仍能核查独立后仓	https://github.com/xxwtiancai/AgentKernel/actions/runs/52861789536	5dd6c27 31 项通过
+2026-12-30T23:32:14Z	G7	P48 语言运行时差异单列	原生已有同等功能，无减码分母	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862482197	1e7ddb8 六对通过，接入与配置 22 行
+2026-12-30T23:32:14Z	G7	P59 计入专用 SDK 成本	不得将移动逻辑计算成减码	https://github.com/xxwtiancai/AgentKernel/actions/runs/52862238028	23cfcc9 六对通过，增加 117 行，耗时上升

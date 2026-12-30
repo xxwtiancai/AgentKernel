@@ -1,0 +1,14 @@
+✔ TC12 and OR05 reference bodies match the reviewed source slices (2.048508ms)
+✔ TC12 T3 preferences and stale or saturated exclusions (1.776732ms)
+✔ TC12 compare receipt times, numeric ranking, stable ties and always-on precedence (28.565799ms)
+✔ OR05 a settled predecessor still requires a complete record, a writer fence and new authority (24.667663ms)
+✔ HT07 loopback receiver retains one live task across a lost launch response (203.425013ms)
+ℹ {"starts":[{"instance":"two/1","pid":2635,"task":"f99b0379-c6c8-4253-816b-9dc5689911d2"}],"result":"complete","receipt":2}
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 282.029762
