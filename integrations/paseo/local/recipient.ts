@@ -54,10 +54,19 @@ export function notificationPolicy(pluginId: string | undefined, initial = "nati
       if (event.type !== "plugin.notification" || event.payload.pluginId !== pluginId ||
           current === "native") return native(input);
       const expected = generation;
-      const shadow = current === "shadow";
+      if (current === "shadow") {
+        const result = native(input);
+        try {
+          selectRecipient(account, input, expiry);
+        } catch {
+          // A rejected projection must not suppress a native notification.
+        }
+        verify(expected);
+        return result;
+      }
       const candidate = selectRecipient(account, input, expiry);
       verify(expected);
-      return shadow ? native(input) : candidate;
+      return candidate;
     },
   };
 }

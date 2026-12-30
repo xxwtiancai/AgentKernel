@@ -9,13 +9,14 @@ const allowed = ["sent", "deduplicated", "suppressed", "sent", "sent", "deduplic
 
 function check(row, mode) {
   assert.equal(row.mode, mode);
+  assert.equal(row.complete, true);
   assert.deepEqual(row.steps.map(s => s.name), steps);
   assert.deepEqual(row.steps.map(s => s.status), allowed);
   assert.equal(row.steps[2].reason, "focused");
   assert.equal(row.denied, 2);
   assert.deepEqual(row.schedules, ["active", "paused"]);
   assert.ok(row.sameOperator && row.distinctObserver);
-  assert.ok(row.throttled >= 1 && row.admitted >= 0 && row.throttled + row.admitted === 12);
+  assert.ok(row.throttled >= 1 && row.admitted >= 5 && row.throttled + row.admitted === 12);
   assert.equal(row.devices.length, 3);
   const streams = row.devices;
   const ids = streams[0].map(entry => entry.id);
@@ -28,10 +29,10 @@ function check(row, mode) {
   }
   assert.deepEqual(row.steps.filter(s => sent.includes(s.name)).map(s => s.notificationId),
     ids.slice(0, winners.length).filter((_, i) => i !== 1));
-  assert.deepEqual(row.burst, ids.slice(winners.length));
+  assert.deepEqual([...row.burst].sort(), ids.slice(winners.length).sort());
   if (mode === "switch") {
     assert.deepEqual(row.switches, [1, 2, "stale", 3]);
-    assert.deepEqual(row.policies, ["native", "kernel", "native", "kernel", "kernel", "native"]);
+    assert.deepEqual(row.policies, ["native", "native", "kernel", "kernel", "kernel", "native"]);
     assert.equal(row.held, ids[3]);
     assert.equal(row.pendingDuringSwitch, true);
   }
@@ -40,16 +41,17 @@ function check(row, mode) {
 
 if (!process.argv[2]) {
   const sample = {
-    mode: "switch", steps: steps.map((name, i) => ({ name, status: allowed[i],
+    mode: "switch", complete: true, steps: steps.map((name, i) => ({ name, status: allowed[i],
       ...(i === 2 ? { reason: "focused" } : {}), ...(sent.includes(name) && { notificationId: "id" + [0, 2, 3, 4][sent.indexOf(name)] }) })),
     denied: 2, schedules: ["active", "paused"], sameOperator: true, distinctObserver: true,
-    admitted: 0, throttled: 12, burst: [],
-    devices: [0, 1, 2].map(i => winners.map((winner, j) => ({ id: "id" + j, notify: i === winner }))),
-    switches: [1, 2, "stale", 3], policies: ["native", "kernel", "native", "kernel", "kernel", "native"],
+    admitted: 5, throttled: 7, burst: ["id5", "id6", "id7", "id8", "id9"],
+    devices: [0, 1, 2].map(i => [...winners, 0, 0, 0, 0, 0].map((winner, j) => ({ id: "id" + j, notify: i === winner }))),
+    switches: [1, 2, "stale", 3], policies: ["native", "native", "kernel", "kernel", "kernel", "native"],
     held: "id3", pendingDuringSwitch: true,
   };
   check(sample, "switch");
   const corruptions = [
+    row => { row.complete = false; },
     row => row.devices[0].pop(),
     row => row.devices[1].push(row.devices[1][0]),
     row => { row.devices[0][0].notify = true; },

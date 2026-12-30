@@ -43,6 +43,7 @@ test("Shadow can disagree without changing the decision, managed and native neve
   assert.equal(policy.switchMode(0, "shadow"), 1);
   assert.equal(choose(), override);
   assert.equal(count, 2);
+  assert.equal(policy.choose(event, "", input, expiry, () => override), override);
   assert.equal(policy.switchMode(1, "managed"), 2);
   assert.equal(choose().inAppRecipientIndex, 1);
   assert.equal(count, 2);
