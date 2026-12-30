@@ -5,11 +5,9 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { createMemoryDeviceKeyStore, generateDeviceKeypair } from "@getpaseo/client";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { CLIENT_CAPS } from "@getpaseo/protocol/client-capabilities";
 import { WebSocket } from "ws";
-import { activate } from "./prepare.mjs";
 import { startMeter } from "./meter.mjs";
 import { startMessages, isHeadProbe, reviewEnvelope } from "./messages.mjs";
 import { verifyClaude } from "./claude/receipt.mjs";
@@ -58,7 +56,7 @@ function save() {
     responses: meter?.summary(), messages: messages?.summary() }) + "\n", { mode: 0o600 });
 }
 worker.on("message", msg => {
-  if (msg.type === "paseo:ready") connected.resolve(msg.listen);
+  if (msg.type === "paseo:ready") connected.resolve(msg);
   if (!msg.type?.startsWith("ak:")) return;
   row.events.push(msg.type === "ak:claude" ? "claude." + msg.step : msg.type);
   if (msg.type === "ak:claude") {
@@ -85,6 +83,7 @@ async function bounded(promise, label, ms = 30000) {
   } finally { clearTimeout(timer); }
 }
 async function connect(invite) {
+  const { createMemoryDeviceKeyStore, generateDeviceKeypair } = await import("@getpaseo/client");
   const client = new DaemonClient({
     url: "ws://" + address + "/ws", clientId: "pair-" + clients.length, appVersion: "0.23.1",
     deviceKeyStore: createMemoryDeviceKeyStore(generateDeviceKeypair()),
@@ -192,9 +191,8 @@ async function inspectRoutes(user, create) {
   assert.equal(frames.some(f => f.step === "result" && f.ok), false);
   assert.ok(row.denied.every(r => r.route === "/v1/messages" && r.method === "POST"));
 }
-try {
-  address = await bounded(Promise.race([connected.promise, exited.then(() => null)]), "listen");
-  assert.match(address, /^127\.0\.0\.1:\d+$/);
+async function authenticatedPair() {
+  const { activate } = await import("./prepare.mjs");
   const admin = await connect();
   await admin.patchDaemonConfig({ pluginsEnabled: true });
   const installed = await admin.installDirectoryPlugin(resolve("managed/review"));
@@ -203,7 +201,6 @@ try {
   await activate(admin, "ak-review");
   const { scope } = await admin.invokePluginRpc("ak-review", "review.scope", {});
   assert.match(scope, /^[0-9a-f]{64}$/);
-  row.scope = scope;
   const invite = await admin.createAccessInvitation({
     targetKind: "new_account", targetLabel: "Pair", targetPermissions: ["workspace.read", "workspace.write"],
   });
@@ -211,7 +208,19 @@ try {
   const caller = (await user.getAccessStatus()).currentAccount;
   assert.equal(caller.service, false);
   assert.deepEqual([...caller.permissions].sort(), ["workspace.read", "workspace.write"]);
-  row.operator = digest(caller.id);
+  return { admin, user, scope, owner: caller.id };
+}
+try {
+  const endpoint = await bounded(Promise.race([connected.promise, exited.then(() => null)]), "listen");
+  address = endpoint.listen;
+  assert.match(address, /^127\.0\.0\.1:\d+$/);
+  const legacy = process.argv[6] === "0.22.4"
+    ? await (await import("./legacy/caller.mjs")).openLegacy({ endpoint, home, clients, bounded, row })
+    : undefined;
+  const { admin, user, scope, owner } = legacy ?? await authenticatedPair();
+  row.scope = scope;
+  row.host = legacy ? "0.22.4" : "0.23.1";
+  row.operator = digest(owner);
   const create = async (provider, agentId, workspaceId) => {
     const workspace = await bounded(admin.createWorkspace({
       source: { kind: "managed_directory" }, workspaceId, title: operation + " " + provider,
@@ -221,12 +230,12 @@ try {
     assert.equal(workspace.creation.agentId, agentId);
   };
   if (arm === "managed") {
-    dispatch = openDispatch({ home, scope, devices, user, owner: caller.id, records: row.records });
+    dispatch = openDispatch({ home, scope, devices, user, owner, legacy, records: row.records });
   }
   if (inspect) await inspectRoutes(user, create);
   else if (operation === "export") {
     const { runExport } = await import("./worktree.mjs");
-    await runExport({ home, out, row, create, codex, claude, exchange: turnsFor(user, caller.id), save });
+    await runExport({ home, out, row, create, codex, claude, exchange: turnsFor(user, owner), save });
   } else {
     meter = await startMeter(out, true);
     await create("codex", codex, "wks_0123456789abcdef");
@@ -240,7 +249,7 @@ try {
     row.phase = "verify-codex";
     save();
     const patch = verifyCodex(usage);
-    assert.equal(sender(codex).owner, caller.id);
+    assert.equal(sender(codex).owner, owner);
     if (dispatch) await dispatch.settle(implementation, row.codex, patch, sender(codex));
     row.phase = "interpret-proposal";
     save();
@@ -272,7 +281,7 @@ try {
     row.claude = { pid: proof.pid, session: digest(proof.session), turn: digest(proof.turn),
       item: digest(proof.uuid), assistant: call.messageHash, message: digest(aKey),
       input: digest(review), output: call.outputHash };
-    assert.equal(sender(claude).owner, caller.id);
+    assert.equal(sender(claude).owner, owner);
     if (dispatch) await dispatch.settle(inspection, row.claude, reply.text, sender(claude));
     row.grade = task.grade(patch, reply.text);
     if (row.grade.reviewPassed) row.regression = reply.text;

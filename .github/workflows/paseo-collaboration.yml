@@ -23,6 +23,7 @@ jobs:
       contents: read
     outputs:
       tasks: ${{ steps.inputs.outputs.tasks }}
+      versions: ${{ steps.inputs.outputs.versions }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -33,19 +34,24 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           tasks='["grouping","export"]'
+          versions='["0.23.1","0.22.4"]'
           if [[ "$GITHUB_EVENT_NAME" == push ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             if git diff --quiet "$BEFORE" HEAD -- . ':(exclude)integrations/paseo/collaboration/export/**'; then
               tasks='["export"]'
+            elif git diff --quiet "$BEFORE" HEAD -- . ':(exclude)integrations/paseo/collaboration/legacy/**'; then
+              versions='["0.22.4"]'
             fi
           fi
+          echo "versions=$versions" >> "$GITHUB_OUTPUT"
           echo "tasks=$tasks" >> "$GITHUB_OUTPUT"
   clients:
     needs: select
-    name: "Paseo ${{ matrix.operation }} with Qwen3 4B Instruct 2507"
+    name: "Paseo ${{ matrix.version }} ${{ matrix.operation }} with Qwen3 4B Instruct 2507"
     strategy:
       fail-fast: false
       matrix:
         operation: ${{ fromJSON(needs.select.outputs.tasks) }}
+        version: ${{ fromJSON(needs.select.outputs.versions) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -82,19 +88,17 @@ jobs:
           ref: c0accf5796c054f3c5a7efb20db2e85ea9af049e
           path: historical
           persist-credentials: false
-          sparse-checkout: |
-            packages/server/src/server/agent/agent-messages
       - name: Verify historical controls and client isolation
         shell: bash
         run: |
           env -i "PATH=$PATH" "HOME=$RUNNER_TEMP/home" GITHUB_ACTIONS=true RUNNER_OS=Linux CI=true \
             "RUNNER_TEMP=$RUNNER_TEMP" "HOST_SRC=$GITHUB_WORKSPACE/upstream" "HISTORICAL=$GITHUB_WORKSPACE/historical" \
-            "KERNEL_TGZ=$KERNEL_TGZ" "OUT=$RUNNER_TEMP/out" "OPERATION=${{ matrix.operation }}" \
+            "KERNEL_TGZ=$KERNEL_TGZ" "HOST_VERSION=${{ matrix.version }}" "OUT=$RUNNER_TEMP/out" "OPERATION=${{ matrix.operation }}" \
             bash integrations/paseo/collaboration/run.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: paseo-qwen-${{ matrix.operation }}-${{ github.sha }}-${{ github.run_attempt }}
+          name: paseo-qwen-${{ matrix.operation }}-${{ matrix.version }}-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/out/
           if-no-files-found: warn
           retention-days: 14

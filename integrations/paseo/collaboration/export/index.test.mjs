@@ -126,7 +126,11 @@ test("Counterexample fails on old and reviewed versions, then passes with the ac
   assert.ok(revise(dir).includes("blue\\nsky"));
   const repaired = edit(dir, fix);
   assert.notEqual(proposal, repaired);
-  assert.ok(confirm(dir).includes(read(dir)));
+  const recheck = confirm(dir);
+  assert.ok(recheck.includes(read(dir)));
+  assert.ok(recheck.includes("1,blue\nsky,ok\r\n"));
+  assert.ok(recheck.includes('1,"blue\nsky",ok\r\n'));
+  assert.throws(() => grade(dir, '{"decision":"request_changes","quote":true}'));
   const result = grade(dir, approval);
   assert.equal(result.passed, true);
   assert.equal(result.planted, false);

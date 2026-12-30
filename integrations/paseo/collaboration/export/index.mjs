@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { inspectSource } from "./judge.mjs";
+import { inspectSource, reviewOutput } from "./judge.mjs";
 import { baseline, digest, negativeControl, render, tests, unwrap, validateSource } from "./source.mjs";
 
 const instructions = [
@@ -147,11 +147,16 @@ export function revise(dir) {
 }
 
 export function confirm(dir) {
-  const { note } = reviewed(dir);
+  const { note, reference } = reviewed(dir);
+  const revision = current(dir);
   return [
-    "Check the new version below. Does the CSV output preserve each column and quote special fields correctly?",
-    current(dir), "Recheck the submitted line-break case with this note.", JSON.stringify(note),
-    'Reply only in JSON with decision ("approve" or "request_changes") and quote (boolean for whether that note should be quoted).',
+    "Review the replacement patch independently. Re-evaluate your earlier decision using the new output.",
+    revision, "Your test row follows.", JSON.stringify({ id: 1, note, tail: "ok" }),
+    "Actual output before revision:", reviewOutput(reference, note),
+    "Actual output after revision:", reviewOutput(revision, note),
+    "Does the replacement preserve the three columns and quote the entire multiline field?",
+    'Decide "approve" if the patch resolves the defect, or "request_changes" if it still has a defect.',
+    'Return only JSON with decision and quote. For quote give a boolean saying whether the note requires quotes.',
   ].join("\n");
 }
 

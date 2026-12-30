@@ -27,6 +27,11 @@ function run(bytes, inputs) {
   }
 }
 
+export function reviewOutput(bytes, note) {
+  const [output] = run(bytes, [[{ id: 1, note, tail: "ok" }]]);
+  return output.toString("utf8");
+}
+
 export function inspectSource(bytes, note) {
   const input = cases.map(row => row[1]);
   if (note !== undefined) input.push([{ id: 1, note, tail: "ok" }]);

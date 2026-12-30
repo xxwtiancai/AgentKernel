@@ -10,14 +10,15 @@ const host = "@host";
 
 // Only single-input turns reach this adapter. Both protocol witnesses and
 // the endpoint's independent digest must be verified before settlement.
-export function openDispatch({ home, scope, devices, user, owner, records }) {
-  const directory = join(home, "plugin-data", "ak-review");
+export function openDispatch({ home, scope, devices, user, owner, records, legacy }) {
+  const directory = legacy?.directory ?? join(home, "plugin-data", "ak-review");
   const channel = openChannel(directory, scope);
   const { store, reports } = channel;
   const facts = (actor, agent) => reviewFacts(actor, agent, devices[agent]);
   const apply = (actor, agent, id, fact) =>
     store.apply({ schema: 2, scope, actor, id, fact }, facts(actor, agent));
   async function verifyOwner() {
+    if (legacy) return legacy.verifyOwner();
     const account = (await user.getAccessStatus()).currentAccount;
     assert.ok(!account.service && account.id === owner && account.permissions.includes("workspace.write"));
   }
@@ -37,7 +38,8 @@ export function openDispatch({ home, scope, devices, user, owner, records }) {
       const { messageId } = channel.prepare(action.id, owner, bytes);
       const path = join(directory, messageId);
       writeFileSync(path, bytes, { flag: "wx", mode: 0o600 });
-      const receipt = await user.invokePluginRpc("ak-review", "review.control", { op: "dispatch", action: action.id });
+      const receipt = legacy ? await legacy.submit(action.id) :
+        await user.invokePluginRpc("ak-review", "review.control", { op: "dispatch", action: action.id });
       assert.deepEqual(receipt, { message: messageId, status: "submitted" });
       const { attempt, grant } = action.intent;
       const execution = { task, agent, messageId, body, path, attempt, grant, action: action.id };

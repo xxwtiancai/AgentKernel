@@ -8,7 +8,6 @@ host=45e16b0b7e6ab5f51d3eb2784b25d0cab395990c
 [[ $(git -C "$HOST_SRC" rev-parse HEAD) == "$host" ]]
 work=$(mktemp -d "$RUNNER_TEMP/collaboration.XXXXXXXX")
 mkdir -p "$work"/{host,consumer,clients,home/.codex} "$OUT"
-git -C "$HOST_SRC" archive "$host" | tar x -C "$work/host"
 shared=$here/../managed
 old=c0accf5796c054f3c5a7efb20db2e85ea9af049e
 [[ $(git -C "$HISTORICAL" rev-parse HEAD) == "$old" ]]
@@ -18,11 +17,21 @@ node --test "$here/grouping/index.test.mjs" "$here/messages.test.mjs" "$here/cla
 node "$here/grouping/verify.mjs" "$frozen" "$HOST_SRC/$src/agent-messages/delivery.ts" \
   "$HOST_SRC/$src/agent-prompt.ts" "$HISTORICAL/LICENSE" | tee "$OUT/grouping.json"
 node "$here/compare.mjs" "$here/../../../docs/architecture/coordination/evidence/v2/5a1dfaf/paseo" "$frozen" controls | tee "$OUT/judge-controls.json"
+case "${HOST_VERSION:?}" in
+  0.23.1) git -C "$HOST_SRC" archive "$host" | tar x -C "$work/host" ;;
+  0.22.4) host=$old; git -C "$HISTORICAL" archive "$old" | tar x -C "$work/host" ;;
+  *) exit 1 ;;
+esac
 cd "$work/host"
+jq -e --arg expected "$HOST_VERSION" '.version == $expected' packages/server/package.json
 {
   echo "$host"
   node -p 'process.versions'
   sha256sum package-lock.json LICENSE "$KERNEL_TGZ" "$here"/*.{mjs,sh} "$here"/{grouping,claude}/*.mjs "$shared/tool/"{meter.mjs,serve-model.sh,prepare-model.sh}
+  if [[ $host == "$old" ]]; then
+    sha256sum "$here"/legacy/*.mjs
+    (cd packages/server && node "$here/legacy/host.mjs" --preflight)
+  else
   sha256sum -c <<'HASHES'
 9c75f05eef8eb08ab83619173da1773b03418003231c745d699626b427be035a  packages/server/src/server/agent/providers/codex-app-server-agent.ts
 770bccb4a6346364ae430762663fadcd2fb6e4b453ee8f9508a3668a75c4f149  packages/server/src/server/agent/providers/codex/app-server-transport.ts
@@ -30,11 +39,14 @@ ccdb91c41d12beb6f00bb4bceec496f0d314cce36656c02d445421341f62702f  packages/serve
 1ef4065b85dc3bd28c01789079c1b933685ac439fbaced43c7ad2ed30d2fcbeb  packages/server/src/server/session.ts
 aaa02e9e993d4792faa6e8d54b298e53e0a28793250ca0c0d54f530ef3d2e98d  packages/server/src/server/agent/agent-messages/delivery.ts
 HASHES
+  fi
 } | tee "$OUT/tools.txt"
+if [[ $host != "$old" ]]; then
 git apply --check "$shared/codex-input/forward.patch"
 git apply "$shared/codex-input/forward.patch"
 git apply --check "$shared/receipts/groups.patch"
 git apply "$shared/receipts/groups.patch"
+fi
 (
   cd "$work/consumer"
   printf '%s\n' '{"private":true,"type":"module"}' > package.json
@@ -59,11 +71,20 @@ ln -s "$work/consumer/node_modules/agentkernel-scheduler" node_modules/agentkern
 bash "$shared/review/package.sh" "$work/consumer/node_modules" "$OUT"
 echo "2186c2031db8fda287e1339506a6985e98f168db514e341d2e7efdc9c68d0515  $OUT/ak-review-0.2.0-g2a.1.tar.gz" | sha256sum -c
 tar xzf "$OUT/ak-review-0.2.0-g2a.1.tar.gz" -C managed
+if [[ $host == "$old" ]]; then
+  node --test "$here"/legacy/*.test.mjs | tee "$OUT/legacy.tap"
+  node "$here/legacy/providers.mjs"
+  node "$here/legacy/host.mjs"
+  mkdir legacy
+  cp "$here"/legacy/{auth,bridge,caller}.mjs legacy/
+  cp -R "$shared/legacy/plugin" legacy/
+else
 node "$shared/codex-input/instrument.mjs"
 node "$shared/review/attach-gateway.mjs"
 node "$here/claude/attach.mjs"
-sha256sum src/server/agent/providers/claude/agent.ts >> "$OUT/tools.txt"
 node "$here/codex.mjs"
+fi
+sha256sum src/server/agent/providers/claude/agent.ts >> "$OUT/tools.txt"
 mkdir -p grouping claude
 cp "$shared/live/prepare.mjs" "$shared/tool/meter.mjs" "$here"/{pair,dispatch,messages,worktree}.mjs .
 cp -R "$here/export" .
@@ -95,7 +116,7 @@ isolated() {
 
 mkdir "$work/check"
 isolated "$work/check" timeout -k 5s 90s node --test "$here"/export/*.test.mjs | tee "$OUT/export.tap"
-isolated "$work/check" timeout -k 8s 135s node pair.mjs "$OUT" "$frozen" routes "$OPERATION"
+isolated "$work/check" timeout -k 8s 135s node pair.mjs "$OUT" "$frozen" routes "$OPERATION" "$HOST_VERSION"
 remaining=$((810 - SECONDS))
 (( remaining > 0 ))
 timeout -k 5s "${remaining}s" bash "$shared/tool/prepare-model.sh" "$work/models" "$OUT"
@@ -107,9 +128,10 @@ for side in native managed; do
   cp "$OUT/routes.json" "$result/"
   isolated "$work/$side" /usr/bin/time -o "$result/pair.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
     timeout --kill-after=10s 1220s bash "$shared/tool/serve-model.sh" "$work/models" "$result" \
-      node pair.mjs "$result" "$frozen" "$side" "$OPERATION" || exitCode=$?
+      node pair.mjs "$result" "$frozen" "$side" "$OPERATION" "$HOST_VERSION" || exitCode=$?
   if [[ -s "$result/pair.json" ]]; then sha256sum "$result/pair.json" >> "$OUT/tools.txt"; fi
 done
+node "$here/hosts.mjs" "$OUT" "$HOST_VERSION" | tee "$OUT/host.json"
 if [[ $OPERATION == export ]]; then
   isolated "$work/check" timeout -k 5s 45s node "$here/export/verify.mjs" "$OUT" | tee "$OUT/verdict.json"
 else
