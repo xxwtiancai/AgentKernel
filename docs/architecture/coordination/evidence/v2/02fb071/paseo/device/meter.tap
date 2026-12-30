@@ -1,0 +1,30 @@
+✔ Responses usage survives byte boundaries and CRLF without retaining user content (2.78418ms)
+✔ Cached inputs remain in the input total (0.180262ms)
+✔ HP15 hashes only the latest user message and preserves part order and exact bytes (0.597391ms)
+✔ HP15 correct identifiers cannot hide swapped model inputs or tool arguments (0.528397ms)
+✔ HP15 saves completion evidence immediately even when the downstream stream stops (0.230868ms)
+✔ Invalid tool evidence never leaks arguments or discards completed usage (0.359302ms)
+✔ HP15 chat requires completed assistant text and cannot hide unknown tools beside it (0.29837ms)
+✔ Reject empty evidence without disclosing the stream (0.09906ms)
+✔ Reject disconnected evidence without disclosing the stream (0.13271ms)
+✔ Reject failed evidence without disclosing the stream (0.153211ms)
+✔ Reject incomplete evidence without disclosing the stream (0.137828ms)
+✔ Reject truncated evidence without disclosing the stream (0.116376ms)
+✔ Reject duplicate evidence without disclosing the stream (0.104628ms)
+✔ Reject malformed evidence without disclosing the stream (0.123446ms)
+✔ Reject missing evidence without disclosing the stream (0.103897ms)
+✔ Reject omitted evidence without disclosing the stream (0.08644ms)
+✔ Reject inconsistent evidence without disclosing the stream (0.04639ms)
+✔ Reject negative evidence without disclosing the stream (0.055824ms)
+✔ Reject fractional evidence without disclosing the stream (0.102245ms)
+✔ Reject otherModel evidence without disclosing the stream (0.072759ms)
+✔ Reject tooLong evidence without disclosing the stream (0.058278ms)
+✔ Reject spoofedEvent evidence without disclosing the stream (0.042344ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 69.157738

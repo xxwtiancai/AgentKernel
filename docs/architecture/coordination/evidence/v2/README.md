@@ -113,3 +113,15 @@ U03 另有 [P31 反查](u03/p31.md)。客户端来源多出 11 个需逐项核�
 HP15 的单线程试验依次遇到[零请求超时](844af10/paseo/)、[启动新轮时拒绝环境变更](a143e5b/paseo/)和[答案错误](304edc7/paseo/)。[第三轮](https://github.com/xxwtiancai/AgentKernel/actions/runs/52806255569)的回环控制先收到一次拒绝。随后四次 Qwen 推理共 1,240 输入和 72 输出 token。同一 Codex 线程发出两次不同的工具调用，第一份结果未命中预先固定的答案。该轮失败。后续保留原始两份数据与预期，调整说明并增加真实设备、普通聊天、重启和倒序收取。
 
 另有[独立反例](https://github.com/xxwtiancai/AgentKernel/actions/runs/52806550807)在没有原始正文时仍能绑定。现要求提供方输入的唯一文本与持久指令逐字节匹配。[修复复测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52806869421)的 8 项均通过，加入只读复演后为 9 项。实际宿主上的新接收路径仍须独立核对。
+
+### 账号、工具与安装代次
+
+[具名审批复测](https://github.com/xxwtiancai/AgentKernel/actions/runs/52808424408)的[双侧记录](b7ea869/paseo/)显示，原生父 Agent 可以代答。受管路径阻止了父 Agent、未被指派的所有者和自动允许规则，自动拒绝仍生效。设备撤权后仍待答。两个额外的策略会话只在受管侧运行，所以两组总时长不可比。
+
+[安装尝试](https://github.com/xxwtiancai/AgentKernel/actions/runs/52808312548)暴露了插件根目录模块限制。改用服务端目录后，[受限双账号](https://github.com/xxwtiancai/AgentKernel/actions/runs/52808843322)在同一 Codex 线程上完成两次审查，中间穿插普通对话。[原始工具与请求计量](00368cc/paseo/)共 5 次请求、1,838 个输入和 111 个输出 token。两个答案命中原预期。首次错误未从记录中删除。
+
+[02fb071](https://github.com/xxwtiancai/AgentKernel/actions/runs/52809585502)以 Qwen3 4B Instruct 2507 Q4_K_M 完成 5 次请求、1,830 个输入和 107 个输出 token。[设备记录](02fb071/paseo/device/)中，同一条委派前后各拒绝一次其他账号的同号重提。普通聊天无工具调用。插件重装未继承原授权。判分器拒绝 60 个输入，其中 2 个是并行合入时重复的变体，按 58 个不同变体计。后续已去重。[安装包验证](https://github.com/xxwtiancai/AgentKernel/actions/runs/52809587079)另有替换产物及旧安装的反例。
+
+[忙碌收件箱](https://github.com/xxwtiancai/AgentKernel/actions/runs/52809585371)的[三轮记录](02fb071/paseo/queue/)中，原生将六个输入合成一批。修改后普通输入保持顺序，两项受管任务分别单发，另一个收件人的整批不变。两名收件人合计从 2 批增加到 5 批。主版宿主分组补丁增加 11 行，删除 5 行。同样的补丁由需要此语义的原生和接入路径分别计费。
+
+以上只证明单客户端和宿主首路径。02fb071 在新请求期间记录安装作用域，无法证明队列在重启后独立恢复。后续核验[已受理任务的重启与交接](../../../../../integrations/paseo/managed/review/README.md)，包括真实设备收到的通知。G2 与 G3 的前置条件仍按主案判定。

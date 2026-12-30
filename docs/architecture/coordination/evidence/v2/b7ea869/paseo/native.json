@@ -1,0 +1,1 @@
+{"refused":["self","peer"],"modelRequests":0,"gates":[],"distinctAccounts":true,"terminalOffered":true,"visible":["child"],"revoked":"access_denied","pendingAfterRevocation":true,"response":"deny","providerPendingAfterAnswer":false,"managerPendingAfterAnswer":false,"agentSubstitution":"consumed","protectedPending":false,"peerPending":true,"tokenAfterClose":401}

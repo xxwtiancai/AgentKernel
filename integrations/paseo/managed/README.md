@@ -12,6 +12,7 @@ for exact versions and unresolved gates.
 | Deliver queued work | [Receipt bridge](receipts/README.md) | The native queue owns delivery. The kernel claims the permit and preserves uncertainty across receipt loss. |
 | Evaluate an approval | [Permission scope](permissions/README.md) | The host supplies the authenticated caller, target lineage and allowed tools. The gate checks assignment and invocation. |
 | Associate a report | [Report binding](reports.mjs) | The host supplies the actual receiving instance, request, accepted input and artifact bytes. Only the report body may originate with a model. |
+| Collect results and recover notifications | [Review plugin](review/README.md) | The current authorized owner receives the stored result through a device session and acknowledges an independent notification. |
 
 ## Report an item on a shared thread
 
