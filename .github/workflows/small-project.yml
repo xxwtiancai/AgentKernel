@@ -1,0 +1,69 @@
+name: B1 installed small project
+
+on:
+  push:
+    branches: [codex/v2-recovery]
+    paths:
+      - '.github/workflows/small-project.yml'
+      - 'tests/cost/b1/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.14.0'
+          package-manager-cache: false
+      - name: Pin host, package and grading material before applying the workload
+        shell: bash
+        run: |
+          base=e9a985bcbb3a852ad900545e4b1bf1ae18300d3d
+          out="$RUNNER_TEMP/out"
+          mkdir "$out" "$RUNNER_TEMP/base" "$RUNNER_TEMP/app"
+          {
+            git rev-parse HEAD
+            echo "$base"
+            node --version
+            npm --version
+            echo "$ImageOS $ImageVersion"
+            uname -a
+            sha256sum tests/cost/b1/*mjs tests/cost/b1/native/*.mjs
+          } | tee "$out/environment.txt"
+          git archive "$base" | tar xf - -C "$RUNNER_TEMP/base"
+          cp -R tests/cost/b1/{native,contract.mjs,baseline.test.mjs} "$RUNNER_TEMP/app"
+          cd "$RUNNER_TEMP/base"
+          cp examples/sqlite/host.mjs "$RUNNER_TEMP/app"
+          npm pack --ignore-scripts --json --pack-destination "$out" > "$out/package.json.log"
+          cd "$out"
+          sha256sum *.tgz > SHA256SUMS
+          cd "$RUNNER_TEMP/app"
+          printf '%s\n' '{"private":true,"type":"module"}' >package.json
+          /usr/bin/time -o "$out/install.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
+            npm install --ignore-scripts --no-audit --no-fund --offline "$out"/*.tgz
+          npm ls --all > "$out/dependencies.txt"
+          cp package*.json "$out"
+      - name: Reject bad observations and exercise both original and augmented consumers
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/app"
+          out="$RUNNER_TEMP/out"
+          export B1_OUT="$out/traces"
+          /usr/bin/time -o "$out/baseline.time" -f 'seconds=%e maxRSSKiB=%M exit=%x' \
+            node --test --test-timeout=45000 baseline.test.mjs | tee "$out/baseline.tap"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: b1-baseline-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 14
